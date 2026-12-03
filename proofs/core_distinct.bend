@@ -15,6 +15,7 @@
 import Base
 import ./core_region.bend as CR
 import ./core_natlist.bend as CNL
+import ./core_list.bend as CS
 import ./nat.bend as NatProof
 import ./logic.bend as Logic
 import ./array.bend as Arr
@@ -420,3 +421,120 @@ def DD.pass_distinct(+n: Nat, +i: Nat, +tl: +List<Nat>, +codes: +List<Nat>,
 # The initial list is empty and distinct.
 def DD.distinct_nil() -> {DD.distinctB(Nil{}) == True{} : Bool}:
   {==}
+
+# ---------------------------------------------------------------------------
+# Count region after a mark: `c <> tl` and `add c tl` agree cell by cell
+# ---------------------------------------------------------------------------
+
+# `mem(x, c <> tl) = mem(x, add c tl)`.
+def DD.mem_cons_add(+x: Nat, +c: Nat, +tl: +List<Nat>) ->
+  {CR.CR.mem(x, c <> tl) == CR.CR.mem(x, DD.add(c, tl)) : Bool}:
+  Equal.sym(Bool, CR.CR.mem(x, DD.add(c, tl)), CR.CR.mem(x, c <> tl),
+    Equal.trans(Bool, CR.CR.mem(x, DD.add(c, tl)),
+      Bool.or(Nat.is_eq(x, c), CR.CR.mem(x, tl)),
+      CR.CR.mem(x, c <> tl),
+      DD.mem_add(x, c, tl), {==}))
+
+# The count region written by phase 3 (`Count(..., c <> tl)`) is the region of
+# the distinct list `add c tl`.  The proof inducts over the cells and uses the
+# membership equation at the current index; no function argument is needed.
+def DD.count_cons_add(+n: Nat, +i: Nat, +xs: +List<U32>, +c: Nat,
+    +tl: +List<Nat>, hc: CR.CR.Count(i, n, xs, c <> tl)) ->
+  CR.CR.Count(i, n, xs, DD.add(c, tl)):
+  match n:
+    case 0n:
+      Unit{}
+    case 1n+np:
+      (hh, ht) = hc
+      +hm : {CR.CR.mem(i, c <> tl) == CR.CR.mem(i, DD.add(c, tl)) : Bool} =
+        DD.mem_cons_add(i, c, tl)
+      +hh2 : {CS.CS.nth(xs, i)
+              == Bool.to_u32(CR.CR.mem(i, DD.add(c, tl))) : U32} =
+        Equal.trans(U32, CS.CS.nth(xs, i),
+          Bool.to_u32(CR.CR.mem(i, c <> tl)),
+          Bool.to_u32(CR.CR.mem(i, DD.add(c, tl))), hh,
+          Equal.cong(Bool, U32, b => Bool.to_u32(b),
+            CR.CR.mem(i, c <> tl), CR.CR.mem(i, DD.add(c, tl)), hm))
+      (hh2, DD.count_cons_add(np, Nat.add(1n, i), xs, c, tl, ht))
+
+# ---------------------------------------------------------------------------
+# The clear cursor's list: `ndrop j tl` starts with the code at position j
+# ---------------------------------------------------------------------------
+
+# For `j < len tl`, the dropped prefix peels off exactly its next code:
+# `ndrop j tl = nth(tl,j) <> ndrop (1+j) tl`.  The clear pass advances the
+# cursor by one and removes that code from the count region.
+def DD.ndrop_cons(+j: Nat, +tl: +List<Nat>,
+    +h: {Nat.is_lt(j, CR.CR.nlen(tl)) == True{} : Bool}) ->
+  {CR.CR.ndrop(j, tl)
+   == CR.CR.nnth(tl, j) <> CR.CR.ndrop(Nat.add(1n, j), tl) : +List<Nat>}:
+  match j:
+    case 0n:
+      match tl:
+        case Nil{}:
+          Empty.absurd(
+            {CR.CR.ndrop(0n, Nil{})
+             == CR.CR.nnth(Nil{}, 0n) <> CR.CR.ndrop(1n, Nil{}) : +List<Nat>},
+            NatProof.Nat.not_lt_zero(0n, h))
+        case Con{x, rest}:
+          {==}
+    case 1n+p:
+      match tl:
+        case Nil{}:
+          Empty.absurd(
+            {CR.CR.ndrop(1n+p, Nil{})
+             == CR.CR.nnth(Nil{}, 1n+p)
+                <> CR.CR.ndrop(Nat.add(1n, 1n+p), Nil{}) : +List<Nat>},
+            NatProof.Nat.not_lt_zero(1n+p, h))
+        case Con{x, rest}:
+          DD.ndrop_cons(p, rest, h)
+
+# The code at the clear cursor is absent from the rest of the touched list.
+def DD.ndrop_self_absent(+j: Nat, +tl: +List<Nat>,
+    +hd: {DD.distinctB(tl) == True{} : Bool},
+    +h: {Nat.is_lt(j, CR.CR.nlen(tl)) == True{} : Bool}) ->
+  {CR.CR.mem(CR.CR.nnth(tl, j), CR.CR.ndrop(Nat.add(1n, j), tl))
+   == False{} : Bool}:
+  match j:
+    case 0n:
+      match tl:
+        case Nil{}:
+          Empty.absurd(
+            {CR.CR.mem(0n, CR.CR.ndrop(1n, Nil{})) == False{} : Bool},
+            NatProof.Nat.not_lt_zero(0n, h))
+        case Con{x, rest}:
+          DD.distinctB_head(x, rest, hd)
+    case 1n+p:
+      match tl:
+        case Nil{}:
+          Empty.absurd(
+            {CR.CR.mem(0n, CR.CR.ndrop(Nat.add(1n, 1n+p), Nil{}))
+             == False{} : Bool},
+            NatProof.Nat.not_lt_zero(1n+p, h))
+        case Con{x, rest}:
+          +ht : {DD.distinctB(rest) == True{} : Bool} =
+            DD.distinctB_tail(x, rest, hd)
+          DD.ndrop_self_absent(p, rest, ht, h)
+
+# Clearing the cursor's code from `ndrop j tl` is exactly the next drop: this
+# is the clear pass's ghost step, in the form `CR.count_clear` produces.
+def DD.clear_ndrop(+j: Nat, +tl: +List<Nat>,
+    +hd: {DD.distinctB(tl) == True{} : Bool},
+    +h: {Nat.is_lt(j, CR.CR.nlen(tl)) == True{} : Bool}) ->
+  {CR.CR.rem_all(CR.CR.nnth(tl, j), CR.CR.ndrop(j, tl))
+   == CR.CR.ndrop(Nat.add(1n, j), tl) : +List<Nat>}:
+  +e : {CR.CR.ndrop(j, tl)
+        == CR.CR.nnth(tl, j) <> CR.CR.ndrop(Nat.add(1n, j), tl)
+        : +List<Nat>} = DD.ndrop_cons(j, tl, h)
+  +ha : {CR.CR.mem(CR.CR.nnth(tl, j), CR.CR.ndrop(Nat.add(1n, j), tl))
+         == False{} : Bool} = DD.ndrop_self_absent(j, tl, hd, h)
+  Equal.trans(+List<Nat>, CR.CR.rem_all(CR.CR.nnth(tl, j), CR.CR.ndrop(j, tl)),
+    CR.CR.rem_all(CR.CR.nnth(tl, j),
+      CR.CR.nnth(tl, j) <> CR.CR.ndrop(Nat.add(1n, j), tl)),
+    CR.CR.ndrop(Nat.add(1n, j), tl),
+    Equal.cong(+List<Nat>, +List<Nat>,
+      z => CR.CR.rem_all(CR.CR.nnth(tl, j), z),
+      CR.CR.ndrop(j, tl),
+      CR.CR.nnth(tl, j) <> CR.CR.ndrop(Nat.add(1n, j), tl), e),
+    CR.CR.rem_all_head_cons(CR.CR.nnth(tl, j),
+      CR.CR.ndrop(Nat.add(1n, j), tl), ha))
