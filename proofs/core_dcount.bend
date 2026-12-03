@@ -164,24 +164,24 @@ def DC.selN(+idxs: +List<Nat>, +ks: +List<Nat>) -> +List<Nat>:
 # `src/core/dcount.bend` computes; the fill slice
 # (`proofs/core_fill.bend`, next slice) proves
 # `TblOkU(pack(G,C), xs, idxs, codesFromFeedback(G,C,g,idxs))`.
-def DC.TblAt(+fb: U32, +xs: +List<U32>, +ci: Nat, +kn: Nat) -> Type:
-  {Nat.is_lt(U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)),
-             CS.CS.len(xs)) == True{} : Bool}
-  & ({Packed.byte(
+def DC.TblAt(+fb: U32, +xs: +List<U32>, +ci: Nat, +kn: Nat) -> Data:
+  +Sigma<{Nat.is_lt(U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)),
+             CS.CS.len(xs)) == True{} : Bool},
+    _ => +Sigma<{Packed.byte(
          CS.CS.nth(xs,
            U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n))),
          U32.and(U32.add(fb, U32.from_nat(ci)), 3))
-      == U32.from_nat(kn) : U32}
-     & {Nat.is_lt(kn, 256n) == True{} : Bool})
+      == U32.from_nat(kn) : U32},
+     _ => {Nat.is_lt(kn, 256n) == True{} : Bool}>>
 
 def DC.TblOkU(+fb: U32, +xs: +List<U32>, +idxs: +List<Nat>,
-    +ks: +List<Nat>) -> Type:
+    +ks: +List<Nat>) -> Data:
   match idxs:
     case Nil{}:
       Unit
     case Con{ci, rest}:
-      DC.TblAt(fb, xs, ci, CR.CR.nnth(ks, ci))
-      & DC.TblOkU(fb, xs, rest, ks)
+      +Sigma<DC.TblAt(fb, xs, ci, CR.CR.nnth(ks, ci)),
+        _ => DC.TblOkU(fb, xs, rest, ks)>
 
 # `NatCodesFromFeedback(G, C, g, idxs, ks)`: every ghost code is the base-3 code
 # of exactly `Feedback.feedback(G[g], C[ci])`.  The bridge from "distinct codes"

@@ -32,6 +32,7 @@ import ./core_cells.bend as CC
 import ./core_machine.bend as CMm
 import ./core_run.bend as CRun
 import ./core_pass.bend as CP
+import ./core_bound.bend as BD
 import ./array.bend as Arr
 import ./fast_tbl.bend as FT
 import ./nat.bend as NatProof
@@ -685,3 +686,93 @@ def LP.read_next(+d: Nat, a: Array<U32>, +xs: +List<U32>, +o: U32,
   AF.AF.revalue(a, U32.add(o, U32.inc(i)),
     CS.CS.nth(xs, Nat.add(no, Nat.add(1n, ni))),
     U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))), hsv2, hp1)
+
+# ---------------------------------------------- the candidate pass's reads ---
+#
+# One candidate's three reads: the set cell (phase 0), the packed table word
+# (phase 1) and the response code's count cell (phase 2).  The three steps are
+# chained as one equality, so the writes of phase 3 can start from a literal
+# phase-3 state.  Each read consumes one live copy of the array (`c1`..`c3`,
+# all propositionally equal to the machine's `a`, which is erased); the reads
+# leave the array unchanged, so no copy is returned and the composite needs no
+# array work of its own.
+def LP.cand_reads(+f: Nat, -a: Array<U32>, c1: Array<U32>, c2: Array<U32>,
+    c3: Array<U32>,
+    +e1: {c1 == a : Array<U32>},
+    +e2: {c2 == a : Array<U32>},
+    +e3: {c3 == a : Array<U32>},
+    +xs: +List<U32>, +o: U32, +no: Nat, +i: U32, +ni: Nat, +k: Nat,
+    +idxs: +List<Nat>, +ks: +List<Nat>, +fb: U32, +d: Nat, +rem: Nat,
+    +crem: Nat, +cj: U32, +t: U32, +code: U32, +v: U32,
+    +cl: +List<Nat>,
+    +ho: {o == U32.from_nat(no) : U32},
+    +hi: {i == U32.from_nat(ni) : U32},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +hfit: {Nat.is_le(Nat.add(no, k), FT.FT.pow2(d)) == True{} : Bool},
+    +hnk: {Nat.is_lt(ni, k) == True{} : Bool},
+    +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
+    +hs: CMem.CM.Store(d, 0n, a, xs),
+    hset: CR.CR.Set(no, k, 0n, xs, idxs),
+    +htbl: CoreDC.DC.TblOkU(fb, xs, idxs, ks),
+    hcount: CR.CR.Count(0n, 256n, xs, cl)) ->
+  {DCount.dc_go(3n+f, 0, i, rem, crem, cj, fb, o, t, code, (a, v))
+   == DCount.dc_go(f, 3, i, rem, crem, cj, fb, o, t,
+        Packed.byte(
+          CS.CS.nth(xs, U32.to_nat(U32.shrn(
+            U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 2n))),
+          U32.and(U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 3)),
+        (a, CS.CS.nth(xs, CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)))))
+   : Array<U32>}:
+  +hnidx : {Nat.is_lt(ni, CR.CR.nlen(idxs)) == True{} : Bool} =
+    CR.CR.lt_rewrite_r(ni, k, CR.CR.nlen(idxs),
+      Equal.sym(Nat, CR.CR.nlen(idxs), k, hidxlen), hnk)
+  +hnk2 : {Nat.is_lt(Nat.add(no, ni), FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(no, ni), Nat.add(no, k), FT.FT.pow2(d),
+      BD.BD.is_lt_add_l(ni, k, no, hnk), hfit)
+  +hkn : {Nat.is_lt(CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), 256n)
+          == True{} : Bool} =
+    CoreDC.DC.tbl_at_small(fb, xs, CR.CR.nnth(idxs, ni),
+      CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)),
+      CoreDC.DC.tbl_get(fb, xs, idxs, ks, ni, htbl, hnidx))
+  +hdp : {Nat.is_lt(CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), FT.FT.pow2(d))
+          == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), 256n,
+      FT.FT.pow2(d), hkn, hcap)
+  +e01 = CRun.CMm.phase0_any(2n+f, rem, crem, cj, fb, o, t, code, v, a, c1, e1, xs,
+    k, idxs, i, ni, no, d, ho, hi, hd, hnk2, hs, hset, hnk)
+  +e12 = CRun.CMm.phase1(1n+f, rem, crem, cj, fb, o, t, code, a, c2, e2, xs, idxs,
+    ks, i, ni, no, d, U32.from_nat(CR.CR.nnth(idxs, ni)), {==}, hd, hlen, hs,
+    htbl, hnidx)
+  Equal.trans(Array<U32>,
+    DCount.dc_go(3n+f, 0, i, rem, crem, cj, fb, o, t, code, (a, v)),
+    DCount.dc_go(2n+f, 1, i, rem, crem, cj, fb, o, t, code,
+      (a, U32.from_nat(CR.CR.nnth(idxs, ni)))),
+    DCount.dc_go(f, 3, i, rem, crem, cj, fb, o, t,
+      Packed.byte(
+        CS.CS.nth(xs, U32.to_nat(U32.shrn(
+          U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 2n))),
+        U32.and(U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 3)),
+      (a, CS.CS.nth(xs, CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))),
+    e01,
+    Equal.trans(Array<U32>,
+      DCount.dc_go(2n+f, 1, i, rem, crem, cj, fb, o, t, code,
+        (a, U32.from_nat(CR.CR.nnth(idxs, ni)))),
+      DCount.dc_go(1n+f, 2, i, rem, crem, cj, fb, o, t,
+        U32.and(U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 3),
+        (a, CS.CS.nth(xs, U32.to_nat(U32.shrn(
+          U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 2n))))),
+      DCount.dc_go(f, 3, i, rem, crem, cj, fb, o, t,
+        Packed.byte(
+          CS.CS.nth(xs, U32.to_nat(U32.shrn(
+            U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 2n))),
+          U32.and(U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 3)),
+        (a, CS.CS.nth(xs, CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))),
+      e12,
+      CRun.CMm.phase2(f, rem, crem, cj, fb, o, t, a, c3, e3, xs, idxs, ks, cl,
+        i, ni, d, U32.from_nat(CR.CR.nnth(idxs, ni)),
+        CS.CS.nth(xs, U32.to_nat(U32.shrn(
+          U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 2n))),
+        U32.and(U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 3),
+        {==}, {==}, {==}, hd, hlen, hs, hcount, htbl, hnidx, hdp)))

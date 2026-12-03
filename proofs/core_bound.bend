@@ -510,3 +510,13 @@ def BD.touch_bound(+xs: +List<Nat>, +h: BD.AllLt(xs, 256n),
 # The invariant of the initial empty touched list.
 def BD.allLt_nil(+b: Nat) -> BD.AllLt(Nil{}, b):
   Unit{}
+
+# `a < b` lifts to `c + a < c + b` (`Nat.add` recurses on `c`).
+def BD.is_lt_add_l(a: Nat, b: Nat, +c: Nat,
+    h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(c, a), Nat.add(c, b)) == True{} : Bool}:
+  match c:
+    case 0n:
+      h
+    case 1n+cp:
+      BD.is_lt_add_l(a, b, cp, h)
