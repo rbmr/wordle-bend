@@ -87,13 +87,13 @@ def CR.lt_add_pos(a: Nat, b: Nat,
       CR.lt_add_pos(ap, b, hb)
 
 # The count region: cell `i < 256` is `1` exactly for the codes in `nl`.
-def CR.Count(+i: Nat, +n: Nat, xs: +List<U32>, +nl: +List<Nat>) -> Type:
+def CR.Count(+i: Nat, +n: Nat, xs: +List<U32>, +nl: +List<Nat>) -> Data:
   match n:
     case 0n:
       Unit
     case 1n+np:
-      {CS.CS.nth(xs, i) == Bool.to_u32(CR.mem(i, nl)) : U32}
-      & CR.Count(1n+i, np, xs, nl)
+      +Sigma<{CS.CS.nth(xs, i) == Bool.to_u32(CR.mem(i, nl)) : U32},
+        _ => CR.Count(1n+i, np, xs, nl)>
 
 def CR.count_get(+n: Nat, +d: Nat, +i: Nat, xs: +List<U32>, +nl: +List<Nat>,
     hc: CR.Count(i, n, xs, nl),
@@ -237,13 +237,13 @@ def CR.count_new(+b: Bool, +v: U32,
       Equal.cong(U32, U32, x => U32.sub(1, x), v, 0, hv)
 
 # The touched region: cell `256 + j` holds the `j`-th code.
-def CR.Touch(+j: Nat, xs: +List<U32>, +tl: +List<Nat>) -> Type:
+def CR.Touch(+j: Nat, xs: +List<U32>, +tl: +List<Nat>) -> Data:
   match tl:
     case Nil{}:
       Unit
     case Con{c, rest}:
-      {CS.CS.nth(xs, Nat.add(256n, j)) == U32.from_nat(c) : U32}
-      & CR.Touch(1n+j, xs, rest)
+      +Sigma<{CS.CS.nth(xs, Nat.add(256n, j)) == U32.from_nat(c) : U32},
+        _ => CR.Touch(1n+j, xs, rest)>
 
 def CR.touch_head(+j: Nat, xs: +List<U32>, +c: Nat, +rest: +List<Nat>,
     hc: CR.Touch(j, xs, c <> rest)) ->
@@ -255,7 +255,7 @@ def CR.touch_head(+j: Nat, xs: +List<U32>, +c: Nat, +rest: +List<Nat>,
 def CR.Res(xs: +List<U32>, +t: U32) -> Type:
   {CS.CS.nth(xs, 512n) == t : U32}
 
-def CR.Agree(xs: +List<U32>, +xs0: +List<U32>) -> Type:
+def CR.Agree(xs: +List<U32>, +xs0: +List<U32>) -> Data:
   {CR.drop(768n, xs) == CR.drop(768n, xs0) : +List<U32>}
 
 def CR.agree_after_set(xs: +List<U32>, +xs0: +List<U32>, +i: Nat, +v: U32,
@@ -1038,13 +1038,13 @@ def CR.touch_get(+tl: +List<Nat>, +j: Nat, +d: Nat, xs: +List<U32>,
 # position `d+e` is `o + (d+e)`.
 
 def CR.Set(+o: Nat, +k: Nat, +d: Nat, xs: +List<U32>,
-    +idxs: +List<Nat>) -> Type:
+    +idxs: +List<Nat>) -> Data:
   match k:
     case 0n:
       Unit
     case 1n+kp:
-      {CS.CS.nth(xs, Nat.add(o, d)) == U32.from_nat(CR.nnth(idxs, d)) : U32}
-      & CR.Set(o, kp, 1n+d, xs, idxs)
+      +Sigma<{CS.CS.nth(xs, Nat.add(o, d)) == U32.from_nat(CR.nnth(idxs, d)) : U32},
+        _ => CR.Set(o, kp, 1n+d, xs, idxs)>
 
 def CR.set_get(+o: Nat, +k: Nat, +d: Nat, +e: Nat, xs: +List<U32>,
     +idxs: +List<Nat>,
