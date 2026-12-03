@@ -1329,3 +1329,62 @@ def CR.ndrop_drop(+a: Nat, +b: Nat, +xs: +List<Nat>) ->
                 CR.ndrop(Nat.add(a, bp), rest),
                 Equal.cong(Nat, +List<Nat>, z => CR.ndrop(z, y <> rest),
                   Nat.add(a, 1n+bp), 1n+Nat.add(a, bp), e))))
+
+# `a <= a + b`.
+def CR.le_add_self(+a: Nat, +b: Nat) ->
+  {Nat.is_le(a, Nat.add(a, b)) == True{} : Bool}:
+  +h0 : {Nat.is_le(a, Nat.add(b, a)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_self_l(b, a)
+  NatProof.Nat.is_le_eq_r(a, Nat.add(b, a), Nat.add(a, b),
+    NatProof.NatPrf.add_comm(b, a), h0)
+
+# `a < a + (1 + b)`, the candidate-position bound `ni < k` from the pass
+# invariant `k = ni + (1 + rem)`.
+def CR.lt_add_succ(+a: Nat, +b: Nat) ->
+  {Nat.is_lt(a, Nat.add(a, 1n+b)) == True{} : Bool}:
+  +h : {Nat.is_lt(a, 1n+Nat.add(a, b)) == True{} : Bool} =
+    NatProof.Nat.is_lt_succ_of_le(a, Nat.add(a, b), CR.le_add_self(a, b))
+  CR.is_lt_rewrite_r(a, 1n+Nat.add(a, b), Nat.add(a, 1n+b),
+    Equal.sym(Nat, Nat.add(a, 1n+b), 1n+Nat.add(a, b),
+      NatProof.NatPrf.add_succ(a, b)), h)
+
+# ------------------------------------------------------- list transports ---
+#
+# A `Count` region records `nth(xs, i) = to_u32(mem(i, nl))` for every cell.
+# Two propositionally equal ghost lists (`+List<Nat>`, so the equality is Data)
+# give the same region.  The induction is over the region length, never over the
+# list, so the equality is used only at the Bool value level.
+
+def CR.count_eq(+n: Nat, +i: Nat, xs: +List<U32>, +nl1: +List<Nat>,
+    +nl2: +List<Nat>, +e: {nl1 == nl2 : +List<Nat>},
+    hc: CR.Count(i, n, xs, nl1)) -> CR.Count(i, n, xs, nl2):
+  match n:
+    case 0n:
+      Unit{}
+    case 1n+np:
+      (hhead, htail) = hc
+      +hm : {CR.mem(i, nl1) == CR.mem(i, nl2) : Bool} =
+        Equal.cong(+List<Nat>, Bool, z => CR.mem(i, z), nl1, nl2, e)
+      +hh : {Bool.to_u32(CR.mem(i, nl1)) == Bool.to_u32(CR.mem(i, nl2))
+             : U32} =
+        Equal.cong(Bool, U32, b => Bool.to_u32(b), CR.mem(i, nl1),
+          CR.mem(i, nl2), hm)
+      +hhead2 : {CS.CS.nth(xs, i) == Bool.to_u32(CR.mem(i, nl2)) : U32} =
+        Equal.trans(U32, CS.CS.nth(xs, i), Bool.to_u32(CR.mem(i, nl1)),
+          Bool.to_u32(CR.mem(i, nl2)), hhead, hh)
+      (hhead2, CR.count_eq(np, Nat.add(1n, i), xs, nl1, nl2, e, htail))
+
+# `ndrop` at zero is the identity (definitional).
+def CR.ndrop_zero(+tl: +List<Nat>) -> {CR.ndrop(0n, tl) == tl : +List<Nat>}:
+  {==}
+
+# Dropping as many cells as the list is long leaves the empty list.  The
+# candidate pass always starts with `tl = Nil`; the clear pass uses this at
+# `cj = nlen tl`.
+def CR.ndrop_len_nil(+tl: +List<Nat>) ->
+  {CR.ndrop(CR.nlen(tl), tl) == Nil{} : +List<Nat>}:
+  match tl:
+    case Nil{}:
+      {==}
+    case Con{x, rest}:
+      CR.ndrop_len_nil(rest)

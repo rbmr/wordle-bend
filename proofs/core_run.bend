@@ -104,7 +104,7 @@ def CMm.phase0(+f: Nat, +rem: Nat, +crem: Nat, +cj: U32, +fb: U32, +o: U32,
 # Phase 6: write the result cell.  The machine returns the array with `t` at
 # cell 512 and does not recurse, so this reduction is definitional.
 def CMm.phase6_done(+f: Nat, +i: U32, +rem: Nat, +crem: Nat, +cj: U32,
-    +fb: U32, +o: U32, +t: U32, +code: U32, a: Array<U32>, +v: U32) ->
+    +fb: U32, +o: U32, +t: U32, +code: U32, -a: Array<U32>, +v: U32) ->
   {DCount.dc_go(1n+f, 6, i, rem, crem, cj, fb, o, t, code, (a, v))
    == Array.set(U32, a, 512, t) : Array<U32>}:
   {==}
