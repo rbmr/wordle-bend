@@ -70,6 +70,7 @@ import ./proofs/core_loop.bend as CoreLoop
 import ./proofs/core_pass.bend as CorePass
 import ./proofs/core_bound.bend as CoreBound
 import ./proofs/core_setv.bend as CoreSetv
+import ./proofs/core_swapv.bend as CoreSwapv
 
 def Bool.disc(b: Bool) -> Type:
   match b:
