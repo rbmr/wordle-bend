@@ -538,3 +538,109 @@ def DD.clear_ndrop(+j: Nat, +tl: +List<Nat>,
       CR.CR.nnth(tl, j) <> CR.CR.ndrop(Nat.add(1n, j), tl), e),
     CR.CR.rem_all_head_cons(CR.CR.nnth(tl, j),
       CR.CR.ndrop(Nat.add(1n, j), tl), ha))
+
+# --------------------------------------------- the duplicate branch of a mark -
+#
+# When the code is already in the ghost list, adding it again changes no
+# membership: `mem(x, c <> tl) = mem(x, tl)`.  This is the branch-explicit
+# counterpart of `add` (whose Bool argument is stuck for a symbolic `mem`), so
+# the machine's own first-occurrence flag can drive the proof.
+def DD.is_eq_false_of_mem_ne(+x: Nat, +c: Nat, +tl: +List<Nat>,
+    hx: {CR.CR.mem(x, tl) == False{} : Bool},
+    hc: {CR.CR.mem(c, tl) == True{} : Bool}, d: Bool,
+    +hd: {d == Nat.is_eq(x, c) : Bool}) -> {d == False{} : Bool}:
+  match d:
+    case True{}:
+      +hex : {x == c : Nat} =
+        NatProof.NatPrf.is_eq_true(x, c,
+          Equal.sym(Bool, True{}, Nat.is_eq(x, c), hd))
+      +hmx : {CR.CR.mem(x, tl) == True{} : Bool} =
+        Equal.trans(Bool, CR.CR.mem(x, tl), CR.CR.mem(c, tl), True{},
+          Equal.cong(Nat, Bool, z => CR.CR.mem(z, tl), x, c, hex), hc)
+      +hcontra : {True{} == False{} : Bool} =
+        Equal.trans(Bool, True{}, CR.CR.mem(x, tl), False{},
+          Equal.sym(Bool, CR.CR.mem(x, tl), True{}, hmx), hx)
+      Empty.absurd({d == False{} : Bool}, Logic.Proof.true_ne_false(hcontra))
+    case False{}:
+      {==}
+
+def DD.mem_cons_true_go(+x: Nat, +c: Nat, +tl: +List<Nat>, d: Bool,
+    +hd: {d == Nat.is_eq(x, c) : Bool}, b: Bool,
+    +hb: {b == CR.CR.mem(x, tl) : Bool},
+    +hc: {CR.CR.mem(c, tl) == True{} : Bool}) ->
+  {CR.CR.mem(x, c <> tl) == CR.CR.mem(x, tl) : Bool}:
+  match b:
+    case True{}:
+      +e0 : {CR.CR.mem(x, c <> tl)
+             == Bool.or(d, CR.CR.mem(x, tl)) : Bool} =
+        Equal.cong(Bool, Bool, z => Bool.or(z, CR.CR.mem(x, tl)),
+          Nat.is_eq(x, c), d, Equal.sym(Bool, d, Nat.is_eq(x, c), hd))
+      +h1 : {Bool.or(d, CR.CR.mem(x, tl)) == Bool.or(d, True{}) : Bool} =
+        Equal.cong(Bool, Bool, z => Bool.or(d, z), CR.CR.mem(x, tl), True{},
+          Equal.sym(Bool, True{}, CR.CR.mem(x, tl), hb))
+      +h2 : {Bool.or(d, True{}) == True{} : Bool} = CR.CR.or_true(d)
+      +h3 : {Bool.or(d, CR.CR.mem(x, tl)) == True{} : Bool} =
+        Equal.trans(Bool, Bool.or(d, CR.CR.mem(x, tl)), Bool.or(d, True{}),
+          True{}, h1, h2)
+      Equal.trans(Bool, CR.CR.mem(x, c <> tl),
+        Bool.or(d, CR.CR.mem(x, tl)), CR.CR.mem(x, tl), e0,
+        Equal.trans(Bool, Bool.or(d, CR.CR.mem(x, tl)), True{},
+          CR.CR.mem(x, tl), h3, hb))
+    case False{}:
+      +e0 : {CR.CR.mem(x, c <> tl)
+             == Bool.or(d, CR.CR.mem(x, tl)) : Bool} =
+        Equal.cong(Bool, Bool, z => Bool.or(z, CR.CR.mem(x, tl)),
+          Nat.is_eq(x, c), d, Equal.sym(Bool, d, Nat.is_eq(x, c), hd))
+      +hx : {CR.CR.mem(x, tl) == False{} : Bool} =
+        Equal.sym(Bool, False{}, CR.CR.mem(x, tl), hb)
+      +hd2 : {d == False{} : Bool} =
+        DD.is_eq_false_of_mem_ne(x, c, tl, hx, hc, d, hd)
+      +h1 : {Bool.or(d, CR.CR.mem(x, tl)) == Bool.or(False{}, False{}) : Bool} =
+        Equal.trans(Bool, Bool.or(d, CR.CR.mem(x, tl)),
+          Bool.or(False{}, CR.CR.mem(x, tl)), Bool.or(False{}, False{}),
+          Equal.cong(Bool, Bool, z => Bool.or(z, CR.CR.mem(x, tl)), d, False{},
+            hd2),
+          Equal.cong(Bool, Bool, z => Bool.or(False{}, z), CR.CR.mem(x, tl),
+            False{}, hx))
+      +h2 : {Bool.or(False{}, False{}) == False{} : Bool} = {==}
+      Equal.trans(Bool, CR.CR.mem(x, c <> tl),
+        Bool.or(d, CR.CR.mem(x, tl)), CR.CR.mem(x, tl), e0,
+        Equal.trans(Bool, Bool.or(d, CR.CR.mem(x, tl)), False{},
+          CR.CR.mem(x, tl), h1, Equal.trans(Bool, Bool.or(False{}, False{}),
+            False{}, CR.CR.mem(x, tl), h2,
+            Equal.sym(Bool, CR.CR.mem(x, tl), False{}, hx))))
+
+def DD.mem_cons_true(+x: Nat, +c: Nat, +tl: +List<Nat>,
+    +hc: {CR.CR.mem(c, tl) == True{} : Bool}) ->
+  {CR.CR.mem(x, c <> tl) == CR.CR.mem(x, tl) : Bool}:
+  DD.mem_cons_true_go(x, c, tl, Nat.is_eq(x, c), {==}, CR.CR.mem(x, tl), {==},
+    hc)
+
+# The count region after a duplicate mark: `Count(..., c<>tl)` is
+# `Count(..., tl)`, cell by cell.
+def DD.count_cons_true(+n: Nat, +i: Nat, xs: +List<U32>, +c: Nat,
+    +tl: +List<Nat>, +hc: {CR.CR.mem(c, tl) == True{} : Bool},
+    h: CR.CR.Count(i, n, xs, c <> tl)) -> CR.CR.Count(i, n, xs, tl):
+  match n:
+    case 0n:
+      Unit{}
+    case 1n+np:
+      (hhead, htail) = h
+      +hm : {CR.CR.mem(i, c <> tl) == CR.CR.mem(i, tl) : Bool} =
+        DD.mem_cons_true(i, c, tl, hc)
+      +hh : {Bool.to_u32(CR.CR.mem(i, c <> tl))
+             == Bool.to_u32(CR.CR.mem(i, tl)) : U32} =
+        Equal.cong(Bool, U32, b => Bool.to_u32(b), CR.CR.mem(i, c <> tl),
+          CR.CR.mem(i, tl), hm)
+      (Equal.trans(U32, CS.CS.nth(xs, i), Bool.to_u32(CR.CR.mem(i, c <> tl)),
+         Bool.to_u32(CR.CR.mem(i, tl)), hhead, hh),
+       DD.count_cons_true(np, Nat.add(1n, i), xs, c, tl, hc, htail))
+
+# The same for the first-occurrence branch: `add` really appends, so the
+# existing `add_false` equation moves the region.
+def DD.count_add_snoc(+n: Nat, +i: Nat, xs: +List<U32>, +c: Nat,
+    +tl: +List<Nat>, +hm: {CR.CR.mem(c, tl) == False{} : Bool},
+    h: CR.CR.Count(i, n, xs, DD.add(c, tl))) ->
+  CR.CR.Count(i, n, xs, CR.CR.snoc(c, tl)):
+  CR.CR.count_eq(n, i, xs, DD.add(c, tl), CR.CR.snoc(c, tl),
+    DD.add_false(c, tl, hm), h)
