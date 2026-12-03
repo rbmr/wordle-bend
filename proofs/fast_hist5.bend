@@ -37,6 +37,7 @@ import ./fast_perm.bend as FP
 import ./fast_tbl.bend as FT
 import ./fast_three.bend as FT3
 import ./fast_lb2.bend as LB2
+import ./lb_capacity.bend as CapProof
 
 # ---------------------------------------------------------------------------
 # Small Nat and Bool helpers
@@ -3230,6 +3231,43 @@ def FH.body_lb(+nodup: Bool, +n: Nat, +body: +List<SolveFast.Item>) -> Nat:
           FH.body_lb(nodup, n, rest)
         case SolveFast.End{}:
           n
+
+# The number of feedback groups of `g` on the class `ws`. It is the same count
+# the class scan produces (`CK.count` in `proofs/class_k.bend`).
+def FH.cap_count(+g: +List<Nat>, +ws: +List<+List<Nat>>) -> Nat:
+  FH.fgroups_count(SolveFast.fgroups_build_fast(g, ws, Nil{}))
+
+# The largest count over the first `i` guesses of the guess list.
+def FH.prefmax(+G: +List<+List<Nat>>, +ws: +List<+List<Nat>>, +i: Nat) -> Nat:
+  match i:
+    case 0n:
+      0n
+    case 1n+p:
+      Nat.max(FH.cap_count(FT.FT.nth_word(G, p), ws), FH.prefmax(G, ws, p))
+
+# The capacity lower bound of one class: the depth bound, or the capacity bound
+# at the class's branching factor over the whole guess list, whichever is
+# larger.
+def FH.cap_class(+G: +List<+List<Nat>>, +ws: +List<+List<Nat>>) -> Nat:
+  Nat.max(SolveFast.class_lb_fast(True{}, Groups.len_words(ws), ws),
+    CapProof.LB.capbound(Groups.len_words(ws),
+      FH.prefmax(G, ws, Groups.len_words(G))))
+
+# The class bounds of a class list, added up.
+def FH.cap_fold(+G: +List<+List<Nat>>, +groups: +List<Groups.Group>) -> Nat:
+  match groups:
+    case Nil{}:
+      0n
+    case Con{gp, rest}:
+      match gp:
+        case Groups.Group{fb, ws}:
+          Nat.add(FH.cap_class(G, ws), FH.cap_fold(G, rest))
+
+# The capacity lower bound of a guess: one per candidate plus one class bound
+# per feedback class.
+def FH.cap_lb(+G: +List<+List<Nat>>, +n: Nat,
+              +groups: +List<Groups.Group>) -> Nat:
+  Nat.add(n, FH.cap_fold(G, groups))
 
 def FH.nat_sub_self(x: Nat) -> {Nat.sub(x, x) == 0n : Nat}:
   match x:
@@ -9446,7 +9484,7 @@ def FH.buf_dup(buf: SolveFast.Buf5) ->
         Arr.Arr.dup(+List<SolveFast.CWord>, bkts),
         Arr.Arr.dup(U32, tbl))
 
-# Semantic 6-case classification for `guess_items_buf`.
+# Semantic 7-case classification for `guess_items_buf`.
 type FH.GuessCase is Data:
   GCSkipSelf{}
   GCSkipUnusable{}
@@ -9454,6 +9492,7 @@ type FH.GuessCase is Data:
   GCSkipLb{}
   GCSkipBody{ord: +List<Groups.Group>, body: +List<SolveFast.Item>, tot: Nat,
              perm: FP.FP.Perm}
+  GCSkipCap{}
   GCLive{ord: +List<Groups.Group>, body: +List<SolveFast.Item>, perm: FP.FP.Perm}
 
 def FH.GuessCaseOk(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
@@ -9498,6 +9537,17 @@ def FH.GuessCaseOk(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
               Arr.Arr.DPair<
                 {FH.tail_lb_ok_b(G, nodup, n, body, tot) == True{} : Bool},
                 {Nat.is_le(Eval.Eval.cost_of(best), tot) == True{} : Bool}>>>>>
+    case GCSkipCap{}:
+      Arr.Arr.DPair<
+        {items == Nil{} : +List<SolveFast.Item>},
+        Arr.Arr.DPair<
+          {Groups.groups_smaller(S, Groups.groups_build(g, S, Nil{}))
+           == True{} : Bool},
+          Arr.Arr.DPair<
+            {nodup == True{} : Bool},
+            {Nat.is_le(Eval.Eval.cost_of(best),
+               FH.cap_lb(G, n, Groups.groups_build(g, S, Nil{})))
+             == True{} : Bool}>>>
     case GCLive{ord, body, perm}:
       Arr.Arr.DPair<
         {items == SolveFast.Begin{g} <> body : +List<SolveFast.Item>},
@@ -9525,6 +9575,20 @@ def FH.GuessSpec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
       Arr.Arr.DPair<
         FH.GuessWit<G, C, n_root, has_buf, nodup, g, S, n, floor, best, items>,
         FH.BufOk(G, C, n_root, has_buf, nodup, buf)>
+
+# What the capacity walk's result gives the model: a skip carries the bound,
+# a completed walk carries the unchanged class list.
+def FH.CapWalkWit(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +n_root: Nat, +bs0: +List<SolveFast.BigClass>, +capv: Nat,
+    +best: SolveRef.Best, r: SolveFast.CapRes) -> Data:
+  match r:
+    case SolveFast.CapSkip{tbl}:
+      Arr.Arr.DPair<
+        {Nat.is_le(SolveFast.best_cost(best), capv) == True{} : Bool},
+        FT.FT.TblOk(G, C, n_root, tbl)>
+    case SolveFast.CapOk{bigs, tbl}:
+      Arr.Arr.DPair<{bigs == bs0 : List<&2, SolveFast.BigClass>},
+        FT.FT.TblOk(G, C, n_root, tbl)>
 
 def FH.run_drain5_spec_dw(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +n_root: Nat, +g: +List<Nat>, +S: +List<+List<Nat>>, +n: Nat, +floor: Nat,

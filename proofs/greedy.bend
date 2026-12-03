@@ -1010,6 +1010,15 @@ def GR.exp_of_guess_wit(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
                             {Nat.is_le(Eval.Eval.cost_of(SolveFast.dummy_inf(0n)),
                                tot) == True{} : Bool}>>>>, hgc)
           ExpNil{eits}
+        case FH.GCSkipCap{}:
+          +full = Groups.groups_build(g, S, Nil{})
+          +eits = Arr.Arr.dpair_l({items == Nil{} : +List<SolveFast.Item>},
+                    Arr.Arr.DPair<
+                      {Groups.groups_smaller(S, full) == True{} : Bool},
+                      Arr.Arr.DPair<{True{} == True{} : Bool},
+                        {Nat.is_le(Eval.Eval.cost_of(SolveFast.dummy_inf(0n)),
+                           FH.FH.cap_lb(G, n, full)) == True{} : Bool}>>, hgc)
+          ExpNil{eits}
         case FH.GCLive{+ord, +body, +perm}:
           +full = Groups.groups_build(g, S, Nil{})
           +eits = Arr.Arr.dpair_l(

@@ -268,6 +268,33 @@ def class_lb_fast(+nodup: Bool, +len: Nat, +ws: +List<+List<Nat>>) -> Nat:
     case False{}:
       class_lb(ws)
 
+# --- capacity lower bound -------------------------------------------------
+#
+# A class whose biggest branching factor over the guess list is `k` can hold
+# only `G_j = 1 + k + ... + k^(j-1)` candidates in its first `j` levels, so a
+# tree over it costs at least `capbound(n, k)` (see proofs/lb_capacity.bend).
+# Only duplicate-free buffered nodes use this: `mk_buf_tbl` is built for the
+# no-duplicate path only, so a level ends at most one candidate per node.
+#
+# The exact `k` costs a pass over the guess table times the class size, so the
+# walk below runs at most once per node and only for classes of at least 16
+# candidates; it stops as soon as the bound already reaches `best`. Nodes with
+# fewer than 512 candidates skip it entirely: the pass costs more there than
+# the bound saves.
+
+# `n + sum over levels of (n - capacity(level))+`, where level 1 holds one
+# candidate and each further level holds `1 + k * capacity`.
+def cap_go(+rem: Nat, +n: Nat, +k: Nat, +cap: Nat, +acc: Nat) -> Nat:
+  match rem:
+    case 0n:
+      acc
+    case 1n+p:
+      cap_go(p, n, k, Nat.min(n, Nat.add(1n, Nat.mul(k, cap))),
+             Nat.add(Nat.sub(n, cap), acc))
+
+def capbound(+n: Nat, +k: Nat) -> Nat:
+  Nat.add(n, cap_go(n, n, k, 1n, 0n))
+
 # The sum of class lower bounds over a class list.
 def class_words(+groups: +List<Groups.Group>) -> Nat:
   match groups:
@@ -1047,6 +1074,17 @@ def glist_of_guesses(+G: +List<+List<Nat>>, +row: U32, +stride: U32) -> GList:
     case Con{g, rest}:
       GTry{row, g, glist_of_guesses(rest, U32.add(row, stride), stride)}
 
+# The number of guesses in a guess queue. `GThen` marks a boundary between the
+# root guesses and a class's guesses and carries no guess of its own.
+def glist_len(+gs: GList) -> Nat:
+  match gs:
+    case GEnd{}:
+      0n
+    case GThen{rest}:
+      glist_len(rest)
+    case GTry{row, g, rest}:
+      Nat.add(1n, glist_len(rest))
+
 def child_glist_nodup(+words: +List<CWord>, +glist_G: GList,
                       le_2n: Bool) -> GList:
   match le_2n:
@@ -1757,6 +1795,237 @@ def finish_drain5_check(+g: +List<Nat>, +glist_G: GList, +b_cost: Nat,
       finish_tight(g, rem_lb, items, buckets3,
         tighten_bigs_go(glist_G, bigs, total_lb, b_cost, seen, tbl3, gen2))
 
+# The capacity walk: before tightening, scan every big class's branching
+# factor over the guess list and drop the guess as soon as the raised class
+# bounds reach the best cost. See `proofs/cap_walk.bend`.
+type CKRes is Type:
+  CKRes{tbl: Array<U32>, k: Nat}
+
+# One pass over the class per guess, reusing the proven histogram fold: the
+# `k` of a `Hist5Ok` is the number of distinct feedback codes of that guess on
+# the class. `fuel` counts the guesses still to process, `more` says whether a
+# further guess follows the current one, and the row of each pass is its guess
+# index, so the scan never reads a table row past the guess list. The dedup
+# buffer is allocated once per class and reused: every pass raises `gen`, which
+# makes the stamps of the previous pass stale.
+def ck_loop(+fuel: Nat, +i: Nat, +C: +List<CWord>, +gen: Nat, +m: Nat,
+            +kmax: Nat, hist: Hist5Res, more: Bool) -> CKRes:
+  match fuel:
+    case 0n:
+      match hist:
+        case Hist5Pruned{seen2, tbl2}:
+          CKRes{tbl2, kmax}
+        case Hist5Ok{seen2, tbl2, +m2, +k2, budget}:
+          CKRes{tbl2, Nat.max(kmax, k2)}
+    case 1n+p:
+      match hist:
+        case Hist5Pruned{seen2, tbl2}:
+          CKRes{tbl2, kmax}
+        case Hist5Ok{seen2, tbl2, +m2, +k2, budget}:
+          match more:
+            case False{}:
+              CKRes{tbl2, Nat.max(kmax, k2)}
+            case True{}:
+              ck_loop(p, Nat.add(1n, i), C, Nat.add(1n, gen), m,
+                Nat.max(kmax, k2),
+                hist5_go(U32.from_nat(Nat.add(1n, i)), C, Nat.add(1n, gen),
+                  False{}, Hist5Ok{seen2, tbl2, 0n, 0n, m}),
+                Nat.is_le(2n, p))
+
+def class_k_start_b(empty: Bool, +ws: +List<CWord>, +m: Nat, +gn: Nat,
+                    tbl: Array<U32>) -> CKRes:
+  match empty:
+    case True{}:
+      CKRes{tbl, 0n}
+    case False{}:
+      ck_loop(gn, 0n, ws, 1n, m, 0n,
+        hist5_go(0, ws, 1n, False{}, Hist5Ok{Array.new(Nat, 10n, 0n), tbl,
+          0n, 0n, m}),
+        Nat.is_le(2n, gn))
+
+def class_k_start(+ws: +List<CWord>, +m: Nat, +gn: Nat,
+                  tbl: Array<U32>) -> CKRes:
+  class_k_start_b(Nat.is_le(gn, 0n), ws, m, gn, tbl)
+
+def bigs_depth(+bs: +List<BigClass>) -> Nat:
+  match bs:
+    case Nil{}:
+      0n
+    case Con{bc, rest}:
+      match bc:
+        case BigClass{fb, ws, +len, clb}:
+          Nat.add(Nat.sub(Nat.add(len, len), 1n), bigs_depth(rest))
+
+# The class-independent part of the lower bound: `n` plus the class lower
+# bounds of the non-big items. A solved class of three candidates contributes
+# its depth bound `5`, not its exact tree cost (five or six), so this stays a
+# function of the class sizes and keeps the capacity walk's running total
+# comparable with the class list.
+def cap_base(+n: Nat, +items: +List<Item>) -> Nat:
+  match items:
+    case Nil{}:
+      0n
+    case Con{it, rest}:
+      match it:
+        case Begin{g}:
+          cap_base(n, rest)
+        case ClassItem{fb, cws, +wlen, tlb}:
+          Nat.add(Nat.sub(Nat.add(wlen, wlen), 1n), cap_base(n, rest))
+        case OneItem{fb, w}:
+          Nat.add(1n, cap_base(n, rest))
+        case TwoItem{fb, w1, w2}:
+          Nat.add(3n, cap_base(n, rest))
+        case DoneItem{fb, tree, cost}:
+          Nat.add(5n, cap_base(n, rest))
+        case Add{fb, tlb}:
+          cap_base(n, rest)
+        case End{}:
+          Nat.add(n, cap_base(n, rest))
+
+type CapRes is Type:
+  CapSkip{tbl: Array<U32>}
+  CapOk{bigs: +List<BigClass>, tbl: Array<U32>}
+
+def rev_bigs(+bs: +List<BigClass>, +acc: +List<BigClass>) -> +List<BigClass>:
+  match bs:
+    case Nil{}:
+      acc
+    case Con{b, t}:
+      rev_bigs(t, b <> acc)
+
+def bigs_len(+bs: +List<BigClass>) -> Nat:
+  match bs:
+    case Nil{}:
+      0n
+    case Con{b, t}:
+      Nat.add(1n, bigs_len(t))
+
+def ck_cheap(+m: Nat, tbl: Array<U32>) -> CKRes:
+  CKRes{tbl, m}
+
+def class_k_opt(big: Bool, +ws: +List<CWord>, +m: Nat, +gn: Nat,
+                tbl: Array<U32>) -> CKRes:
+  match big:
+    case False{}:
+      ck_cheap(m, tbl)
+    case True{}:
+      class_k_start(ws, m, gn, tbl)
+
+# One class per two steps. A positive phase starts the k pass for the list head
+# and zero consumes it; the phase is always a literal (1 on entry, 0 after a
+# pass), so the proof never has to reason about an unknown phase. `fuel` bounds
+# the number of steps; if it ever ran out the walk would hand back the original
+# class list, which is the same tree but without the skip, so the fuel only
+# costs time, never correctness. `stop` is checked on entry, so the walk ends as
+# soon as the running capacity gain reaches the best cost. The rebuilt list
+# keeps the input order and every class's tightened lower bound.
+def cap_walk(+fuel: Nat, +bs0: +List<BigClass>, +bs: +List<BigClass>,
+             +phase: Nat, stop: Bool, +acc: +List<BigClass>, +gain: Nat,
+             +total0: Nat, +best: SolveRef.Best, +gn: Nat,
+             st: CKRes) -> CapRes:
+  match fuel:
+    case 0n:
+      match st:
+        case CKRes{tbl, k}:
+          CapOk{bs0, tbl}
+    case 1n+f:
+      match bs:
+        case Nil{}:
+          match phase:
+            case 0n:
+              match stop:
+                case True{}:
+                  match st:
+                    case CKRes{tbl, k}:
+                      CapSkip{tbl}
+                case False{}:
+                  match st:
+                    case CKRes{tbl, k}:
+                      CapOk{rev_bigs(acc, Nil{}), tbl}
+            case 1n+hp:
+              match stop:
+                case True{}:
+                  match st:
+                    case CKRes{tbl, k}:
+                      CapSkip{tbl}
+                case False{}:
+                  match st:
+                    case CKRes{tbl, k}:
+                      CapOk{rev_bigs(acc, Nil{}), tbl}
+        case Con{bc, rest}:
+          match bc:
+            case BigClass{+fb, +ws, +len, +clb}:
+              match phase:
+                case 1n+hp:
+                  match stop:
+                    case True{}:
+                      match st:
+                        case CKRes{tbl, k}:
+                          CapSkip{tbl}
+                    case False{}:
+                      match st:
+                        case CKRes{tbl, k}:
+                          cap_walk(f, bs0, bs, 0n,
+                            Nat.is_le(best_cost(best), Nat.add(total0, gain)),
+                            acc, gain, total0, best, gn,
+                            class_k_opt(Nat.is_le(16n, len), ws, len, gn, tbl))
+                case 0n:
+                  match stop:
+                    case True{}:
+                      match st:
+                        case CKRes{tbl, k}:
+                          CapSkip{tbl}
+                    case False{}:
+                      match st:
+                        case CKRes{tbl, +k}:
+                          +dep = Nat.sub(Nat.add(len, len), 1n)
+                          +cb = Nat.max(dep, capbound(len, k))
+                          +gain2 = Nat.add(gain, Nat.sub(cb, dep))
+                          cap_walk(f, bs0, rest, 1n,
+                            Nat.is_le(best_cost(best), Nat.add(total0, gain2)),
+                            BigClass{fb, ws, len, clb} <> acc, gain2, total0,
+                            best, gn, CKRes{tbl, k})
+
+# The capacity walk's result: a skip emits nothing, a completed walk hands the
+# unchanged class list (with its tightened bounds) to the sibling tightening.
+def finish_cap(r: CapRes, +g: +List<Nat>, +glist_G: GList, seen: Array<Nat>,
+               +gen2: Nat, +rem_lb: Nat, +items: +List<Item>,
+               +bigs: +List<BigClass>, buckets3: Array<+List<CWord>>,
+               +best: SolveRef.Best) -> GuessRes:
+  match r:
+    case CapSkip{tbl}:
+      GuessRes{Nil{}, Buf5{seen, buckets3, tbl, gen2}}
+    case CapOk{+bigs2, tbl}:
+      +tot = bigs_lb_sum(bigs, rem_lb)
+      +bc = best_cost(best)
+      finish_drain5_check(g, glist_G, bc, rem_lb, tot, items, bigs, seen,
+        buckets3, tbl, gen2, Nat.is_le(bc, tot))
+
+# The capacity walk runs only when its class scans can pay for themselves: the
+# node needs at least 512 candidates, and the guess list may be at most two and
+# a half times the node's candidate count. A class scan costs one pass over the
+# class per guess, so a long guess list next to a small node makes the walk lose.
+# `cap_base` is the class-independent part of the lower bound and `bigs_depth`
+# adds the depth bound of every big class, so `base` is the walk's starting
+# value.
+def finish_node(ok: Bool, +g: +List<Nat>, +glist_G: GList, +gn: Nat,
+                +n: Nat, +rem_lb: Nat, +items: +List<Item>,
+                +bigs: +List<BigClass>, seen: Array<Nat>, buckets3: Array<+List<CWord>>,
+                tbl3: Array<U32>, +gen2: Nat, +best: SolveRef.Best) -> GuessRes:
+  match ok:
+    case False{}:
+      +tot = bigs_lb_sum(bigs, rem_lb)
+      +bc = best_cost(best)
+      finish_drain5_check(g, glist_G, bc, rem_lb, tot, items, bigs, seen,
+        buckets3, tbl3, gen2, Nat.is_le(bc, tot))
+    case True{}:
+      +base = Nat.add(bigs_depth(bigs), cap_base(n, items))
+      +fuel = Nat.add(Nat.add(bigs_len(bigs), bigs_len(bigs)), 2n)
+      finish_cap(cap_walk(fuel, bigs, bigs, 1n,
+                   Nat.is_le(best_cost(best), base),
+                   Nil{}, 0n, base, best, gn, ck_cheap(0n, tbl3)),
+        g, glist_G, seen, gen2, rem_lb, items, bigs, buckets3, best)
+
 def finish_drain5(+g: +List<Nat>, seen: Array<Nat>, +gen2: Nat,
                   dr: Drain5State) -> GuessRes:
   match dr:
@@ -1771,21 +2040,23 @@ def run_drain5(+g: +List<Nat>, +n: Nat, seen: Array<Nat>, +gen2: Nat,
       finish_drain5(g, seen, gen2,
         drain5_go(touched, Drain5State{buckets2, tbl2, n, End{} <> Nil{}, Nil{}}))
 
-def finish_drain5_tight(+g: +List<Nat>, +glist_G: GList, +best: SolveRef.Best,
+def finish_drain5_tight(+g: +List<Nat>, +glist_G: GList, +n: Nat,
+                        +best: SolveRef.Best,
                         seen: Array<Nat>, +gen2: Nat, dr: Drain5State) -> GuessRes:
   match dr:
     case Drain5State{buckets3, tbl3, +rem_lb, +items, +bigs}:
-      +tot = bigs_lb_sum(bigs, rem_lb)
-      +bc = best_cost(best)
-      finish_drain5_check(g, glist_G, bc, rem_lb, tot, items, bigs,
-        seen, buckets3, tbl3, gen2, Nat.is_le(bc, tot))
+      +gn = glist_len(glist_G)
+      finish_node(Bool.and(Nat.is_le(512n, n),
+          Nat.is_le(Nat.add(gn, gn), Nat.mul(5n, n))),
+        g, glist_G, gn, n, rem_lb, items, bigs, seen, buckets3, tbl3, gen2,
+        best)
 
 def run_drain5_tight(+g: +List<Nat>, +glist_G: GList, +n: Nat,
                      +best: SolveRef.Best, seen: Array<Nat>, +gen2: Nat,
                      fs: Fill5State) -> GuessRes:
   match fs:
     case Fill5State{buckets2, tbl2, +touched}:
-      finish_drain5_tight(g, glist_G, best, seen, gen2,
+      finish_drain5_tight(g, glist_G, n, best, seen, gen2,
         drain5_go(touched, Drain5State{buckets2, tbl2, n, End{} <> Nil{}, Nil{}}))
 
 def schedule5_lb(+row: U32, +g: +List<Nat>, +glist_G: GList, +S: +List<CWord>,
