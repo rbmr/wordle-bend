@@ -33,6 +33,7 @@ import ./core_machine.bend as CMm
 import ./core_run.bend as CRun
 import ./core_pass.bend as CP
 import ./core_bound.bend as BD
+import ./core_swapv.bend as XS
 import ./array.bend as Arr
 import ./fast_tbl.bend as FT
 import ./nat.bend as NatProof
@@ -928,3 +929,164 @@ def LP.ddup4(-T1: Data, -T2: Data, -T3: Data, -T4: Data,
   &a1: T1 -> &a2: T1 -> &b1: T2 -> &b2: T2 ->
   &c1: T3 -> &c2: T3 -> &d1: T4 -> &d2: T4 -> Unit:
   (a, (a, (b, (b, (c, (c, (d, (d, Unit{}))))))))
+
+# ------------------------------------------ the phase-3 pair of writes ---
+#
+# The machine's phase-3 term is
+#   Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code).
+# `X.setv2n` twice builds the same value as a live array with its model: the
+# mark (index `c`, value 1) and the touched append (index `256+nlen tl`, value
+# `code`).  The second store lives over the ghost list with `code` at the append
+# cell; one `store_ghost` moves it to the phase-3 list, which uses
+# `U32.from_nat c` (equal to `code`).  Result: the live array, its model over
+# the exact phase-3 ghost list, and the equation between the machine-shaped
+# term and the value.
+def LP.writes2_go2a(+d: Nat, -aW: Array<U32>, -b1: Array<U32>,
+    -x1: Array<U32>, +e1: {x1 == b1 : Array<U32>},
+    +xs: +List<U32>, +c: Nat, +code: U32, +t: U32, +tl: +List<Nat>,
+    +hcode: {code == U32.from_nat(c) : U32},
+    +eb1: {Array.set(U32, aW, U32.from_nat(c), 1) == b1 : Array<U32>},
+    r2: Exists(Array<U32>, b =>
+      CMem.CM.Store(d, 0n, b,
+        CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)), code))
+      & {Array.set(U32, x1,
+             U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code) == b
+         : Array<U32>})) ->
+  Exists(Array<U32>, b2 =>
+    CMem.CM.Store(d, 0n, b2,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)))
+    & {Array.set(U32, Array.set(U32, aW, U32.from_nat(c), 1),
+         U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code) == b2
+       : Array<U32>}):
+  (b2, rest) = r2
+  (store2raw, eb2x) = rest
+  +eg : {CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+           code)
+         == CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+              U32.from_nat(c)) : +List<U32>} =
+    Equal.cong(U32, +List<U32>,
+      z => CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)), z),
+      code, U32.from_nat(c), hcode)
+  +store2 : CMem.CM.Store(d, 0n, b2,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c))) =
+    CWrite.CW.store_ghost(d, 0n, b2,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)), code),
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), eg, store2raw)
+  +eb2b : {Array.set(U32, b1,
+              U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code) == b2
+           : Array<U32>} =
+    Equal.trans(Array<U32>,
+      Array.set(U32, b1, U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code),
+      Array.set(U32, x1, U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code),
+      b2,
+      Equal.cong(Array<U32>, Array<U32>,
+        z => Array.set(U32, z,
+               U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code),
+        b1, x1, Equal.sym(Array<U32>, x1, b1, e1)),
+      eb2x)
+  +eb1s : {Array.set(U32, Array.set(U32, aW, U32.from_nat(c), 1),
+             U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code)
+           == Array.set(U32, b1,
+                U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code)
+           : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      z => Array.set(U32, z,
+             U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code),
+      Array.set(U32, aW, U32.from_nat(c), 1), b1, eb1)
+  +echain : {Array.set(U32, Array.set(U32, aW, U32.from_nat(c), 1),
+               U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code)
+             == b2 : Array<U32>} =
+    Equal.trans(Array<U32>,
+      Array.set(U32, Array.set(U32, aW, U32.from_nat(c), 1),
+        U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code),
+      Array.set(U32, b1,
+        U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code),
+      b2, eb1s, eb2b)
+  Tuple{b2, (store2, echain)}
+
+def LP.writes2_split2(+d: Nat, -aW: Array<U32>, -b1: Array<U32>,
+    +xs: +List<U32>, +c: Nat, +code: U32, +t: U32, +tl: +List<Nat>,
+    +hcode: {code == U32.from_nat(c) : U32},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk2: {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+            : Bool},
+    +eb1: {Array.set(U32, aW, U32.from_nat(c), 1) == b1 : Array<U32>},
+    store1: CMem.CM.Store(d, 0n, b1, CS.CS.set(xs, c, 1)),
+    dp: &x1: Array<U32> -> &x2: Array<U32> ->
+        ({x1 == b1 : Array<U32>} & {x2 == x1 : Array<U32>})) ->
+  Exists(Array<U32>, b2 =>
+    CMem.CM.Store(d, 0n, b2,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)))
+    & {Array.set(U32, Array.set(U32, aW, U32.from_nat(c), 1),
+         U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code) == b2
+       : Array<U32>}):
+  (x1, r) = dp
+  (x2, pe) = r
+  (+e1, +e2) = pe
+  +els : {CS.CS.len(CS.CS.set(xs, c, 1)) == CS.CS.len(xs) : Nat} =
+    CS.CS.len_set(xs, c, 1)
+  +heen : {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)),
+            CS.CS.len(CS.CS.set(xs, c, 1)))
+           == Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) : Bool} =
+    Equal.cong(Nat, Bool, z => Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), z),
+      CS.CS.len(CS.CS.set(xs, c, 1)), CS.CS.len(xs), els)
+  +hlen1 : {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)),
+             CS.CS.len(CS.CS.set(xs, c, 1))) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_le(Nat.add(0n, FT.FT.pow2(d)),
+        CS.CS.len(CS.CS.set(xs, c, 1))),
+      Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)), True{}, heen, hlen)
+  +es1 : CMem.CM.Store(d, 0n, x1, CS.CS.set(xs, c, 1)) =
+    CMem.CM.store_transport(d, 0n, b1, x1, CS.CS.set(xs, c, 1),
+      Equal.sym(Array<U32>, x1, b1, e1), store1)
+  LP.writes2_go2a(d, aW, b1, x1, e1, xs, c, code, t, tl, hcode, eb1,
+    XS.X.setv2n(d, x1, CS.CS.set(xs, c, 1),
+      Nat.add(256n, CR.CR.nlen(tl)), code, hd, hk2, es1, hlen1))
+
+def LP.writes2_split(+d: Nat, -aW: Array<U32>, +xs: +List<U32>, +c: Nat,
+    +code: U32, +t: U32, +tl: +List<Nat>,
+    +hcode: {code == U32.from_nat(c) : U32},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk2: {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+            : Bool},
+    r1: Exists(Array<U32>, b =>
+      CMem.CM.Store(d, 0n, b, CS.CS.set(xs, c, 1))
+      & {Array.set(U32, aW, U32.from_nat(c), 1) == b : Array<U32>})) ->
+  Exists(Array<U32>, b2 =>
+    CMem.CM.Store(d, 0n, b2,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)))
+    & {Array.set(U32, Array.set(U32, aW, U32.from_nat(c), 1),
+         U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code) == b2
+       : Array<U32>}):
+  (b1, rest) = r1
+  (store1, eb1) = rest
+  LP.writes2_split2(d, aW, b1, xs, c, code, t, tl, hcode, hd, hk2, hlen, eb1,
+    store1, Arr.Arr.dup(U32, b1))
+
+def LP.writes2(+d: Nat, aW: Array<U32>, +xs: +List<U32>, +c: Nat,
+    +code: U32, +t: U32, +tl: +List<Nat>,
+    +hcode: {code == U32.from_nat(c) : U32},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hkc: {Nat.is_lt(c, FT.FT.pow2(d)) == True{} : Bool},
+    +hk2: {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+            : Bool},
+    hs: CMem.CM.Store(d, 0n, aW, xs)) ->
+  Exists(Array<U32>, b =>
+    CMem.CM.Store(d, 0n, b,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)))
+    & {Array.set(U32, Array.set(U32, aW, U32.from_nat(c), 1),
+         U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code) == b
+       : Array<U32>}):
+  LP.writes2_split(d, aW, xs, c, code, t, tl, hcode, hd, hk2, hlen,
+    XS.X.setv2n(d, aW, xs, c, 1, hd, hkc, hs, hlen))
