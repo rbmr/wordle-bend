@@ -193,3 +193,221 @@ def LP.invd_result(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
     htouch, htle, hi512, ha)
   LP.result_go(d, a, xs, xs0, cl, tl, idxs, ks, tu, f, i, rem, crem, cj, fb,
     ou, code, v, hcl, ht, hcnt, hdist, r6)
+
+# ------------------------------------------------- phase 3: first occurrence ---
+#
+# The candidate pass writes the marked code's count cell and appends the code to
+# the touched list.  Over the distinct invariant `InvD` the two branches differ
+# only in the ghost lists: `snoc` both on a first occurrence, both unchanged on
+# a duplicate.  `r2` is the result of `CMm.mark_touch_go` with the count list
+# `c <> cl`; the repack moves that region to `add`/`snoc` and derives
+# distinctness from the machine's own first-occurrence fact.
+
+def LP.phase3_new_pack(+d: Nat, -a: Array<U32>, +xs: +List<U32>,
+    +xs0: +List<U32>, +c: Nat, +code: U32, +t: U32, +cl: +List<Nat>,
+    +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +hm: {CR.CR.mem(c, cl) == False{} : Bool},
+    +hcl: {cl == tl : +List<Nat>},
+    +hdist: {DD.DD.distinctB(tl) == True{} : Bool},
+    hset2: CR.CR.Set(o, k, 0n,
+             CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+               U32.from_nat(c)), idxs),
+    r2: CMem.CM.Store(d, 0n,
+          Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+          CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+            U32.from_nat(c)))
+        & (CR.CR.Count(0n, 256n,
+             CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+               U32.from_nat(c)), c <> cl)
+           & (CR.CR.Touch(0n,
+                CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+                  U32.from_nat(c)), CR.CR.snoc(c, tl))
+              & CR.CR.Agree(
+                  CS.CS.set(CS.CS.set(xs, c, 1),
+                    Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(c)),
+                  xs0)))) ->
+  CMm.CMm.InvD(d,
+    Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+    CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+      U32.from_nat(c)),
+    xs0, CR.CR.snoc(c, cl), CR.CR.snoc(c, tl), o, k, idxs):
+  (hs, (hc, (hto, ha))) = r2
+  hc1 : CR.CR.Count(0n, 256n,
+          CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+            U32.from_nat(c)), DD.DD.add(c, cl)) =
+    DD.DD.count_cons_add(256n, 0n,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), c, cl, hc)
+  hc2 : CR.CR.Count(0n, 256n,
+          CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+            U32.from_nat(c)), CR.CR.snoc(c, cl)) =
+    DD.DD.count_add_snoc(256n, 0n,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), c, cl, hm, hc1)
+  +emm : {CR.CR.mem(c, cl) == CR.CR.mem(c, tl) : Bool} =
+    Equal.cong(+List<Nat>, Bool, z => CR.CR.mem(c, z), cl, tl, hcl)
+  +hmtl : {CR.CR.mem(c, tl) == False{} : Bool} =
+    Equal.trans(Bool, CR.CR.mem(c, tl), CR.CR.mem(c, cl), False{},
+      Equal.sym(Bool, CR.CR.mem(c, cl), CR.CR.mem(c, tl), emm), hm)
+  +hd2 : {DD.DD.distinctB(CR.CR.snoc(c, tl)) == True{} : Bool} =
+    DD.DD.distinctB_snoc(c, tl, hdist, hmtl)
+  (hs, (hc2, (hto, (hd2, (ha, hset2)))))
+
+def LP.phase3_new(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +c: Nat, +code: U32, +t: U32, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +hm: {CR.CR.mem(c, cl) == False{} : Bool},
+    +hcl: {cl == tl : +List<Nat>},
+    +hcode: {code == U32.from_nat(c) : U32},
+    +htn: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    +hc256: {Nat.is_lt(c, 256n) == True{} : Bool},
+    +hkc: {Nat.is_lt(c, FT.FT.pow2(d)) == True{} : Bool},
+    +hend: {Nat.is_lt(Nat.add(0n, 256n), CS.CS.len(xs)) == True{} : Bool},
+    +htle: {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), 512n) == True{} : Bool},
+    +ho: {Nat.is_le(768n, o) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk2: {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+            : Bool},
+    r1: CMem.CM.Store(d, 0n, Array.set(U32, a, code, 1),
+          CS.CS.set(xs, c, 1))
+        & (CR.CR.Count(0n, 256n, CS.CS.set(xs, c, 1), c <> cl)
+           & (CR.CR.Touch(0n, CS.CS.set(xs, c, 1), tl)
+              & CR.CR.Agree(CS.CS.set(xs, c, 1), xs0))),
+    h: CMm.CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
+  CMm.CMm.InvD(d,
+    Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+    CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+      U32.from_nat(c)),
+    xs0, CR.CR.snoc(c, cl), CR.CR.snoc(c, tl), o, k, idxs):
+  (hs, (hcount, (htouch, (hdist, (ha, hset))))) = h
+  +ho256 : {Nat.is_le(256n, o) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(256n, 768n, o, {==}, ho)
+  +ho512 : {Nat.is_le(512n, o) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(512n, 768n, o, {==}, ho)
+  +hco : {Nat.is_lt(c, o) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(c, 256n, o, hc256, ho256)
+  +hto : {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), o) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(256n, CR.CR.nlen(tl)), 512n, o, htle,
+      ho512)
+  hset1 = CMm.CMm.set_scratch(o, k, c, 1, xs, idxs, hset, hco)
+  hset2 = CMm.CMm.set_scratch(o, k, Nat.add(256n, CR.CR.nlen(tl)),
+    U32.from_nat(c), CS.CS.set(xs, c, 1), idxs, hset1, hto)
+  +els : {CS.CS.len(CS.CS.set(xs, c, 1)) == CS.CS.len(xs) : Nat} =
+    CS.CS.len_set(xs, c, 1)
+  +heen : {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)),
+            CS.CS.len(CS.CS.set(xs, c, 1)))
+           == Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) : Bool} =
+    Equal.cong(Nat, Bool, z => Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), z),
+      CS.CS.len(CS.CS.set(xs, c, 1)), CS.CS.len(xs), els)
+  +hlen2 : {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)),
+             CS.CS.len(CS.CS.set(xs, c, 1))) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_le(Nat.add(0n, FT.FT.pow2(d)),
+        CS.CS.len(CS.CS.set(xs, c, 1))),
+      Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)), True{}, heen, hlen)
+  LP.phase3_new_pack(d, a, xs, xs0, c, code, t, cl, tl, o, k, idxs, hm, hcl,
+    hdist, hset2,
+    CMm.CMm.mark_touch_go(d, a, xs, xs0, c, code, t, cl, tl, hcode, htn, hd,
+      hk2, hlen, htle, r1))
+
+# ----------------------------------------------------- phase 3: duplicate ---
+
+def LP.phase3_dup_pack(+d: Nat, -a: Array<U32>, +xs: +List<U32>,
+    +xs0: +List<U32>, +c: Nat, +code: U32, +t: U32, +cl: +List<Nat>,
+    +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +hm: {CR.CR.mem(c, cl) == True{} : Bool},
+    +hdist: {DD.DD.distinctB(tl) == True{} : Bool},
+    hset2: CR.CR.Set(o, k, 0n,
+             CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+               U32.from_nat(c)), idxs),
+    r2: CMem.CM.Store(d, 0n,
+          Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+          CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+            U32.from_nat(c)))
+        & (CR.CR.Count(0n, 256n,
+             CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+               U32.from_nat(c)), c <> cl)
+           & (CR.CR.Touch(0n,
+                CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+                  U32.from_nat(c)), CR.CR.snoc(c, tl))
+              & CR.CR.Agree(
+                  CS.CS.set(CS.CS.set(xs, c, 1),
+                    Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(c)),
+                  xs0)))) ->
+  CMm.CMm.InvD(d,
+    Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+    CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+      U32.from_nat(c)),
+    xs0, cl, tl, o, k, idxs):
+  (hs, (hc, (hto, ha))) = r2
+  hc2 : CR.CR.Count(0n, 256n,
+          CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+            U32.from_nat(c)), cl) =
+    DD.DD.count_cons_true(256n, 0n,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), c, cl, hm, hc)
+  hto2 : CR.CR.Touch(0n,
+           CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+             U32.from_nat(c)), tl) =
+    CR.CR.touch_prefix(tl, 0n,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), c, hto)
+  (hs, (hc2, (hto2, (hdist, (ha, hset2)))))
+
+def LP.phase3_dup(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +c: Nat, +code: U32, +t: U32, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +hm: {CR.CR.mem(c, cl) == True{} : Bool},
+    +hcode: {code == U32.from_nat(c) : U32},
+    +htn: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    +hc256: {Nat.is_lt(c, 256n) == True{} : Bool},
+    +hkc: {Nat.is_lt(c, FT.FT.pow2(d)) == True{} : Bool},
+    +hend: {Nat.is_lt(Nat.add(0n, 256n), CS.CS.len(xs)) == True{} : Bool},
+    +htle: {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), 512n) == True{} : Bool},
+    +ho: {Nat.is_le(768n, o) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk2: {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+            : Bool},
+    r1: CMem.CM.Store(d, 0n, Array.set(U32, a, code, 1),
+          CS.CS.set(xs, c, 1))
+        & (CR.CR.Count(0n, 256n, CS.CS.set(xs, c, 1), c <> cl)
+           & (CR.CR.Touch(0n, CS.CS.set(xs, c, 1), tl)
+              & CR.CR.Agree(CS.CS.set(xs, c, 1), xs0))),
+    h: CMm.CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
+  CMm.CMm.InvD(d,
+    Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+    CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+      U32.from_nat(c)),
+    xs0, cl, tl, o, k, idxs):
+  (hs, (hcount, (htouch, (hdist, (ha, hset))))) = h
+  +ho256 : {Nat.is_le(256n, o) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(256n, 768n, o, {==}, ho)
+  +ho512 : {Nat.is_le(512n, o) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(512n, 768n, o, {==}, ho)
+  +hco : {Nat.is_lt(c, o) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(c, 256n, o, hc256, ho256)
+  +hto : {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), o) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(256n, CR.CR.nlen(tl)), 512n, o, htle,
+      ho512)
+  hset1 = CMm.CMm.set_scratch(o, k, c, 1, xs, idxs, hset, hco)
+  hset2 = CMm.CMm.set_scratch(o, k, Nat.add(256n, CR.CR.nlen(tl)),
+    U32.from_nat(c), CS.CS.set(xs, c, 1), idxs, hset1, hto)
+  +els : {CS.CS.len(CS.CS.set(xs, c, 1)) == CS.CS.len(xs) : Nat} =
+    CS.CS.len_set(xs, c, 1)
+  +heen : {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)),
+            CS.CS.len(CS.CS.set(xs, c, 1)))
+           == Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) : Bool} =
+    Equal.cong(Nat, Bool, z => Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), z),
+      CS.CS.len(CS.CS.set(xs, c, 1)), CS.CS.len(xs), els)
+  +hlen2 : {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)),
+             CS.CS.len(CS.CS.set(xs, c, 1))) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_le(Nat.add(0n, FT.FT.pow2(d)),
+        CS.CS.len(CS.CS.set(xs, c, 1))),
+      Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)), True{}, heen, hlen)
+  LP.phase3_dup_pack(d, a, xs, xs0, c, code, t, cl, tl, o, k, idxs, hm, hdist,
+    hset2,
+    CMm.CMm.mark_touch_go(d, a, xs, xs0, c, code, t, cl, tl, hcode, htn, hd,
+      hk2, hlen, htle, r1))
