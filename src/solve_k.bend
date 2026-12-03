@@ -49,7 +49,7 @@ def depth_of(+k: Nat) -> Nat:
 # parallel chunks: the winning guess almost always sits in this prefix, so its
 # result is a near-optimal starting bound for every chunk.
 def witness_len() -> Nat:
-  8n
+  4n
 
 # The first `fuel` root guesses.
 def take_rgs(+fuel: Nat, +xs: +List<Greedy.RootGuess>) -> +List<Greedy.RootGuess>:
