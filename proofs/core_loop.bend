@@ -467,7 +467,7 @@ def LP.finv_invd(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
 # code at the cursor.  These two defs assemble the next `CInv` from the `InvD`
 # that `LP.phase3_new` / `LP.phase3_dup` produce; they contain no machine term,
 # so they compose with either `phase3_more` (next candidate) or a later block.
-def LP.next_new(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+def LP.next_new(+d: Nat, -a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
     +c: Nat, +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat,
     +idxs: +List<Nat>, +selN: +List<Nat>, +ni: Nat, +rm: Nat,
     +t: U32, +i: U32, +v: U32,
@@ -532,7 +532,7 @@ def LP.next_new(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
       NatProof.NatPrf.add_succ(ni, Nat.add(1n, rm)))
   (h, (ecl, (epass, (et2, (ei, ek)))))
 
-def LP.next_dup(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+def LP.next_dup(+d: Nat, -a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
     +c: Nat, +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat,
     +idxs: +List<Nat>, +selN: +List<Nat>, +ni: Nat, +rm: Nat,
     +t: U32, +i: U32, +v: U32,
@@ -696,7 +696,7 @@ def LP.read_next(+d: Nat, a: Array<U32>, +xs: +List<U32>, +o: U32,
 # all propositionally equal to the machine's `a`, which is erased); the reads
 # leave the array unchanged, so no copy is returned and the composite needs no
 # array work of its own.
-def LP.cand_reads(+f: Nat, -a: Array<U32>, aL: Array<U32>,
+def LP.cand_reads(+f: Nat, -a: Array<U32>, -aL: Array<U32>,
     +eaL: {aL == a : Array<U32>},
     dp: &c1: Array<U32> -> &c2: Array<U32> -> &c3: Array<U32> ->
         &c4: Array<U32> ->
@@ -788,3 +788,144 @@ def LP.cand_reads(+f: Nat, -a: Array<U32>, aL: Array<U32>,
           U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 2n))),
         U32.and(U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 3),
         {==}, {==}, {==}, hd, hlen, hs, hcount, htbl, hnidx, hdp)))
+
+# ------------------------------------------ phase-3 dispatch on the flag ---
+#
+# The candidate step must choose `phase3_new` or `phase3_dup` from the machine's
+# own first-occurrence flag.  `match` is only allowed at the top of a def, so the
+# two branch calls live in their own defs and the result type names the
+# branch-selected lists through `clnext` / `tlnext`; after the match these
+# selectors reduce to the branch's list.
+def LP.clnext(+b: Bool, +c: Nat, +cl: +List<Nat>) -> +List<Nat>:
+  match b:
+    case True{}:
+      cl
+    case False{}:
+      CR.CR.snoc(c, cl)
+
+def LP.tlnext(+b: Bool, +c: Nat, +tl: +List<Nat>) -> +List<Nat>:
+  match b:
+    case True{}:
+      tl
+    case False{}:
+      CR.CR.snoc(c, tl)
+
+def LP.mark_bridge(+d: Nat, -a1: Array<U32>, -a2: Array<U32>,
+    +xs: +List<U32>, +xs0: +List<U32>, +c: Nat, +code: U32,
+    +nl: +List<Nat>, +tl: +List<Nat>,
+    +e: {a1 == a2 : Array<U32>},
+    r: CMem.CM.Store(d, 0n, Array.set(U32, a1, code, 1), CS.CS.set(xs, c, 1))
+       & (CR.CR.Count(0n, 256n, CS.CS.set(xs, c, 1), c <> nl)
+          & (CR.CR.Touch(0n, CS.CS.set(xs, c, 1), tl)
+             & CR.CR.Agree(CS.CS.set(xs, c, 1), xs0)))) ->
+  CMem.CM.Store(d, 0n, Array.set(U32, a2, code, 1), CS.CS.set(xs, c, 1))
+  & (CR.CR.Count(0n, 256n, CS.CS.set(xs, c, 1), c <> nl)
+     & (CR.CR.Touch(0n, CS.CS.set(xs, c, 1), tl)
+        & CR.CR.Agree(CS.CS.set(xs, c, 1), xs0))):
+  (hs, rest) = r
+  +es : {Array.set(U32, a1, code, 1) == Array.set(U32, a2, code, 1)
+         : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>, z => Array.set(U32, z, code, 1), a1, a2, e)
+  (CMem.CM.store_transport(d, 0n, Array.set(U32, a1, code, 1),
+     Array.set(U32, a2, code, 1), CS.CS.set(xs, c, 1), es, hs), rest)
+
+def LP.phase3_any(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +c: Nat, +code: U32, +t: U32, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: Nat, +k: Nat, +idxs: +List<Nat>, +b: Bool,
+    +hb: {b == CR.CR.mem(c, cl) : Bool},
+    +hcl: {cl == tl : +List<Nat>},
+    +hcode: {code == U32.from_nat(c) : U32},
+    +htn: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    +hc256: {Nat.is_lt(c, 256n) == True{} : Bool},
+    +hkc: {Nat.is_lt(c, FT.FT.pow2(d)) == True{} : Bool},
+    +hend: {Nat.is_lt(Nat.add(0n, 256n), CS.CS.len(xs)) == True{} : Bool},
+    +htle: {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), 512n) == True{} : Bool},
+    +ho: {Nat.is_le(768n, o) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk2: {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+            : Bool},
+    r1: CMem.CM.Store(d, 0n, Array.set(U32, a, code, 1), CS.CS.set(xs, c, 1))
+        & (CR.CR.Count(0n, 256n, CS.CS.set(xs, c, 1), c <> cl)
+           & (CR.CR.Touch(0n, CS.CS.set(xs, c, 1), tl)
+              & CR.CR.Agree(CS.CS.set(xs, c, 1), xs0))),
+    h: CMm.CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
+  CMm.CMm.InvD(d,
+    Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+    CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+      U32.from_nat(c)),
+    xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), o, k, idxs):
+  match b:
+    case True{}:
+      LP.phase3_dup(d, a, xs, xs0, c, code, t, cl, tl, o, k, idxs,
+        Equal.sym(Bool, True{}, CR.CR.mem(c, cl), hb), hcode, htn, hc256, hkc,
+        hend, htle, ho, hd, hk2, hlen, r1, h)
+    case False{}:
+      LP.phase3_new(d, a, xs, xs0, c, code, t, cl, tl, o, k, idxs,
+        Equal.sym(Bool, False{}, CR.CR.mem(c, cl), hb), hcl, hcode, htn, hc256,
+        hkc, hend, htle, ho, hd, hk2, hlen, r1, h)
+
+# The next loop invariant, dispatched on the same flag.  `next_new` and
+# `next_dup` differ only in the two ghost lists, which the selectors name.
+def LP.next_any(+d: Nat, -a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +c: Nat, +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat,
+    +idxs: +List<Nat>, +selN: +List<Nat>, +ni: Nat, +rm: Nat,
+    +t: U32, +i: U32, +v: U32, +b: Bool,
+    +hb: {b == CR.CR.mem(c, cl) : Bool},
+    +hc: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hn: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +hcl: {cl == tl : +List<Nat>},
+    +hpass: {tl == DD.DD.passL(DD.DD.take(ni, selN), Nil{}) : +List<Nat>},
+    +ht: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    +hni: {i == U32.from_nat(ni) : U32},
+    +hk: {k == Nat.add(ni, 1n+Nat.add(1n, rm)) : Nat},
+    +hv: {v == Bool.to_u32(CR.CR.mem(c, cl)) : U32},
+    h: CMm.CMm.InvD(d, a, xs, xs0, LP.clnext(b, c, cl),
+         LP.tlnext(b, c, tl), o, k, idxs)) ->
+  LP.CInv(d, a, xs, xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), o, k, idxs,
+    selN, Nat.add(1n, ni), rm, U32.add(t, U32.sub(1, v)), U32.inc(i)):
+  match b:
+    case True{}:
+      LP.next_dup(d, a, xs, xs0, c, cl, tl, o, k, idxs, selN, ni, rm, t, i, v,
+        hc, hn, hcl, hpass, ht, hni, hk,
+        Equal.sym(Bool, True{}, CR.CR.mem(c, cl), hb), hv, h)
+    case False{}:
+      LP.next_new(d, a, xs, xs0, c, cl, tl, o, k, idxs, selN, ni, rm, t, i, v,
+        hc, hn, hcl, hpass, ht, hni, hk,
+        Equal.sym(Bool, False{}, CR.CR.mem(c, cl), hb), hv, h)
+
+# Repack the six invariant components.  The components are parameters (so the
+# Sigma is built from linear binders); a caller holding copyable components can
+# pass the copies it still has.  Building the pair directly from `+`-bound
+# binders is rejected ("an annotated term (cannot infer)") when the last
+# component is a Data predicate, which is why this def exists.
+def LP.mk_invd(+d: Nat, -a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    hs: CMem.CM.Store(d, 0n, a, xs),
+    hc: CR.CR.Count(0n, 256n, xs, cl),
+    hto: CR.CR.Touch(0n, xs, tl),
+    hdis: {DD.DD.distinctB(tl) == True{} : Bool},
+    ha: CR.CR.Agree(xs, xs0),
+    hset: CR.CR.Set(o, k, 0n, xs, idxs)) ->
+  CMm.CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs):
+  (hs, (hc, (hto, (hdis, (ha, hset)))))
+
+# A two-way copy of a proof or model value.  A `+` binder inside a nested
+# `&` destructure cannot be annotated in Bend, so a value needed twice is
+# copied through this function value and destructured in the consumer.
+def LP.ddup(-T: Data, +x: T) -> &y1: T -> &y2: T -> Unit:
+  (x, (x, Unit{}))
+
+def LP.ddup5(-T1: Data, -T2: Data, -T3: Data, -T4: Data, -T5: Data,
+    +a: T1, +b: T2, +c: T3, +d: T4, +e: T5) ->
+  &a1: T1 -> &a2: T1 -> &b1: T2 -> &b2: T2 ->
+  &c1: T3 -> &c2: T3 -> &d1: T4 -> &d2: T4 -> &e1: T5 -> &e2: T5 -> Unit:
+  (a, (a, (b, (b, (c, (c, (d, (d, (e, (e, Unit{}))))))))))
+
+def LP.ddup4(-T1: Data, -T2: Data, -T3: Data, -T4: Data,
+    +a: T1, +b: T2, +c: T3, +d: T4) ->
+  &a1: T1 -> &a2: T1 -> &b1: T2 -> &b2: T2 ->
+  &c1: T3 -> &c2: T3 -> &d1: T4 -> &d2: T4 -> Unit:
+  (a, (a, (b, (b, (c, (c, (d, (d, Unit{}))))))))
+

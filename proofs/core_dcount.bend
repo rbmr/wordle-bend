@@ -183,6 +183,41 @@ def DC.TblOkU(+fb: U32, +xs: +List<U32>, +idxs: +List<Nat>,
       +Sigma<DC.TblAt(fb, xs, ci, CR.CR.nnth(ks, ci)),
         _ => DC.TblOkU(fb, xs, rest, ks)>
 
+# The response code is five base-3 digits, so at most `3^5 = 243` distinct
+# codes exist.  `CodeLt(idxs, ks)` is the "correctly filled" side of that fact:
+# every selected candidate's code is below 243.  The fill slice establishes it
+# from `codes[ci] = base3(feedback(G[g], C[ci]))` and the five-letter length.
+# The count machine needs it for one reason: a duplicate-free touched list of
+# codes below 243 has at most 243 entries, so the append point `256 + t` stays
+# below the result cell 512.
+def DC.CodeLt(+idxs: +List<Nat>, +ks: +List<Nat>) -> Data:
+  match idxs:
+    case Nil{}:
+      Unit
+    case Con{ci, rest}:
+      +Sigma<{Nat.is_lt(CR.CR.nnth(ks, ci), 243n) == True{} : Bool},
+        _ => DC.CodeLt(rest, ks)>
+
+# The `CodeLt` component at candidate position `ni`.
+def DC.code_lt_get(+idxs: +List<Nat>, +ks: +List<Nat>, +ni: Nat,
+    h: DC.CodeLt(idxs, ks),
+    +hn: {Nat.is_lt(ni, CR.CR.nlen(idxs)) == True{} : Bool}) ->
+  {Nat.is_lt(CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), 243n) == True{} : Bool}:
+  match idxs:
+    case Nil{}:
+      Empty.absurd(
+        {Nat.is_lt(CR.CR.nnth(ks, CR.CR.nnth(Nil{}, ni)), 243n) == True{}
+         : Bool},
+        NatProof.Nat.not_lt_zero(ni, hn))
+    case Con{ci, rest}:
+      match ni:
+        case 0n:
+          (ha, _) = h
+          ha
+        case 1n+np:
+          (_, ht) = h
+          DC.code_lt_get(rest, ks, np, ht, hn)
+
 # `NatCodesFromFeedback(G, C, g, idxs, ks)`: every ghost code is the base-3 code
 # of exactly `Feedback.feedback(G[g], C[ci])`.  The bridge from "distinct codes"
 # to "distinct feedbacks" is `base3` injectivity (the fill slice).

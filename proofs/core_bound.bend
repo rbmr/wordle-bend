@@ -507,6 +507,25 @@ def BD.touch_bound(+xs: +List<Nat>, +h: BD.AllLt(xs, 256n),
   NatProof.Nat.is_le_lt_trans(Nat.add(256n, CR.CR.nlen(xs)), 512n, 768n, hle2,
     {==})
 
+# The bound the machine's touch write needs when the code space is the base-3
+# one (five digits): a duplicate-free list of codes below 243 has at most 243
+# entries, so `256 + nlen tl <= 499 < 512` and the append point stays below the
+# result cell.
+def BD.touch_512(+xs: +List<Nat>, +h: BD.AllLt(xs, 243n),
+    +hd: {DD.DD.distinctB(xs) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(256n, CR.CR.nlen(xs)), 512n) == True{} : Bool}:
+  +hle : {Nat.is_le(CR.CR.nlen(xs), 243n) == True{} : Bool} =
+    BD.nlen_le(243n, xs, h, hd)
+  +hadd : {Nat.is_le(Nat.add(256n, CR.CR.nlen(xs)), Nat.add(256n, 243n))
+           == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(CR.CR.nlen(xs), 243n, 256n, hle)
+  +h499 : {Nat.add(256n, 243n) == 499n : Nat} = {==}
+  +hle2 : {Nat.is_le(Nat.add(256n, CR.CR.nlen(xs)), 499n) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(Nat.add(256n, CR.CR.nlen(xs)), Nat.add(256n, 243n),
+      499n, h499, hadd)
+  NatProof.Nat.is_le_lt_trans(Nat.add(256n, CR.CR.nlen(xs)), 499n, 512n, hle2,
+    {==})
+
 # The invariant of the initial empty touched list.
 def BD.allLt_nil(+b: Nat) -> BD.AllLt(Nil{}, b):
   Unit{}
