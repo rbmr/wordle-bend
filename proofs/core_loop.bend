@@ -411,3 +411,49 @@ def LP.phase3_dup(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
     hset2,
     CMm.CMm.mark_touch_go(d, a, xs, xs0, c, code, t, cl, tl, hcode, htn, hd,
       hk2, hlen, htle, r1))
+
+# --------------------------------------------------- the loop invariants ---
+#
+# `CInv` is the candidate pass (phases 0-3): the count region and the touched
+# list are the same distinct list `tl`, which is the first-occurrence pass over
+# the processed prefix `take(ni, selN)`.  `t` is its length, `i` is the Nat
+# cursor, and `k = ni + (1 + rem)` counts the current and remaining candidates.
+# `rem` is the machine's remaining-candidates measure.
+def LP.CInv(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +selN: +List<Nat>, +ni: Nat, +rem: Nat, +t: U32, +i: U32) -> Type:
+  CMm.CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)
+  & ({cl == tl : +List<Nat>}
+     & ({tl == DD.DD.passL(DD.DD.take(ni, selN), Nil{}) : +List<Nat>}
+        & ({t == U32.from_nat(CR.CR.nlen(tl)) : U32}
+           & ({i == U32.from_nat(ni) : U32}
+              & {k == Nat.add(ni, 1n+rem) : Nat}))))
+
+# `FInv` is the clear pass (phases 4-5): the count region has already lost the
+# `cj` cleared codes (`cl == ndrop(cj,tl)`), `tl` is the full first-occurrence
+# list, `t` is its length, and the cursor plus the remaining clear count is that
+# length.  `ni`/`i` are kept only so the same state tuple can be reused.
+def LP.FInv(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +selN: +List<Nat>, +cj: Nat, +crem: Nat, +t: U32) -> Type:
+  CMm.CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)
+  & ({cl == CR.CR.ndrop(cj, tl) : +List<Nat>}
+     & ({tl == DD.DD.passL(selN, Nil{}) : +List<Nat>}
+        & ({t == U32.from_nat(CR.CR.nlen(tl)) : U32}
+           & {CR.CR.nlen(tl) == Nat.add(cj, crem) : Nat})))
+
+def LP.cinv_invd(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +selN: +List<Nat>, +ni: Nat, +rem: Nat, +t: U32, +i: U32,
+    h: LP.CInv(d, a, xs, xs0, cl, tl, o, k, idxs, selN, ni, rem, t, i)) ->
+  CMm.CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs):
+  (hinv, _) = h
+  hinv
+
+def LP.finv_invd(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +selN: +List<Nat>, +cj: Nat, +crem: Nat, +t: U32,
+    h: LP.FInv(d, a, xs, xs0, cl, tl, o, k, idxs, selN, cj, crem, t)) ->
+  CMm.CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs):
+  (hinv, _) = h
+  hinv
