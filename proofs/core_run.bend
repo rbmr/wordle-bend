@@ -395,7 +395,7 @@ def CMm.phase2(+f: Nat, +rem: Nat, +crem: Nat, +cj: U32, +fb: U32, +o: U32,
 # ghost consequences of the writes are `CMm.mark_touch_go` + the distinct-list
 # lemmas; these are the state equalities the fuel induction rewrites with.
 def CMm.phase3_last(+f: Nat, +i: U32, +crem: Nat, +cj: U32, +fb: U32,
-    +o: U32, +t: U32, +code: U32, a: Array<U32>, +v: U32) ->
+    +o: U32, +t: U32, +code: U32, -a: Array<U32>, +v: U32) ->
   {DCount.dc_go(1n+f, 3, i, 0n, crem, cj, fb, o, t, code, (a, v))
    == DCount.dc_go(f, 4, i, 0n,
         U32.to_nat(U32.add(t, U32.sub(1, v))), 0, fb, o,
@@ -405,7 +405,7 @@ def CMm.phase3_last(+f: Nat, +i: U32, +crem: Nat, +cj: U32, +fb: U32,
   {==}
 
 def CMm.phase3_more(+f: Nat, +i: U32, +rm: Nat, +crem: Nat, +cj: U32,
-    +fb: U32, +o: U32, +t: U32, +code: U32, a: Array<U32>, +v: U32) ->
+    +fb: U32, +o: U32, +t: U32, +code: U32, -a: Array<U32>, +v: U32) ->
   {DCount.dc_go(1n+f, 3, i, 1n+rm, crem, cj, fb, o, t, code, (a, v))
    == DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
         U32.add(t, U32.sub(1, v)), 0,

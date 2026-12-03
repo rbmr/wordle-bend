@@ -696,11 +696,12 @@ def LP.read_next(+d: Nat, a: Array<U32>, +xs: +List<U32>, +o: U32,
 # all propositionally equal to the machine's `a`, which is erased); the reads
 # leave the array unchanged, so no copy is returned and the composite needs no
 # array work of its own.
-def LP.cand_reads(+f: Nat, -a: Array<U32>, c1: Array<U32>, c2: Array<U32>,
-    c3: Array<U32>,
-    +e1: {c1 == a : Array<U32>},
-    +e2: {c2 == a : Array<U32>},
-    +e3: {c3 == a : Array<U32>},
+def LP.cand_reads(+f: Nat, -a: Array<U32>, aL: Array<U32>,
+    +eaL: {aL == a : Array<U32>},
+    dp: &c1: Array<U32> -> &c2: Array<U32> -> &c3: Array<U32> ->
+        &c4: Array<U32> ->
+        ({c1 == aL : Array<U32>} & {c2 == c1 : Array<U32>})
+        & ({c3 == c2 : Array<U32>} & {c4 == c3 : Array<U32>}),
     +xs: +List<U32>, +o: U32, +no: Nat, +i: U32, +ni: Nat, +k: Nat,
     +idxs: +List<Nat>, +ks: +List<Nat>, +fb: U32, +d: Nat, +rem: Nat,
     +crem: Nat, +cj: U32, +t: U32, +code: U32, +v: U32,
@@ -725,6 +726,17 @@ def LP.cand_reads(+f: Nat, -a: Array<U32>, c1: Array<U32>, c2: Array<U32>,
           U32.and(U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 3)),
         (a, CS.CS.nth(xs, CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)))))
    : Array<U32>}:
+  (c1, r1) = dp
+  (c2, r2) = r1
+  (c3, r3) = r2
+  (c4, px) = r3
+  ((u1, u2), (u3, u4)) = px
+  +e1 : {c1 == a : Array<U32>} =
+    Equal.trans(Array<U32>, c1, aL, a, u1, eaL)
+  +e2 : {c2 == a : Array<U32>} =
+    Equal.trans(Array<U32>, c2, c1, a, u2, e1)
+  +e3 : {c3 == a : Array<U32>} =
+    Equal.trans(Array<U32>, c3, c2, a, u3, e2)
   +hnidx : {Nat.is_lt(ni, CR.CR.nlen(idxs)) == True{} : Bool} =
     CR.CR.lt_rewrite_r(ni, k, CR.CR.nlen(idxs),
       Equal.sym(Nat, CR.CR.nlen(idxs), k, hidxlen), hnk)
