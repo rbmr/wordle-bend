@@ -42,6 +42,26 @@ def DD.or_swap(a: Bool, b: Bool, c: Bool) ->
       {==}
     case False{} False{}:
       {==}
+def DD.or_assoc(a: Bool, b: Bool, c: Bool) ->
+  {Bool.or(Bool.or(a, b), c) == Bool.or(a, Bool.or(b, c)) : Bool}:
+  match a b c:
+    case True{} True{} True{}:
+      {==}
+    case True{} True{} False{}:
+      {==}
+    case True{} False{} True{}:
+      {==}
+    case True{} False{} False{}:
+      {==}
+    case False{} True{} True{}:
+      {==}
+    case False{} True{} False{}:
+      {==}
+    case False{} False{} True{}:
+      {==}
+    case False{} False{} False{}:
+      {==}
+
 
 # `Bool.not` of a known `False` is `True`, and conversely.
 def DD.not_of_false(b: Bool, e: {b == False{} : Bool}) ->
@@ -644,3 +664,251 @@ def DD.count_add_snoc(+n: Nat, +i: Nat, xs: +List<U32>, +c: Nat,
   CR.CR.Count(i, n, xs, CR.CR.snoc(c, tl)):
   CR.CR.count_eq(n, i, xs, DD.add(c, tl), CR.CR.snoc(c, tl),
     DD.add_false(c, tl, hm), h)
+
+# ---------------------------------------------------------------------------
+# The processed-code list `nl` and the first-occurrence list `tl`
+# ---------------------------------------------------------------------------
+#
+# The loop carries the codes it has processed as an ordered list `nl`
+# (`nl = take(ni, selN)`) and the touched list as the first-occurrence pass
+# (`tl = pass(ni, 0, Nil, selN)`).  The two lemmas below are what the loop
+# needs: the machine appends the current code to `tl` exactly as `pass` does,
+# and the machine's first-occurrence flag `mem(c, tl)` is `mem(c, nl)`.
+# Keeping `nl` is what supplies the final `nlen(dedup selN) = nlen tl` through
+# the existing `CNL` counter lemma, with no `dedup`-length induction.
+
+# `add` on a present code does not change the list.
+def DD.add_true_go(b: Bool, +c: Nat, +tl: +List<Nat>,
+    +hb: {b == CR.CR.mem(c, tl) : Bool},
+    +h: {b == True{} : Bool}) ->
+  {DD.add_go(b, c, tl, hb) == tl : +List<Nat>}:
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      Empty.absurd({DD.add_go(False{}, c, tl, hb) == tl : +List<Nat>},
+        Logic.Proof.false_ne_true(h))
+
+def DD.add_true(+c: Nat, +tl: +List<Nat>,
+    +h: {CR.CR.mem(c, tl) == True{} : Bool}) ->
+  {DD.add(c, tl) == tl : +List<Nat>}:
+  DD.add_true_go(CR.CR.mem(c, tl), c, tl, {==}, h)
+
+# Prefix of `n` elements (in order), and dropping `i` elements.
+def DD.take(+n: Nat, +xs: +List<Nat>) -> +List<Nat>:
+  match n:
+    case 0n:
+      Nil{}
+    case 1n+p:
+      match xs:
+        case Nil{}:
+          Nil{}
+        case Con{x, rest}:
+          x <> DD.take(p, rest)
+
+def DD.ddrop(+i: Nat, +xs: +List<Nat>) -> +List<Nat>:
+  match i:
+    case 0n:
+      xs
+    case 1n+p:
+      match xs:
+        case Nil{}:
+          Nil{}
+        case Con{_, rest}:
+          DD.ddrop(p, rest)
+
+# The first `n` codes from position `i`.
+def DD.slice(+n: Nat, +i: Nat, +xs: +List<Nat>) -> +List<Nat>:
+  DD.take(n, DD.ddrop(i, xs))
+
+# Dropping one code from a non-empty list.
+def DD.ddrop_cons(+i: Nat, +xs: +List<Nat>,
+    +h: {Nat.is_lt(i, CR.CR.nlen(xs)) == True{} : Bool}) ->
+  {DD.ddrop(i, xs)
+   == CR.CR.nnth(xs, i) <> DD.ddrop(1n+i, xs) : +List<Nat>}:
+  match i:
+    case 0n:
+      match xs:
+        case Nil{}:
+          Empty.absurd(
+            {DD.ddrop(0n, Nil{})
+             == CR.CR.nnth(Nil{}, 0n) <> DD.ddrop(1n+0n, Nil{})
+             : +List<Nat>},
+            NatProof.Nat.not_lt_zero(0n, h))
+        case Con{x, rest}:
+          {==}
+    case 1n+p:
+      match xs:
+        case Nil{}:
+          Empty.absurd(
+            {DD.ddrop(1n+p, Nil{})
+             == CR.CR.nnth(Nil{}, 1n+p) <> DD.ddrop(1n+(1n+p), Nil{})
+             : +List<Nat>},
+            NatProof.Nat.not_lt_zero(1n+p, h))
+        case Con{x, rest}:
+          DD.ddrop_cons(p, rest, h)
+
+# `take` of the full list is the list.
+def DD.take_nlen(+xs: +List<Nat>) ->
+  {DD.take(CR.CR.nlen(xs), xs) == xs : +List<Nat>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{x, rest}:
+      Equal.cong(+List<Nat>, +List<Nat>, z => x <> z,
+        DD.take(CR.CR.nlen(rest), rest), rest, DD.take_nlen(rest))
+
+# `take` grows by appending the next code, in first-occurrence order.
+def DD.take_snoc(+n: Nat, +xs: +List<Nat>,
+    +h: {Nat.is_lt(n, CR.CR.nlen(xs)) == True{} : Bool}) ->
+  {DD.take(1n+n, xs)
+   == CR.CR.snoc(CR.CR.nnth(xs, n), DD.take(n, xs)) : +List<Nat>}:
+  match n:
+    case 0n:
+      match xs:
+        case Nil{}:
+          Empty.absurd(
+            {DD.take(1n+0n, Nil{})
+             == CR.CR.snoc(CR.CR.nnth(Nil{}, 0n), DD.take(0n, Nil{}))
+             : +List<Nat>},
+            NatProof.Nat.not_lt_zero(0n, h))
+        case Con{x, rest}:
+          {==}
+    case 1n+p:
+      match xs:
+        case Nil{}:
+          Empty.absurd(
+            {DD.take(1n+(1n+p), Nil{})
+             == CR.CR.snoc(CR.CR.nnth(Nil{}, 1n+p),
+                  DD.take(1n+p, Nil{})) : +List<Nat>},
+            NatProof.Nat.not_lt_zero(1n+p, h))
+        case Con{x, rest}:
+          +ih : {DD.take(1n+p, rest)
+                 == CR.CR.snoc(CR.CR.nnth(rest, p), DD.take(p, rest))
+                 : +List<Nat>} =
+            DD.take_snoc(p, rest, h)
+          Equal.cong(+List<Nat>, +List<Nat>, z => x <> z,
+            DD.take(1n+p, rest),
+            CR.CR.snoc(CR.CR.nnth(rest, p), DD.take(p, rest)), ih)
+
+# The machine's phase-3 append is the next `pass` step.
+def DD.pass_step(+n: Nat, +i: Nat, +tl: +List<Nat>, +codes: +List<Nat>) ->
+  {DD.pass(1n+n, i, tl, codes)
+   == DD.add(CR.CR.nnth(codes, Nat.add(i, n)),
+        DD.pass(n, i, tl, codes)) : +List<Nat>}:
+  match n:
+    case 0n:
+      +e : {DD.pass(1n+0n, i, tl, codes)
+            == DD.add(CR.CR.nnth(codes, i), tl) : +List<Nat>} = {==}
+      Equal.trans(+List<Nat>, DD.pass(1n+0n, i, tl, codes),
+        DD.add(CR.CR.nnth(codes, i), tl),
+        DD.add(CR.CR.nnth(codes, Nat.add(i, 0n)), DD.pass(0n, i, tl, codes)),
+        e,
+        Equal.cong(Nat, +List<Nat>,
+          z => DD.add(CR.CR.nnth(codes, z), DD.pass(0n, i, tl, codes)),
+          i, Nat.add(i, 0n),
+          Equal.sym(Nat, Nat.add(i, 0n), i,
+            NatProof.NatPrf.add_zero(i))))
+    case 1n+p:
+      +ih : {DD.pass(1n+p, 1n+i,
+                DD.add(CR.CR.nnth(codes, i), tl), codes)
+             == DD.add(CR.CR.nnth(codes, Nat.add(1n+i, p)),
+                  DD.pass(p, 1n+i,
+                    DD.add(CR.CR.nnth(codes, i), tl), codes))
+             : +List<Nat>} =
+        DD.pass_step(p, 1n+i, DD.add(CR.CR.nnth(codes, i), tl), codes)
+      +e3 : {Nat.add(Nat.add(i, p), 1n) == Nat.add(i, 1n+p) : Nat} =
+        Equal.trans(Nat, Nat.add(Nat.add(i, p), 1n),
+          Nat.add(i, Nat.add(p, 1n)), Nat.add(i, 1n+p),
+          NatProof.NatPrf.add_assoc(i, p, 1n),
+          Equal.cong(Nat, Nat, z => Nat.add(i, z),
+            Nat.add(p, 1n), 1n+p, NatProof.NatPrf.add_comm(p, 1n)))
+      +eidx : {Nat.add(1n+i, p) == Nat.add(i, 1n+p) : Nat} =
+        Equal.trans(Nat, Nat.add(1n+i, p),
+          Nat.add(1n, Nat.add(i, p)), Nat.add(i, 1n+p),
+          NatProof.NatPrf.add_assoc(1n, i, p),
+          Equal.trans(Nat, Nat.add(1n, Nat.add(i, p)),
+            Nat.add(Nat.add(i, p), 1n), Nat.add(i, 1n+p),
+            NatProof.NatPrf.add_comm(1n, Nat.add(i, p)), e3))
+      Equal.trans(+List<Nat>,
+        DD.pass(1n+(1n+p), i, tl, codes),
+        DD.add(CR.CR.nnth(codes, Nat.add(1n+i, p)),
+          DD.pass(p, 1n+i, DD.add(CR.CR.nnth(codes, i), tl), codes)),
+        DD.add(CR.CR.nnth(codes, Nat.add(i, 1n+p)),
+          DD.pass(1n+p, i, tl, codes)),
+        ih,
+        Equal.cong(Nat, +List<Nat>,
+          z => DD.add(CR.CR.nnth(codes, z), DD.pass(1n+p, i, tl, codes)),
+          Nat.add(1n+i, p), Nat.add(i, 1n+p), eidx))
+
+
+# The pure first-occurrence pass on a list, with an accumulator.  The loop
+# invariant uses this form (`passL(take(ni, selN), Nil)`) rather than the
+# index-driven `pass`: updating it at phase 3 is `passL_snoc`, a structural
+# list induction with no index arithmetic and no function-valued hypothesis.
+def DD.passL(+xs: +List<Nat>, +tl: +List<Nat>) -> +List<Nat>:
+  match xs:
+    case Nil{}:
+      tl
+    case Con{x, rest}:
+      DD.passL(rest, DD.add(x, tl))
+
+# Appending one code is one `add` at the end.
+def DD.passL_snoc(+c: Nat, +prefix: +List<Nat>, +tl: +List<Nat>) ->
+  {DD.passL(CR.CR.snoc(c, prefix), tl)
+   == DD.add(c, DD.passL(prefix, tl)) : +List<Nat>}:
+  match prefix:
+    case Nil{}:
+      {==}
+    case Con{x, rest}:
+      +ih : {DD.passL(CR.CR.snoc(c, rest), DD.add(x, tl))
+             == DD.add(c, DD.passL(rest, DD.add(x, tl))) : +List<Nat>} =
+        DD.passL_snoc(c, rest, DD.add(x, tl))
+      ih
+
+# Membership: the accumulator plus the list that was consumed.
+def DD.passL_mem(+x: Nat, +xs: +List<Nat>, +tl: +List<Nat>) ->
+  {CR.CR.mem(x, DD.passL(xs, tl))
+   == Bool.or(CR.CR.mem(x, tl), CR.CR.mem(x, xs)) : Bool}:
+  match xs:
+    case Nil{}:
+      +e : {Bool.or(CR.CR.mem(x, tl), False{}) == CR.CR.mem(x, tl) : Bool} =
+        DD.or_false_r(CR.CR.mem(x, tl))
+      Equal.sym(Bool, Bool.or(CR.CR.mem(x, tl), CR.CR.mem(x, Nil{})),
+        CR.CR.mem(x, tl), e)
+    case Con{y, rest}:
+      +ih : {CR.CR.mem(x, DD.passL(rest, DD.add(y, tl)))
+             == Bool.or(CR.CR.mem(x, DD.add(y, tl)),
+                  CR.CR.mem(x, rest)) : Bool} =
+        DD.passL_mem(x, rest, DD.add(y, tl))
+      +hm : {CR.CR.mem(x, DD.add(y, tl))
+             == Bool.or(Nat.is_eq(x, y), CR.CR.mem(x, tl)) : Bool} =
+        DD.mem_add(x, y, tl)
+      +e1 : {Bool.or(CR.CR.mem(x, DD.add(y, tl)), CR.CR.mem(x, rest))
+             == Bool.or(Bool.or(Nat.is_eq(x, y), CR.CR.mem(x, tl)),
+                  CR.CR.mem(x, rest)) : Bool} =
+        Equal.cong(Bool, Bool, z => Bool.or(z, CR.CR.mem(x, rest)),
+          CR.CR.mem(x, DD.add(y, tl)),
+          Bool.or(Nat.is_eq(x, y), CR.CR.mem(x, tl)), hm)
+      +e2 : {Bool.or(Bool.or(Nat.is_eq(x, y), CR.CR.mem(x, tl)),
+                  CR.CR.mem(x, rest))
+             == Bool.or(CR.CR.mem(x, tl),
+                  Bool.or(Nat.is_eq(x, y), CR.CR.mem(x, rest))) : Bool} =
+        Equal.trans(Bool,
+          Bool.or(Bool.or(Nat.is_eq(x, y), CR.CR.mem(x, tl)),
+            CR.CR.mem(x, rest)),
+          Bool.or(Nat.is_eq(x, y), Bool.or(CR.CR.mem(x, tl),
+            CR.CR.mem(x, rest))),
+          Bool.or(CR.CR.mem(x, tl),
+            Bool.or(Nat.is_eq(x, y), CR.CR.mem(x, rest))),
+          DD.or_assoc(Nat.is_eq(x, y), CR.CR.mem(x, tl), CR.CR.mem(x, rest)),
+          DD.or_swap(Nat.is_eq(x, y), CR.CR.mem(x, tl), CR.CR.mem(x, rest)))
+      Equal.trans(Bool, CR.CR.mem(x, DD.passL(y <> rest, tl)),
+        Bool.or(CR.CR.mem(x, DD.add(y, tl)), CR.CR.mem(x, rest)),
+        Bool.or(CR.CR.mem(x, tl), CR.CR.mem(x, y <> rest)),
+        ih, Equal.trans(Bool,
+          Bool.or(CR.CR.mem(x, DD.add(y, tl)), CR.CR.mem(x, rest)),
+          Bool.or(Bool.or(Nat.is_eq(x, y), CR.CR.mem(x, tl)),
+            CR.CR.mem(x, rest)),
+          Bool.or(CR.CR.mem(x, tl), CR.CR.mem(x, y <> rest)),
+          e1, e2))
