@@ -14,6 +14,9 @@ import ../src/feedback.bend as Feedback
 import ../src/core/packed.bend as Packed
 import ./array.bend as Arr
 import ./core_list.bend as CS
+import ./core_natlist.bend as CNL
+import ./core_region.bend as CR
+import ./core_distinct.bend as DD
 import ./nat.bend as NatProof
 
 # The ghost candidate word list helper (the proof-only analogue of `C`).
@@ -134,3 +137,81 @@ def DC.DCountSpec(+t: Nat, +codes: +List<U32>, +idxs: +List<Nat>,
   & {CS.CS.len(CS.CS.dedup(DC.sel(idxs, codes))) == t : Nat}
   & DC.Cells(0n, 256n, a1, CS.CS.zeros(256n))
   & DC.SameFrom(768n, n, a0, a1)
+
+# ---------------------------------------------------------------- the Nat codes
+#
+# The machine's code is the packed byte it reads, a `U32`.  Every region lemma
+# is stated over `Nat` codes (`CR.Count`/`CR.Touch` membership is `CR.mem`), so
+# the theorem names one ghost `List<Nat>` `ks`: the code of candidate position
+# `d` is `ks[d]`.  The table predicate below ties the machine's byte read to
+# `ks` directly, so the machine layer needs no `U32`/`Nat` round-trip lemma.
+
+# The codes of the candidate set, in set order (the `Nat` analogue of `DC.sel`).
+def DC.selN(+idxs: +List<Nat>, +ks: +List<Nat>) -> +List<Nat>:
+  match idxs:
+    case Nil{}:
+      Nil{}
+    case Con{ci, rest}:
+      CR.CR.nnth(ks, ci) <> DC.selN(rest, ks)
+
+# `TblOkU(fb, xs, idxs, ks)` is the "correctly filled table" premise: for every
+# candidate position `d` with candidate index `ci = nnth(idxs,d)`, the packed
+# word slot `(fb + ci) >> 2` is inside the array, and the machine's byte
+# extraction at that slot and byte index `(fb + ci) & 3` is the `U32` of the
+# ghost code `nnth(ks,d)`, which is below 256.
+#
+# This is exactly what `Packed.byte` computes, which is exactly what phase 2 of
+# `src/core/dcount.bend` computes; the fill slice
+# (`proofs/core_fill.bend`, next slice) proves
+# `TblOkU(pack(G,C), xs, idxs, codesFromFeedback(G,C,g,idxs))`.
+def DC.TblOkU(+fb: U32, +xs: +List<U32>, +idxs: +List<Nat>,
+    +ks: +List<Nat>) -> Type:
+  match idxs:
+    case Nil{}:
+      Unit
+    case Con{ci, rest}:
+      {Nat.is_lt(U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)),
+                 CS.CS.len(xs)) == True{} : Bool}
+      & ({Packed.byte(
+             CS.CS.nth(xs,
+               U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n))),
+             U32.and(U32.add(fb, U32.from_nat(ci)), 3))
+          == U32.from_nat(CR.CR.nnth(ks, ci)) : U32}
+         & ({Nat.is_lt(CR.CR.nnth(ks, ci), 256n) == True{} : Bool}
+            & DC.TblOkU(fb, xs, rest, ks)))
+
+# `NatCodesFromFeedback(G, C, g, idxs, ks)`: every ghost code is the base-3 code
+# of exactly `Feedback.feedback(G[g], C[ci])`.  The bridge from "distinct codes"
+# to "distinct feedbacks" is `base3` injectivity (the fill slice).
+def DC.NatCodesFromFeedback(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +g: Nat, +idxs: +List<Nat>, +ks: +List<Nat>) -> Type:
+  match idxs:
+    case Nil{}:
+      Unit
+    case Con{ci, rest}:
+      {CR.CR.nnth(ks, ci)
+       == DC.base3(Feedback.feedback(DC.nth_word(G, g), DC.nth_word(C, ci)))
+       : Nat}
+      & DC.NatCodesFromFeedback(G, C, g, rest, ks)
+
+# The exact count theorem over the machine's own data.  Given a correctly
+# filled table (`TblOkU`), the candidate range (`CR.Set`), the array model
+# (`CM.Store`) and the code list, `dcount` returns `t` with:
+#   * the result cell is `U32.from_nat(t)`,
+#   * `t` is the number of distinct codes over the candidate set
+#     (`nlen(dedup(selN idxs ks))`),
+#   * the count region models `Nil`, i.e. every one of the 256 count cells is 0
+#     (`CR.Count` at `Nil`; `CR.count_nil_get` reads any of them as 0),
+#   * the touched cells hold `tl`, a duplicate-free code list of length `t`
+#     (the distinct codes, in first-occurrence order),
+#   * every cell from 768 on (the table and the candidate range) is unchanged.
+def DC.DCountSpecN(a1: Array<U32>, +t: Nat, +tl: +List<Nat>, +ks: +List<Nat>,
+    +idxs: +List<Nat>, +xs0: +List<U32>, +xs1: +List<U32>) -> Type:
+  {Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a1, 512)) == U32.from_nat(t)
+   : U32}
+  & {CR.CR.nlen(CNL.CNL.dedup(DC.selN(idxs, ks))) == t : Nat}
+  & (CR.CR.Count(0n, 256n, xs1, Nil{})
+     & ({CR.CR.nlen(tl) == t : Nat}
+        & (CR.CR.Touch(0n, xs1, tl)
+           & ({DD.DD.distinctB(tl) == True{} : Bool}
+              & CR.CR.Agree(xs1, xs0)))))

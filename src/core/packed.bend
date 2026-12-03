@@ -36,6 +36,16 @@ def at_go(r: Array<U32> & U32, +i: U32) -> U32:
   +u2 = U32.add(u1, U32.mul(U32.and(b, 1), U32.sub(U32.shrn(u1, 8n), u1)))
   U32.and(u2, 255)
 
+# The byte extraction as a pure function of the packed word and the byte index,
+# with no array read.  This is the same expression `peek_go`, `at_go` and the
+# count machine's phase 2 compute; it exists so a proof can name the extracted
+# byte without unfolding an array read.
+def byte(+w: U32, +b: U32) -> U32:
+  +hi = U32.sub(1, U32.shrn(U32.sub(b, 2), 31n))
+  +u1 = U32.add(w, U32.mul(hi, U32.sub(U32.shrn(w, 16n), w)))
+  +u2 = U32.add(u1, U32.mul(U32.and(b, 1), U32.sub(U32.shrn(u1, 8n), u1)))
+  U32.and(u2, 255)
+
 # A pure read specification: the code a correctly filled table must hold at the
 # flat index `i`.
 def at(tbl: Array<U32>, +i: U32) -> U32:
