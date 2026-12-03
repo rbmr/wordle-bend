@@ -57,6 +57,8 @@ import ./proofs/core_list.bend as CoreList
 import ./proofs/core_arith.bend as CoreArith
 import ./proofs/core_nat.bend as CoreNat
 import ./proofs/core_store.bend as CoreStore
+import ./proofs/core_affine.bend as CoreAffine
+import ./proofs/core_run.bend as CoreRun
 import ./proofs/core_write.bend as CoreWrite
 import ./proofs/core_region.bend as CoreRegion
 import ./proofs/core_machine.bend as CoreMachine
