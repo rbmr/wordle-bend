@@ -1063,9 +1063,37 @@ def child_glist(+nodup: Bool, +words: +List<CWord>, +wlen: Nat,
     case False{}:
       glist_G
 
+# A cached sibling class lower bound: the class candidate list `ws`, its
+# tightened bound `clb`, and whether the scan was exact (`False` means the scan
+# stopped at its start cap, so the bound may be raised again with more slack).
+type LbEntry is Data:
+  LbEntry{ws: +List<CWord>, clb: Nat, exact: Bool}
+
+def lb_write_at(lbc: Array<+List<LbEntry>>, +n: U32, +idx: U32,
+                +bucket: +List<LbEntry>, z: Bool) -> Array<+List<LbEntry>>:
+  match lbc z:
+    case ALeaf{old} _:
+      ALeaf{bucket}
+    case ANode{xs, ys} True{}:
+      ANode{lb_write_at(xs, U32.shr(n), idx, bucket,
+          U32.is_lt(idx, U32.shr(U32.shr(n)))),
+        ys}
+    case ANode{xs, ys} False{}:
+      ANode{xs,
+        lb_write_at(ys, U32.shr(n), U32.sub(idx, U32.shr(n)), bucket,
+          U32.is_lt(U32.sub(idx, U32.shr(n)), U32.shr(U32.shr(n))))}
+
+# The bucket table has 1024 leaves. This is `Array.swap`'s first component (the
+# array after replacing bucket `idx`), without the returned old value; the
+# traversal is `Array.swap.go`'s, so untouched subtrees are shared.
+def lb_write(lbc: Array<+List<LbEntry>>, +idx: U32,
+             +bucket: +List<LbEntry>) -> Array<+List<LbEntry>>:
+  lb_write_at(lbc, 1024, idx, bucket, U32.is_lt(idx, 512))
+
 type Buf5 is Type:
   NoBuf{}
-  Buf5{seen: Array<Nat>, buckets: Array<+List<CWord>>, tbl: Array<U32>, gen: Nat}
+  Buf5{seen: Array<Nat>, buckets: Array<+List<CWord>>, tbl: Array<U32>, gen: Nat,
+       lbc: Array<+List<LbEntry>>}
 
 type GuessRes is Type:
   GuessRes{items: +List<Item>, buf: Buf5}
@@ -1244,7 +1272,8 @@ def mk_buf_tbl_depth(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
       NoBuf{}
     case Some{+d}:
       Buf5{Array.new(Nat, 10n, 0n), Array.new(+List<CWord>, 10n, Nil{}),
-           fill_tbl_go(G, C, 0, gcount, Array.new(U32, d, 0)), 1n}
+           fill_tbl_go(G, C, 0, gcount, Array.new(U32, d, 0)), 1n,
+           Array.new(+List<LbEntry>, 10n, Nil{})}
 
 def mk_buf_tbl_if(ok: Bool, +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
                   +n: Nat) -> Buf5:
@@ -1672,156 +1701,306 @@ def bigs_lb_sum(+bs: +List<BigClass>, +acc: Nat) -> Nat:
         case BigClass{fb, ws, len, +clb}:
           bigs_lb_sum(rest, Nat.add(clb, acc))
 
+# Sibling-class cache: one pass over `ws` for the bucket index, an exact list
+# comparison for a hit, and a replace-or-prepend store.
+
+def lb_sum_ci(+ws: +List<CWord>, +acc: U32) -> U32:
+  match ws:
+    case Nil{}:
+      acc
+    case Con{cw, rest}:
+      match cw:
+        case CWord{ci, grow, w}:
+          lb_sum_ci(rest, U32.add(acc, ci))
+
+def lb_index(+ws: +List<CWord>, +len: Nat) -> U32:
+  U32.and(U32.add(U32.from_nat(Nat.mul(len, 31n)), lb_sum_ci(ws, 0)), 1023)
+
+def cword_same(a: CWord, b: CWord) -> Bool:
+  match a:
+    case CWord{ci, grow, w}:
+      match b:
+        case CWord{ci2, grow2, w2}:
+          Bool.and(U32.is_eq(ci, ci2), word_eq_fast(w, w2))
+
+def cwords_eq(+a: +List<CWord>, +b: +List<CWord>) -> Bool:
+  match a:
+    case Nil{}:
+      match b:
+        case Nil{}:
+          True{}
+        case Con{_, _}:
+          False{}
+    case Con{ca, ta}:
+      match b:
+        case Nil{}:
+          False{}
+        case Con{cb, tb}:
+          Bool.and(cword_same(ca, cb), cwords_eq(ta, tb))
+
+type LbHit is Data:
+  LbMiss{}
+  LbCached{clb: Nat}
+
+def lb_cached_cap(le: Bool, +clb: Nat) -> LbHit:
+  match le:
+    case True{}:
+      LbCached{clb}
+    case False{}:
+      LbMiss{}
+
+def lb_cached_if(exact: Bool, +cap: Nat, +clb: Nat) -> LbHit:
+  match exact:
+    case True{}:
+      LbCached{clb}
+    case False{}:
+      lb_cached_cap(Nat.is_le(cap, clb), clb)
+
+def lb_choose(eq: Bool, +hit: LbHit, +rec: LbHit) -> LbHit:
+  match eq:
+    case True{}:
+      hit
+    case False{}:
+      rec
+
+def lb_lookup_miss(+ws: +List<CWord>, +es: +List<LbEntry>,
+                   +cap: Nat) -> LbHit:
+  match es:
+    case Nil{}:
+      LbMiss{}
+    case Con{e, rest}:
+      match e:
+        case LbEntry{ews, clb, exact}:
+          +rec = lb_lookup_miss(ws, rest, cap)
+          +eq = cwords_eq(ws, ews)
+          +hit = lb_cached_if(exact, cap, clb)
+          lb_choose(eq, hit, rec)
+
+def lb_lookup(+ws: +List<CWord>, +es: +List<LbEntry>, +cap: Nat) -> LbHit:
+  lb_lookup_miss(ws, es, cap)
+
+def lb_store_entry(eq: Bool, +ws: +List<CWord>, +clb: Nat, +exact: Bool,
+                   +ews: +List<CWord>, +clb0: Nat, +exact0: Bool,
+                   +rest: +List<LbEntry>,
+                   k: Unit -> +List<LbEntry>) -> +List<LbEntry>:
+  match eq:
+    case True{}:
+      LbEntry{ws, clb, exact} <> rest
+    case False{}:
+      LbEntry{ews, clb0, exact0} <> k(Unit{})
+
+def lb_store(+ws: +List<CWord>, +clb: Nat, +exact: Bool,
+             +es: +List<LbEntry>) -> +List<LbEntry>:
+  match es:
+    case Nil{}:
+      LbEntry{ws, clb, exact} <> Nil{}
+    case Con{e, rest}:
+      match e:
+        case LbEntry{ews, clb0, exact0}:
+          lb_store_entry(cwords_eq(ws, ews), ws, clb, exact, ews, clb0,
+            exact0, rest, _ => lb_store(ws, clb, exact, rest))
+
+def lb_exact(+clb: Nat, +cap: Nat, +fl: Nat) -> Bool:
+  Bool.or(Nat.is_lt(clb, cap), Nat.is_le(clb, fl))
+
 type TightRes is Type:
-  TightPruned{seen: Array<Nat>, tbl: Array<U32>, gen: Nat}
+  TightPruned{seen: Array<Nat>, tbl: Array<U32>, gen: Nat,
+              lbc: Array<+List<LbEntry>>}
   TightOk{total_lb: Nat, bigs: +List<BigClass>, seen: Array<Nat>,
-          tbl: Array<U32>, gen: Nat}
+          tbl: Array<U32>, gen: Nat, lbc: Array<+List<LbEntry>>}
 
 def tighten_one_check(+fb: +List<Feedback.Color>, +ws: +List<CWord>,
                       +len: Nat, +new_clb: Nat, +new_tot: Nat,
                       +rest_bigs: +List<BigClass>, seen2: Array<Nat>,
-                      tbl2: Array<U32>, +gen2: Nat, pruned: Bool) -> TightRes:
+                      tbl2: Array<U32>, +gen2: Nat,
+                      lbc: Array<+List<LbEntry>>, pruned: Bool) -> TightRes:
   match pruned:
     case True{}:
-      TightPruned{seen2, tbl2, gen2}
+      TightPruned{seen2, tbl2, gen2, lbc}
     case False{}:
       TightOk{new_tot, BigClass{fb, ws, len, new_clb} <> rest_bigs,
-              seen2, tbl2, gen2}
+              seen2, tbl2, gen2, lbc}
 
 def tighten_one_finish(+fb: +List<Feedback.Color>, +ws: +List<CWord>,
                        +len: Nat, +base_lb: Nat, +b_cost: Nat,
-                       +rest_bigs: +List<BigClass>, lr: LB2Res) -> TightRes:
+                       +rest_bigs: +List<BigClass>, +idx: U32,
+                       +bucket: +List<LbEntry>, +cap: Nat, +fl: Nat,
+                       lbc: Array<+List<LbEntry>>, lr: LB2Res) -> TightRes:
   match lr:
     case LB2Res{+new_clb, seen2, tbl2, +gen2, hit}:
+      +exact = lb_exact(new_clb, cap, fl)
+      lbc2 = lb_write(lbc, idx, lb_store(ws, new_clb, exact, bucket))
       +new_tot = Nat.add(new_clb, base_lb)
       tighten_one_check(fb, ws, len, new_clb, new_tot, rest_bigs,
-        seen2, tbl2, gen2, Nat.is_le(b_cost, new_tot))
+        seen2, tbl2, gen2, lbc2, Nat.is_le(b_cost, new_tot))
+
+def tighten_one_cached(+fb: +List<Feedback.Color>, +ws: +List<CWord>,
+                       +len: Nat, +cached: Nat, +base_lb: Nat, +b_cost: Nat,
+                       +rest_bigs: +List<BigClass>, seen: Array<Nat>,
+                       tbl: Array<U32>, +gen: Nat, +idx: U32,
+                       +bucket: +List<LbEntry>, lbc: Array<+List<LbEntry>>)
+                      -> TightRes:
+  +new_tot = Nat.add(cached, base_lb)
+  tighten_one_check(fb, ws, len, cached, new_tot, rest_bigs, seen, tbl, gen,
+    lb_write(lbc, idx, bucket), Nat.is_le(b_cost, new_tot))
+
+def tighten_one_hit(+glist_G: GList, +fb: +List<Feedback.Color>,
+                    +ws: +List<CWord>, +len: Nat, +base_lb: Nat, +b_cost: Nat,
+                    +rest_bigs: +List<BigClass>, seen: Array<Nat>,
+                    tbl: Array<U32>, +gen: Nat, +idx: U32,
+                    +bucket: +List<LbEntry>, lbc: Array<+List<LbEntry>>,
+                    +cap: Nat, +fl: Nat, hit: LbHit) -> TightRes:
+  match hit:
+    case LbCached{+cached}:
+      tighten_one_cached(fb, ws, len, cached, base_lb, b_cost, rest_bigs,
+        seen, tbl, gen, idx, bucket, lbc)
+    case LbMiss{}:
+      tighten_one_finish(fb, ws, len, base_lb, b_cost, rest_bigs, idx,
+        bucket, cap, fl, lbc,
+        scan_lb2_step(glist_of_cwords(ws, GThen{glist_G}), ws, len, fl,
+          False{}, LB2Res{cap, seen, tbl, gen, Nat.is_le(cap, fl)}))
+
+def tighten_one_get(+glist_G: GList, +fb: +List<Feedback.Color>,
+                    +ws: +List<CWord>, +len: Nat, +base_lb: Nat, +b_cost: Nat,
+                    +rest_bigs: +List<BigClass>, seen: Array<Nat>,
+                    tbl: Array<U32>, +gen: Nat, +idx: U32, +cap: Nat,
+                    +fl: Nat,
+                    r: Array<+List<LbEntry>> & +List<LbEntry>) -> TightRes:
+  (lbc2, +bucket) = r
+  tighten_one_hit(glist_G, fb, ws, len, base_lb, b_cost, rest_bigs, seen,
+    tbl, gen, idx, bucket, lbc2, cap, fl, lb_lookup(ws, bucket, cap))
 
 def tighten_one(+glist_G: GList, +fb: +List<Feedback.Color>, +ws: +List<CWord>,
                 +len: Nat, +old_clb: Nat, +total_lb: Nat, +b_cost: Nat,
                 +rest_bigs: +List<BigClass>, seen: Array<Nat>, tbl: Array<U32>,
-                +gen: Nat, do_scan: Bool) -> TightRes:
+                +gen: Nat, lbc: Array<+List<LbEntry>>, do_scan: Bool) -> TightRes:
   match do_scan:
     case False{}:
       TightOk{total_lb, BigClass{fb, ws, len, old_clb} <> rest_bigs,
-              seen, tbl, gen}
+              seen, tbl, gen, lbc}
     case True{}:
       +slack = Nat.sub(b_cost, total_lb)
       +cap = Nat.add(old_clb, slack)
       +base_lb = Nat.sub(total_lb, old_clb)
-      +fl = Nat.sub(Nat.add(len, len), 1n)
-      tighten_one_finish(fb, ws, len, base_lb, b_cost, rest_bigs,
-        scan_lb2_step(glist_of_cwords(ws, GThen{glist_G}), ws, len, fl, False{},
-          LB2Res{cap, seen, tbl, gen, Nat.is_le(cap, fl)}))
+      +fl = init_floor(len)
+      +idx = lb_index(ws, len)
+      tighten_one_get(glist_G, fb, ws, len, base_lb, b_cost, rest_bigs, seen,
+        tbl, gen, idx, cap, fl, Array.get(+List<LbEntry>, lbc, idx))
 
 def tighten_bigs_step(+glist_G: GList, +fb: +List<Feedback.Color>,
                       +ws: +List<CWord>, +len: Nat, +clb: Nat, +b_cost: Nat,
                       tr: TightRes) -> TightRes:
   match tr:
-    case TightPruned{seen2, tbl2, +gen2}:
-      TightPruned{seen2, tbl2, gen2}
-    case TightOk{+tot2, +rest2, seen2, tbl2, +gen2}:
+    case TightPruned{seen2, tbl2, +gen2, lbc}:
+      TightPruned{seen2, tbl2, gen2, lbc}
+    case TightOk{+tot2, +rest2, seen2, tbl2, +gen2, lbc}:
       tighten_one(glist_G, fb, ws, len, clb, tot2, b_cost, rest2,
-        seen2, tbl2, gen2, Nat.is_le(8n, len))
+        seen2, tbl2, gen2, lbc, Nat.is_le(8n, len))
 
 def tighten_bigs_go(+glist_G: GList, +bs: +List<BigClass>, +total_lb: Nat,
                     +b_cost: Nat, seen: Array<Nat>, tbl: Array<U32>,
-                    +gen: Nat) -> TightRes:
+                    +gen: Nat, lbc: Array<+List<LbEntry>>) -> TightRes:
   match bs:
     case Nil{}:
-      TightOk{total_lb, Nil{}, seen, tbl, gen}
+      TightOk{total_lb, Nil{}, seen, tbl, gen, lbc}
     case Con{bc, rest}:
       match bc:
         case BigClass{+fb, +ws, +len, +clb}:
           tighten_bigs_step(glist_G, fb, ws, len, clb, b_cost,
-            tighten_bigs_go(glist_G, rest, total_lb, b_cost, seen, tbl, gen))
+            tighten_bigs_go(glist_G, rest, total_lb, b_cost, seen, tbl, gen,
+              lbc))
 
 def finish_tight(+g: +List<Nat>, +rem_lb: Nat, +items: +List<Item>,
                  buckets3: Array<+List<CWord>>, tr: TightRes) -> GuessRes:
   match tr:
-    case TightPruned{seen2, tbl2, +gen2}:
-      GuessRes{Nil{}, Buf5{seen2, buckets3, tbl2, gen2}}
-    case TightOk{+tot2, +bigs2, seen2, tbl2, +gen2}:
+    case TightPruned{seen2, tbl2, +gen2, lbc}:
+      GuessRes{Nil{}, Buf5{seen2, buckets3, tbl2, gen2, lbc}}
+    case TightOk{+tot2, +bigs2, seen2, tbl2, +gen2, lbc}:
       GuessRes{Begin{g} <> emit_bigs(bigs2, rem_lb, items),
-               Buf5{seen2, buckets3, tbl2, gen2}}
+               Buf5{seen2, buckets3, tbl2, gen2, lbc}}
 
 def finish_drain5_check(+g: +List<Nat>, +glist_G: GList, +b_cost: Nat,
                         +rem_lb: Nat, +total_lb: Nat, +items: +List<Item>,
                         +bigs: +List<BigClass>, seen: Array<Nat>,
                         buckets3: Array<+List<CWord>>, tbl3: Array<U32>,
-                        +gen2: Nat, skip: Bool) -> GuessRes:
+                        +gen2: Nat, lbc: Array<+List<LbEntry>>,
+                        skip: Bool) -> GuessRes:
   match skip:
     case True{}:
-      GuessRes{Nil{}, Buf5{seen, buckets3, tbl3, gen2}}
+      GuessRes{Nil{}, Buf5{seen, buckets3, tbl3, gen2, lbc}}
     case False{}:
       finish_tight(g, rem_lb, items, buckets3,
-        tighten_bigs_go(glist_G, bigs, total_lb, b_cost, seen, tbl3, gen2))
+        tighten_bigs_go(glist_G, bigs, total_lb, b_cost, seen, tbl3, gen2, lbc))
 
 def finish_drain5(+g: +List<Nat>, seen: Array<Nat>, +gen2: Nat,
-                  dr: Drain5State) -> GuessRes:
+                  lbc: Array<+List<LbEntry>>, dr: Drain5State) -> GuessRes:
   match dr:
     case Drain5State{buckets3, tbl3, +rem_lb, +items, +bigs}:
       GuessRes{Begin{g} <> emit_bigs(bigs, rem_lb, items),
-               Buf5{seen, buckets3, tbl3, gen2}}
+               Buf5{seen, buckets3, tbl3, gen2, lbc}}
 
 def run_drain5(+g: +List<Nat>, +n: Nat, seen: Array<Nat>, +gen2: Nat,
-               fs: Fill5State) -> GuessRes:
+               lbc: Array<+List<LbEntry>>, fs: Fill5State) -> GuessRes:
   match fs:
     case Fill5State{buckets2, tbl2, +touched}:
-      finish_drain5(g, seen, gen2,
+      finish_drain5(g, seen, gen2, lbc,
         drain5_go(touched, Drain5State{buckets2, tbl2, n, End{} <> Nil{}, Nil{}}))
 
 def finish_drain5_tight(+g: +List<Nat>, +glist_G: GList, +best: SolveRef.Best,
-                        seen: Array<Nat>, +gen2: Nat, dr: Drain5State) -> GuessRes:
+                        seen: Array<Nat>, +gen2: Nat,
+                        lbc: Array<+List<LbEntry>>,
+                        dr: Drain5State) -> GuessRes:
   match dr:
     case Drain5State{buckets3, tbl3, +rem_lb, +items, +bigs}:
       +tot = bigs_lb_sum(bigs, rem_lb)
       +bc = best_cost(best)
       finish_drain5_check(g, glist_G, bc, rem_lb, tot, items, bigs,
-        seen, buckets3, tbl3, gen2, Nat.is_le(bc, tot))
+        seen, buckets3, tbl3, gen2, lbc, Nat.is_le(bc, tot))
 
 def run_drain5_tight(+g: +List<Nat>, +glist_G: GList, +n: Nat,
                      +best: SolveRef.Best, seen: Array<Nat>, +gen2: Nat,
-                     fs: Fill5State) -> GuessRes:
+                     lbc: Array<+List<LbEntry>>, fs: Fill5State) -> GuessRes:
   match fs:
     case Fill5State{buckets2, tbl2, +touched}:
-      finish_drain5_tight(g, glist_G, best, seen, gen2,
+      finish_drain5_tight(g, glist_G, best, seen, gen2, lbc,
         drain5_go(touched, Drain5State{buckets2, tbl2, n, End{} <> Nil{}, Nil{}}))
 
 def schedule5_lb(+row: U32, +g: +List<Nat>, +glist_G: GList, +S: +List<CWord>,
                  +n: Nat, +best: SolveRef.Best, seen: Array<Nat>,
                  buckets: Array<+List<CWord>>, tbl: Array<U32>,
-                 +gen2: Nat, skip: Bool) -> GuessRes:
+                 +gen2: Nat, lbc: Array<+List<LbEntry>>, skip: Bool)
+                 -> GuessRes:
   match skip:
     case True{}:
-      GuessRes{Nil{}, Buf5{seen, buckets, tbl, gen2}}
+      GuessRes{Nil{}, Buf5{seen, buckets, tbl, gen2, lbc}}
     case False{}:
-      run_drain5_tight(g, glist_G, n, best, seen, gen2,
+      run_drain5_tight(g, glist_G, n, best, seen, gen2, lbc,
         fill5_go(row, S, Fill5State{buckets, tbl, Nil{}}))
 
 def schedule5_usable(+row: U32, +g: +List<Nat>, +glist_G: GList,
                      +S: +List<CWord>, +n: Nat, +best: SolveRef.Best,
                      seen: Array<Nat>, buckets: Array<+List<CWord>>,
-                     tbl: Array<U32>, +gen2: Nat, +m: Nat, +k: Nat,
+                     tbl: Array<U32>, +gen2: Nat,
+                     lbc: Array<+List<LbEntry>>, +m: Nat, +k: Nat,
                      usable: Bool) -> GuessRes:
   match usable:
     case False{}:
-      GuessRes{Nil{}, Buf5{seen, buckets, tbl, gen2}}
+      GuessRes{Nil{}, Buf5{seen, buckets, tbl, gen2, lbc}}
     case True{}:
       +lb = Nat.sub(Nat.add(n, Nat.add(m, m)), k)
-      schedule5_lb(row, g, glist_G, S, n, best, seen, buckets, tbl, gen2,
+      schedule5_lb(row, g, glist_G, S, n, best, seen, buckets, tbl, gen2, lbc,
         skippable(best, lb))
 
 def schedule5_hist(+row: U32, +g: +List<Nat>, +glist_G: GList,
                    +S: +List<CWord>, +n: Nat, +best: SolveRef.Best,
                    buckets: Array<+List<CWord>>, +gen: Nat,
-                   hr: Hist5Res) -> GuessRes:
+                   lbc: Array<+List<LbEntry>>, hr: Hist5Res) -> GuessRes:
   match hr:
     case Hist5Pruned{seen2, tbl2}:
-      GuessRes{Nil{}, Buf5{seen2, buckets, tbl2, Nat.add(1n, gen)}}
+      GuessRes{Nil{}, Buf5{seen2, buckets, tbl2, Nat.add(1n, gen), lbc}}
     case Hist5Ok{seen2, tbl2, +m, +k, budget}:
       schedule5_usable(row, g, glist_G, S, n, best, seen2, buckets, tbl2,
-        Nat.add(1n, gen), m, k,
+        Nat.add(1n, gen), lbc, m, k,
         Bool.or(Nat.is_lt(m, n), Nat.is_le(2n, k)))
 
 def budget_for(+n: Nat, +best: SolveRef.Best, skip_self: Bool) -> Nat:
@@ -1839,9 +2018,9 @@ def guess_body_buf_ge2(+row: U32, +g: +List<Nat>, +glist_G: GList,
       +fg = fgroups_build_fast(g, cwords_words(S), Nil{})
       GuessRes{schedule_fguess(True{}, g, fg, n, best, fgroups_smaller(n, fg)),
                NoBuf{}}
-    case Buf5{seen, buckets, tbl, +gen}:
+    case Buf5{seen, buckets, tbl, +gen, lbc}:
       +budget0 = budget_for(n, best, skip_self)
-      schedule5_hist(row, g, glist_G, S, n, best, buckets, gen,
+      schedule5_hist(row, g, glist_G, S, n, best, buckets, gen, lbc,
         hist5_go(row, S, gen, skip_self, Hist5Ok{seen, tbl, 0n, 0n, budget0}))
 
 # How many candidates `S` holds, capped at two. Reading the shape in a

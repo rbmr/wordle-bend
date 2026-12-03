@@ -101,14 +101,15 @@ def gpick_loop(+gs: SolveFast.GList, +S: +List<SolveFast.CWord>, +n: Nat,
 
 def gpick_split(+S: +List<SolveFast.CWord>, +n: Nat,
                 bkts: Array<+List<SolveFast.CWord>>,
+                lbc: Array<+List<SolveFast.LbEntry>>,
                 st: GPickSt) -> SolveFast.GuessRes:
   match st:
     case GPickOk{seen, tbl, +gen, +has, +brow, +bg, +blb, hit}:
       match has:
         case False{}:
-          SolveFast.GuessRes{Nil{}, SolveFast.Buf5{seen, bkts, tbl, gen}}
+          SolveFast.GuessRes{Nil{}, SolveFast.Buf5{seen, bkts, tbl, gen, lbc}}
         case True{}:
-          SolveFast.run_drain5(bg, n, seen, gen,
+          SolveFast.run_drain5(bg, n, seen, gen, lbc,
             SolveFast.fill5_go(brow, S, SolveFast.Fill5State{bkts, tbl, Nil{}}))
 
 def greedy_expand(+gG: SolveFast.GList, +S: +List<SolveFast.CWord>, +n: Nat,
@@ -116,10 +117,10 @@ def greedy_expand(+gG: SolveFast.GList, +S: +List<SolveFast.CWord>, +n: Nat,
   match buf:
     case SolveFast.NoBuf{}:
       SolveFast.GuessRes{Nil{}, SolveFast.NoBuf{}}
-    case SolveFast.Buf5{seen, bkts, tbl, +gen}:
+    case SolveFast.Buf5{seen, bkts, tbl, +gen, lbc}:
       +fl = SolveFast.init_floor(n)
       +q = SolveFast.glist_of_cwords(S, SolveFast.GThen{gG})
-      gpick_split(S, n, bkts,
+      gpick_split(S, n, bkts, lbc,
         gpick_loop(q, S, n, fl, False{},
           GPickOk{seen, tbl, gen, False{}, 0, Nil{}, 0n, False{}}))
 
@@ -128,8 +129,8 @@ def greedy_expand_forced(+row: U32, +g: +List<Nat>, +S: +List<SolveFast.CWord>,
   match buf:
     case SolveFast.NoBuf{}:
       SolveFast.GuessRes{Nil{}, SolveFast.NoBuf{}}
-    case SolveFast.Buf5{seen, bkts, tbl, +gen}:
-      SolveFast.run_drain5(g, n, seen, gen,
+    case SolveFast.Buf5{seen, bkts, tbl, +gen, lbc}:
+      SolveFast.run_drain5(g, n, seen, gen, lbc,
         SolveFast.fill5_go(row, S, SolveFast.Fill5State{bkts, tbl, Nil{}}))
 
 type GreedyRes is Type:
@@ -370,6 +371,7 @@ def finish_seed(+rgs: +List<RootGuess>, sr: SolveFast.StepRes) -> RootPrepRes:
 
 def finish_rsort(+gG: SolveFast.GList, +cs: +List<SolveFast.CWord>,
                  +n: Nat, +inf: Nat, bkts_orig: Array<+List<SolveFast.CWord>>,
+                 lbc: Array<+List<SolveFast.LbEntry>>,
                  st: RSortSt) -> RootPrepRes:
   match st:
     case RSortSt{seen, bkts_sort, tbl, +gen}:
@@ -377,7 +379,7 @@ def finish_rsort(+gG: SolveFast.GList, +cs: +List<SolveFast.CWord>,
       finish_seed(rgs,
         seed_top_go(5n, rgs, gG, cs, n,
           SolveFast.StepRes{SolveFast.dummy_inf(inf),
-                            SolveFast.Buf5{seen, bkts_orig, tbl, gen}}))
+                            SolveFast.Buf5{seen, bkts_orig, tbl, gen, lbc}}))
 
 def root_prepare(+G: +List<+List<Nat>>, +gG: SolveFast.GList,
                  +cs: +List<SolveFast.CWord>, +n: Nat, +inf: Nat,
@@ -385,8 +387,8 @@ def root_prepare(+G: +List<+List<Nat>>, +gG: SolveFast.GList,
   match buf:
     case SolveFast.NoBuf{}:
       RootPrepRes{SolveFast.dummy_inf(inf), rgs_of_G(G, 0), SolveFast.NoBuf{}}
-    case SolveFast.Buf5{seen, bkts, tbl, +gen}:
+    case SolveFast.Buf5{seen, bkts, tbl, +gen, lbc}:
       +base_lb = SolveFast.init_floor(n)
-      finish_rsort(gG, cs, n, inf, bkts,
+      finish_rsort(gG, cs, n, inf, bkts, lbc,
         rsort_fill(G, 0, cs, n, base_lb,
           RSortSt{seen, Array.new(+List<SolveFast.CWord>, 10n, Nil{}), tbl, gen}))
