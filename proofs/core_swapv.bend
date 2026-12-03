@@ -344,3 +344,54 @@ def X.swapv(+d: Nat, +base: Nat, a: Array<U32>, +xs: +List<U32>,
                   hy, CW.CW.sub_node_r(p, base, xs, hlen)),
                 WX.W.afterv(p, base, x, xs, Nat.add(base, U32.to_nat(i)), v,
                   hw, hx))
+
+# The `Array.set` form of the write that returns its array.  The count machine's
+# phase-3 term names `Array.set(U32, a, index, value)` twice (mark, then touch
+# append), while `X.swapv` returns the `swap.go`-shaped pair.  This wrapper
+# builds the value the machine names: `CW.store_set` proves the model on one
+# copy, the returned value is `Array.set` on the second copy, and the two copy
+# equalities are used once each (one for the model, one for the value equation).
+def X.setv_dp(+d: Nat, -a: Array<U32>, +xs: +List<U32>, +k: Nat, +v: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk: {Nat.is_lt(k, FT.FT.pow2(d)) == True{} : Bool},
+    +hs: CM.CM.Store(d, 0n, a, xs),
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs))
+            == True{} : Bool},
+    dp: &a1: Array<U32> -> &a2: Array<U32> ->
+        ({a1 == a : Array<U32>} & {a2 == a1 : Array<U32>})) ->
+  Exists(Array<U32>, b =>
+    CM.CM.Store(d, 0n, b, CS.CS.set(xs, k, v))
+    & {b == Array.set(U32, a, U32.from_nat(k), v) : Array<U32>}):
+  (a1, r) = dp
+  (a2, pe) = r
+  (+e1, +e2) = pe
+  +hs1 : CM.CM.Store(d, 0n, a1, xs) =
+    CM.CM.store_transport(d, 0n, a, a1, xs,
+      Equal.sym(Array<U32>, a1, a, e1), hs)
+  +store1 : CM.CM.Store(d, 0n, Array.set(U32, a1, U32.from_nat(k), v),
+      CS.CS.set(xs, k, v)) =
+    CW.CW.store_set(d, a1, xs, k, v, hd, hk, hs1, hlen)
+  b = Array.set(U32, a2, U32.from_nat(k), v)
+  +esame : {Array.set(U32, a1, U32.from_nat(k), v) == b : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      z => Array.set(U32, z, U32.from_nat(k), v), a1, a2,
+      Equal.sym(Array<U32>, a2, a1, e2))
+  +storeb : CM.CM.Store(d, 0n, b, CS.CS.set(xs, k, v)) =
+    CM.CM.store_transport(d, 0n, Array.set(U32, a1, U32.from_nat(k), v), b,
+      CS.CS.set(xs, k, v), esame, store1)
+  +eb : {b == Array.set(U32, a, U32.from_nat(k), v) : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      z => Array.set(U32, z, U32.from_nat(k), v), a2, a,
+      Equal.trans(Array<U32>, a2, a1, a, e2, e1))
+  Tuple{b, (storeb, eb)}
+
+def X.setv(+d: Nat, a: Array<U32>, +xs: +List<U32>, +k: Nat, +v: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk: {Nat.is_lt(k, FT.FT.pow2(d)) == True{} : Bool},
+    +hs: CM.CM.Store(d, 0n, a, xs),
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs))
+            == True{} : Bool}) ->
+  Exists(Array<U32>, b =>
+    CM.CM.Store(d, 0n, b, CS.CS.set(xs, k, v))
+    & {b == Array.set(U32, a, U32.from_nat(k), v) : Array<U32>}):
+  X.setv_dp(d, a, xs, k, v, hd, hk, hs, hlen, Arr.Arr.dup(U32, a))
