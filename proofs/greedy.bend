@@ -307,47 +307,69 @@ def GR.with_dup_buf(-R: Type, buf: SolveFast.Buf5,
   match buf:
     case SolveFast.NoBuf{}:
       k(SolveFast.NoBuf{}, SolveFast.NoBuf{}, {==}, {==})
-    case SolveFast.Buf5{seen, bkts, tbl, +gen}:
+    case SolveFast.Buf5{seen, bkts, tbl, +gen, lbc}:
       GR.with_dup_arr(Nat, R, seen,
         s1 => s2 => +es1 => +es2 =>
         GR.with_dup_arr(+List<SolveFast.CWord>, R, bkts,
           b1 => b2 => +eb1 => +eb2 =>
           GR.with_dup_arr(U32, R, tbl,
             t1 => t2 => +et1 => +et2 =>
-            +e1 : {SolveFast.Buf5{s1, b1, t1, gen}
-                   == SolveFast.Buf5{seen, bkts, tbl, gen} : SolveFast.Buf5} =
-              Equal.trans(SolveFast.Buf5,
-                SolveFast.Buf5{s1, b1, t1, gen},
-                SolveFast.Buf5{seen, b1, t1, gen},
-                SolveFast.Buf5{seen, bkts, tbl, gen},
-                Equal.cong(Array<Nat>, SolveFast.Buf5,
-                  x => SolveFast.Buf5{x, b1, t1, gen}, s1, seen, es1),
+            GR.with_dup_arr(+List<SolveFast.LbEntry>, R, lbc,
+              l1 => l2 => +el1 => +el2 =>
+              +e1 : {SolveFast.Buf5{s1, b1, t1, gen, l1}
+                     == SolveFast.Buf5{seen, bkts, tbl, gen, lbc}
+                     : SolveFast.Buf5} =
                 Equal.trans(SolveFast.Buf5,
-                  SolveFast.Buf5{seen, b1, t1, gen},
-                  SolveFast.Buf5{seen, bkts, t1, gen},
-                  SolveFast.Buf5{seen, bkts, tbl, gen},
-                  Equal.cong(Array<+List<SolveFast.CWord>>, SolveFast.Buf5,
-                    x => SolveFast.Buf5{seen, x, t1, gen}, b1, bkts, eb1),
-                  Equal.cong(Array<U32>, SolveFast.Buf5,
-                    x => SolveFast.Buf5{seen, bkts, x, gen}, t1, tbl, et1)))
-            +e2 : {SolveFast.Buf5{s2, b2, t2, gen}
-                   == SolveFast.Buf5{seen, bkts, tbl, gen} : SolveFast.Buf5} =
-              Equal.trans(SolveFast.Buf5,
-                SolveFast.Buf5{s2, b2, t2, gen},
-                SolveFast.Buf5{seen, b2, t2, gen},
-                SolveFast.Buf5{seen, bkts, tbl, gen},
-                Equal.cong(Array<Nat>, SolveFast.Buf5,
-                  x => SolveFast.Buf5{x, b2, t2, gen}, s2, seen, es2),
+                  SolveFast.Buf5{s1, b1, t1, gen, l1},
+                  SolveFast.Buf5{seen, b1, t1, gen, l1},
+                  SolveFast.Buf5{seen, bkts, tbl, gen, lbc},
+                  Equal.cong(Array<Nat>, SolveFast.Buf5,
+                    x => SolveFast.Buf5{x, b1, t1, gen, l1}, s1, seen, es1),
+                  Equal.trans(SolveFast.Buf5,
+                    SolveFast.Buf5{seen, b1, t1, gen, l1},
+                    SolveFast.Buf5{seen, bkts, t1, gen, l1},
+                    SolveFast.Buf5{seen, bkts, tbl, gen, lbc},
+                    Equal.cong(Array<+List<SolveFast.CWord>>, SolveFast.Buf5,
+                      x => SolveFast.Buf5{seen, x, t1, gen, l1}, b1, bkts, eb1),
+                    Equal.trans(SolveFast.Buf5,
+                      SolveFast.Buf5{seen, bkts, t1, gen, l1},
+                      SolveFast.Buf5{seen, bkts, tbl, gen, l1},
+                      SolveFast.Buf5{seen, bkts, tbl, gen, lbc},
+                      Equal.cong(Array<U32>, SolveFast.Buf5,
+                        x => SolveFast.Buf5{seen, bkts, x, gen, l1}, t1, tbl,
+                        et1),
+                      Equal.cong(Array<+List<SolveFast.LbEntry>>,
+                        SolveFast.Buf5,
+                        x => SolveFast.Buf5{seen, bkts, tbl, gen, x}, l1, lbc,
+                        el1))))
+              +e2 : {SolveFast.Buf5{s2, b2, t2, gen, l2}
+                     == SolveFast.Buf5{seen, bkts, tbl, gen, lbc}
+                     : SolveFast.Buf5} =
                 Equal.trans(SolveFast.Buf5,
-                  SolveFast.Buf5{seen, b2, t2, gen},
-                  SolveFast.Buf5{seen, bkts, t2, gen},
-                  SolveFast.Buf5{seen, bkts, tbl, gen},
-                  Equal.cong(Array<+List<SolveFast.CWord>>, SolveFast.Buf5,
-                    x => SolveFast.Buf5{seen, x, t2, gen}, b2, bkts, eb2),
-                  Equal.cong(Array<U32>, SolveFast.Buf5,
-                    x => SolveFast.Buf5{seen, bkts, x, gen}, t2, tbl, et2)))
-            k(SolveFast.Buf5{s1, b1, t1, gen}, SolveFast.Buf5{s2, b2, t2, gen},
-              e1, e2))))
+                  SolveFast.Buf5{s2, b2, t2, gen, l2},
+                  SolveFast.Buf5{seen, b2, t2, gen, l2},
+                  SolveFast.Buf5{seen, bkts, tbl, gen, lbc},
+                  Equal.cong(Array<Nat>, SolveFast.Buf5,
+                    x => SolveFast.Buf5{x, b2, t2, gen, l2}, s2, seen, es2),
+                  Equal.trans(SolveFast.Buf5,
+                    SolveFast.Buf5{seen, b2, t2, gen, l2},
+                    SolveFast.Buf5{seen, bkts, t2, gen, l2},
+                    SolveFast.Buf5{seen, bkts, tbl, gen, lbc},
+                    Equal.cong(Array<+List<SolveFast.CWord>>, SolveFast.Buf5,
+                      x => SolveFast.Buf5{seen, x, t2, gen, l2}, b2, bkts, eb2),
+                    Equal.trans(SolveFast.Buf5,
+                      SolveFast.Buf5{seen, bkts, t2, gen, l2},
+                      SolveFast.Buf5{seen, bkts, tbl, gen, l2},
+                      SolveFast.Buf5{seen, bkts, tbl, gen, lbc},
+                      Equal.cong(Array<U32>, SolveFast.Buf5,
+                        x => SolveFast.Buf5{seen, bkts, x, gen, l2}, t2, tbl,
+                        et2),
+                      Equal.cong(Array<+List<SolveFast.LbEntry>>,
+                        SolveFast.Buf5,
+                        x => SolveFast.Buf5{seen, bkts, tbl, gen, x}, l2, lbc,
+                        el2))))
+              k(SolveFast.Buf5{s1, b1, t1, gen, l1},
+                SolveFast.Buf5{s2, b2, t2, gen, l2}, e1, e2)))))
 
 # ---------------------------------------------------------------------------
 # Section 2: `Greedy.gpick_loop`, `greedy_expand`, and `greedy_step` soundness
@@ -1067,7 +1089,7 @@ def GR.exp_of_guess_spec(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
 def GR.fill_drain_exp_ok(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
     +n_root: Nat, +row: U32, +g: +List<Nat>, +S: +List<SolveFast.CWord>,
     +n: Nat, seen: Array<Nat>, bkts: Array<+List<SolveFast.CWord>>,
-    tbl: Array<U32>, +gen: Nat,
+    tbl: Array<U32>, +gen: Nat, lbc: Array<+List<SolveFast.LbEntry>>,
     +hrow: {FT.FT.gentry_ok_b(G, n_root, row, g) == True{} : Bool},
     +hwg: {Tree.member_word(g, G) == True{} : Bool},
     +hS: {FT.FT.cwords_ok_b(G, C_root, n_root, S) == True{} : Bool},
@@ -1077,32 +1099,33 @@ def GR.fill_drain_exp_ok(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
     +hnd: {FN.FN.no_dup_ref(SolveFast.cwords_words(S)) == True{} : Bool},
     +hs: FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
     +hb: FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
-    +ht: FT.FT.TblOk(G, C_root, n_root, tbl)) ->
+    +ht: FT.FT.TblOk(G, C_root, n_root, tbl),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc)) ->
   GR.ExpSpec(G, C_root, n_root, SolveFast.cwords_words(S), n,
-    SolveFast.run_drain5(g, n, seen, gen,
+    SolveFast.run_drain5(g, n, seen, gen, lbc,
       SolveFast.fill5_go(row, S, SolveFast.Fill5State{bkts, tbl, Nil{}}))):
   +ws = SolveFast.cwords_words(S)
   GR.with_dup_arr(+List<SolveFast.CWord>,
     GR.ExpSpec(G, C_root, n_root, ws, n,
-      SolveFast.run_drain5(g, n, seen, gen,
+      SolveFast.run_drain5(g, n, seen, gen, lbc,
         SolveFast.fill5_go(row, S, SolveFast.Fill5State{bkts, tbl, Nil{}}))),
     bkts,
     b_f => br1 => +eb_f => +ebr1 =>
     GR.with_dup_arr(+List<SolveFast.CWord>,
       GR.ExpSpec(G, C_root, n_root, ws, n,
-        SolveFast.run_drain5(g, n, seen, gen,
+        SolveFast.run_drain5(g, n, seen, gen, lbc,
           SolveFast.fill5_go(row, S, SolveFast.Fill5State{bkts, tbl, Nil{}}))),
       br1,
       b_d => b_r => +eb_dr => +eb_rr =>
       GR.with_dup_arr(U32,
         GR.ExpSpec(G, C_root, n_root, ws, n,
-          SolveFast.run_drain5(g, n, seen, gen,
+          SolveFast.run_drain5(g, n, seen, gen, lbc,
             SolveFast.fill5_go(row, S, SolveFast.Fill5State{bkts, tbl, Nil{}}))),
         tbl,
         t_f => tr1 => +et_f => +etr1 =>
         GR.with_dup_arr(U32,
           GR.ExpSpec(G, C_root, n_root, ws, n,
-            SolveFast.run_drain5(g, n, seen, gen,
+            SolveFast.run_drain5(g, n, seen, gen, lbc,
               SolveFast.fill5_go(row, S, SolveFast.Fill5State{bkts, tbl, Nil{}}))),
           tr1,
           t_d => t_r => +et_dr => +et_rr =>
@@ -1144,10 +1167,10 @@ def GR.fill_drain_exp_ok(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
                          SolveFast.Fill5State{b_f, _, Nil{}}))
             hfs_f
           +hgs_d = FH.FH.run_drain5_spec(G, C_root, n_root, g, ws, n, 0n,
-                     SolveFast.dummy_inf(0n), seen, t_f, gen,
+                     SolveFast.dummy_inf(0n), seen, t_f, lbc, gen,
                      SolveFast.fill5_go(row, S,
                        SolveFast.Fill5State{b_d, t_d, Nil{}}),
-                     hus, hnd, hs, ht_f, hfs_d)
+                     hus, hnd, hs, ht_f, hlbc, hfs_d)
           +eb_dr2 : {b_d == b_r : Array<+List<SolveFast.CWord>>} =
             Equal.trans(Array<+List<SolveFast.CWord>>, b_d, bkts, b_r, eb_d,
               Equal.sym(Array<+List<SolveFast.CWord>>, b_r, bkts, eb_r))
@@ -1156,43 +1179,45 @@ def GR.fill_drain_exp_ok(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
               Equal.sym(Array<U32>, t_r, tbl, et_r))
           +hgs_r : FH.FH.GuessSpec(G, C_root, n_root, True{}, True{}, g, ws, n,
                      0n, SolveFast.dummy_inf(0n),
-                     SolveFast.run_drain5(g, n, seen, gen,
+                     SolveFast.run_drain5(g, n, seen, gen, lbc,
                        SolveFast.fill5_go(row, S,
                          SolveFast.Fill5State{b_r, t_r, Nil{}}))) =
             %eb_dr2 : FH.FH.GuessSpec(G, C_root, n_root, True{}, True{}, g, ws,
                         n, 0n, SolveFast.dummy_inf(0n),
-                        SolveFast.run_drain5(g, n, seen, gen,
+                        SolveFast.run_drain5(g, n, seen, gen, lbc,
                           SolveFast.fill5_go(row, S,
                             SolveFast.Fill5State{_, t_r, Nil{}})))
             %et_dr2 : FH.FH.GuessSpec(G, C_root, n_root, True{}, True{}, g, ws,
                         n, 0n, SolveFast.dummy_inf(0n),
-                        SolveFast.run_drain5(g, n, seen, gen,
+                        SolveFast.run_drain5(g, n, seen, gen, lbc,
                           SolveFast.fill5_go(row, S,
                             SolveFast.Fill5State{b_d, _, Nil{}})))
             hgs_d
           +hexp = GR.exp_of_guess_spec(G, C_root, n_root, g, ws, n, hwg,
-                    SolveFast.run_drain5(g, n, seen, gen,
+                    SolveFast.run_drain5(g, n, seen, gen, lbc,
                       SolveFast.fill5_go(row, S,
                         SolveFast.Fill5State{b_r, t_r, Nil{}})), hgs_r)
           %eb_r : GR.ExpSpec(G, C_root, n_root, ws, n,
-                    SolveFast.run_drain5(g, n, seen, gen,
+                    SolveFast.run_drain5(g, n, seen, gen, lbc,
                       SolveFast.fill5_go(row, S,
                         SolveFast.Fill5State{_, tbl, Nil{}})))
           %et_r : GR.ExpSpec(G, C_root, n_root, ws, n,
-                    SolveFast.run_drain5(g, n, seen, gen,
+                    SolveFast.run_drain5(g, n, seen, gen, lbc,
                       SolveFast.fill5_go(row, S,
                         SolveFast.Fill5State{b_r, _, Nil{}})))
           hexp))))
 
 def GR.gpick_split_ok(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
     +n_root: Nat, +S: +List<SolveFast.CWord>, +n: Nat,
-    bkts: Array<+List<SolveFast.CWord>>, st: Greedy.GPickSt,
+    bkts: Array<+List<SolveFast.CWord>>, lbc: Array<+List<SolveFast.LbEntry>>,
+    st: Greedy.GPickSt,
     +hS: {FT.FT.cwords_ok_b(G, C_root, n_root, S) == True{} : Bool},
     +hnd: {FN.FN.no_dup_ref(SolveFast.cwords_words(S)) == True{} : Bool},
     +hb: FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
     +hst: GR.GPickInv(G, C_root, n_root, SolveFast.cwords_words(S), st)) ->
   GR.ExpSpec(G, C_root, n_root, SolveFast.cwords_words(S), n,
-    Greedy.gpick_split(S, n, bkts, st)):
+    Greedy.gpick_split(S, n, bkts, lbc, st)):
   match st:
     case Greedy.GPickOk{seen, tbl, +gen, +has, +brow, +bg, +blb, hit}:
       match has:
@@ -1207,7 +1232,8 @@ def GR.gpick_split_ok(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
           +ht = Arr.Arr.dpair_l(FT.FT.TblOk(G, C_root, n_root, tbl),
                   GR.HasOk(G, n_root, ws, False{}, brow, bg), hrr)
           Arr.DPair{ExpNil{{==}},
-            Arr.DPair{{==}, Arr.DPair{hs, Arr.DPair{hb, ht}}}}
+            Arr.DPair{{==},
+              Arr.DPair{hs, Arr.DPair{hb, Arr.DPair{ht, hlbc}}}}}
         case True{}:
           +ws = SolveFast.cwords_words(S)
           +hs = Arr.Arr.dpair_l(FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
@@ -1241,7 +1267,7 @@ def GR.gpick_split_ok(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
                       Groups.groups_build(bg, ws, Nil{})) == True{} : Bool},
                    hhr)
           GR.fill_drain_exp_ok(G, C_root, n_root, brow, bg, S, n, seen, bkts,
-            tbl, gen, hrow, hwg, hS, hus, hnd, hs, hb, ht)
+            tbl, gen, lbc, hrow, hwg, hS, hus, hnd, hs, hb, ht, hlbc)
 
 def GR.greedy_expand_spec(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
     +n_root: Nat, +gG: SolveFast.GList, +S: +List<SolveFast.CWord>, +n: Nat,
@@ -1260,36 +1286,45 @@ def GR.greedy_expand_spec(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
       Empty.absurd(
         GR.ExpSpec(G, C_root, n_root, SolveFast.cwords_words(S), n,
           SolveFast.GuessRes{Nil{}, SolveFast.NoBuf{}}), hbuf)
-    case SolveFast.Buf5{seen, bkts, tbl, +gen}:
+    case SolveFast.Buf5{seen, bkts, tbl, +gen, lbc}:
       +ws = SolveFast.cwords_words(S)
       +r1 = Arr.Arr.dpair_r({True{} == True{} : Bool},
               Arr.Arr.DPair<FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
                 Arr.Arr.DPair<FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
-                  FT.FT.TblOk(G, C_root, n_root, tbl)>>, hbuf)
+                  Arr.Arr.DPair<FT.FT.TblOk(G, C_root, n_root, tbl),
+                    FH.FH.LbcOk(G, True{}, lbc)>>>, hbuf)
       +hs = Arr.Arr.dpair_l(FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
               Arr.Arr.DPair<FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
-                FT.FT.TblOk(G, C_root, n_root, tbl)>, r1)
+                Arr.Arr.DPair<FT.FT.TblOk(G, C_root, n_root, tbl),
+                  FH.FH.LbcOk(G, True{}, lbc)>>, r1)
       +r2 = Arr.Arr.dpair_r(FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
               Arr.Arr.DPair<FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
-                FT.FT.TblOk(G, C_root, n_root, tbl)>, r1)
+                Arr.Arr.DPair<FT.FT.TblOk(G, C_root, n_root, tbl),
+                  FH.FH.LbcOk(G, True{}, lbc)>>, r1)
       +hb = Arr.Arr.dpair_l(FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
-              FT.FT.TblOk(G, C_root, n_root, tbl), r2)
-      +ht = Arr.Arr.dpair_r(FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
-              FT.FT.TblOk(G, C_root, n_root, tbl), r2)
+              Arr.Arr.DPair<FT.FT.TblOk(G, C_root, n_root, tbl),
+                FH.FH.LbcOk(G, True{}, lbc)>, r2)
+      +r3 = Arr.Arr.dpair_r(FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
+              Arr.Arr.DPair<FT.FT.TblOk(G, C_root, n_root, tbl),
+                FH.FH.LbcOk(G, True{}, lbc)>, r2)
+      +ht = Arr.Arr.dpair_l(FT.FT.TblOk(G, C_root, n_root, tbl),
+              FH.FH.LbcOk(G, True{}, lbc), r3)
+      +hlbc = Arr.Arr.dpair_r(FT.FT.TblOk(G, C_root, n_root, tbl),
+                FH.FH.LbcOk(G, True{}, lbc), r3)
       +fl = SolveFast.init_floor(n)
       +q = SolveFast.glist_of_cwords(S, SolveFast.GThen{gG})
       +hq = GR.glist_of_cwords_ok(G, C_root, n_root, S, SolveFast.GThen{gG},
               hS, hai, hgG)
       GR.with_dup_arr(Nat,
         GR.ExpSpec(G, C_root, n_root, ws, n,
-          Greedy.gpick_split(S, n, bkts,
+          Greedy.gpick_split(S, n, bkts, lbc,
             Greedy.gpick_loop(q, S, n, fl, False{},
               Greedy.GPickOk{seen, tbl, gen, False{}, 0, Nil{}, 0n, False{}}))),
         seen,
         s1 => s2 => +es1 => +es2 =>
         GR.with_dup_arr(U32,
           GR.ExpSpec(G, C_root, n_root, ws, n,
-            Greedy.gpick_split(S, n, bkts,
+            Greedy.gpick_split(S, n, bkts, lbc,
               Greedy.gpick_loop(q, S, n, fl, False{},
                 Greedy.GPickOk{seen, tbl, gen, False{}, 0, Nil{}, 0n, False{}}))),
           tbl,
@@ -1320,16 +1355,16 @@ def GR.greedy_expand_spec(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
                       Greedy.gpick_loop(q, S, n, fl, False{},
                         Greedy.GPickOk{s1, _, gen, False{}, 0, Nil{}, 0n, False{}}))
             hl1
-          +hsp = GR.gpick_split_ok(G, C_root, n_root, S, n, bkts,
+          +hsp = GR.gpick_split_ok(G, C_root, n_root, S, n, bkts, lbc,
                    Greedy.gpick_loop(q, S, n, fl, False{},
                      Greedy.GPickOk{s2, t2, gen, False{}, 0, Nil{}, 0n, False{}}),
-                   hS, hnd, hb, hl2)
+                   hS, hnd, hb, hlbc, hl2)
           %es2 : GR.ExpSpec(G, C_root, n_root, ws, n,
-                   Greedy.gpick_split(S, n, bkts,
+                   Greedy.gpick_split(S, n, bkts, lbc,
                      Greedy.gpick_loop(q, S, n, fl, False{},
                        Greedy.GPickOk{_, tbl, gen, False{}, 0, Nil{}, 0n, False{}})))
           %et2 : GR.ExpSpec(G, C_root, n_root, ws, n,
-                   Greedy.gpick_split(S, n, bkts,
+                   Greedy.gpick_split(S, n, bkts, lbc,
                      Greedy.gpick_loop(q, S, n, fl, False{},
                        Greedy.GPickOk{s2, _, gen, False{}, 0, Nil{}, 0n, False{}})))
           hsp))
@@ -1353,23 +1388,32 @@ def GR.greedy_expand_forced_spec(+G: +List<+List<Nat>>,
       Empty.absurd(
         GR.ExpSpec(G, C_root, n_root, SolveFast.cwords_words(S), n,
           SolveFast.GuessRes{Nil{}, SolveFast.NoBuf{}}), hbuf)
-    case SolveFast.Buf5{seen, bkts, tbl, +gen}:
+    case SolveFast.Buf5{seen, bkts, tbl, +gen, lbc}:
       +r1 = Arr.Arr.dpair_r({True{} == True{} : Bool},
               Arr.Arr.DPair<FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
                 Arr.Arr.DPair<FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
-                  FT.FT.TblOk(G, C_root, n_root, tbl)>>, hbuf)
+                  Arr.Arr.DPair<FT.FT.TblOk(G, C_root, n_root, tbl),
+                    FH.FH.LbcOk(G, True{}, lbc)>>>, hbuf)
       +hs = Arr.Arr.dpair_l(FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
               Arr.Arr.DPair<FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
-                FT.FT.TblOk(G, C_root, n_root, tbl)>, r1)
+                Arr.Arr.DPair<FT.FT.TblOk(G, C_root, n_root, tbl),
+                  FH.FH.LbcOk(G, True{}, lbc)>>, r1)
       +r2 = Arr.Arr.dpair_r(FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
               Arr.Arr.DPair<FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
-                FT.FT.TblOk(G, C_root, n_root, tbl)>, r1)
+                Arr.Arr.DPair<FT.FT.TblOk(G, C_root, n_root, tbl),
+                  FH.FH.LbcOk(G, True{}, lbc)>>, r1)
       +hb = Arr.Arr.dpair_l(FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
-              FT.FT.TblOk(G, C_root, n_root, tbl), r2)
-      +ht = Arr.Arr.dpair_r(FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
-              FT.FT.TblOk(G, C_root, n_root, tbl), r2)
+              Arr.Arr.DPair<FT.FT.TblOk(G, C_root, n_root, tbl),
+                FH.FH.LbcOk(G, True{}, lbc)>, r2)
+      +r3 = Arr.Arr.dpair_r(FH.FH.BktTree(G, C_root, n_root, 10n, 0, bkts, Nil{}),
+              Arr.Arr.DPair<FT.FT.TblOk(G, C_root, n_root, tbl),
+                FH.FH.LbcOk(G, True{}, lbc)>, r2)
+      +ht = Arr.Arr.dpair_l(FT.FT.TblOk(G, C_root, n_root, tbl),
+              FH.FH.LbcOk(G, True{}, lbc), r3)
+      +hlbc = Arr.Arr.dpair_r(FT.FT.TblOk(G, C_root, n_root, tbl),
+                FH.FH.LbcOk(G, True{}, lbc), r3)
       GR.fill_drain_exp_ok(G, C_root, n_root, row, g, S, n, seen, bkts, tbl,
-        gen, hrow, hwg, hS, hus, hnd, hs, hb, ht)
+        gen, lbc, hrow, hwg, hS, hus, hnd, hs, hb, ht, hlbc)
 
 # Specification of `Greedy.greedy_step`: valid tree with cost <= returned cost,
 # plus valid threaded `Buf5`.
@@ -4610,6 +4654,7 @@ def GR.finish_rsort_go(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     +gG: SolveFast.GList, +cwS: +List<SolveFast.CWord>, +cs: +List<+List<Nat>>,
     +rgs: +List<Greedy.RootGuess>, seen: Array<Nat>,
     bkts_orig: Array<+List<SolveFast.CWord>>, tbl: Array<U32>, +gen: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>,
     +en: {Groups.len_words(cs) == 1n+p : Nat},
     +ecwS: {SolveFast.cwords_words(cwS) == cs : +List<+List<Nat>>},
     +hcwS: {FT.FT.cwords_ok_b(G, cs, Groups.len_words(cs), cwS)
@@ -4625,12 +4670,13 @@ def GR.finish_rsort_go(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
                 == True{} : Bool},
     +hrgs_us0: {GR.rgs_usable_b(cs, rgs) == True{} : Bool},
     +hall_rev0: {GR.all_usable_in(cs, GR.rev_words(G, Nil{}),
-                   GR.rgs_words(rgs)) == True{} : Bool}) ->
+                   GR.rgs_words(rgs)) == True{} : Bool},
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc)) ->
   GR.RootPrepSpec(inf, G, cs, True{}, True{},
     Greedy.finish_seed(rgs,
       Greedy.seed_top_go(5n, rgs, gG, cwS, Groups.len_words(cs),
         SolveFast.StepRes{SolveFast.dummy_inf(inf),
-          SolveFast.Buf5{seen, bkts_orig, tbl, gen}}))):
+          SolveFast.Buf5{seen, bkts_orig, tbl, gen, lbc}}))):
   +n = Groups.len_words(cs)
   +hcov = Logic.Proof.and_true_l(
             GR.all_usable_in(cs, G, GR.rgs_words(rgs)), True{},
@@ -4644,8 +4690,8 @@ def GR.finish_rsort_go(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
         Nat.ge_refl(inf)),
       NatProof.Nat.is_le_refl(inf))
   +hbuf_s : FH.FH.BufOk(G, cs, n, True{}, True{},
-              SolveFast.Buf5{seen, bkts_orig, tbl, gen}) =
-    Arr.DPair{{==}, Arr.DPair{hs, Arr.DPair{hb_orig, ht}}}
+              SolveFast.Buf5{seen, bkts_orig, tbl, gen, lbc}) =
+    Arr.DPair{{==}, Arr.DPair{hs, Arr.DPair{hb_orig, Arr.DPair{ht, hlbc}}}}
   +ecwS_s = Equal.sym(+List<+List<Nat>>, SolveFast.cwords_words(cwS), cs,
               ecwS)
   +en_cw : {n == Groups.len_words(SolveFast.cwords_words(cwS)) : Nat} =
@@ -4674,13 +4720,13 @@ def GR.finish_rsort_go(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
       Greedy.finish_seed(rgs,
         Greedy.seed_top_go(5n, rgs, gG, cwS, n,
           SolveFast.StepRes{SolveFast.dummy_inf(inf),
-            SolveFast.Buf5{seen, bkts_orig, tbl, gen}}))),
-    SolveFast.Buf5{seen, bkts_orig, tbl, gen},
+            SolveFast.Buf5{seen, bkts_orig, tbl, gen, lbc}}))),
+    SolveFast.Buf5{seen, bkts_orig, tbl, gen, lbc},
     b1 => b2 => +eb1 => +eb2 =>
     +hbuf1 = FH.FH.buf_ok_transport(G, cs, n, True{}, True{},
-               SolveFast.Buf5{seen, bkts_orig, tbl, gen}, b1,
+               SolveFast.Buf5{seen, bkts_orig, tbl, gen, lbc}, b1,
                Equal.sym(SolveFast.Buf5, b1,
-                 SolveFast.Buf5{seen, bkts_orig, tbl, gen}, eb1), hbuf_s)
+                 SolveFast.Buf5{seen, bkts_orig, tbl, gen, lbc}, eb1), hbuf_s)
     +hst0_cw : GR.seed_step_spec(inf, G, cs, n, SolveFast.cwords_words(cwS),
                  SolveFast.StepRes{SolveFast.dummy_inf(inf), b1}) =
       %ecwS_s : GR.seed_step_spec(inf, G, cs, n, _,
@@ -4692,9 +4738,9 @@ def GR.finish_rsort_go(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
                   hrgs_us_cw, hst0_cw)
     +eb12 : {b1 == b2 : SolveFast.Buf5} =
       Equal.trans(SolveFast.Buf5, b1,
-        SolveFast.Buf5{seen, bkts_orig, tbl, gen}, b2, eb1,
+        SolveFast.Buf5{seen, bkts_orig, tbl, gen, lbc}, b2, eb1,
         Equal.sym(SolveFast.Buf5, b2,
-          SolveFast.Buf5{seen, bkts_orig, tbl, gen}, eb2))
+          SolveFast.Buf5{seen, bkts_orig, tbl, gen, lbc}, eb2))
     +hseed : GR.seed_step_spec(inf, G, cs, n, cs,
                Greedy.seed_top_go(5n, rgs, gG, cwS, n,
                  SolveFast.StepRes{SolveFast.dummy_inf(inf), b2})) =
@@ -4717,6 +4763,7 @@ def GR.finish_rsort_go(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
 def GR.finish_rsort_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     +gG: SolveFast.GList, +cwS: +List<SolveFast.CWord>, +cs: +List<+List<Nat>>,
     bkts_orig: Array<+List<SolveFast.CWord>>, st: Greedy.RSortSt,
+    lbc: Array<+List<SolveFast.LbEntry>>,
     +en: {Groups.len_words(cs) == 1n+p : Nat},
     +ecwS: {SolveFast.cwords_words(cwS) == cs : +List<+List<Nat>>},
     +hcwS: {FT.FT.cwords_ok_b(G, cs, Groups.len_words(cs), cwS)
@@ -4727,9 +4774,10 @@ def GR.finish_rsort_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     +hb_orig: FH.FH.BktTree(G, cs, Groups.len_words(cs), 10n, 0, bkts_orig,
                 Nil{}),
     +hst: GR.RSortSpec(G, cs, Groups.len_words(cs), cs,
-            GR.rev_words(G, Nil{}), st)) ->
+            GR.rev_words(G, Nil{}), st),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc)) ->
   GR.RootPrepSpec(inf, G, cs, True{}, True{},
-    Greedy.finish_rsort(gG, cwS, Groups.len_words(cs), inf, bkts_orig, st)):
+    Greedy.finish_rsort(gG, cwS, Groups.len_words(cs), inf, bkts_orig, lbc, st)):
   match st:
     case Greedy.RSortSt{seen, bkts_sort, tbl, +gen}:
       +n = Groups.len_words(cs)
@@ -4757,7 +4805,7 @@ def GR.finish_rsort_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
             Greedy.seed_top_go(5n, Greedy.rsort_drain_tree(bkts_sort, Nil{}),
               gG, cwS, n,
               SolveFast.StepRes{SolveFast.dummy_inf(inf),
-                SolveFast.Buf5{seen, bkts_orig, tbl, gen}}))),
+                SolveFast.Buf5{seen, bkts_orig, tbl, gen, lbc}}))),
         bkts_sort,
         bs1 => bs2 => +ebs1 => +ebs2 =>
         +hbok1 = GR.bkt_ok_transport(10n, G, n, cs, bkts_sort, bs1,
@@ -4800,11 +4848,11 @@ def GR.finish_rsort_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
             Greedy.finish_seed(_,
               Greedy.seed_top_go(5n, _, gG, cwS, n,
                 SolveFast.StepRes{SolveFast.dummy_inf(inf),
-                  SolveFast.Buf5{seen, bkts_orig, tbl, gen}})))
+                  SolveFast.Buf5{seen, bkts_orig, tbl, gen, lbc}})))
         GR.finish_rsort_go(p, inf, G, gG, cwS, cs,
           Greedy.rsort_drain_tree(bs2, Nil{}),
-          seen, bkts_orig, tbl, gen, en, ecwS, hcwS, hgG, hai, hnd, hs,
-          hb_orig, ht, hrgs_ok2, hrgs_us2, hall_rev2))
+          seen, bkts_orig, tbl, gen, lbc, en, ecwS, hcwS, hgG, hai, hnd, hs,
+          hb_orig, ht, hrgs_ok2, hrgs_us2, hall_rev2, hlbc))
 
 def GR.root_prepare_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     +cs: +List<+List<Nat>>, +nd: Bool, +has_buf: Bool,
@@ -4845,11 +4893,11 @@ def GR.root_prepare_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
                 GR.rgs_words(Greedy.rgs_of_G(G, 0)), G, ew),
               GR.all_usable_in_of_all_in(cs, G, G, GR.all_in_refl(G)))
           Arr.DPair{hb0, Arr.DPair{hrgs, Arr.DPair{Unit{}, hcov}}}
-        case SolveFast.Buf5{s, bk, tb, gn}:
+        case SolveFast.Buf5{s, bk, tb, gn, l}:
           Empty.absurd(
             GR.RootPrepSpec(inf, G, cs, False{}, nd,
               Greedy.root_prepare(G, gG, cwS, Groups.len_words(cs), inf,
-                SolveFast.Buf5{s, bk, tb, gn})),
+                SolveFast.Buf5{s, bk, tb, gn, l})),
             hbuf)
     case True{}:
       match buf:
@@ -4858,28 +4906,39 @@ def GR.root_prepare_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
             GR.RootPrepSpec(inf, G, cs, True{}, nd,
               Greedy.root_prepare(G, gG, cwS, Groups.len_words(cs), inf,
                 SolveFast.NoBuf{})), hbuf)
-        case SolveFast.Buf5{seen, bkts, tbl, +gen}:
+        case SolveFast.Buf5{seen, bkts, tbl, +gen, lbc}:
           +n = Groups.len_words(cs)
           +end_t = Arr.Arr.dpair_l({nd == True{} : Bool},
                      Arr.Arr.DPair<FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
                        Arr.Arr.DPair<
                          FH.FH.BktTree(G, cs, n, 10n, 0, bkts, Nil{}),
-                         FT.FT.TblOk(G, cs, n, tbl)>>, hbuf)
+                         Arr.Arr.DPair<FT.FT.TblOk(G, cs, n, tbl),
+                           FH.FH.LbcOk(G, nd, lbc)>>>, hbuf)
           +r1 = Arr.Arr.dpair_r({nd == True{} : Bool},
                   Arr.Arr.DPair<FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
                     Arr.Arr.DPair<
                       FH.FH.BktTree(G, cs, n, 10n, 0, bkts, Nil{}),
-                      FT.FT.TblOk(G, cs, n, tbl)>>, hbuf)
+                      Arr.Arr.DPair<FT.FT.TblOk(G, cs, n, tbl),
+                        FH.FH.LbcOk(G, nd, lbc)>>>, hbuf)
           +hs = Arr.Arr.dpair_l(FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
                   Arr.Arr.DPair<FH.FH.BktTree(G, cs, n, 10n, 0, bkts, Nil{}),
-                    FT.FT.TblOk(G, cs, n, tbl)>, r1)
+                    Arr.Arr.DPair<FT.FT.TblOk(G, cs, n, tbl),
+                      FH.FH.LbcOk(G, nd, lbc)>>, r1)
           +r2 = Arr.Arr.dpair_r(FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
                   Arr.Arr.DPair<FH.FH.BktTree(G, cs, n, 10n, 0, bkts, Nil{}),
-                    FT.FT.TblOk(G, cs, n, tbl)>, r1)
+                    Arr.Arr.DPair<FT.FT.TblOk(G, cs, n, tbl),
+                      FH.FH.LbcOk(G, nd, lbc)>>, r1)
           +hb = Arr.Arr.dpair_l(FH.FH.BktTree(G, cs, n, 10n, 0, bkts, Nil{}),
-                  FT.FT.TblOk(G, cs, n, tbl), r2)
-          +ht = Arr.Arr.dpair_r(FH.FH.BktTree(G, cs, n, 10n, 0, bkts, Nil{}),
-                  FT.FT.TblOk(G, cs, n, tbl), r2)
+                  Arr.Arr.DPair<FT.FT.TblOk(G, cs, n, tbl),
+                    FH.FH.LbcOk(G, nd, lbc)>, r2)
+          +r3 = Arr.Arr.dpair_r(FH.FH.BktTree(G, cs, n, 10n, 0, bkts, Nil{}),
+                  Arr.Arr.DPair<FT.FT.TblOk(G, cs, n, tbl),
+                    FH.FH.LbcOk(G, nd, lbc)>, r2)
+          +ht = Arr.Arr.dpair_l(FT.FT.TblOk(G, cs, n, tbl),
+                  FH.FH.LbcOk(G, nd, lbc), r3)
+          +hlbc = Arr.Arr.dpair_r(FT.FT.TblOk(G, cs, n, tbl),
+                    FH.FH.LbcOk(G, nd, lbc), r3)
+          +hlbc_t = FH.FH.lbc_ok_nodup(G, nd, True{}, end_t, lbc, hlbc)
           +hnd_t : {FN.FN.no_dup_ref(cs) == True{} : Bool} =
             Equal.trans(Bool, FN.FN.no_dup_ref(cs), FN.FN.nodup_ok(nd, cs),
               True{},
@@ -4920,7 +4979,7 @@ def GR.root_prepare_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
           +base_lb = SolveFast.init_floor(n)
           GR.with_dup_arr(Nat,
             GR.RootPrepSpec(inf, G, cs, True{}, nd,
-              Greedy.finish_rsort(gG, cwS, n, inf, bkts,
+              Greedy.finish_rsort(gG, cwS, n, inf, bkts, lbc,
                 Greedy.rsort_fill(G, 0, cwS, n, base_lb,
                   Greedy.RSortSt{seen,
                     Array.new(+List<SolveFast.CWord>, 10n, Nil{}), tbl, gen}))),
@@ -4928,7 +4987,7 @@ def GR.root_prepare_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
             s1 => s2 => +es1 => +es2 =>
             GR.with_dup_arr(U32,
               GR.RootPrepSpec(inf, G, cs, True{}, nd,
-                Greedy.finish_rsort(gG, cwS, n, inf, bkts,
+                Greedy.finish_rsort(gG, cwS, n, inf, bkts, lbc,
                   Greedy.rsort_fill(G, 0, cwS, n, base_lb,
                     Greedy.RSortSt{seen,
                       Array.new(+List<SolveFast.CWord>, 10n, Nil{}), tbl, gen}))),
@@ -4981,21 +5040,21 @@ def GR.root_prepare_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
                 hfill_cw
               %Equal.sym(Bool, nd, True{}, end_t) :
                 GR.RootPrepSpec(inf, G, cs, True{}, _,
-                  Greedy.finish_rsort(gG, cwS, n, inf, bkts,
+                  Greedy.finish_rsort(gG, cwS, n, inf, bkts, lbc,
                     Greedy.rsort_fill(G, 0, cwS, n, base_lb,
                       Greedy.RSortSt{seen,
                         Array.new(+List<SolveFast.CWord>, 10n, Nil{}),
                         tbl, gen})))
               %es2 :
                 GR.RootPrepSpec(inf, G, cs, True{}, True{},
-                  Greedy.finish_rsort(gG, cwS, n, inf, bkts,
+                  Greedy.finish_rsort(gG, cwS, n, inf, bkts, lbc,
                     Greedy.rsort_fill(G, 0, cwS, n, base_lb,
                       Greedy.RSortSt{_,
                         Array.new(+List<SolveFast.CWord>, 10n, Nil{}),
                         tbl, gen})))
               %et2 :
                 GR.RootPrepSpec(inf, G, cs, True{}, True{},
-                  Greedy.finish_rsort(gG, cwS, n, inf, bkts,
+                  Greedy.finish_rsort(gG, cwS, n, inf, bkts, lbc,
                     Greedy.rsort_fill(G, 0, cwS, n, base_lb,
                       Greedy.RSortSt{s2,
                         Array.new(+List<SolveFast.CWord>, 10n, Nil{}),
@@ -5004,4 +5063,4 @@ def GR.root_prepare_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
                 Greedy.rsort_fill(G, 0, cwS, n, base_lb,
                   Greedy.RSortSt{s2,
                     Array.new(+List<SolveFast.CWord>, 10n, Nil{}), t2, gen}),
-                en, ecwS, hcwS, hgG, hai, hnd_t, hb, hfill)))
+                lbc, en, ecwS, hcwS, hgG, hai, hnd_t, hb, hfill, hlbc_t)))
