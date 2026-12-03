@@ -164,21 +164,24 @@ def DC.selN(+idxs: +List<Nat>, +ks: +List<Nat>) -> +List<Nat>:
 # `src/core/dcount.bend` computes; the fill slice
 # (`proofs/core_fill.bend`, next slice) proves
 # `TblOkU(pack(G,C), xs, idxs, codesFromFeedback(G,C,g,idxs))`.
+def DC.TblAt(+fb: U32, +xs: +List<U32>, +ci: Nat, +kn: Nat) -> Type:
+  {Nat.is_lt(U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)),
+             CS.CS.len(xs)) == True{} : Bool}
+  & ({Packed.byte(
+         CS.CS.nth(xs,
+           U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n))),
+         U32.and(U32.add(fb, U32.from_nat(ci)), 3))
+      == U32.from_nat(kn) : U32}
+     & {Nat.is_lt(kn, 256n) == True{} : Bool})
+
 def DC.TblOkU(+fb: U32, +xs: +List<U32>, +idxs: +List<Nat>,
     +ks: +List<Nat>) -> Type:
   match idxs:
     case Nil{}:
       Unit
     case Con{ci, rest}:
-      {Nat.is_lt(U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)),
-                 CS.CS.len(xs)) == True{} : Bool}
-      & ({Packed.byte(
-             CS.CS.nth(xs,
-               U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n))),
-             U32.and(U32.add(fb, U32.from_nat(ci)), 3))
-          == U32.from_nat(CR.CR.nnth(ks, ci)) : U32}
-         & ({Nat.is_lt(CR.CR.nnth(ks, ci), 256n) == True{} : Bool}
-            & DC.TblOkU(fb, xs, rest, ks)))
+      DC.TblAt(fb, xs, ci, CR.CR.nnth(ks, ci))
+      & DC.TblOkU(fb, xs, rest, ks)
 
 # `NatCodesFromFeedback(G, C, g, idxs, ks)`: every ghost code is the base-3 code
 # of exactly `Feedback.feedback(G[g], C[ci])`.  The bridge from "distinct codes"
@@ -215,3 +218,50 @@ def DC.DCountSpecN(a1: Array<U32>, +t: Nat, +tl: +List<Nat>, +ks: +List<Nat>,
         & (CR.CR.Touch(0n, xs1, tl)
            & ({DD.DD.distinctB(tl) == True{} : Bool}
               & CR.CR.Agree(xs1, xs0)))))
+
+# The table predicate at one candidate position, by induction on the position.
+def DC.tbl_get(+fb: U32, +xs: +List<U32>, +idxs: +List<Nat>,
+    +ks: +List<Nat>, +ni: Nat,
+    h: DC.TblOkU(fb, xs, idxs, ks),
+    +hn: {Nat.is_lt(ni, CR.CR.nlen(idxs)) == True{} : Bool}) ->
+  DC.TblAt(fb, xs, CR.CR.nnth(idxs, ni),
+    CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))):
+  match idxs:
+    case Nil{}:
+      Empty.absurd(
+        DC.TblAt(fb, xs, CR.CR.nnth(Nil{}, ni),
+          CR.CR.nnth(ks, CR.CR.nnth(Nil{}, ni))),
+        NatProof.Nat.not_lt_zero(ni, hn))
+    case Con{ci, rest}:
+      match ni:
+        case 0n:
+          (ha, _) = h
+          ha
+        case 1n+np:
+          (_, ht) = h
+          DC.tbl_get(fb, xs, rest, ks, np, ht, hn)
+
+def DC.tbl_at_bound(+fb: U32, +xs: +List<U32>, +ci: Nat, +kn: Nat,
+    h: DC.TblAt(fb, xs, ci, kn)) ->
+  {Nat.is_lt(U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)),
+             CS.CS.len(xs)) == True{} : Bool}:
+  (hb, _) = h
+  hb
+
+def DC.tbl_at_byte(+fb: U32, +xs: +List<U32>, +ci: Nat, +kn: Nat,
+    h: DC.TblAt(fb, xs, ci, kn)) ->
+  {Packed.byte(
+     CS.CS.nth(xs,
+       U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n))),
+     U32.and(U32.add(fb, U32.from_nat(ci)), 3))
+   == U32.from_nat(kn) : U32}:
+  (_, r) = h
+  (he, _) = r
+  he
+
+def DC.tbl_at_small(+fb: U32, +xs: +List<U32>, +ci: Nat, +kn: Nat,
+    h: DC.TblAt(fb, xs, ci, kn)) ->
+  {Nat.is_lt(kn, 256n) == True{} : Bool}:
+  (_, r) = h
+  (_, hs) = r
+  hs
