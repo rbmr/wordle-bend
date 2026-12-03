@@ -265,3 +265,23 @@ def DC.tbl_at_small(+fb: U32, +xs: +List<U32>, +ci: Nat, +kn: Nat,
   (_, r) = h
   (_, hs) = r
   hs
+
+# The distinct-count theorem in the form the loop proves directly.  The
+# touched list is the first-occurrence pass over the candidate codes
+# (`DD.passL(selN, Nil)`), so its length is the number of distinct codes by
+# construction.  This avoids a separate `dedup`-length induction: the machine's
+# `t` is exactly `nlen(tl)`, and every phase-3 append is `passL`'s own `add`.
+# The earlier `DCountSpecN` names `nlen(dedup(selN))` instead; the two are the
+# same number, and the bridge between them is a standalone pure lemma for the
+# final law, not part of the machine proof.
+def DC.DCountSpecP(a1: Array<U32>, +t: Nat, +tl: +List<Nat>,
+    +ks: +List<Nat>, +idxs: +List<Nat>, +xs0: +List<U32>,
+    +xs1: +List<U32>) -> Type:
+  {Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a1, 512)) == U32.from_nat(t)
+   : U32}
+  & {tl == DD.DD.passL(DC.selN(idxs, ks), Nil{}) : +List<Nat>}
+  & ({CR.CR.nlen(tl) == t : Nat}
+     & (CR.CR.Count(0n, 256n, xs1, Nil{})
+        & (CR.CR.Touch(0n, xs1, tl)
+           & ({DD.DD.distinctB(tl) == True{} : Bool}
+              & CR.CR.Agree(xs1, xs0)))))
