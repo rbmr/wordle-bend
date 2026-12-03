@@ -185,3 +185,24 @@ def LP.selN_len(+idxs: +List<Nat>, +ks: +List<Nat>) ->
       Equal.cong(Nat, Nat, n => Nat.add(1n, n),
         CR.CR.nlen(CoreDC.DC.selN(rest, ks)), CR.CR.nlen(rest),
         LP.selN_len(rest, ks))
+
+# Reading the candidate codes in set order: the code at position `d` of
+# `selN(idxs, ks)` is `ks` at the candidate index `idxs[d]`.  The candidate
+# pass needs this to name the code it reads with the same ghost term the
+# table predicate `TblOkU` (and `DC.selN`) use.
+def LP.selN_nth(+idxs: +List<Nat>, +ks: +List<Nat>, +d: Nat,
+    +hd: {Nat.is_lt(d, CR.CR.nlen(idxs)) == True{} : Bool}) ->
+  {CR.CR.nnth(CoreDC.DC.selN(idxs, ks), d)
+   == CR.CR.nnth(ks, CR.CR.nnth(idxs, d)) : Nat}:
+  match idxs:
+    case Nil{}:
+      Empty.absurd(
+        {CR.CR.nnth(CoreDC.DC.selN(Nil{}, ks), d)
+         == CR.CR.nnth(ks, CR.CR.nnth(Nil{}, d)) : Nat},
+        NatProof.Nat.not_lt_zero(d, hd))
+    case Con{ci, rest}:
+      match d:
+        case 0n:
+          {==}
+        case 1n+dp:
+          LP.selN_nth(rest, ks, dp, hd)

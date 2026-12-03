@@ -68,6 +68,7 @@ import ./proofs/core_natlist.bend as CoreNatList
 import ./proofs/core_distinct.bend as CoreDistinct
 import ./proofs/core_loop.bend as CoreLoop
 import ./proofs/core_pass.bend as CorePass
+import ./proofs/core_bound.bend as CoreBound
 
 def Bool.disc(b: Bool) -> Type:
   match b:
