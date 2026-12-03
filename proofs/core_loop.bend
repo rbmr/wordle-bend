@@ -928,4 +928,3 @@ def LP.ddup4(-T1: Data, -T2: Data, -T3: Data, -T4: Data,
   &a1: T1 -> &a2: T1 -> &b1: T2 -> &b2: T2 ->
   &c1: T3 -> &c2: T3 -> &d1: T4 -> &d2: T4 -> Unit:
   (a, (a, (b, (b, (c, (c, (d, (d, Unit{}))))))))
-

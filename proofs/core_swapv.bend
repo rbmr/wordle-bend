@@ -21,6 +21,7 @@ import ./core_store.bend as CM
 import ./core_write.bend as CW
 import ./core_nat.bend as CN
 import ./core_setv.bend as WX
+import ./core_cells.bend as CC
 
 # A write into the left child.  `r` is the recursive result for `x`:
 # `q` is the new child pair, its model is over `fst q`, and `heq` says `q` is the
@@ -395,3 +396,316 @@ def X.setv(+d: Nat, a: Array<U32>, +xs: +List<U32>, +k: Nat, +v: U32,
     CM.CM.Store(d, 0n, b, CS.CS.set(xs, k, v))
     & {b == Array.set(U32, a, U32.from_nat(k), v) : Array<U32>}):
   X.setv_dp(d, a, xs, k, v, hd, hk, hs, hlen, Arr.Arr.dup(U32, a))
+
+# ------------------------------------------------ set = fst(swap.go) ---
+#
+# The `Array.set` of a variable array is the first component of the structural
+# write, with the *explicit* block size `2^d` (no `Array.size` term, so the
+# equation is stable in a type annotation).  This is the value half of
+# `CW.store_set_body`'s `esw`, exposed as its own lemma: `X.swapv` can then
+# build the written value with a model, and this lemma names it as the machine's
+# `Array.set` term.
+def X.set_eq_body(+d: Nat, -aL: Array<U32>, +xs: +List<U32>, +i: U32, +v: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +zi: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +hs: CM.CM.Store(d, 0n, aL, xs),
+    a1: Array<U32>, b1: Array<U32>, c1: Array<U32>, c2: Array<U32>,
+    p1: {a1 == aL : Array<U32>} & {b1 == a1 : Array<U32>},
+    p2: {c1 == b1 : Array<U32>} & {c2 == c1 : Array<U32>}) ->
+  {Array.set(U32, aL, i, v)
+   == Arr.Arr.fst(Array<U32>, U32,
+        Array.swap.go(U32, aL, Arr.Arr.pow2_u32(d), i, v,
+          U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d))))) : Array<U32>}:
+  (+e1, +e2) = p1
+  (+e3, +e4) = p2
+  +ec2_a1 : {c2 == a1 : Array<U32>} =
+    Equal.trans(Array<U32>, c2, c1, a1,
+      e4, Equal.trans(Array<U32>, c1, b1, a1, e3, e2))
+  +ea1_L : {a1 == aL : Array<U32>} = e1
+  +ec2_L : {c2 == aL : Array<U32>} =
+    Equal.trans(Array<U32>, c2, a1, aL, ec2_a1, ea1_L)
+  +em : {U32.and(i, U32.sub(Arr.Arr.pow2_u32(d), 1)) == i : U32} =
+    Arr.Arr.u32_and_mask(d, i, zi)
+  +hs_b1 : CM.CM.Store(d, 0n, b1, xs) =
+    CM.CM.store_transport(d, 0n, aL, b1, xs,
+      Equal.sym(Array<U32>, b1, aL,
+        Equal.trans(Array<U32>, b1, a1, aL, e2, e1)), hs)
+  +hd_b1 : Arr.Arr.Depth(U32, d, b1) =
+    CM.CM.store_depth(d, 0n, b1, xs, hs_b1)
+  +hd_c2 : Arr.Arr.Depth(U32, d, c2) =
+    Arr.Arr.depth_transport(U32, d, b1, c2,
+      Equal.sym(Array<U32>, c2, b1,
+        Equal.trans(Array<U32>, c2, c1, b1, e4, e3)), hd_b1)
+  +eset_c2 : {Array.set(U32, c2, i, v)
+              == Arr.Arr.fst(Array<U32>, U32, Array.swap(U32, c2, i, v))
+              : Array<U32>} =
+    Equal.trans(Array<U32>,
+      Array.set(U32, c2, i, v),
+      Array.set(U32, c1, i, v),
+      Arr.Arr.fst(Array<U32>, U32, Array.swap(U32, c2, i, v)),
+      Equal.cong(Array<U32>, Array<U32>, x => Array.set(U32, x, i, v),
+        c2, c1, e4),
+      Equal.trans(Array<U32>,
+        Array.set(U32, c1, i, v),
+        Arr.Arr.fst(Array<U32>, U32, Array.swap(U32, c1, i, v)),
+        Arr.Arr.fst(Array<U32>, U32, Array.swap(U32, c2, i, v)),
+        Arr.Arr.set_eq(U32, c1, i, v),
+        Equal.cong(Array<U32>, Array<U32>,
+          x => Arr.Arr.fst(Array<U32>, U32, Array.swap(U32, x, i, v)),
+          c1, c2, Equal.sym(Array<U32>, c2, c1, e4))))
+  +esw : {Array.set(U32, c2, i, v)
+          == Arr.Arr.fst(Array<U32>, U32,
+               Array.swap.go(U32, c2, Arr.Arr.pow2_u32(d), i, v,
+                 U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d)))))
+          : Array<U32>} =
+    Equal.trans(Array<U32>,
+      Array.set(U32, c2, i, v),
+      Arr.Arr.fst(Array<U32>, U32, Array.swap(U32, c2, i, v)),
+      Arr.Arr.fst(Array<U32>, U32,
+        Array.swap.go(U32, c2, Arr.Arr.pow2_u32(d), i, v,
+          U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d))))),
+      eset_c2,
+      Equal.trans(Array<U32>,
+        Arr.Arr.fst(Array<U32>, U32, Array.swap(U32, c2, i, v)),
+        Arr.Arr.fst(Array<U32>, U32,
+          Array.swap.go(U32, c2, Arr.Arr.pow2_u32(d),
+            U32.and(i, U32.sub(Arr.Arr.pow2_u32(d), 1)), v,
+            U32.is_lt(U32.and(i, U32.sub(Arr.Arr.pow2_u32(d), 1)),
+              U32.shr(Arr.Arr.pow2_u32(d))))),
+        Arr.Arr.fst(Array<U32>, U32,
+          Array.swap.go(U32, c2, Arr.Arr.pow2_u32(d), i, v,
+            U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d))))),
+        Arr.Arr.swap_depth(U32, d, c2, i, v, hd_c2),
+        Equal.cong(U32, Array<U32>,
+          j => Arr.Arr.fst(Array<U32>, U32,
+                 Array.swap.go(U32, c2, Arr.Arr.pow2_u32(d), j, v,
+                   U32.is_lt(j, U32.shr(Arr.Arr.pow2_u32(d))))),
+          U32.and(i, U32.sub(Arr.Arr.pow2_u32(d), 1)), i, em)))
+  +eB_A : {Array.set(U32, aL, i, v) == Array.set(U32, c2, i, v)
+           : Array<U32>} =
+    Equal.sym(Array<U32>, Array.set(U32, c2, i, v),
+      Array.set(U32, aL, i, v),
+      Equal.cong(Array<U32>, Array<U32>, x => Array.set(U32, x, i, v),
+        c2, aL, ec2_L))
+  +eC_D : {Arr.Arr.fst(Array<U32>, U32,
+              Array.swap.go(U32, c2, Arr.Arr.pow2_u32(d), i, v,
+                U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d)))))
+            == Arr.Arr.fst(Array<U32>, U32,
+                 Array.swap.go(U32, aL, Arr.Arr.pow2_u32(d), i, v,
+                   U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d)))))
+            : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      x => Arr.Arr.fst(Array<U32>, U32,
+             Array.swap.go(U32, x, Arr.Arr.pow2_u32(d), i, v,
+               U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d))))),
+      c2, aL, ec2_L)
+  Equal.trans(Array<U32>,
+    Array.set(U32, aL, i, v),
+    Array.set(U32, c2, i, v),
+    Arr.Arr.fst(Array<U32>, U32,
+      Array.swap.go(U32, aL, Arr.Arr.pow2_u32(d), i, v,
+        U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d))))),
+    eB_A,
+    Equal.trans(Array<U32>,
+      Array.set(U32, c2, i, v),
+      Arr.Arr.fst(Array<U32>, U32,
+        Array.swap.go(U32, c2, Arr.Arr.pow2_u32(d), i, v,
+          U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d))))),
+      Arr.Arr.fst(Array<U32>, U32,
+        Array.swap.go(U32, aL, Arr.Arr.pow2_u32(d), i, v,
+          U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d))))),
+      esw, eC_D))
+
+def X.set_eq_dp(+d: Nat, -aL: Array<U32>, +xs: +List<U32>, +i: U32, +v: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +zi: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +hs: CM.CM.Store(d, 0n, aL, xs),
+    dp: &x1: Array<U32> -> &x2: Array<U32> -> &x3: Array<U32> ->
+        &x4: Array<U32> ->
+        ({x1 == aL : Array<U32>} & {x2 == x1 : Array<U32>})
+        & ({x3 == x2 : Array<U32>} & {x4 == x3 : Array<U32>})) ->
+  {Array.set(U32, aL, i, v)
+   == Arr.Arr.fst(Array<U32>, U32,
+        Array.swap.go(U32, aL, Arr.Arr.pow2_u32(d), i, v,
+          U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d))))) : Array<U32>}:
+  (x1, r1) = dp
+  (x2, r2) = r1
+  (x3, r3) = r2
+  (x4, px) = r3
+  (p1, p2) = px
+  X.set_eq_body(d, aL, xs, i, v, hd, zi, hs, x1, x2, x3, x4, p1, p2)
+
+def X.set_eq_go(+d: Nat, aL: Array<U32>, +xs: +List<U32>, +i: U32, +v: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +zi: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +hs: CM.CM.Store(d, 0n, aL, xs)) ->
+  {Array.set(U32, aL, i, v)
+   == Arr.Arr.fst(Array<U32>, U32,
+        Array.swap.go(U32, aL, Arr.Arr.pow2_u32(d), i, v,
+          U32.is_lt(i, U32.shr(Arr.Arr.pow2_u32(d))))) : Array<U32>}:
+  X.set_eq_dp(d, aL, xs, i, v, hd, zi, hs, CC.CC.dup4(U32, aL))
+
+# ------------------------------------- the write, as the machine names it ---
+#
+# `X.setv2n(d,a,xs,k,v)` is the count machine's next-array primitive: it writes
+# `v` at `from_nat k`, returns the written array as a value, its `Store` model
+# over `set(xs,k,v)`, and the equation `Array.set(U32,a,from_nat k,v) == b`.
+# The value is `fst q` from `X.swapv` (so the model comes for free), and the
+# equation is `X.set_eq_go` plus the two copy equalities's functor images.
+def X.setv2n_go2(+d: Nat, -a: Array<U32>, -a1: Array<U32>, a2: Array<U32>,
+    +e1: {a1 == a : Array<U32>},
+    +e2: {a2 == a : Array<U32>},
+    qq: Array<U32> & U32, +xs: +List<U32>, +k: Nat, +v: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk: {Nat.is_lt(k, FT.FT.pow2(d)) == True{} : Bool},
+    +hs2: CM.CM.Store(d, 0n, a2, xs),
+    storeq: CM.CM.Store(d, 0n, Arr.Arr.fst(Array<U32>, U32, qq),
+      CS.CS.set(xs, Nat.add(0n, U32.to_nat(U32.from_nat(k))), v)),
+    eqq: {qq == Array.swap.go(U32, a1, Arr.Arr.pow2_u32(d),
+             U32.from_nat(k), v,
+             U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d))))
+         : Array<U32> & U32}) ->
+  Exists(Array<U32>, b =>
+    CM.CM.Store(d, 0n, b, CS.CS.set(xs, k, v))
+    & {Array.set(U32, a, U32.from_nat(k), v) == b : Array<U32>}):
+  (b, old) = qq
+  +zi : {Arr.Arr.u32_zero_from(d, U32.from_nat(k)) == True{} : Bool} =
+    FT.FT.u32_zero_from_from_nat(d, k, hd, hk)
+  +esetq : {Array.set(U32, a2, U32.from_nat(k), v)
+            == Arr.Arr.fst(Array<U32>, U32,
+                 Array.swap.go(U32, a2, Arr.Arr.pow2_u32(d),
+                   U32.from_nat(k), v,
+                   U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d)))))
+            : Array<U32>} =
+    X.set_eq_go(d, a2, xs, U32.from_nat(k), v, hd, zi, hs2)
+  +efst : {b
+           == Arr.Arr.fst(Array<U32>, U32,
+                Array.swap.go(U32, a1, Arr.Arr.pow2_u32(d),
+                  U32.from_nat(k), v,
+                  U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d)))))
+           : Array<U32>} =
+    Equal.cong(Array<U32> & U32, Array<U32>,
+      zz => Arr.Arr.fst(Array<U32>, U32, zz), qq,
+      Array.swap.go(U32, a1, Arr.Arr.pow2_u32(d), U32.from_nat(k), v,
+        U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d)))), eqq)
+  +eA_A2 : {Array.set(U32, a, U32.from_nat(k), v)
+            == Array.set(U32, a2, U32.from_nat(k), v) : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      zz => Array.set(U32, zz, U32.from_nat(k), v), a, a2,
+      Equal.sym(Array<U32>, a2, a, e2))
+  +eS2_S1 : {Arr.Arr.fst(Array<U32>, U32,
+                Array.swap.go(U32, a2, Arr.Arr.pow2_u32(d),
+                  U32.from_nat(k), v,
+                  U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d)))))
+             == Arr.Arr.fst(Array<U32>, U32,
+                  Array.swap.go(U32, a1, Arr.Arr.pow2_u32(d),
+                    U32.from_nat(k), v,
+                    U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d)))))
+             : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      zz => Arr.Arr.fst(Array<U32>, U32,
+              Array.swap.go(U32, zz, Arr.Arr.pow2_u32(d), U32.from_nat(k), v,
+                U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d))))),
+      a2, a1,
+      Equal.trans(Array<U32>, a2, a, a1, e2, Equal.sym(Array<U32>, a1, a, e1)))
+  +etn : {U32.to_nat(U32.from_nat(k)) == k : Nat} =
+    FT.FT.u32_to_nat_from_nat(d, k, hd, hk)
+  +e0 : {Nat.add(0n, U32.to_nat(U32.from_nat(k))) == k : Nat} =
+    Equal.trans(Nat, Nat.add(0n, U32.to_nat(U32.from_nat(k))),
+      U32.to_nat(U32.from_nat(k)), k, {==}, etn)
+  +eg : {CS.CS.set(xs, Nat.add(0n, U32.to_nat(U32.from_nat(k))), v)
+         == CS.CS.set(xs, k, v) : +List<U32>} =
+    Equal.cong(Nat, +List<U32>, zz => CS.CS.set(xs, zz, v),
+      Nat.add(0n, U32.to_nat(U32.from_nat(k))), k, e0)
+  +storeb : CM.CM.Store(d, 0n, b, CS.CS.set(xs, k, v)) =
+    CW.CW.store_ghost(d, 0n, b,
+      CS.CS.set(xs, Nat.add(0n, U32.to_nat(U32.from_nat(k))), v),
+      CS.CS.set(xs, k, v), eg, storeq)
+  +echain : {Array.set(U32, a, U32.from_nat(k), v) == b : Array<U32>} =
+    Equal.trans(Array<U32>,
+      Array.set(U32, a, U32.from_nat(k), v),
+      Array.set(U32, a2, U32.from_nat(k), v),
+      b, eA_A2,
+      Equal.trans(Array<U32>,
+        Array.set(U32, a2, U32.from_nat(k), v),
+        Arr.Arr.fst(Array<U32>, U32,
+          Array.swap.go(U32, a2, Arr.Arr.pow2_u32(d), U32.from_nat(k), v,
+            U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d))))),
+        b, esetq,
+        Equal.trans(Array<U32>,
+          Arr.Arr.fst(Array<U32>, U32,
+            Array.swap.go(U32, a2, Arr.Arr.pow2_u32(d), U32.from_nat(k), v,
+              U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d))))),
+          Arr.Arr.fst(Array<U32>, U32,
+            Array.swap.go(U32, a1, Arr.Arr.pow2_u32(d), U32.from_nat(k), v,
+              U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d))))),
+          b, eS2_S1,
+          Equal.sym(Array<U32>, b,
+            Arr.Arr.fst(Array<U32>, U32,
+              Array.swap.go(U32, a1, Arr.Arr.pow2_u32(d), U32.from_nat(k), v,
+                U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d))))),
+            efst))))
+  Tuple{b, (storeb, echain)}
+
+def X.setv2n_go(+d: Nat, -a: Array<U32>, -a1: Array<U32>, a2: Array<U32>,
+    +e1: {a1 == a : Array<U32>},
+    +e2: {a2 == a : Array<U32>},
+    +xs: +List<U32>, +k: Nat, +v: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk: {Nat.is_lt(k, FT.FT.pow2(d)) == True{} : Bool},
+    +hs2: CM.CM.Store(d, 0n, a2, xs),
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+            : Bool},
+    q: Exists(Array<U32> & U32, qq =>
+      CM.CM.Store(d, 0n, Arr.Arr.fst(Array<U32>, U32, qq),
+        CS.CS.set(xs, Nat.add(0n, U32.to_nat(U32.from_nat(k))), v))
+      & {qq == Array.swap.go(U32, a1, Arr.Arr.pow2_u32(d),
+             U32.from_nat(k), v,
+             U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d))))
+         : Array<U32> & U32})) ->
+  Exists(Array<U32>, b =>
+    CM.CM.Store(d, 0n, b, CS.CS.set(xs, k, v))
+    & {Array.set(U32, a, U32.from_nat(k), v) == b : Array<U32>}):
+  (qq, rest) = q
+  (storeq, eqq) = rest
+  X.setv2n_go2(d, a, a1, a2, e1, e2, qq, xs, k, v, hd, hk, hs2, storeq, eqq)
+
+def X.setv2n_dp(+d: Nat, -a: Array<U32>, +xs: +List<U32>, +k: Nat, +v: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk: {Nat.is_lt(k, FT.FT.pow2(d)) == True{} : Bool},
+    +hs: CM.CM.Store(d, 0n, a, xs),
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+            : Bool},
+    dp: &a1: Array<U32> -> &a2: Array<U32> ->
+        ({a1 == a : Array<U32>} & {a2 == a1 : Array<U32>})) ->
+  Exists(Array<U32>, b =>
+    CM.CM.Store(d, 0n, b, CS.CS.set(xs, k, v))
+    & {Array.set(U32, a, U32.from_nat(k), v) == b : Array<U32>}):
+  (a1, r) = dp
+  (a2, pe) = r
+  (+e1, +e2) = pe
+  +e2a : {a2 == a : Array<U32>} =
+    Equal.trans(Array<U32>, a2, a1, a, e2, e1)
+  +hs1 : CM.CM.Store(d, 0n, a1, xs) =
+    CM.CM.store_transport(d, 0n, a, a1, xs,
+      Equal.sym(Array<U32>, a1, a, e1), hs)
+  +hs2 : CM.CM.Store(d, 0n, a2, xs) =
+    CM.CM.store_transport(d, 0n, a, a2, xs,
+      Equal.sym(Array<U32>, a2, a, e2a), hs)
+  +zi : {Arr.Arr.u32_zero_from(d, U32.from_nat(k)) == True{} : Bool} =
+    FT.FT.u32_zero_from_from_nat(d, k, hd, hk)
+  X.setv2n_go(d, a, a1, a2, e1, e2a, xs, k, v, hd, hk, hs2, hlen,
+    X.swapv(d, 0n, a1, xs, Arr.Arr.pow2_u32(d), U32.from_nat(k), v,
+      U32.is_lt(U32.from_nat(k), U32.shr(Arr.Arr.pow2_u32(d))),
+      {==}, {==}, hd, zi, hs1, hlen))
+
+def X.setv2n(+d: Nat, a: Array<U32>, +xs: +List<U32>, +k: Nat, +v: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk: {Nat.is_lt(k, FT.FT.pow2(d)) == True{} : Bool},
+    +hs: CM.CM.Store(d, 0n, a, xs),
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+            : Bool}) ->
+  Exists(Array<U32>, b =>
+    CM.CM.Store(d, 0n, b, CS.CS.set(xs, k, v))
+    & {Array.set(U32, a, U32.from_nat(k), v) == b : Array<U32>}):
+  X.setv2n_dp(d, a, xs, k, v, hd, hk, hs, hlen, Arr.Arr.dup(U32, a))
