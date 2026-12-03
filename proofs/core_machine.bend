@@ -11,6 +11,7 @@ import Base
 import ./core_list.bend as CS
 import ./core_nat.bend as CN
 import ./core_natlist.bend as CNL
+import ./core_distinct.bend as DD
 import ./core_store.bend as CMem
 import ./core_write.bend as CWrite
 import ./core_region.bend as CR
@@ -908,3 +909,78 @@ def CMm.phase3(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
     htl, ho, ht, hset,
     CMm.mark_touch_go(d, a, xs, xs0, c, code, t, nl, tl, hcode, htn, hd, hk2,
       hlen, htl, r1))
+
+
+# ------------------------------------------------- the distinct-list invariant -
+#
+# The simplified invariant of the count theorem: one distinct ghost list `tl`
+# (first-occurrence order) replaces the `nl` + dedup-length pair.  `cl` is the
+# count region's current ghost list: `tl` in the candidate pass, and
+# `CR.ndrop(cj,tl)` in the clear pass.  `t = nlen(tl)` is carried by the
+# bisimulation as a shadow equation, not by this predicate.
+def CMm.InvD(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>)
+    -> Type:
+  CMem.CM.Store(d, 0n, a, xs)
+  & (CR.CR.Count(0n, 256n, xs, cl)
+     & (CR.CR.Touch(0n, xs, tl)
+        & ({DD.DD.distinctB(tl) == True{} : Bool}
+           & (CR.CR.Agree(xs, xs0)
+              & CR.CR.Set(o, k, 0n, xs, idxs)))))
+
+def CMm.invd_store(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    h: CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
+  CMem.CM.Store(d, 0n, a, xs):
+  (hs, _) = h
+  hs
+
+def CMm.invd_count(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    h: CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
+  CR.CR.Count(0n, 256n, xs, cl):
+  (_, r) = h
+  (hc, _) = r
+  hc
+
+def CMm.invd_touch(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    h: CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
+  CR.CR.Touch(0n, xs, tl):
+  (_, r) = h
+  (_, r2) = r
+  (ht, _) = r2
+  ht
+
+def CMm.invd_distinct(+d: Nat, a: Array<U32>, +xs: +List<U32>,
+    +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat,
+    +idxs: +List<Nat>,
+    h: CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
+  {DD.DD.distinctB(tl) == True{} : Bool}:
+  (_, r) = h
+  (_, r2) = r
+  (_, r3) = r2
+  (hd, _) = r3
+  hd
+
+def CMm.invd_agree(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    h: CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
+  CR.CR.Agree(xs, xs0):
+  (_, r) = h
+  (_, r2) = r
+  (_, r3) = r2
+  (_, r4) = r3
+  (ha, _) = r4
+  ha
+
+def CMm.invd_set(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    h: CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
+  CR.CR.Set(o, k, 0n, xs, idxs):
+  (_, r) = h
+  (_, r2) = r
+  (_, r3) = r2
+  (_, r4) = r3
+  (_, hset) = r4
+  hset
