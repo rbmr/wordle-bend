@@ -34,6 +34,7 @@ import ./fast_perm.bend as FP
 import ./fast_tbl.bend as FT
 import ./fast_lb2.bend as LB2
 import ./fast_hist5.bend as FH
+import ./fast_lbc.bend as FLbc
 
 # ---------------------------------------------------------------------------
 # Small Nat and List helpers
@@ -1573,17 +1574,21 @@ type FTight.TightPruneWit<+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
                 Nat.add(SolveFast.bigs_lb_sum(bs_wit, 0n), extra_lb))
               == True{} : Bool}}
 
+# The result also carries the sibling-class cache invariant: whatever write the
+# tightening did, the bucket array still satisfies `FH.LbcOk`.
 def FTight.TightSpec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +n_root: Nat, +bs: +List<SolveFast.BigClass>, +extra_lb: Nat,
     +b_cost: Nat, -tbl0: Array<U32>, tr: SolveFast.TightRes) -> Data:
   match tr:
-    case SolveFast.TightPruned{seen2, tbl2, gen2}:
+    case SolveFast.TightPruned{seen2, tbl2, gen2, lbc}:
       Arr.Arr.DPair<
         FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
         Arr.Arr.DPair<
           {tbl2 == tbl0 : Array<U32>},
-          FTight.TightPruneWit<G, C, n_root, bs, extra_lb, b_cost>>>
-    case SolveFast.TightOk{tot2, bs2, seen2, tbl2, gen2}:
+          Arr.Arr.DPair<
+            FTight.TightPruneWit<G, C, n_root, bs, extra_lb, b_cost>,
+            FH.FH.LbcOk(G, True{}, lbc)>>>
+    case SolveFast.TightOk{tot2, bs2, seen2, tbl2, gen2, lbc}:
       Arr.Arr.DPair<
         FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
         Arr.Arr.DPair<
@@ -1593,8 +1598,10 @@ def FTight.TightSpec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
              : +List<Groups.Group>},
             Arr.Arr.DPair<
               {FH.FH.bigs_ok_b(G, C, n_root, bs2) == True{} : Bool},
-              {tot2 == Nat.add(SolveFast.bigs_lb_sum(bs2, 0n), extra_lb)
-               : Nat}>>>>
+              Arr.Arr.DPair<
+                {tot2 == Nat.add(SolveFast.bigs_lb_sum(bs2, 0n), extra_lb)
+                 : Nat},
+                FH.FH.LbcOk(G, True{}, lbc)>>>>>
 
 def FTight.tight_spec_transport(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +n_root: Nat, +bs: +List<SolveFast.BigClass>, +extra_lb: Nat,
@@ -1614,14 +1621,14 @@ def FTight.tight_spec_transport_tbl(+G: +List<+List<Nat>>,
   FTight.TightSpec(G, C, n_root, bs, extra_lb, b_cost, t2, r):
   %et : FTight.TightSpec(G, C, n_root, bs, extra_lb, b_cost, _, r)
   h
-
 def FTight.tighten_one_check_spec(+G: +List<+List<Nat>>,
     +C: +List<+List<Nat>>, +n_root: Nat,
     +fb: +List<Feedback.Color>, +ws: +List<SolveFast.CWord>,
     +len: Nat, +old_clb: Nat, +new_clb: Nat, +new_tot: Nat,
     +rest: +List<SolveFast.BigClass>, +rest2: +List<SolveFast.BigClass>,
     +extra_lb: Nat, +b_cost: Nat, -seen2: Array<Nat>, -tbl0: Array<U32>,
-    -tbl2: Array<U32>, +gen2: Nat, pruned: Bool,
+    -tbl2: Array<U32>, +gen2: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>, pruned: Bool,
     +epr: {pruned == Nat.is_le(b_cost, new_tot) : Bool},
     +hs2: FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
     +et2: {tbl2 == tbl0 : Array<U32>},
@@ -1633,11 +1640,12 @@ def FTight.tighten_one_check_spec(+G: +List<+List<Nat>>,
     +etot: {new_tot == Nat.add(
               SolveFast.bigs_lb_sum(
                 SolveFast.BigClass{fb, ws, len, new_clb} <> rest2, 0n),
-              extra_lb) : Nat}) ->
+              extra_lb) : Nat},
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc)) ->
   FTight.TightSpec(G, C, n_root,
     SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost, tbl0,
     SolveFast.tighten_one_check(fb, ws, len, new_clb, new_tot, rest2, seen2,
-      tbl2, gen2, pruned)):
+      tbl2, gen2, lbc, pruned)):
   match pruned:
     case True{}:
       +bc_new : SolveFast.BigClass = SolveFast.BigClass{fb, ws, len, new_clb}
@@ -1658,7 +1666,8 @@ def FTight.tighten_one_check_spec(+G: +List<+List<Nat>>,
               == True{} : Bool} =
         NatProof.Nat.is_le_eq_r(b_cost, new_tot,
           Nat.add(SolveFast.bigs_lb_sum(bs_new, 0n), extra_lb), etot, hle1)
-      Arr.DPair{hs2, Arr.DPair{et2, TPWit{bs_new, egrps_all, hok_all, hle}}}
+      Arr.DPair{hs2, Arr.DPair{et2, Arr.DPair{
+        TPWit{bs_new, egrps_all, hok_all, hle}, hlbc}}}
     case False{}:
       +bc_new : SolveFast.BigClass = SolveFast.BigClass{fb, ws, len, new_clb}
       +bs_new : +List<SolveFast.BigClass> = bc_new <> rest2
@@ -1672,14 +1681,17 @@ def FTight.tighten_one_check_spec(+G: +List<+List<Nat>>,
         FH.FH.bool_and_intro(FH.FH.big_ok_b(G, C, n_root, bc_new),
           FH.FH.bigs_ok_b(G, C, n_root, rest2), hbc_new, hrest2)
       Arr.DPair{hs2, Arr.DPair{et2,
-        Arr.DPair{egrps_all, Arr.DPair{hok_all, etot}}}}
-
-def FTight.tighten_one_finish_spec(+G: +List<+List<Nat>>,
+        Arr.DPair{egrps_all, Arr.DPair{hok_all, Arr.DPair{etot, hlbc}}}}}
+# Shared tail of a tightening: with the new class bound proved sound and the
+# cache already updated, build the `TightSpec` for `tighten_one_check`.
+def FTight.tighten_one_ok_spec(+G: +List<+List<Nat>>,
     +C: +List<+List<Nat>>, +n_root: Nat,
     +fb: +List<Feedback.Color>, +ws: +List<SolveFast.CWord>,
-    +len: Nat, +old_clb: Nat, +base_lb: Nat, +b_cost: Nat, +cap: Nat,
+    +len: Nat, +old_clb: Nat, +new_clb: Nat, +base_lb: Nat, +b_cost: Nat,
     +rest: +List<SolveFast.BigClass>, +rest2: +List<SolveFast.BigClass>,
-    +extra_lb: Nat, -tbl0: Array<U32>, lr: SolveFast.LB2Res,
+    +extra_lb: Nat, -seen2: Array<Nat>, -tbl0: Array<U32>,
+    -tbl2: Array<U32>, +gen2: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>,
     +hcws: {FT.FT.cwords_ok_b(G, C, n_root, ws) == True{} : Bool},
     +elen_b: {Nat.is_eq(len, Groups.len_words(SolveFast.cwords_words(ws)))
               == True{} : Bool},
@@ -1689,12 +1701,110 @@ def FTight.tighten_one_finish_spec(+G: +List<+List<Nat>>,
     +hrest2: {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
     +ebase: {base_lb == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n), extra_lb)
              : Nat},
+    +hclb: {LB2.LB2.clb_ok_b(G, True{}, SolveFast.cwords_words(ws), new_clb)
+            == True{} : Bool},
+    +hs2: FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
+    +et2: {tbl2 == tbl0 : Array<U32>},
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc)) ->
+  FTight.TightSpec(G, C, n_root,
+    SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost, tbl0,
+    SolveFast.tighten_one_check(fb, ws, len, new_clb,
+      Nat.add(new_clb, base_lb), rest2, seen2, tbl2, gen2, lbc,
+      Nat.is_le(b_cost, Nat.add(new_clb, base_lb)))):
+  +ws_w = SolveFast.cwords_words(ws)
+  +hbc_new : {FH.FH.big_ok_b(G, C, n_root,
+                SolveFast.BigClass{fb, ws, len, new_clb}) == True{} : Bool} =
+    FH.FH.bool_and_intro(FT.FT.cwords_ok_b(G, C, n_root, ws),
+      Bool.and(Nat.is_eq(len, Groups.len_words(ws_w)),
+        Bool.and(FN.FN.no_dup_ref(ws_w),
+          LB2.LB2.clb_ok_b(G, True{}, ws_w, new_clb))),
+      hcws,
+      FH.FH.bool_and_intro(Nat.is_eq(len, Groups.len_words(ws_w)),
+        Bool.and(FN.FN.no_dup_ref(ws_w),
+          LB2.LB2.clb_ok_b(G, True{}, ws_w, new_clb)),
+        elen_b,
+        FH.FH.bool_and_intro(FN.FN.no_dup_ref(ws_w),
+          LB2.LB2.clb_ok_b(G, True{}, ws_w, new_clb), hnd, hclb)))
+  +s2 = SolveFast.bigs_lb_sum(rest2, 0n)
+  +new_tot = Nat.add(new_clb, base_lb)
+  +etot : {new_tot == Nat.add(
+             SolveFast.bigs_lb_sum(
+               SolveFast.BigClass{fb, ws, len, new_clb} <> rest2, 0n),
+             extra_lb) : Nat} =
+    Equal.trans(Nat,
+      Nat.add(new_clb, base_lb),
+      Nat.add(new_clb, Nat.add(s2, extra_lb)),
+      Nat.add(
+        SolveFast.bigs_lb_sum(
+          SolveFast.BigClass{fb, ws, len, new_clb} <> rest2, 0n),
+        extra_lb),
+      Equal.cong(Nat, Nat, x => Nat.add(new_clb, x),
+        base_lb, Nat.add(s2, extra_lb), ebase),
+      Equal.trans(Nat,
+        Nat.add(new_clb, Nat.add(s2, extra_lb)),
+        Nat.add(Nat.add(s2, new_clb), extra_lb),
+        Nat.add(
+          SolveFast.bigs_lb_sum(
+            SolveFast.BigClass{fb, ws, len, new_clb} <> rest2, 0n),
+          extra_lb),
+        Equal.trans(Nat,
+          Nat.add(new_clb, Nat.add(s2, extra_lb)),
+          Nat.add(Nat.add(new_clb, s2), extra_lb),
+          Nat.add(Nat.add(s2, new_clb), extra_lb),
+          Equal.sym(Nat, Nat.add(Nat.add(new_clb, s2), extra_lb),
+            Nat.add(new_clb, Nat.add(s2, extra_lb)),
+            NatProof.NatPrf.add_assoc(new_clb, s2, extra_lb)),
+          Equal.cong(Nat, Nat, x => Nat.add(x, extra_lb),
+            Nat.add(new_clb, s2), Nat.add(s2, new_clb),
+            NatProof.NatPrf.add_comm(new_clb, s2))),
+        Equal.cong(Nat, Nat, x => Nat.add(x, extra_lb),
+          Nat.add(s2, new_clb),
+          SolveFast.bigs_lb_sum(
+            SolveFast.BigClass{fb, ws, len, new_clb} <> rest2, 0n),
+          Equal.sym(Nat,
+            SolveFast.bigs_lb_sum(
+              SolveFast.BigClass{fb, ws, len, new_clb} <> rest2, 0n),
+            Nat.add(s2, new_clb),
+            FTight.bigs_lb_sum_cons(fb, ws, len, new_clb, rest2)))))
+  FTight.tighten_one_check_spec(G, C, n_root, fb, ws, len, old_clb,
+    new_clb, new_tot, rest, rest2, extra_lb, b_cost, seen2, tbl0, tbl2,
+    gen2, lbc, Nat.is_le(b_cost, new_tot), {==}, hs2, et2, egrps, hbc_new,
+    hrest2, etot, hlbc)
+
+def FTight.tighten_one_finish_spec(+G: +List<+List<Nat>>,
+    +C: +List<+List<Nat>>, +n_root: Nat,
+    +fb: +List<Feedback.Color>, +ws: +List<SolveFast.CWord>,
+    +len: Nat, +old_clb: Nat, +base_lb: Nat, +b_cost: Nat, +cap: Nat,
+    +fl: Nat, +rest: +List<SolveFast.BigClass>, +rest2: +List<SolveFast.BigClass>,
+    +extra_lb: Nat, -tbl0: Array<U32>, +idx: U32,
+    -lbc: Array<+List<SolveFast.LbEntry>>, lr: SolveFast.LB2Res,
+    +hcws: {FT.FT.cwords_ok_b(G, C, n_root, ws) == True{} : Bool},
+    +elen_b: {Nat.is_eq(len, Groups.len_words(SolveFast.cwords_words(ws)))
+              == True{} : Bool},
+    +hnd: {FN.FN.no_dup_ref(SolveFast.cwords_words(ws)) == True{} : Bool},
+    +egrps: {FH.FH.bigs_groups(rest2) == FH.FH.bigs_groups(rest)
+             : +List<Groups.Group>},
+    +hrest2: {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
+    +ebase: {base_lb == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n), extra_lb)
+             : Nat},
+    +hidx: {Arr.Arr.u32_zero_from(10n, idx) == True{} : Bool},
+    +bucket: +List<SolveFast.LbEntry>,
+    +hbucket: {FH.FH.LbcListOk(G, True{}, bucket) == True{} : Bool},
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
+    dlb: &a1: Array<+List<SolveFast.LbEntry>> ->
+         &a2: Array<+List<SolveFast.LbEntry>> ->
+         {a1 == lbc : Array<+List<SolveFast.LbEntry>>}
+         & {a2 == a1 : Array<+List<SolveFast.LbEntry>>},
     +hlr: FTight.LB2Spec(G, SolveFast.cwords_words(ws), cap, tbl0, lr)) ->
   FTight.TightSpec(G, C, n_root,
     SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost, tbl0,
-    SolveFast.tighten_one_finish(fb, ws, len, base_lb, b_cost, rest2, lr)):
+    SolveFast.tighten_one_finish(fb, ws, len, base_lb, b_cost, rest2, idx,
+      bucket, cap, fl, lbc, lr)):
   match lr:
     case SolveFast.LB2Res{+new_clb, seen2, tbl2, +gen2, hit}:
+      (a1, dlb2) = dlb
+      (a2, peb) = dlb2
+      (+ea1, +ea2) = peb
       +ws_w = SolveFast.cwords_words(ws)
       +hs2 = Arr.Arr.dpair_l(FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
                Arr.Arr.DPair<{tbl2 == tbl0 : Array<U32>},
@@ -1717,71 +1827,63 @@ def FTight.tighten_one_finish_spec(+G: +List<+List<Nat>>,
       +hall = Arr.Arr.dpair_r({Nat.is_le(new_clb, cap) == True{} : Bool},
                 {LB2.LB2.all_usable_ge(G, ws_w, new_clb) == True{} : Bool}, r2)
       +hclb = LB2.LB2.clb_ok_of_all_usable(G, ws_w, new_clb, hall)
-      +hbc_new : {FH.FH.big_ok_b(G, C, n_root,
-                    SolveFast.BigClass{fb, ws, len, new_clb}) == True{} : Bool} =
-        FH.FH.bool_and_intro(FT.FT.cwords_ok_b(G, C, n_root, ws),
-          Bool.and(Nat.is_eq(len, Groups.len_words(ws_w)),
-            Bool.and(FN.FN.no_dup_ref(ws_w),
-              LB2.LB2.clb_ok_b(G, True{}, ws_w, new_clb))),
-          hcws,
-          FH.FH.bool_and_intro(Nat.is_eq(len, Groups.len_words(ws_w)),
-            Bool.and(FN.FN.no_dup_ref(ws_w),
-              LB2.LB2.clb_ok_b(G, True{}, ws_w, new_clb)),
-            elen_b,
-            FH.FH.bool_and_intro(FN.FN.no_dup_ref(ws_w),
-              LB2.LB2.clb_ok_b(G, True{}, ws_w, new_clb), hnd, hclb)))
-      +s2 = SolveFast.bigs_lb_sum(rest2, 0n)
-      +new_tot = Nat.add(new_clb, base_lb)
-      +etot : {new_tot == Nat.add(
-                 SolveFast.bigs_lb_sum(
-                   SolveFast.BigClass{fb, ws, len, new_clb} <> rest2, 0n),
-                 extra_lb) : Nat} =
-        Equal.trans(Nat,
-          Nat.add(new_clb, base_lb),
-          Nat.add(new_clb, Nat.add(s2, extra_lb)),
-          Nat.add(
-            SolveFast.bigs_lb_sum(
-              SolveFast.BigClass{fb, ws, len, new_clb} <> rest2, 0n),
-            extra_lb),
-          Equal.cong(Nat, Nat, x => Nat.add(new_clb, x),
-            base_lb, Nat.add(s2, extra_lb), ebase),
-          Equal.trans(Nat,
-            Nat.add(new_clb, Nat.add(s2, extra_lb)),
-            Nat.add(Nat.add(s2, new_clb), extra_lb),
-            Nat.add(
-              SolveFast.bigs_lb_sum(
-                SolveFast.BigClass{fb, ws, len, new_clb} <> rest2, 0n),
-              extra_lb),
-            Equal.trans(Nat,
-              Nat.add(new_clb, Nat.add(s2, extra_lb)),
-              Nat.add(Nat.add(new_clb, s2), extra_lb),
-              Nat.add(Nat.add(s2, new_clb), extra_lb),
-              Equal.sym(Nat, Nat.add(Nat.add(new_clb, s2), extra_lb),
-                Nat.add(new_clb, Nat.add(s2, extra_lb)),
-                NatProof.NatPrf.add_assoc(new_clb, s2, extra_lb)),
-              Equal.cong(Nat, Nat, x => Nat.add(x, extra_lb),
-                Nat.add(new_clb, s2), Nat.add(s2, new_clb),
-                NatProof.NatPrf.add_comm(new_clb, s2))),
-            Equal.cong(Nat, Nat, x => Nat.add(x, extra_lb),
-              Nat.add(s2, new_clb),
-              SolveFast.bigs_lb_sum(
-                SolveFast.BigClass{fb, ws, len, new_clb} <> rest2, 0n),
-              Equal.sym(Nat,
-                SolveFast.bigs_lb_sum(
-                  SolveFast.BigClass{fb, ws, len, new_clb} <> rest2, 0n),
-                Nat.add(s2, new_clb),
-                FTight.bigs_lb_sum_cons(fb, ws, len, new_clb, rest2)))))
-      FTight.tighten_one_check_spec(G, C, n_root, fb, ws, len, old_clb,
-        new_clb, new_tot, rest, rest2, extra_lb, b_cost, seen2, tbl0, tbl2,
-        gen2, Nat.is_le(b_cost, new_tot), {==}, hs2, et2, egrps, hbc_new,
-        hrest2, etot)
-
+      +exact = SolveFast.lb_exact(new_clb, cap, fl)
+      +store = SolveFast.lb_store(ws, new_clb, exact, bucket)
+      +hstored = FLbc.FLbc.store_ok(G, True{}, ws, new_clb, exact, bucket,
+                   hclb, hbucket)
+      +ea2a : {a2 == lbc : Array<+List<SolveFast.LbEntry>>} =
+        Equal.trans(Array<+List<SolveFast.LbEntry>>, a2, a1, lbc, ea2, ea1)
+      +hlbc_a2 = FH.FH.lbc_ok_transport(G, True{}, lbc, a2,
+                    Equal.sym(Array<+List<SolveFast.LbEntry>>, a2, lbc, ea2a),
+                    hlbc)
+      +hlbc2_a2 = FLbc.FLbc.write_ok(G, True{}, a2, idx, store, hlbc_a2,
+                    hstored)
+      +ew : {SolveFast.lb_write(a2, idx, store)
+             == SolveFast.lb_write(a1, idx, store)
+             : Array<+List<SolveFast.LbEntry>>} =
+        Equal.cong(Array<+List<SolveFast.LbEntry>>,
+          Array<+List<SolveFast.LbEntry>>,
+          z => SolveFast.lb_write(z, idx, store), a2, a1, ea2)
+      +hlbc2 = FH.FH.lbc_ok_transport(G, True{},
+                 SolveFast.lb_write(a2, idx, store),
+                 SolveFast.lb_write(a1, idx, store), ew, hlbc2_a2)
+      wr = SolveFast.lb_write(a1, idx, store)
+      +h1 = FTight.tighten_one_ok_spec(G, C, n_root, fb, ws, len, old_clb,
+              new_clb, base_lb, b_cost, rest, rest2, extra_lb, seen2, tbl0,
+              tbl2, gen2, wr, hcws, elen_b, hnd, egrps, hrest2, ebase, hclb,
+              hs2, et2, hlbc2)
+      +er : {SolveFast.tighten_one_check(fb, ws, len, new_clb,
+                Nat.add(new_clb, base_lb), rest2, seen2, tbl2, gen2, wr,
+                Nat.is_le(b_cost, Nat.add(new_clb, base_lb)))
+             == SolveFast.tighten_one_check(fb, ws, len, new_clb,
+                  Nat.add(new_clb, base_lb), rest2, seen2, tbl2, gen2,
+                  SolveFast.lb_write(lbc, idx, store),
+                  Nat.is_le(b_cost, Nat.add(new_clb, base_lb)))
+             : SolveFast.TightRes} =
+        Equal.cong(Array<+List<SolveFast.LbEntry>>, SolveFast.TightRes,
+          z => SolveFast.tighten_one_check(fb, ws, len, new_clb,
+                 Nat.add(new_clb, base_lb), rest2, seen2, tbl2, gen2,
+                 SolveFast.lb_write(z, idx, store),
+                 Nat.is_le(b_cost, Nat.add(new_clb, base_lb))),
+          a1, lbc, ea1)
+      FTight.tight_spec_transport(G, C, n_root,
+        SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost,
+        tbl0,
+        SolveFast.tighten_one_check(fb, ws, len, new_clb,
+          Nat.add(new_clb, base_lb), rest2, seen2, tbl2, gen2, wr,
+          Nat.is_le(b_cost, Nat.add(new_clb, base_lb))),
+        SolveFast.tighten_one_check(fb, ws, len, new_clb,
+          Nat.add(new_clb, base_lb), rest2, seen2, tbl2, gen2,
+          SolveFast.lb_write(lbc, idx, store),
+          Nat.is_le(b_cost, Nat.add(new_clb, base_lb))),
+        er, h1)
 def FTight.tighten_one_scan_dup(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
     +fb: +List<Feedback.Color>, +ws: +List<SolveFast.CWord>,
     +len: Nat, +old_clb: Nat, +base_lb: Nat, +b_cost: Nat, +cap: Nat,
     +rest: +List<SolveFast.BigClass>, +rest2: +List<SolveFast.BigClass>,
     +extra_lb: Nat, -seen: Array<Nat>, -tbl: Array<U32>, +gen: Nat,
+    +idx: U32, -lbc: Array<+List<SolveFast.LbEntry>>,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
     +hge1: {Nat.is_le(1n, len) == True{} : Bool},
@@ -1796,13 +1898,22 @@ def FTight.tighten_one_scan_dup(+rwsG: +List<FT.FT.RowWord>,
              : Nat},
     +hs: FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
     +htbl: FT.FT.TblOk(G, C, n_root, tbl),
+    +hidx: {Arr.Arr.u32_zero_from(10n, idx) == True{} : Bool},
+    +bucket: +List<SolveFast.LbEntry>,
+    +hbucket: {FH.FH.LbcListOk(G, True{}, bucket) == True{} : Bool},
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
+    dlb: &a1: Array<+List<SolveFast.LbEntry>> ->
+         &a2: Array<+List<SolveFast.LbEntry>> ->
+         {a1 == lbc : Array<+List<SolveFast.LbEntry>>}
+         & {a2 == a1 : Array<+List<SolveFast.LbEntry>>},
     dps: &s1: Array<Nat> -> &s2: Array<Nat> ->
          {s1 == seen : Array<Nat>} & {s2 == s1 : Array<Nat>},
     dpt: &t1: Array<U32> -> &t2: Array<U32> ->
          {t1 == tbl : Array<U32>} & {t2 == t1 : Array<U32>}) ->
   FTight.TightSpec(G, C, n_root,
     SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost, tbl,
-    SolveFast.tighten_one_finish(fb, ws, len, base_lb, b_cost, rest2,
+    SolveFast.tighten_one_finish(fb, ws, len, base_lb, b_cost, rest2, idx,
+      bucket, cap, SolveFast.init_floor(len), lbc,
       SolveFast.scan_lb2_step(
         SolveFast.glist_of_cwords(ws,
           SolveFast.GThen{FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})}),
@@ -1816,7 +1927,6 @@ def FTight.tighten_one_scan_dup(+rwsG: +List<FT.FT.RowWord>,
   (t2, pet) = dpt2
   (+et1, +et2) = pet
   +ws_w = SolveFast.cwords_words(ws)
-  +fl = SolveFast.init_floor(len)
   +g_in = SolveFast.glist_of_cwords(ws,
             SolveFast.GThen{FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})})
   +elen = NatProof.NatPrf.is_eq_true(len, Groups.len_words(ws_w), elen_b)
@@ -1826,6 +1936,7 @@ def FTight.tighten_one_scan_dup(+rwsG: +List<FT.FT.RowWord>,
              Equal.sym(Array<Nat>, s2, seen, es2_s), hs)
   +ht_t2 = FT.FT.tbl_ok_transport(G, C, n_root, tbl, t2,
              Equal.sym(Array<U32>, t2, tbl, et2_t), htbl)
+  +fl = SolveFast.init_floor(len)
   +hlr2 = FTight.scan_lb2_full(rwsG, G, C, n_root, ws, len, cap, s2, t2, gen,
             erwsG, hrwsG, hge1, elen, hnd, hcws, hs_s2, ht_t2)
   +hlr_t0 = FTight.lb2_spec_transport_tbl(G, ws_w, cap, t2, tbl,
@@ -1862,19 +1973,172 @@ def FTight.tighten_one_scan_dup(+rwsG: +List<FT.FT.RowWord>,
            SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost,
            tbl,
            SolveFast.tighten_one_finish(fb, ws, len, base_lb, b_cost, rest2,
+             idx, bucket, cap, fl, lbc,
              SolveFast.scan_lb2_step(g_in, ws, len, fl, False{},
                SolveFast.LB2Res{cap, _, tbl, gen, Nat.is_le(cap, fl)})))
   %et1 : FTight.TightSpec(G, C, n_root,
            SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost,
            tbl,
            SolveFast.tighten_one_finish(fb, ws, len, base_lb, b_cost, rest2,
+             idx, bucket, cap, fl, lbc,
              SolveFast.scan_lb2_step(g_in, ws, len, fl, False{},
                SolveFast.LB2Res{cap, s1, _, gen, Nat.is_le(cap, fl)})))
   FTight.tighten_one_finish_spec(G, C, n_root, fb, ws, len, old_clb, base_lb,
-    b_cost, cap, rest, rest2, extra_lb, tbl,
+    b_cost, cap, fl, rest, rest2, extra_lb, tbl, idx, lbc,
     SolveFast.scan_lb2_step(g_in, ws, len, fl, False{},
       SolveFast.LB2Res{cap, s1, t1, gen, Nat.is_le(cap, fl)}),
-    hcws, elen_b, hnd, egrps, hrest2, ebase, hlr1)
+    hcws, elen_b, hnd, egrps, hrest2, ebase, hidx, bucket, hbucket, hlbc, dlb,
+    hlr1)
+
+# A hit: the cached entry is sound for the looked-up class, and the redundant
+# write-back keeps the cache invariant.
+def FTight.tighten_one_hit_spec(+rwsG: +List<FT.FT.RowWord>,
+    +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
+    +fb: +List<Feedback.Color>, +ws: +List<SolveFast.CWord>,
+    +len: Nat, +old_clb: Nat, +base_lb: Nat, +b_cost: Nat, +cap: Nat,
+    +rest: +List<SolveFast.BigClass>,
+    +rest2: +List<SolveFast.BigClass>, +extra_lb: Nat, -seen: Array<Nat>,
+    -tbl: Array<U32>, +gen: Nat, +idx: U32,
+    -lbc: Array<+List<SolveFast.LbEntry>>, hit: SolveFast.LbHit,
+    +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
+    +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
+    +hge1: {Nat.is_le(1n, len) == True{} : Bool},
+    +hcws: {FT.FT.cwords_ok_b(G, C, n_root, ws) == True{} : Bool},
+    +elen_b: {Nat.is_eq(len, Groups.len_words(SolveFast.cwords_words(ws)))
+              == True{} : Bool},
+    +hnd: {FN.FN.no_dup_ref(SolveFast.cwords_words(ws)) == True{} : Bool},
+    +egrps: {FH.FH.bigs_groups(rest2) == FH.FH.bigs_groups(rest)
+             : +List<Groups.Group>},
+    +hrest2: {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
+    +ebase: {base_lb == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n), extra_lb)
+             : Nat},
+    +hs: FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
+    +htbl: FT.FT.TblOk(G, C, n_root, tbl),
+    +hidx: {Arr.Arr.u32_zero_from(10n, idx) == True{} : Bool},
+    +bucket: +List<SolveFast.LbEntry>,
+    +hbucket: {FH.FH.LbcListOk(G, True{}, bucket) == True{} : Bool},
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
+    +hhit: {hit == SolveFast.lb_lookup(ws, bucket, cap) : SolveFast.LbHit},
+    dlb: &a1: Array<+List<SolveFast.LbEntry>> ->
+         &a2: Array<+List<SolveFast.LbEntry>> ->
+         {a1 == lbc : Array<+List<SolveFast.LbEntry>>}
+         & {a2 == a1 : Array<+List<SolveFast.LbEntry>>},
+    dps: &s1: Array<Nat> -> &s2: Array<Nat> ->
+         {s1 == seen : Array<Nat>} & {s2 == s1 : Array<Nat>},
+    dpt: &t1: Array<U32> -> &t2: Array<U32> ->
+         {t1 == tbl : Array<U32>} & {t2 == t1 : Array<U32>}) ->
+  FTight.TightSpec(G, C, n_root,
+    SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost, tbl,
+    SolveFast.tighten_one_hit(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
+      fb, ws, len, base_lb, b_cost, rest2, seen, tbl, gen, idx, bucket, lbc,
+      cap, SolveFast.init_floor(len), hit)):
+  match hit:
+    case SolveFast.LbCached{+cached}:
+      (a1, dlb2) = dlb
+      (a2, peb) = dlb2
+      (+ea1, +ea2) = peb
+      +heq : {SolveFast.lb_lookup(ws, bucket, cap)
+              == SolveFast.LbCached{cached} : SolveFast.LbHit} =
+        Equal.sym(SolveFast.LbHit, SolveFast.LbCached{cached},
+          SolveFast.lb_lookup(ws, bucket, cap), hhit)
+      +hclb = FLbc.FLbc.lookup_ok(G, True{}, ws, bucket, cap, cached, hbucket, heq)
+      +ea2a : {a2 == lbc : Array<+List<SolveFast.LbEntry>>} =
+        Equal.trans(Array<+List<SolveFast.LbEntry>>, a2, a1, lbc, ea2, ea1)
+      +hlbc_a2 = FH.FH.lbc_ok_transport(G, True{}, lbc, a2,
+                    Equal.sym(Array<+List<SolveFast.LbEntry>>, a2, lbc, ea2a),
+                    hlbc)
+      +hlbc2_a2 = FLbc.FLbc.write_ok(G, True{}, a2, idx, bucket, hlbc_a2,
+                    hbucket)
+      +ew : {SolveFast.lb_write(a2, idx, bucket)
+             == SolveFast.lb_write(a1, idx, bucket)
+             : Array<+List<SolveFast.LbEntry>>} =
+        Equal.cong(Array<+List<SolveFast.LbEntry>>,
+          Array<+List<SolveFast.LbEntry>>,
+          z => SolveFast.lb_write(z, idx, bucket), a2, a1, ea2)
+      +hlbc2 = FH.FH.lbc_ok_transport(G, True{},
+                 SolveFast.lb_write(a2, idx, bucket),
+                 SolveFast.lb_write(a1, idx, bucket), ew, hlbc2_a2)
+      wr = SolveFast.lb_write(a1, idx, bucket)
+      +h1 = FTight.tighten_one_ok_spec(G, C, n_root, fb, ws, len, old_clb,
+              cached, base_lb, b_cost, rest, rest2, extra_lb, seen, tbl, tbl,
+              gen, wr, hcws, elen_b, hnd, egrps, hrest2, ebase, hclb, hs, {==},
+              hlbc2)
+      +er : {SolveFast.tighten_one_check(fb, ws, len, cached,
+                Nat.add(cached, base_lb), rest2, seen, tbl, gen, wr,
+                Nat.is_le(b_cost, Nat.add(cached, base_lb)))
+             == SolveFast.tighten_one_check(fb, ws, len, cached,
+                  Nat.add(cached, base_lb), rest2, seen, tbl, gen,
+                  SolveFast.lb_write(lbc, idx, bucket),
+                  Nat.is_le(b_cost, Nat.add(cached, base_lb)))
+             : SolveFast.TightRes} =
+        Equal.cong(Array<+List<SolveFast.LbEntry>>, SolveFast.TightRes,
+          z => SolveFast.tighten_one_check(fb, ws, len, cached,
+                 Nat.add(cached, base_lb), rest2, seen, tbl, gen,
+                 SolveFast.lb_write(z, idx, bucket),
+                 Nat.is_le(b_cost, Nat.add(cached, base_lb))),
+          a1, lbc, ea1)
+      FTight.tight_spec_transport(G, C, n_root,
+        SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost,
+        tbl,
+        SolveFast.tighten_one_check(fb, ws, len, cached,
+          Nat.add(cached, base_lb), rest2, seen, tbl, gen, wr,
+          Nat.is_le(b_cost, Nat.add(cached, base_lb))),
+        SolveFast.tighten_one_check(fb, ws, len, cached,
+          Nat.add(cached, base_lb), rest2, seen, tbl, gen,
+          SolveFast.lb_write(lbc, idx, bucket),
+          Nat.is_le(b_cost, Nat.add(cached, base_lb))),
+        er, h1)
+    case SolveFast.LbMiss{}:
+      FTight.tighten_one_scan_dup(rwsG, G, C, n_root, fb, ws, len, old_clb,
+        base_lb, b_cost, cap, rest, rest2, extra_lb,
+        seen, tbl, gen, idx, lbc,
+        erwsG, hrwsG, hge1, hcws, elen_b, hnd, egrps, hrest2, ebase, hs, htbl,
+        hidx, bucket, hbucket, hlbc, dlb, dps, dpt)
+
+def FTight.tighten_one_get_spec(+rwsG: +List<FT.FT.RowWord>,
+    +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
+    +fb: +List<Feedback.Color>, +ws: +List<SolveFast.CWord>,
+    +len: Nat, +old_clb: Nat, +base_lb: Nat, +b_cost: Nat, +cap: Nat,
+    +rest: +List<SolveFast.BigClass>,
+    +rest2: +List<SolveFast.BigClass>, +extra_lb: Nat, -seen: Array<Nat>,
+    -tbl: Array<U32>, +gen: Nat, +idx: U32,
+    r: Array<+List<SolveFast.LbEntry>> & +List<SolveFast.LbEntry>,
+    +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
+    +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
+    +hge1: {Nat.is_le(1n, len) == True{} : Bool},
+    +hcws: {FT.FT.cwords_ok_b(G, C, n_root, ws) == True{} : Bool},
+    +elen_b: {Nat.is_eq(len, Groups.len_words(SolveFast.cwords_words(ws)))
+              == True{} : Bool},
+    +hnd: {FN.FN.no_dup_ref(SolveFast.cwords_words(ws)) == True{} : Bool},
+    +egrps: {FH.FH.bigs_groups(rest2) == FH.FH.bigs_groups(rest)
+             : +List<Groups.Group>},
+    +hrest2: {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
+    +ebase: {base_lb == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n), extra_lb)
+             : Nat},
+    +hs: FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
+    +htbl: FT.FT.TblOk(G, C, n_root, tbl),
+    +hidx: {Arr.Arr.u32_zero_from(10n, idx) == True{} : Bool},
+    +hbucket: {FH.FH.LbcListOk(G, True{},
+                 Arr.Arr.snd(Array<+List<SolveFast.LbEntry>>,
+                   +List<SolveFast.LbEntry>, r)) == True{} : Bool},
+    +hlbc: FH.FH.LbcOk(G, True{},
+             Arr.Arr.fst(Array<+List<SolveFast.LbEntry>>,
+               +List<SolveFast.LbEntry>, r)),
+    dps: &s1: Array<Nat> -> &s2: Array<Nat> ->
+         {s1 == seen : Array<Nat>} & {s2 == s1 : Array<Nat>},
+    dpt: &t1: Array<U32> -> &t2: Array<U32> ->
+         {t1 == tbl : Array<U32>} & {t2 == t1 : Array<U32>}) ->
+  FTight.TightSpec(G, C, n_root,
+    SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost, tbl,
+    SolveFast.tighten_one_get(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
+      fb, ws, len, base_lb, b_cost, rest2, seen, tbl, gen, idx, cap,
+      SolveFast.init_floor(len), r)):
+  (lbc2, +bucket) = r
+  FTight.tighten_one_hit_spec(rwsG, G, C, n_root, fb, ws, len, old_clb,
+    base_lb, b_cost, cap, rest, rest2, extra_lb, seen, tbl, gen, idx, lbc2,
+    SolveFast.lb_lookup(ws, bucket, cap), erwsG, hrwsG, hge1, hcws, elen_b,
+    hnd, egrps, hrest2, ebase, hs, htbl, hidx, bucket, hbucket, hlbc, {==},
+    Arr.Arr.dup(+List<SolveFast.LbEntry>, lbc2), dps, dpt)
 
 def FTight.tighten_one_spec(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
@@ -1882,7 +2146,8 @@ def FTight.tighten_one_spec(+rwsG: +List<FT.FT.RowWord>,
     +len: Nat, +old_clb: Nat, +tot2: Nat, +b_cost: Nat,
     +rest: +List<SolveFast.BigClass>, +rest2: +List<SolveFast.BigClass>,
     +extra_lb: Nat, seen: Array<Nat>, tbl: Array<U32>, +gen: Nat,
-    do_scan: Bool, +ed: {do_scan == Nat.is_le(8n, len) : Bool},
+    -lbc: Array<+List<SolveFast.LbEntry>>, do_scan: Bool,
+    +ed: {do_scan == Nat.is_le(8n, len) : Bool},
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
     +hbc: {FH.FH.big_ok_b(G, C, n_root,
@@ -1893,13 +2158,24 @@ def FTight.tighten_one_spec(+rwsG: +List<FT.FT.RowWord>,
     +etot2: {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
                        Nat.add(old_clb, extra_lb)) : Nat},
     +hs: FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
-    +htbl: FT.FT.TblOk(G, C, n_root, tbl)) ->
+    +htbl: FT.FT.TblOk(G, C, n_root, tbl),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
+    dlb: &a1: Array<+List<SolveFast.LbEntry>> ->
+         &a2: Array<+List<SolveFast.LbEntry>> ->
+         {a1 == lbc : Array<+List<SolveFast.LbEntry>>}
+         & {a2 == a1 : Array<+List<SolveFast.LbEntry>>}) ->
   FTight.TightSpec(G, C, n_root,
     SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost, tbl,
     SolveFast.tighten_one(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-      fb, ws, len, old_clb, tot2, b_cost, rest2, seen, tbl, gen, do_scan)):
+      fb, ws, len, old_clb, tot2, b_cost, rest2, seen, tbl, gen, lbc, do_scan)):
   match do_scan:
     case False{}:
+      (a1, dlb2) = dlb
+      (a2, pe) = dlb2
+      (+ea1, +ea2) = pe
+      +hlbc_a1 = FH.FH.lbc_ok_transport(G, True{}, lbc, a1,
+                   Equal.sym(Array<+List<SolveFast.LbEntry>>, a1, lbc, ea1),
+                   hlbc)
       +bc_old : SolveFast.BigClass = SolveFast.BigClass{fb, ws, len, old_clb}
       +bs_old : +List<SolveFast.BigClass> = bc_old <> rest2
       +s2 = SolveFast.bigs_lb_sum(rest2, 0n)
@@ -1928,9 +2204,40 @@ def FTight.tighten_one_spec(+rwsG: +List<FT.FT.RowWord>,
               Equal.sym(Nat, SolveFast.bigs_lb_sum(bs_old, 0n),
                 Nat.add(s2, old_clb),
                 FTight.bigs_lb_sum_cons(fb, ws, len, old_clb, rest2)))))
-      Arr.DPair{hs, Arr.DPair{{==},
-        Arr.DPair{egrps_all, Arr.DPair{hok_all, etot_old}}}}
+      +h1 : FTight.TightSpec(G, C, n_root,
+              SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb,
+              b_cost, tbl,
+              SolveFast.tighten_one(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
+                fb, ws, len, old_clb, tot2, b_cost, rest2, seen, tbl, gen, a1,
+                False{})) =
+        Arr.DPair{hs, Arr.DPair{{==}, Arr.DPair{egrps_all,
+          Arr.DPair{hok_all, Arr.DPair{etot_old, hlbc_a1}}}}}
+      +er : {SolveFast.tighten_one(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
+                fb, ws, len, old_clb, tot2, b_cost, rest2, seen, tbl, gen, a1,
+                False{})
+             == SolveFast.tighten_one(
+                  FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), fb, ws, len,
+                  old_clb, tot2, b_cost, rest2, seen, tbl, gen, lbc, False{})
+             : SolveFast.TightRes} =
+        Equal.cong(Array<+List<SolveFast.LbEntry>>, SolveFast.TightRes,
+          z => SolveFast.tighten_one(
+                 FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), fb, ws, len,
+                 old_clb, tot2, b_cost, rest2, seen, tbl, gen, z, False{}),
+          a1, lbc, ea1)
+      FTight.tight_spec_transport(G, C, n_root,
+        SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost,
+        tbl,
+        SolveFast.tighten_one(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
+          fb, ws, len, old_clb, tot2, b_cost, rest2, seen, tbl, gen, a1,
+          False{}),
+        SolveFast.tighten_one(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
+          fb, ws, len, old_clb, tot2, b_cost, rest2, seen, tbl, gen, lbc,
+          False{}),
+        er, h1)
     case True{}:
+      (a1, dlb2) = dlb
+      (a2, pe) = dlb2
+      (+ea1, +ea2) = pe
       +ws_w = SolveFast.cwords_words(ws)
       +hge8 : {Nat.is_le(8n, len) == True{} : Bool} =
         Equal.sym(Bool, True{}, Nat.is_le(8n, len), ed)
@@ -1966,10 +2273,135 @@ def FTight.tighten_one_spec(+rwsG: +List<FT.FT.RowWord>,
             tot2, Nat.add(old_clb, Nat.add(s2, extra_lb)), etot_sw),
           FLB.FS.add_sub_cancel_l(old_clb, Nat.add(s2, extra_lb)))
       +cap = Nat.add(old_clb, Nat.sub(b_cost, tot2))
-      FTight.tighten_one_scan_dup(rwsG, G, C, n_root, fb, ws, len, old_clb,
-        Nat.sub(tot2, old_clb), b_cost, cap, rest, rest2, extra_lb, seen, tbl,
-        gen, erwsG, hrwsG, hge1, hcws, elen_b, hnd, egrps, hrest2, ebase, hs,
-        htbl, Arr.Arr.dup(Nat, seen), Arr.Arr.dup(U32, tbl))
+      +idx = SolveFast.lb_index(ws, len)
+      +hidx : {Arr.Arr.u32_zero_from(10n, idx) == True{} : Bool} =
+        FLbc.FLbc.mask10_zero(U32.add(U32.from_nat(Nat.mul(len, 31n)),
+          SolveFast.lb_sum_ci(ws, 0)))
+      +ea2a : {a2 == lbc : Array<+List<SolveFast.LbEntry>>} =
+        Equal.trans(Array<+List<SolveFast.LbEntry>>, a2, a1, lbc, ea2, ea1)
+      +hlbc_a2 = FH.FH.lbc_ok_transport(G, True{}, lbc, a2,
+                   Equal.sym(Array<+List<SolveFast.LbEntry>>, a2, lbc, ea2a),
+                   hlbc)
+      +hair = FLbc.FLbc.lbc_ok_get(G, True{}, a2, idx, hidx, hlbc_a2,
+                Arr.Arr.dup(+List<SolveFast.LbEntry>, a2))
+      +hb0 = Arr.Arr.dpair_l(
+               {FH.FH.LbcListOk(G, True{},
+                  Arr.Arr.snd(Array<+List<SolveFast.LbEntry>>,
+                    +List<SolveFast.LbEntry>,
+                    Array.get(+List<SolveFast.LbEntry>, a2, idx)))
+                == True{} : Bool},
+               FH.FH.LbcOk(G, True{},
+                 Arr.Arr.fst(Array<+List<SolveFast.LbEntry>>,
+                   +List<SolveFast.LbEntry>,
+                   Array.get(+List<SolveFast.LbEntry>, a2, idx))),
+               hair)
+      +hl0 = Arr.Arr.dpair_r(
+               {FH.FH.LbcListOk(G, True{},
+                  Arr.Arr.snd(Array<+List<SolveFast.LbEntry>>,
+                    +List<SolveFast.LbEntry>,
+                    Array.get(+List<SolveFast.LbEntry>, a2, idx)))
+                == True{} : Bool},
+               FH.FH.LbcOk(G, True{},
+                 Arr.Arr.fst(Array<+List<SolveFast.LbEntry>>,
+                   +List<SolveFast.LbEntry>,
+                   Array.get(+List<SolveFast.LbEntry>, a2, idx))),
+               hair)
+      +ecs : {Arr.Arr.snd(Array<+List<SolveFast.LbEntry>>,
+                +List<SolveFast.LbEntry>,
+                Array.get(+List<SolveFast.LbEntry>, a1, idx))
+              == Arr.Arr.snd(Array<+List<SolveFast.LbEntry>>,
+                   +List<SolveFast.LbEntry>,
+                   Array.get(+List<SolveFast.LbEntry>, a2, idx))
+              : +List<SolveFast.LbEntry>} =
+        Equal.cong(Array<+List<SolveFast.LbEntry>>, +List<SolveFast.LbEntry>,
+          z => Arr.Arr.snd(Array<+List<SolveFast.LbEntry>>,
+                 +List<SolveFast.LbEntry>,
+                 Array.get(+List<SolveFast.LbEntry>, z, idx)),
+          a1, a2, Equal.sym(Array<+List<SolveFast.LbEntry>>, a2, a1, ea2))
+      +ecf : {Arr.Arr.fst(Array<+List<SolveFast.LbEntry>>,
+                +List<SolveFast.LbEntry>,
+                Array.get(+List<SolveFast.LbEntry>, a1, idx))
+              == Arr.Arr.fst(Array<+List<SolveFast.LbEntry>>,
+                   +List<SolveFast.LbEntry>,
+                   Array.get(+List<SolveFast.LbEntry>, a2, idx))
+              : Array<+List<SolveFast.LbEntry>>} =
+        Equal.cong(Array<+List<SolveFast.LbEntry>>,
+          Array<+List<SolveFast.LbEntry>>,
+          z => Arr.Arr.fst(Array<+List<SolveFast.LbEntry>>,
+                 +List<SolveFast.LbEntry>,
+                 Array.get(+List<SolveFast.LbEntry>, z, idx)),
+          a1, a2, Equal.sym(Array<+List<SolveFast.LbEntry>>, a2, a1, ea2))
+      +hbucket = FLbc.FLbc.list_ok_transport(G, True{},
+                   Arr.Arr.snd(Array<+List<SolveFast.LbEntry>>,
+                     +List<SolveFast.LbEntry>,
+                     Array.get(+List<SolveFast.LbEntry>, a2, idx)),
+                   Arr.Arr.snd(Array<+List<SolveFast.LbEntry>>,
+                     +List<SolveFast.LbEntry>,
+                     Array.get(+List<SolveFast.LbEntry>, a1, idx)),
+                   Equal.sym(+List<SolveFast.LbEntry>,
+                     Arr.Arr.snd(Array<+List<SolveFast.LbEntry>>,
+                       +List<SolveFast.LbEntry>,
+                       Array.get(+List<SolveFast.LbEntry>, a1, idx)),
+                     Arr.Arr.snd(Array<+List<SolveFast.LbEntry>>,
+                       +List<SolveFast.LbEntry>,
+                       Array.get(+List<SolveFast.LbEntry>, a2, idx)), ecs),
+                   hb0)
+      +hlbc_a1g = FH.FH.lbc_ok_transport(G, True{},
+                    Arr.Arr.fst(Array<+List<SolveFast.LbEntry>>,
+                      +List<SolveFast.LbEntry>,
+                      Array.get(+List<SolveFast.LbEntry>, a2, idx)),
+                    Arr.Arr.fst(Array<+List<SolveFast.LbEntry>>,
+                      +List<SolveFast.LbEntry>,
+                      Array.get(+List<SolveFast.LbEntry>, a1, idx)),
+                    Equal.sym(Array<+List<SolveFast.LbEntry>>,
+                      Arr.Arr.fst(Array<+List<SolveFast.LbEntry>>,
+                        +List<SolveFast.LbEntry>,
+                        Array.get(+List<SolveFast.LbEntry>, a1, idx)),
+                      Arr.Arr.fst(Array<+List<SolveFast.LbEntry>>,
+                        +List<SolveFast.LbEntry>,
+                        Array.get(+List<SolveFast.LbEntry>, a2, idx)), ecf),
+                    hl0)
+      +h1 : FTight.TightSpec(G, C, n_root,
+              SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb,
+              b_cost, tbl,
+              SolveFast.tighten_one_get(
+                FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), fb, ws, len,
+                Nat.sub(tot2, old_clb), b_cost, rest2, seen, tbl, gen, idx,
+                cap, SolveFast.init_floor(len),
+                Array.get(+List<SolveFast.LbEntry>, a1, idx))) =
+        FTight.tighten_one_get_spec(rwsG, G, C, n_root, fb, ws, len, old_clb,
+          Nat.sub(tot2, old_clb), b_cost, cap, rest, rest2, extra_lb, seen, tbl,
+          gen, idx, Array.get(+List<SolveFast.LbEntry>, a1, idx), erwsG,
+          hrwsG, hge1, hcws, elen_b, hnd, egrps, hrest2, ebase, hs, htbl, hidx,
+          hbucket, hlbc_a1g, Arr.Arr.dup(Nat, seen), Arr.Arr.dup(U32, tbl))
+      +er : {SolveFast.tighten_one_get(
+               FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), fb, ws, len,
+               Nat.sub(tot2, old_clb), b_cost, rest2, seen, tbl, gen, idx,
+               cap, SolveFast.init_floor(len),
+               Array.get(+List<SolveFast.LbEntry>, a1, idx))
+             == SolveFast.tighten_one(
+                  FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), fb, ws, len,
+                  old_clb, tot2, b_cost, rest2, seen, tbl, gen, lbc, True{})
+             : SolveFast.TightRes} =
+        Equal.cong(Array<+List<SolveFast.LbEntry>>, SolveFast.TightRes,
+          z => SolveFast.tighten_one_get(
+                 FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), fb, ws, len,
+                 Nat.sub(tot2, old_clb), b_cost, rest2, seen, tbl, gen, idx,
+                 cap, SolveFast.init_floor(len),
+                 Array.get(+List<SolveFast.LbEntry>, z, idx)),
+          a1, lbc, ea1)
+      FTight.tight_spec_transport(G, C, n_root,
+        SolveFast.BigClass{fb, ws, len, old_clb} <> rest, extra_lb, b_cost,
+        tbl,
+        SolveFast.tighten_one_get(
+          FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), fb, ws, len,
+          Nat.sub(tot2, old_clb), b_cost, rest2, seen, tbl, gen, idx, cap,
+          SolveFast.init_floor(len),
+          Array.get(+List<SolveFast.LbEntry>, a1, idx)),
+        SolveFast.tighten_one(
+          FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), fb, ws, len, old_clb,
+          tot2, b_cost, rest2, seen, tbl, gen, lbc, True{}),
+        er, h1)
 
 def FTight.tight_prune_lift(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +n_root: Nat, +fb: +List<Feedback.Color>, +ws: +List<SolveFast.CWord>,
@@ -2033,25 +2465,41 @@ def FTight.tighten_bigs_step_spec(+rwsG: +List<FT.FT.RowWord>,
     SolveFast.tighten_bigs_step(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
       fb, ws, len, clb, b_cost, tr)):
   match tr:
-    case SolveFast.TightPruned{seen2, tbl2, +gen2}:
+    case SolveFast.TightPruned{seen2, tbl2, +gen2, lbc}:
       +hs2 = Arr.Arr.dpair_l(FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
                Arr.Arr.DPair<{tbl2 == tbl0 : Array<U32>},
-                 FTight.TightPruneWit<G, C, n_root, rest,
-                   Nat.add(clb, extra_lb), b_cost>>, htr)
+                 Arr.Arr.DPair<
+                   FTight.TightPruneWit<G, C, n_root, rest,
+                     Nat.add(clb, extra_lb), b_cost>,
+                   FH.FH.LbcOk(G, True{}, lbc)>>, htr)
       +r1 = Arr.Arr.dpair_r(FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
               Arr.Arr.DPair<{tbl2 == tbl0 : Array<U32>},
-                FTight.TightPruneWit<G, C, n_root, rest,
-                  Nat.add(clb, extra_lb), b_cost>>, htr)
+                Arr.Arr.DPair<
+                  FTight.TightPruneWit<G, C, n_root, rest,
+                    Nat.add(clb, extra_lb), b_cost>,
+                  FH.FH.LbcOk(G, True{}, lbc)>>, htr)
       +et2 = Arr.Arr.dpair_l({tbl2 == tbl0 : Array<U32>},
-               FTight.TightPruneWit<G, C, n_root, rest,
-                 Nat.add(clb, extra_lb), b_cost>, r1)
-      +pw = Arr.Arr.dpair_r({tbl2 == tbl0 : Array<U32>},
+               Arr.Arr.DPair<
+                 FTight.TightPruneWit<G, C, n_root, rest,
+                   Nat.add(clb, extra_lb), b_cost>,
+                 FH.FH.LbcOk(G, True{}, lbc)>, r1)
+      +r2 = Arr.Arr.dpair_r({tbl2 == tbl0 : Array<U32>},
+              Arr.Arr.DPair<
+                FTight.TightPruneWit<G, C, n_root, rest,
+                  Nat.add(clb, extra_lb), b_cost>,
+                FH.FH.LbcOk(G, True{}, lbc)>, r1)
+      +pw = Arr.Arr.dpair_l(
               FTight.TightPruneWit<G, C, n_root, rest,
-                Nat.add(clb, extra_lb), b_cost>, r1)
-      Arr.DPair{hs2, Arr.DPair{et2,
+                Nat.add(clb, extra_lb), b_cost>,
+              FH.FH.LbcOk(G, True{}, lbc), r2)
+      +hlbc = Arr.Arr.dpair_r(
+                FTight.TightPruneWit<G, C, n_root, rest,
+                  Nat.add(clb, extra_lb), b_cost>,
+                FH.FH.LbcOk(G, True{}, lbc), r2)
+      Arr.DPair{hs2, Arr.DPair{et2, Arr.DPair{
         FTight.tight_prune_lift(G, C, n_root, fb, ws, len, clb, rest, extra_lb,
-          b_cost, hbc, pw)}}
-    case SolveFast.TightOk{+tot2, +rest2, seen2, tbl2, +gen2}:
+          b_cost, hbc, pw), hlbc}}}
+    case SolveFast.TightOk{+tot2, +rest2, seen2, tbl2, +gen2, lbc}:
       +hs2 = Arr.Arr.dpair_l(FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
                Arr.Arr.DPair<{tbl2 == tbl0 : Array<U32>},
                  Arr.Arr.DPair<{FH.FH.bigs_groups(rest2)
@@ -2059,8 +2507,10 @@ def FTight.tighten_bigs_step_spec(+rwsG: +List<FT.FT.RowWord>,
                                 : +List<Groups.Group>},
                    Arr.Arr.DPair<
                      {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
-                     {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
-                                Nat.add(clb, extra_lb)) : Nat}>>>, htr)
+                     Arr.Arr.DPair<
+                       {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
+                                  Nat.add(clb, extra_lb)) : Nat},
+                       FH.FH.LbcOk(G, True{}, lbc)>>>>, htr)
       +r1 = Arr.Arr.dpair_r(FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
               Arr.Arr.DPair<{tbl2 == tbl0 : Array<U32>},
                 Arr.Arr.DPair<{FH.FH.bigs_groups(rest2)
@@ -2068,57 +2518,80 @@ def FTight.tighten_bigs_step_spec(+rwsG: +List<FT.FT.RowWord>,
                                : +List<Groups.Group>},
                   Arr.Arr.DPair<
                     {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
-                    {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
-                               Nat.add(clb, extra_lb)) : Nat}>>>, htr)
+                    Arr.Arr.DPair<
+                      {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
+                                 Nat.add(clb, extra_lb)) : Nat},
+                      FH.FH.LbcOk(G, True{}, lbc)>>>>, htr)
       +et2 = Arr.Arr.dpair_l({tbl2 == tbl0 : Array<U32>},
                Arr.Arr.DPair<{FH.FH.bigs_groups(rest2)
                               == FH.FH.bigs_groups(rest)
                               : +List<Groups.Group>},
                  Arr.Arr.DPair<
                    {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
-                   {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
-                              Nat.add(clb, extra_lb)) : Nat}>>, r1)
+                   Arr.Arr.DPair<
+                     {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
+                                Nat.add(clb, extra_lb)) : Nat},
+                     FH.FH.LbcOk(G, True{}, lbc)>>>, r1)
       +r2 = Arr.Arr.dpair_r({tbl2 == tbl0 : Array<U32>},
               Arr.Arr.DPair<{FH.FH.bigs_groups(rest2)
                              == FH.FH.bigs_groups(rest)
                              : +List<Groups.Group>},
                 Arr.Arr.DPair<
                   {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
-                  {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
-                             Nat.add(clb, extra_lb)) : Nat}>>, r1)
+                  Arr.Arr.DPair<
+                    {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
+                               Nat.add(clb, extra_lb)) : Nat},
+                    FH.FH.LbcOk(G, True{}, lbc)>>>, r1)
       +egrps = Arr.Arr.dpair_l(
                  {FH.FH.bigs_groups(rest2) == FH.FH.bigs_groups(rest)
                   : +List<Groups.Group>},
                  Arr.Arr.DPair<
                    {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
-                   {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
-                              Nat.add(clb, extra_lb)) : Nat}>, r2)
+                   Arr.Arr.DPair<
+                     {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
+                                Nat.add(clb, extra_lb)) : Nat},
+                     FH.FH.LbcOk(G, True{}, lbc)>>, r2)
       +r3 = Arr.Arr.dpair_r(
               {FH.FH.bigs_groups(rest2) == FH.FH.bigs_groups(rest)
                : +List<Groups.Group>},
               Arr.Arr.DPair<
                 {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
-                {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
-                           Nat.add(clb, extra_lb)) : Nat}>, r2)
+                Arr.Arr.DPair<
+                  {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
+                             Nat.add(clb, extra_lb)) : Nat},
+                  FH.FH.LbcOk(G, True{}, lbc)>>, r2)
       +hrest2 = Arr.Arr.dpair_l(
                   {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
-                  {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
-                             Nat.add(clb, extra_lb)) : Nat}, r3)
-      +etot2 = Arr.Arr.dpair_r(
-                 {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
+                  Arr.Arr.DPair<
+                    {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
+                               Nat.add(clb, extra_lb)) : Nat},
+                    FH.FH.LbcOk(G, True{}, lbc)>, r3)
+      +r4 = Arr.Arr.dpair_r(
+              {FH.FH.bigs_ok_b(G, C, n_root, rest2) == True{} : Bool},
+              Arr.Arr.DPair<
+                {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
+                           Nat.add(clb, extra_lb)) : Nat},
+                FH.FH.LbcOk(G, True{}, lbc)>, r3)
+      +etot2 = Arr.Arr.dpair_l(
                  {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
-                            Nat.add(clb, extra_lb)) : Nat}, r3)
+                            Nat.add(clb, extra_lb)) : Nat},
+                 FH.FH.LbcOk(G, True{}, lbc), r4)
+      +hlbc = Arr.Arr.dpair_r(
+                {tot2 == Nat.add(SolveFast.bigs_lb_sum(rest2, 0n),
+                           Nat.add(clb, extra_lb)) : Nat},
+                FH.FH.LbcOk(G, True{}, lbc), r4)
       +htbl2 = FT.FT.tbl_ok_transport(G, C, n_root, tbl0, tbl2,
                  Equal.sym(Array<U32>, tbl2, tbl0, et2), htbl0)
       +h1 = FTight.tighten_one_spec(rwsG, G, C, n_root, fb, ws, len, clb, tot2,
-              b_cost, rest, rest2, extra_lb, seen2, tbl2, gen2,
+              b_cost, rest, rest2, extra_lb, seen2, tbl2, gen2, lbc,
               Nat.is_le(8n, len), {==}, erwsG, hrwsG, hbc, egrps, hrest2,
-              etot2, hs2, htbl2)
+              etot2, hs2, htbl2, hlbc,
+              Arr.Arr.dup(+List<SolveFast.LbEntry>, lbc))
       FTight.tight_spec_transport_tbl(G, C, n_root,
         SolveFast.BigClass{fb, ws, len, clb} <> rest, extra_lb, b_cost,
         tbl2, tbl0,
         SolveFast.tighten_one(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-          fb, ws, len, clb, tot2, b_cost, rest2, seen2, tbl2, gen2,
+          fb, ws, len, clb, tot2, b_cost, rest2, seen2, tbl2, gen2, lbc,
           Nat.is_le(8n, len)), et2, h1)
 
 def FTight.tighten_bigs_cons_dup(+rwsG: +List<FT.FT.RowWord>,
@@ -2127,36 +2600,47 @@ def FTight.tighten_bigs_cons_dup(+rwsG: +List<FT.FT.RowWord>,
     +len: Nat, +clb: Nat, +rest: +List<SolveFast.BigClass>,
     +total_lb: Nat, +extra_lb: Nat, +b_cost: Nat,
     -seen: Array<Nat>, -tbl: Array<U32>, +gen: Nat,
+    -lbc: Array<+List<SolveFast.LbEntry>>,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
     +hbc: {FH.FH.big_ok_b(G, C, n_root,
              SolveFast.BigClass{fb, ws, len, clb}) == True{} : Bool},
     +hs: FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
     +htbl: FT.FT.TblOk(G, C, n_root, tbl),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
     dps: &s1: Array<Nat> -> &s2: Array<Nat> ->
          {s1 == seen : Array<Nat>} & {s2 == s1 : Array<Nat>},
     dpt: &t1: Array<U32> -> &t2: Array<U32> ->
          {t1 == tbl : Array<U32>} & {t2 == t1 : Array<U32>},
+    dl: &l1: Array<+List<SolveFast.LbEntry>> ->
+        &l2: Array<+List<SolveFast.LbEntry>> ->
+        {l1 == lbc : Array<+List<SolveFast.LbEntry>>}
+        & {l2 == l1 : Array<+List<SolveFast.LbEntry>>},
     rec: @s2: Array<Nat> -> @t2: Array<U32> ->
+         @l3: Array<+List<SolveFast.LbEntry>> ->
+         FH.FH.LbcOk(G, True{}, l3) ->
          FH.FH.SeenTree(10n, 0, s2, gen, Nil{}) ->
          FT.FT.TblOk(G, C, n_root, t2) ->
          FTight.TightSpec(G, C, n_root, rest, Nat.add(clb, extra_lb), b_cost,
            t2,
            SolveFast.tighten_bigs_go(
              FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-             rest, total_lb, b_cost, s2, t2, gen))) ->
+             rest, total_lb, b_cost, s2, t2, gen, l3))) ->
   FTight.TightSpec(G, C, n_root,
     SolveFast.BigClass{fb, ws, len, clb} <> rest, extra_lb, b_cost, tbl,
     SolveFast.tighten_bigs_step(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
       fb, ws, len, clb, b_cost,
       SolveFast.tighten_bigs_go(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-        rest, total_lb, b_cost, seen, tbl, gen))):
+        rest, total_lb, b_cost, seen, tbl, gen, lbc))):
   (s1, dps2) = dps
   (s2, pes) = dps2
   (+es1, +es2) = pes
   (t1, dpt2) = dpt
   (t2, pet) = dpt2
   (+et1, +et2) = pet
+  (l1, dl2) = dl
+  (l2, pel) = dl2
+  (+el1, +el2) = pel
   +gG = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
   +es2_s : {s2 == seen : Array<Nat>} = Equal.trans(Array<Nat>, s2, s1, seen, es2, es1)
   +et2_t : {t2 == tbl : Array<U32>} = Equal.trans(Array<U32>, t2, t1, tbl, et2, et1)
@@ -2164,58 +2648,96 @@ def FTight.tighten_bigs_cons_dup(+rwsG: +List<FT.FT.RowWord>,
              Equal.sym(Array<Nat>, s2, seen, es2_s), hs)
   +ht_t2 = FT.FT.tbl_ok_transport(G, C, n_root, tbl, t2,
              Equal.sym(Array<U32>, t2, tbl, et2_t), htbl)
-  +hrec2 = rec(s2, t2, hs_s2, ht_t2)
+  +el2a : {l2 == lbc : Array<+List<SolveFast.LbEntry>>} =
+    Equal.trans(Array<+List<SolveFast.LbEntry>>, l2, l1, lbc, el2, el1)
+  +hlbc_l2 = FH.FH.lbc_ok_transport(G, True{}, lbc, l2,
+               Equal.sym(Array<+List<SolveFast.LbEntry>>, l2, lbc, el2a), hlbc)
+  +hrec2 = rec(s2, t2, l2, hlbc_l2, hs_s2, ht_t2)
   +hrec_t0 = FTight.tight_spec_transport_tbl(G, C, n_root, rest,
                Nat.add(clb, extra_lb), b_cost, t2, tbl,
                SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s2, t2,
-                 gen), et2_t, hrec2)
-  +eq_12 : {SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s2, t2, gen)
-            == SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen)
+                 gen, l2), et2_t, hrec2)
+  +eq_12 : {SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s2, t2, gen,
+                l2)
+            == SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen,
+                 l2)
             : SolveFast.TightRes} =
     Equal.trans(SolveFast.TightRes,
-      SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s2, t2, gen),
-      SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t2, gen),
-      SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen),
+      SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s2, t2, gen, l2),
+      SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t2, gen, l2),
+      SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen, l2),
       Equal.cong(Array<Nat>, SolveFast.TightRes,
-        x => SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, x, t2, gen),
+        x => SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, x, t2, gen,
+               l2),
         s2, s1, es2),
       Equal.cong(Array<U32>, SolveFast.TightRes,
-        y => SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, y, gen),
+        y => SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, y, gen,
+               l2),
         t2, t1, et2))
   +hrec1 = FTight.tight_spec_transport(G, C, n_root, rest,
              Nat.add(clb, extra_lb), b_cost, tbl,
-             SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s2, t2, gen),
-             SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen),
+             SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s2, t2, gen,
+               l2),
+             SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen,
+               l2),
              eq_12, hrec_t0)
+  +eql : {SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen,
+             l2)
+          == SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen,
+               l1)
+          : SolveFast.TightRes} =
+    Equal.cong(Array<+List<SolveFast.LbEntry>>, SolveFast.TightRes,
+      z => SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen,
+             z),
+      l2, l1, el2)
+  +hrec1b = FTight.tight_spec_transport(G, C, n_root, rest,
+              Nat.add(clb, extra_lb), b_cost, tbl,
+              SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen,
+                l2),
+              SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen,
+                l1),
+              eql, hrec1)
+  +hstep = FTight.tighten_bigs_step_spec(rwsG, G, C, n_root, fb, ws, len, clb,
+             rest, extra_lb, b_cost, tbl,
+             SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen,
+               l1),
+             erwsG, hrwsG, hbc, htbl, hrec1b)
   %es1 : FTight.TightSpec(G, C, n_root,
            SolveFast.BigClass{fb, ws, len, clb} <> rest, extra_lb, b_cost, tbl,
            SolveFast.tighten_bigs_step(gG, fb, ws, len, clb, b_cost,
-             SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, _, tbl, gen)))
+             SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, _, tbl, gen,
+               lbc)))
   %et1 : FTight.TightSpec(G, C, n_root,
            SolveFast.BigClass{fb, ws, len, clb} <> rest, extra_lb, b_cost, tbl,
            SolveFast.tighten_bigs_step(gG, fb, ws, len, clb, b_cost,
-             SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, _, gen)))
-  FTight.tighten_bigs_step_spec(rwsG, G, C, n_root, fb, ws, len, clb, rest,
-    extra_lb, b_cost, tbl,
-    SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen),
-    erwsG, hrwsG, hbc, htbl, hrec1)
+             SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, _, gen,
+               lbc)))
+  %el1 : FTight.TightSpec(G, C, n_root,
+           SolveFast.BigClass{fb, ws, len, clb} <> rest, extra_lb, b_cost, tbl,
+           SolveFast.tighten_bigs_step(gG, fb, ws, len, clb, b_cost,
+             SolveFast.tighten_bigs_go(gG, rest, total_lb, b_cost, s1, t1, gen,
+               _)))
+  hstep
 
 def FTight.tighten_bigs_go_spec(+bs: +List<SolveFast.BigClass>,
     +rwsG: +List<FT.FT.RowWord>, +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +n_root: Nat, +total_lb: Nat, +extra_lb: Nat, +b_cost: Nat,
     seen: Array<Nat>, tbl: Array<U32>, +gen: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
     +hbs: {FH.FH.bigs_ok_b(G, C, n_root, bs) == True{} : Bool},
     +etot: {total_lb == Nat.add(SolveFast.bigs_lb_sum(bs, 0n), extra_lb) : Nat},
     +hs: FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
-    +htbl: FT.FT.TblOk(G, C, n_root, tbl)) ->
+    +htbl: FT.FT.TblOk(G, C, n_root, tbl),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc)) ->
   FTight.TightSpec(G, C, n_root, bs, extra_lb, b_cost, tbl,
     SolveFast.tighten_bigs_go(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-      bs, total_lb, b_cost, seen, tbl, gen)):
+      bs, total_lb, b_cost, seen, tbl, gen, lbc)):
   match bs:
     case Nil{}:
-      Arr.DPair{hs, Arr.DPair{{==}, Arr.DPair{{==}, Arr.DPair{{==}, etot}}}}
+      Arr.DPair{hs, Arr.DPair{{==}, Arr.DPair{{==},
+        Arr.DPair{{==}, Arr.DPair{etot, hlbc}}}}}
     case Con{bc, +rest}:
       match bc:
         case SolveFast.BigClass{+fb, +ws, +len, +clb}:
@@ -2238,12 +2760,15 @@ def FTight.tighten_bigs_go_spec(+bs: +List<SolveFast.BigClass>,
                   FTight.bigs_lb_sum_cons(fb, ws, len, clb, rest)),
                 NatProof.NatPrf.add_assoc(sr, clb, extra_lb)))
           FTight.tighten_bigs_cons_dup(rwsG, G, C, n_root, fb, ws, len, clb,
-            rest, total_lb, extra_lb, b_cost, seen, tbl, gen, erwsG, hrwsG,
-            hbc, hs, htbl, Arr.Arr.dup(Nat, seen), Arr.Arr.dup(U32, tbl),
-            s2 => t2 => +hs2 => +ht2 =>
+            rest, total_lb, extra_lb, b_cost, seen, tbl, gen, lbc, erwsG,
+            hrwsG, hbc, hs, htbl, hlbc, Arr.Arr.dup(Nat, seen),
+            Arr.Arr.dup(U32, tbl),
+            Arr.Arr.dup(+List<SolveFast.LbEntry>, lbc),
+            s2 => t2 => l3 => +hl3 => +hs2 => +ht2 =>
               FTight.tighten_bigs_go_spec(rest, rwsG, G, C, n_root, total_lb,
-                Nat.add(clb, extra_lb), b_cost, s2, t2, gen, erwsG, hrwsG,
-                hrest, etot_r, hs2, ht2))
+                Nat.add(clb, extra_lb), b_cost, s2, t2, gen, l3, erwsG,
+                hrwsG, hrest, etot_r, hs2, ht2, hl3))
+
 
 # ---------------------------------------------------------------------------
 # Section 3: `finish_tight`, `finish_drain5_tight`, and `run_drain5_tight`
@@ -2375,28 +2900,44 @@ def FTight.finish_tight_spec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
     SolveFast.finish_tight(g, rem_lb, items, bkts3, tr)):
   match tr:
-    case SolveFast.TightPruned{seen2, tbl2, +gen2}:
+    case SolveFast.TightPruned{seen2, tbl2, +gen2, lbc}:
       +hs2 = Arr.Arr.dpair_l(FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
                Arr.Arr.DPair<{tbl2 == tbl0 : Array<U32>},
-                 FTight.TightPruneWit<G, C, n_root, bigs, rem_lb,
-                   SolveFast.best_cost(best)>>, htr)
+                 Arr.Arr.DPair<
+                   FTight.TightPruneWit<G, C, n_root, bigs, rem_lb,
+                     SolveFast.best_cost(best)>,
+                   FH.FH.LbcOk(G, True{}, lbc)>>, htr)
       +r1 = Arr.Arr.dpair_r(FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
               Arr.Arr.DPair<{tbl2 == tbl0 : Array<U32>},
-                FTight.TightPruneWit<G, C, n_root, bigs, rem_lb,
-                  SolveFast.best_cost(best)>>, htr)
+                Arr.Arr.DPair<
+                  FTight.TightPruneWit<G, C, n_root, bigs, rem_lb,
+                    SolveFast.best_cost(best)>,
+                  FH.FH.LbcOk(G, True{}, lbc)>>, htr)
       +et2 = Arr.Arr.dpair_l({tbl2 == tbl0 : Array<U32>},
-               FTight.TightPruneWit<G, C, n_root, bigs, rem_lb,
-                 SolveFast.best_cost(best)>, r1)
-      +pw = Arr.Arr.dpair_r({tbl2 == tbl0 : Array<U32>},
+               Arr.Arr.DPair<
+                 FTight.TightPruneWit<G, C, n_root, bigs, rem_lb,
+                   SolveFast.best_cost(best)>,
+                 FH.FH.LbcOk(G, True{}, lbc)>, r1)
+      +r2 = Arr.Arr.dpair_r({tbl2 == tbl0 : Array<U32>},
+              Arr.Arr.DPair<
+                FTight.TightPruneWit<G, C, n_root, bigs, rem_lb,
+                  SolveFast.best_cost(best)>,
+                FH.FH.LbcOk(G, True{}, lbc)>, r1)
+      +pw = Arr.Arr.dpair_l(
               FTight.TightPruneWit<G, C, n_root, bigs, rem_lb,
-                SolveFast.best_cost(best)>, r1)
+                SolveFast.best_cost(best)>,
+              FH.FH.LbcOk(G, True{}, lbc), r2)
+      +hlbc = Arr.Arr.dpair_r(
+                FTight.TightPruneWit<G, C, n_root, bigs, rem_lb,
+                  SolveFast.best_cost(best)>,
+                FH.FH.LbcOk(G, True{}, lbc), r2)
       +htbl2 = FT.FT.tbl_ok_transport(G, C, n_root, tbl0, tbl2,
                  Equal.sym(Array<U32>, tbl2, tbl0, et2), htbl0)
       Arr.DPair{
         FTight.finish_tight_pruned_pw(G, C, n_root, g, S, n, floor, best,
           rem_lb, items, bigs, ig, perm1, hus, hbm, elb, hperm1, pw),
-        Arr.DPair{{==}, Arr.DPair{hs2, Arr.DPair{hb3, htbl2}}}}
-    case SolveFast.TightOk{+tot2, +bigs2, seen2, tbl2, +gen2}:
+        Arr.DPair{{==}, Arr.DPair{hs2, Arr.DPair{hb3, Arr.DPair{htbl2, hlbc}}}}}
+    case SolveFast.TightOk{+tot2, +bigs2, seen2, tbl2, +gen2, lbc}:
       +hs2 = Arr.Arr.dpair_l(FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
                Arr.Arr.DPair<{tbl2 == tbl0 : Array<U32>},
                  Arr.Arr.DPair<{FH.FH.bigs_groups(bigs2)
@@ -2404,8 +2945,10 @@ def FTight.finish_tight_spec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
                                 : +List<Groups.Group>},
                    Arr.Arr.DPair<
                      {FH.FH.bigs_ok_b(G, C, n_root, bigs2) == True{} : Bool},
-                     {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
-                      : Nat}>>>, htr)
+                     Arr.Arr.DPair<
+                       {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n),
+                                  rem_lb) : Nat},
+                       FH.FH.LbcOk(G, True{}, lbc)>>>>, htr)
       +r1 = Arr.Arr.dpair_r(FH.FH.SeenTree(10n, 0, seen2, gen2, Nil{}),
               Arr.Arr.DPair<{tbl2 == tbl0 : Array<U32>},
                 Arr.Arr.DPair<{FH.FH.bigs_groups(bigs2)
@@ -2413,42 +2956,64 @@ def FTight.finish_tight_spec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
                                : +List<Groups.Group>},
                   Arr.Arr.DPair<
                     {FH.FH.bigs_ok_b(G, C, n_root, bigs2) == True{} : Bool},
-                    {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
-                     : Nat}>>>, htr)
+                    Arr.Arr.DPair<
+                      {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n),
+                                 rem_lb) : Nat},
+                      FH.FH.LbcOk(G, True{}, lbc)>>>>, htr)
       +et2 = Arr.Arr.dpair_l({tbl2 == tbl0 : Array<U32>},
                Arr.Arr.DPair<{FH.FH.bigs_groups(bigs2)
                               == FH.FH.bigs_groups(bigs)
                               : +List<Groups.Group>},
                  Arr.Arr.DPair<
                    {FH.FH.bigs_ok_b(G, C, n_root, bigs2) == True{} : Bool},
-                   {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
-                    : Nat}>>, r1)
+                   Arr.Arr.DPair<
+                     {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
+                      : Nat},
+                     FH.FH.LbcOk(G, True{}, lbc)>>>, r1)
       +r2 = Arr.Arr.dpair_r({tbl2 == tbl0 : Array<U32>},
               Arr.Arr.DPair<{FH.FH.bigs_groups(bigs2)
                              == FH.FH.bigs_groups(bigs)
                              : +List<Groups.Group>},
                 Arr.Arr.DPair<
                   {FH.FH.bigs_ok_b(G, C, n_root, bigs2) == True{} : Bool},
-                  {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
-                   : Nat}>>, r1)
+                  Arr.Arr.DPair<
+                    {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
+                     : Nat},
+                    FH.FH.LbcOk(G, True{}, lbc)>>>, r1)
       +egrps = Arr.Arr.dpair_l(
                  {FH.FH.bigs_groups(bigs2) == FH.FH.bigs_groups(bigs)
                   : +List<Groups.Group>},
                  Arr.Arr.DPair<
                    {FH.FH.bigs_ok_b(G, C, n_root, bigs2) == True{} : Bool},
-                   {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
-                    : Nat}>, r2)
+                   Arr.Arr.DPair<
+                     {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
+                      : Nat},
+                     FH.FH.LbcOk(G, True{}, lbc)>>, r2)
       +r3 = Arr.Arr.dpair_r(
               {FH.FH.bigs_groups(bigs2) == FH.FH.bigs_groups(bigs)
                : +List<Groups.Group>},
               Arr.Arr.DPair<
                 {FH.FH.bigs_ok_b(G, C, n_root, bigs2) == True{} : Bool},
-                {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
-                 : Nat}>, r2)
+                Arr.Arr.DPair<
+                  {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
+                   : Nat},
+                  FH.FH.LbcOk(G, True{}, lbc)>>, r2)
       +hok2 = Arr.Arr.dpair_l(
                 {FH.FH.bigs_ok_b(G, C, n_root, bigs2) == True{} : Bool},
+                Arr.Arr.DPair<
+                  {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
+                   : Nat},
+                  FH.FH.LbcOk(G, True{}, lbc)>, r3)
+      +r4 = Arr.Arr.dpair_r(
+              {FH.FH.bigs_ok_b(G, C, n_root, bigs2) == True{} : Bool},
+              Arr.Arr.DPair<
                 {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
-                 : Nat}, r3)
+                 : Nat},
+                FH.FH.LbcOk(G, True{}, lbc)>, r3)
+      +hlbc = Arr.Arr.dpair_r(
+                {tot2 == Nat.add(SolveFast.bigs_lb_sum(bigs2, 0n), rem_lb)
+                 : Nat},
+                FH.FH.LbcOk(G, True{}, lbc), r4)
       +htbl2 = FT.FT.tbl_ok_transport(G, C, n_root, tbl0, tbl2,
                  Equal.sym(Array<U32>, tbl2, tbl0, et2), htbl0)
       +fg = SolveFast.fgroups_build_fast(g, S, Nil{})
@@ -2481,7 +3046,7 @@ def FTight.finish_tight_spec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
       Arr.DPair{
         FH.GWit{FH.GCLive{ord, body, p_full},
           Arr.DPair{{==}, Arr.DPair{hus, Arr.DPair{hp_full, hbm_all}}}},
-        Arr.DPair{{==}, Arr.DPair{hs2, Arr.DPair{hb3, htbl2}}}}
+        Arr.DPair{{==}, Arr.DPair{hs2, Arr.DPair{hb3, Arr.DPair{htbl2, hlbc}}}}}
 
 def FTight.finish_drain5_check_false_dup(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
@@ -2490,6 +3055,7 @@ def FTight.finish_drain5_check_false_dup(+rwsG: +List<FT.FT.RowWord>,
     +bigs: +List<SolveFast.BigClass>, +ig: +List<Groups.Group>,
     +perm1: FP.FP.Perm, -seen: Array<Nat>, bkts3: Array<+List<SolveFast.CWord>>,
     -tbl3: Array<U32>, +gen2: Nat,
+    -lbc: Array<+List<SolveFast.LbEntry>>,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
     +hus: {Groups.groups_smaller(S, Groups.groups_build(g, S, Nil{}))
@@ -2497,6 +3063,7 @@ def FTight.finish_drain5_check_false_dup(+rwsG: +List<FT.FT.RowWord>,
     +hs: FH.FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +hb3: FH.FH.BktTree(G, C, n_root, 10n, 0, bkts3, Nil{}),
     +htbl3: FT.FT.TblOk(G, C, n_root, tbl3),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
     +hok_bigs: {FH.FH.bigs_ok_b(G, C, n_root, bigs) == True{} : Bool},
     +hbm: FH.FH.BodyMatch(G, C, n_root, True{}, True{}, n, ig, items),
     +elb: {FH.FH.tail_lb_ok_b(G, True{}, n, items, rem_lb) == True{} : Bool},
@@ -2508,18 +3075,25 @@ def FTight.finish_drain5_check_false_dup(+rwsG: +List<FT.FT.RowWord>,
     dps: &s1: Array<Nat> -> &s2: Array<Nat> ->
          {s1 == seen : Array<Nat>} & {s2 == s1 : Array<Nat>},
     dpt: &t1: Array<U32> -> &t2: Array<U32> ->
-         {t1 == tbl3 : Array<U32>} & {t2 == t1 : Array<U32>}) ->
+         {t1 == tbl3 : Array<U32>} & {t2 == t1 : Array<U32>},
+    dl: &l1: Array<+List<SolveFast.LbEntry>> ->
+        &l2: Array<+List<SolveFast.LbEntry>> ->
+        {l1 == lbc : Array<+List<SolveFast.LbEntry>>}
+        & {l2 == l1 : Array<+List<SolveFast.LbEntry>>}) ->
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
     SolveFast.finish_tight(g, rem_lb, items, bkts3,
       SolveFast.tighten_bigs_go(FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
         bigs, SolveFast.bigs_lb_sum(bigs, rem_lb), SolveFast.best_cost(best),
-        seen, tbl3, gen2))):
+        seen, tbl3, gen2, lbc))):
   (s1, dps2) = dps
   (s2, pes) = dps2
   (+es1, +es2) = pes
   (t1, dpt2) = dpt
   (t2, pet) = dpt2
   (+et1, +et2) = pet
+  (l1, dl2) = dl
+  (l2, pel) = dl2
+  (+el1, +el2) = pel
   +gG = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
   +tot = SolveFast.bigs_lb_sum(bigs, rem_lb)
   +bc = SolveFast.best_cost(best)
@@ -2529,40 +3103,57 @@ def FTight.finish_drain5_check_false_dup(+rwsG: +List<FT.FT.RowWord>,
              Equal.sym(Array<Nat>, s2, seen, es2_s), hs)
   +ht_t2 = FT.FT.tbl_ok_transport(G, C, n_root, tbl3, t2,
              Equal.sym(Array<U32>, t2, tbl3, et2_t), htbl3)
+  +el2a : {l2 == lbc : Array<+List<SolveFast.LbEntry>>} =
+    Equal.trans(Array<+List<SolveFast.LbEntry>>, l2, l1, lbc, el2, el1)
+  +hlbc_l2 = FH.FH.lbc_ok_transport(G, True{}, lbc, l2,
+               Equal.sym(Array<+List<SolveFast.LbEntry>>, l2, lbc, el2a), hlbc)
   +htr2 = FTight.tighten_bigs_go_spec(bigs, rwsG, G, C, n_root, tot, rem_lb,
-            bc, s2, t2, gen2, erwsG, hrwsG, hok_bigs,
-            FTight.bigs_lb_sum_add(bigs, rem_lb), hs_s2, ht_t2)
+            bc, s2, t2, gen2, l2, erwsG, hrwsG, hok_bigs,
+            FTight.bigs_lb_sum_add(bigs, rem_lb), hs_s2, ht_t2, hlbc_l2)
   +htr_t0 = FTight.tight_spec_transport_tbl(G, C, n_root, bigs, rem_lb, bc,
               t2, tbl3,
-              SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s2, t2, gen2),
+              SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s2, t2, gen2, l2),
               et2_t, htr2)
-  +eq_12 : {SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s2, t2, gen2)
-            == SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2)
+  +eq_12 : {SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s2, t2, gen2, l2)
+            == SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2, l2)
             : SolveFast.TightRes} =
     Equal.trans(SolveFast.TightRes,
-      SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s2, t2, gen2),
-      SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t2, gen2),
-      SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2),
+      SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s2, t2, gen2, l2),
+      SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t2, gen2, l2),
+      SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2, l2),
       Equal.cong(Array<Nat>, SolveFast.TightRes,
-        x => SolveFast.tighten_bigs_go(gG, bigs, tot, bc, x, t2, gen2),
+        x => SolveFast.tighten_bigs_go(gG, bigs, tot, bc, x, t2, gen2, l2),
         s2, s1, es2),
       Equal.cong(Array<U32>, SolveFast.TightRes,
-        y => SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, y, gen2),
+        y => SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, y, gen2, l2),
         t2, t1, et2))
   +htr1 = FTight.tight_spec_transport(G, C, n_root, bigs, rem_lb, bc, tbl3,
-            SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s2, t2, gen2),
-            SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2),
+            SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s2, t2, gen2, l2),
+            SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2, l2),
             eq_12, htr_t0)
+  +eql : {SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2, l2)
+          == SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2, l1)
+          : SolveFast.TightRes} =
+    Equal.cong(Array<+List<SolveFast.LbEntry>>, SolveFast.TightRes,
+      z => SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2, z),
+      l2, l1, el2)
+  +htr1b = FTight.tight_spec_transport(G, C, n_root, bigs, rem_lb, bc, tbl3,
+             SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2, l2),
+             SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2, l1),
+             eql, htr1)
   %es1 : FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
            SolveFast.finish_tight(g, rem_lb, items, bkts3,
-             SolveFast.tighten_bigs_go(gG, bigs, tot, bc, _, tbl3, gen2)))
+             SolveFast.tighten_bigs_go(gG, bigs, tot, bc, _, tbl3, gen2, lbc)))
   %et1 : FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
            SolveFast.finish_tight(g, rem_lb, items, bkts3,
-             SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, _, gen2)))
+             SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, _, gen2, lbc)))
+  %el1 : FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
+            SolveFast.finish_tight(g, rem_lb, items, bkts3,
+              SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2, _)))
   FTight.finish_tight_spec(G, C, n_root, g, S, n, floor, best, rem_lb, items,
     bigs, ig, perm1, bkts3, tbl3,
-    SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2),
-    hus, hb3, htbl3, hbm, elb, hperm1, htr1)
+    SolveFast.tighten_bigs_go(gG, bigs, tot, bc, s1, t1, gen2, l1),
+    hus, hb3, htbl3, hbm, elb, hperm1, htr1b)
 
 def FTight.finish_drain5_check_spec(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
@@ -2570,7 +3161,8 @@ def FTight.finish_drain5_check_spec(+rwsG: +List<FT.FT.RowWord>,
     +best: SolveRef.Best, +rem_lb: Nat, +items: +List<SolveFast.Item>,
     +bigs: +List<SolveFast.BigClass>, +ig: +List<Groups.Group>,
     +perm1: FP.FP.Perm, seen: Array<Nat>, bkts3: Array<+List<SolveFast.CWord>>,
-    tbl3: Array<U32>, +gen2: Nat, skip: Bool,
+    tbl3: Array<U32>, +gen2: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>, skip: Bool,
     +esk: {skip == Nat.is_le(SolveFast.best_cost(best),
                      SolveFast.bigs_lb_sum(bigs, rem_lb)) : Bool},
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
@@ -2580,6 +3172,7 @@ def FTight.finish_drain5_check_spec(+rwsG: +List<FT.FT.RowWord>,
     +hs: FH.FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +hb3: FH.FH.BktTree(G, C, n_root, 10n, 0, bkts3, Nil{}),
     +htbl3: FT.FT.TblOk(G, C, n_root, tbl3),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
     +hok_bigs: {FH.FH.bigs_ok_b(G, C, n_root, bigs) == True{} : Bool},
     +hbm: FH.FH.BodyMatch(G, C, n_root, True{}, True{}, n, ig, items),
     +elb: {FH.FH.tail_lb_ok_b(G, True{}, n, items, rem_lb) == True{} : Bool},
@@ -2591,7 +3184,7 @@ def FTight.finish_drain5_check_spec(+rwsG: +List<FT.FT.RowWord>,
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
     SolveFast.finish_drain5_check(g, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
       SolveFast.best_cost(best), rem_lb, SolveFast.bigs_lb_sum(bigs, rem_lb),
-      items, bigs, seen, bkts3, tbl3, gen2, skip)):
+      items, bigs, seen, bkts3, tbl3, gen2, lbc, skip)):
   match skip:
     case True{}:
       +fg = SolveFast.fgroups_build_fast(g, S, Nil{})
@@ -2623,18 +3216,21 @@ def FTight.finish_drain5_check_spec(+rwsG: +List<FT.FT.RowWord>,
         FH.GWit{FH.GCSkipBody{ord, body, tot, p_full},
           Arr.DPair{{==}, Arr.DPair{hus, Arr.DPair{hp_full,
             Arr.DPair{hbm_all, Arr.DPair{htlb_all, hle_tot}}}}}},
-        Arr.DPair{{==}, Arr.DPair{hs, Arr.DPair{hb3, htbl3}}}}
+        Arr.DPair{{==}, Arr.DPair{hs, Arr.DPair{hb3, Arr.DPair{htbl3, hlbc}}}}}
     case False{}:
       FTight.finish_drain5_check_false_dup(rwsG, G, C, n_root, g, S, n, floor,
-        best, rem_lb, items, bigs, ig, perm1, seen, bkts3, tbl3, gen2, erwsG,
-        hrwsG, hus, hs, hb3, htbl3, hok_bigs, hbm, elb, hperm1,
-        Arr.Arr.dup(Nat, seen), Arr.Arr.dup(U32, tbl3))
+        best, rem_lb, items, bigs, ig, perm1, seen, bkts3, tbl3, gen2, lbc,
+        erwsG, hrwsG, hus, hs, hb3, htbl3, hlbc, hok_bigs, hbm, elb, hperm1,
+        Arr.Arr.dup(Nat, seen), Arr.Arr.dup(U32, tbl3),
+        Arr.Arr.dup(+List<SolveFast.LbEntry>, lbc))
 
 def FTight.finish_drain5_tight_dw(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
     +g: +List<Nat>, +S: +List<+List<Nat>>, +n: Nat, +floor: Nat,
     +best: SolveRef.Best, seen: Array<Nat>, bkts3: Array<+List<SolveFast.CWord>>,
-    tbl3: Array<U32>, +gen2: Nat, +lb3: Nat, +items3: +List<SolveFast.Item>,
+    tbl3: Array<U32>, +gen2: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>,
+    +lb3: Nat, +items3: +List<SolveFast.Item>,
     +bigs3: +List<SolveFast.BigClass>,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
@@ -2643,27 +3239,29 @@ def FTight.finish_drain5_tight_dw(+rwsG: +List<FT.FT.RowWord>,
     +hs: FH.FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +hb3: FH.FH.BktTree(G, C, n_root, 10n, 0, bkts3, Nil{}),
     +htbl3: FT.FT.TblOk(G, C, n_root, tbl3),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
     dw: FH.FH.DrainWit<G, C, n_root,
           SolveFast.fgroups_build_fast(g, S, Nil{}), n, Nil{}, Nil{}, lb3,
           items3, bigs3>) ->
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
     SolveFast.finish_drain5_check(g, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
       SolveFast.best_cost(best), lb3, SolveFast.bigs_lb_sum(bigs3, lb3),
-      items3, bigs3, seen, bkts3, tbl3, gen2,
+      items3, bigs3, seen, bkts3, tbl3, gen2, lbc,
       Nat.is_le(SolveFast.best_cost(best),
         SolveFast.bigs_lb_sum(bigs3, lb3)))):
   match dw:
     case FH.DWit{+ig, +perm1, +hok_bigs, +hbm, +elb, +hperm1}:
       FTight.finish_drain5_check_spec(rwsG, G, C, n_root, g, S, n, floor,
-        best, lb3, items3, bigs3, ig, perm1, seen, bkts3, tbl3, gen2,
+        best, lb3, items3, bigs3, ig, perm1, seen, bkts3, tbl3, gen2, lbc,
         Nat.is_le(SolveFast.best_cost(best),
           SolveFast.bigs_lb_sum(bigs3, lb3)), {==}, erwsG, hrwsG, hus, hs,
-        hb3, htbl3, hok_bigs, hbm, elb, hperm1)
+        hb3, htbl3, hlbc, hok_bigs, hbm, elb, hperm1)
 
 def FTight.finish_drain5_tight_spec(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
     +g: +List<Nat>, +S: +List<+List<Nat>>, +n: Nat, +floor: Nat,
     +best: SolveRef.Best, seen: Array<Nat>, -tbl0: Array<U32>, +gen2: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>,
     dr: SolveFast.Drain5State,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
@@ -2671,12 +3269,13 @@ def FTight.finish_drain5_tight_spec(+rwsG: +List<FT.FT.RowWord>,
            == True{} : Bool},
     +hs: FH.FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +htbl0: FT.FT.TblOk(G, C, n_root, tbl0),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
     +hdr: FH.FH.DrainSpec(G, C, n_root, Nil{},
             SolveFast.fgroups_build_fast(g, S, Nil{}), n, Nil{}, Nil{}, tbl0,
             dr)) ->
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
     SolveFast.finish_drain5_tight(g, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-      best, seen, gen2, dr)):
+      best, seen, gen2, lbc, dr)):
   match dr:
     case SolveFast.Drain5State{bkts3, tbl3, +lb3, +items3, +bigs3}:
       +fg = SolveFast.fgroups_build_fast(g, S, Nil{})
@@ -2699,14 +3298,15 @@ def FTight.finish_drain5_tight_spec(+rwsG: +List<FT.FT.RowWord>,
       +htbl3 = FT.FT.tbl_ok_transport(G, C, n_root, tbl0, tbl3,
                  Equal.sym(Array<U32>, tbl3, tbl0, et3), htbl0)
       FTight.finish_drain5_tight_dw(rwsG, G, C, n_root, g, S, n, floor, best,
-        seen, bkts3, tbl3, gen2, lb3, items3, bigs3, erwsG, hrwsG, hus, hs,
-        hb3, htbl3, dw)
+        seen, bkts3, tbl3, gen2, lbc, lb3, items3, bigs3, erwsG, hrwsG, hus,
+        hs, hb3, htbl3, hlbc, dw)
 
 def FTight.run_drain5_tight_dup(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
     +g: +List<Nat>, +S: +List<+List<Nat>>, +n: Nat, +floor: Nat,
     +best: SolveRef.Best, seen: Array<Nat>, +gen2: Nat,
     -bkts2: Array<+List<SolveFast.CWord>>, -tbl0: Array<U32>, -tbl2: Array<U32>,
+    lbc: Array<+List<SolveFast.LbEntry>>,
     +touched: +List<U32>,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
@@ -2715,6 +3315,7 @@ def FTight.run_drain5_tight_dup(+rwsG: +List<FT.FT.RowWord>,
     +hnd_s: {FN.FN.no_dup_ref(S) == True{} : Bool},
     +hs: FH.FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +htbl0: FT.FT.TblOk(G, C, n_root, tbl0),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
     +et20: {tbl2 == tbl0 : Array<U32>},
     +hb2: FH.FH.BktTree(G, C, n_root, 10n, 0, bkts2,
             SolveFast.fgroups_build_fast(g, S, Nil{})),
@@ -2730,7 +3331,7 @@ def FTight.run_drain5_tight_dup(+rwsG: +List<FT.FT.RowWord>,
          {t1 == tbl2 : Array<U32>} & {t2 == t1 : Array<U32>}) ->
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
     SolveFast.finish_drain5_tight(g, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-      best, seen, gen2,
+      best, seen, gen2, lbc,
       SolveFast.drain5_go(touched,
         SolveFast.Drain5State{bkts2, tbl2, n, SolveFast.End{} <> Nil{}, Nil{}}))):
   (b1, dpb2) = dpb
@@ -2798,28 +3399,29 @@ def FTight.run_drain5_tight_dup(+rwsG: +List<FT.FT.RowWord>,
               SolveFast.Drain5State{b1, t1, n, SolveFast.End{} <> Nil{}, Nil{}}),
             eq_12, hdr_t0)
   %eb1 : FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
-           SolveFast.finish_drain5_tight(g, gG, best, seen, gen2,
+           SolveFast.finish_drain5_tight(g, gG, best, seen, gen2, lbc,
              SolveFast.drain5_go(touched,
                SolveFast.Drain5State{_, tbl2, n, SolveFast.End{} <> Nil{}, Nil{}})))
   %et1 : FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
-           SolveFast.finish_drain5_tight(g, gG, best, seen, gen2,
+           SolveFast.finish_drain5_tight(g, gG, best, seen, gen2, lbc,
              SolveFast.drain5_go(touched,
                SolveFast.Drain5State{b1, _, n, SolveFast.End{} <> Nil{}, Nil{}})))
   %Equal.sym(+List<U32>, touched, FH.FH.rev_codes(fg, Nil{}), etouched) :
     FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
-      SolveFast.finish_drain5_tight(g, gG, best, seen, gen2,
+      SolveFast.finish_drain5_tight(g, gG, best, seen, gen2, lbc,
         SolveFast.drain5_go(_,
           SolveFast.Drain5State{b1, t1, n, SolveFast.End{} <> Nil{}, Nil{}})))
   FTight.finish_drain5_tight_spec(rwsG, G, C, n_root, g, S, n, floor, best,
-    seen, tbl0, gen2,
+    seen, tbl0, gen2, lbc,
     SolveFast.drain5_go(FH.FH.rev_codes(fg, Nil{}),
       SolveFast.Drain5State{b1, t1, n, SolveFast.End{} <> Nil{}, Nil{}}),
-    erwsG, hrwsG, hus, hs, htbl0, hdr1)
+    erwsG, hrwsG, hus, hs, htbl0, hlbc, hdr1)
 
 def FTight.run_drain5_tight_spec(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
     +g: +List<Nat>, +S: +List<+List<Nat>>, +n: Nat, +floor: Nat,
     +best: SolveRef.Best, seen: Array<Nat>, -tbl0: Array<U32>, +gen2: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>,
     fs: SolveFast.Fill5State,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
@@ -2828,11 +3430,12 @@ def FTight.run_drain5_tight_spec(+rwsG: +List<FT.FT.RowWord>,
     +hnd_s: {FN.FN.no_dup_ref(S) == True{} : Bool},
     +hs: FH.FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +htbl0: FT.FT.TblOk(G, C, n_root, tbl0),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
     +hfs: FH.FH.FillSpec(G, C, n_root,
             SolveFast.fgroups_build_fast(g, S, Nil{}), Nil{}, tbl0, fs)) ->
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
     SolveFast.run_drain5_tight(g, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-      n, best, seen, gen2, fs)):
+      n, best, seen, gen2, lbc, fs)):
   match fs:
     case SolveFast.Fill5State{bkts2, tbl2, +touched}:
       +fg = SolveFast.fgroups_build_fast(g, S, Nil{})
@@ -2863,8 +3466,8 @@ def FTight.run_drain5_tight_spec(+rwsG: +List<FT.FT.RowWord>,
                {touched == FH.FH.rev_codes(fg, Nil{}) : +List<U32>},
                {FH.FH.fgroups_wf(fg) == True{} : Bool}, r2)
       FTight.run_drain5_tight_dup(rwsG, G, C, n_root, g, S, n, floor, best,
-        seen, gen2, bkts2, tbl0, tbl2, touched, erwsG, hrwsG, hus, hnd_s, hs,
-        htbl0, et20, hb2, et, hwf,
+        seen, gen2, bkts2, tbl0, tbl2, lbc, touched, erwsG, hrwsG, hus, hnd_s,
+        hs, htbl0, hlbc, et20, hb2, et, hwf,
         Arr.Arr.dup(+List<SolveFast.CWord>, bkts2), Arr.Arr.dup(U32, tbl2))
 
 # ---------------------------------------------------------------------------
@@ -2876,6 +3479,7 @@ def FTight.schedule5_lb_false_dup(+rwsG: +List<FT.FT.RowWord>,
     +row: U32, +g: +List<Nat>, +S: +List<SolveFast.CWord>,
     +n: Nat, +floor: Nat, +best: SolveRef.Best, seen: Array<Nat>,
     -bkts: Array<+List<SolveFast.CWord>>, -tbl: Array<U32>, +gen2: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
     +hrow: {FT.FT.gentry_ok_b(G, n_root, row, g) == True{} : Bool},
@@ -2887,6 +3491,7 @@ def FTight.schedule5_lb_false_dup(+rwsG: +List<FT.FT.RowWord>,
     +hs: FH.FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +hb: FH.FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
     +htbl: FT.FT.TblOk(G, C, n_root, tbl),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
     dpb: &b1: Array<+List<SolveFast.CWord>> -> &b2: Array<+List<SolveFast.CWord>> ->
          {b1 == bkts : Array<+List<SolveFast.CWord>>}
          & {b2 == b1 : Array<+List<SolveFast.CWord>>},
@@ -2895,7 +3500,7 @@ def FTight.schedule5_lb_false_dup(+rwsG: +List<FT.FT.RowWord>,
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, SolveFast.cwords_words(S), n,
     floor, best,
     SolveFast.run_drain5_tight(g, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-      n, best, seen, gen2,
+      n, best, seen, gen2, lbc,
       SolveFast.fill5_go(row, S, SolveFast.Fill5State{bkts, tbl, Nil{}}))):
   (b1, dpb2) = dpb
   (b2, peb) = dpb2
@@ -2936,21 +3541,22 @@ def FTight.schedule5_lb_false_dup(+rwsG: +List<FT.FT.RowWord>,
             SolveFast.fill5_go(row, S, SolveFast.Fill5State{b1, t1, Nil{}}),
             eq_12, hfs_t0)
   %eb1 : FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, ws, n, floor, best,
-           SolveFast.run_drain5_tight(g, gG, n, best, seen, gen2,
+           SolveFast.run_drain5_tight(g, gG, n, best, seen, gen2, lbc,
              SolveFast.fill5_go(row, S, SolveFast.Fill5State{_, tbl, Nil{}})))
   %et1 : FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, ws, n, floor, best,
-           SolveFast.run_drain5_tight(g, gG, n, best, seen, gen2,
+           SolveFast.run_drain5_tight(g, gG, n, best, seen, gen2, lbc,
              SolveFast.fill5_go(row, S, SolveFast.Fill5State{b1, _, Nil{}})))
   FTight.run_drain5_tight_spec(rwsG, G, C, n_root, g, ws, n, floor, best, seen,
-    tbl, gen2,
+    tbl, gen2, lbc,
     SolveFast.fill5_go(row, S, SolveFast.Fill5State{b1, t1, Nil{}}),
-    erwsG, hrwsG, hus, hnd_s, hs, htbl, hfs1)
+    erwsG, hrwsG, hus, hnd_s, hs, htbl, hlbc, hfs1)
 
 def FTight.schedule5_lb_spec(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
     +row: U32, +g: +List<Nat>, +S: +List<SolveFast.CWord>,
     +n: Nat, +floor: Nat, +best: SolveRef.Best, seen: Array<Nat>,
     bkts: Array<+List<SolveFast.CWord>>, tbl: Array<U32>, +gen2: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>,
     +lb: Nat, skip: Bool,
     +esk: {skip == SolveFast.skippable(best, lb) : Bool},
     +elb: {lb == SolveFast.lower_bound(n,
@@ -2966,11 +3572,12 @@ def FTight.schedule5_lb_spec(+rwsG: +List<FT.FT.RowWord>,
     +hnd_s: {FN.FN.no_dup_ref(SolveFast.cwords_words(S)) == True{} : Bool},
     +hs: FH.FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +hb: FH.FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
-    +htbl: FT.FT.TblOk(G, C, n_root, tbl)) ->
+    +htbl: FT.FT.TblOk(G, C, n_root, tbl),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc)) ->
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, SolveFast.cwords_words(S), n,
     floor, best,
     SolveFast.schedule5_lb(row, g, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-      S, n, best, seen, bkts, tbl, gen2, skip)):
+      S, n, best, seen, bkts, tbl, gen2, lbc, skip)):
   match skip:
     case True{}:
       +ws = SolveFast.cwords_words(S)
@@ -2985,11 +3592,11 @@ def FTight.schedule5_lb_spec(+rwsG: +List<FT.FT.RowWord>,
           elb, hle_lb)
       Arr.DPair{
         FH.GWit{FH.GCSkipLb{}, Arr.DPair{{==}, hle}},
-        Arr.DPair{{==}, Arr.DPair{hs, Arr.DPair{hb, htbl}}}}
+        Arr.DPair{{==}, Arr.DPair{hs, Arr.DPair{hb, Arr.DPair{htbl, hlbc}}}}}
     case False{}:
       FTight.schedule5_lb_false_dup(rwsG, G, C, n_root, row, g, S, n, floor,
-        best, seen, bkts, tbl, gen2, erwsG, hrwsG, hrow, hS, hus, hnd_s, hs,
-        hb, htbl, Arr.Arr.dup(+List<SolveFast.CWord>, bkts),
+        best, seen, bkts, tbl, gen2, lbc, erwsG, hrwsG, hrow, hS, hus, hnd_s,
+        hs, hb, htbl, hlbc, Arr.Arr.dup(+List<SolveFast.CWord>, bkts),
         Arr.Arr.dup(U32, tbl))
 
 def FTight.schedule5_usable_spec(+rwsG: +List<FT.FT.RowWord>,
@@ -2997,6 +3604,7 @@ def FTight.schedule5_usable_spec(+rwsG: +List<FT.FT.RowWord>,
     +row: U32, +g: +List<Nat>, +S: +List<SolveFast.CWord>,
     +n: Nat, +floor: Nat, +best: SolveRef.Best, seen: Array<Nat>,
     bkts: Array<+List<SolveFast.CWord>>, tbl: Array<U32>, +gen2: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>,
     +m: Nat, +k: Nat, usable: Bool,
     +eus: {usable == Groups.groups_smaller(SolveFast.cwords_words(S),
                        Groups.groups_build(g, SolveFast.cwords_words(S), Nil{}))
@@ -3017,12 +3625,13 @@ def FTight.schedule5_usable_spec(+rwsG: +List<FT.FT.RowWord>,
                    Nil{})) : Nat},
     +hs: FH.FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +hb: FH.FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
-    +htbl: FT.FT.TblOk(G, C, n_root, tbl)) ->
+    +htbl: FT.FT.TblOk(G, C, n_root, tbl),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc)) ->
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, SolveFast.cwords_words(S), n,
     floor, best,
     SolveFast.schedule5_usable(row, g,
       FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), S, n, best, seen, bkts, tbl,
-      gen2, m, k, usable)):
+      gen2, lbc, m, k, usable)):
   match usable:
     case False{}:
       +ws = SolveFast.cwords_words(S)
@@ -3032,7 +3641,7 @@ def FTight.schedule5_usable_spec(+rwsG: +List<FT.FT.RowWord>,
             Equal.sym(Bool, False{},
               Groups.groups_smaller(ws, Groups.groups_build(g, ws, Nil{})),
               eus)}},
-        Arr.DPair{{==}, Arr.DPair{hs, Arr.DPair{hb, htbl}}}}
+        Arr.DPair{{==}, Arr.DPair{hs, Arr.DPair{hb, Arr.DPair{htbl, hlbc}}}}}
     case True{}:
       +ws = SolveFast.cwords_words(S)
       +fg = SolveFast.fgroups_build_fast(g, ws, Nil{})
@@ -3070,15 +3679,16 @@ def FTight.schedule5_usable_spec(+rwsG: +List<FT.FT.RowWord>,
         Equal.sym(Bool, True{},
           Groups.groups_smaller(ws, Groups.groups_build(g, ws, Nil{})), eus)
       FTight.schedule5_lb_spec(rwsG, G, C, n_root, row, g, S, n, floor, best,
-        seen, bkts, tbl, gen2, lb, SolveFast.skippable(best, lb), {==}, elb,
-        erwsG, hrwsG, hrow, hS, hus, hnd_s, hs, hb, htbl)
+        seen, bkts, tbl, gen2, lbc, lb, SolveFast.skippable(best, lb), {==},
+        elb, erwsG, hrwsG, hrow, hS, hus, hnd_s, hs, hb, htbl, hlbc)
 
 def FTight.schedule5_hist_ok_dup(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
     +row: U32, +g: +List<Nat>, +S: +List<SolveFast.CWord>,
     +n: Nat, +floor: Nat, +best: SolveRef.Best, +skip_self: Bool,
     -seen2: Array<Nat>, bkts: Array<+List<SolveFast.CWord>>,
-    -tbl0: Array<U32>, tbl2: Array<U32>, +gen: Nat, +m: Nat, +k: Nat, +b: Nat,
+    -tbl0: Array<U32>, tbl2: Array<U32>, +gen: Nat,
+    lbc: Array<+List<SolveFast.LbEntry>>, +m: Nat, +k: Nat, +b: Nat,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
     +hge1: {Nat.is_le(1n, n) == True{} : Bool},
@@ -3091,13 +3701,14 @@ def FTight.schedule5_hist_ok_dup(+rwsG: +List<FT.FT.RowWord>,
     +hhr: FH.FH.HistSpec(g, SolveFast.cwords_words(S), Nil{}, gen,
             SolveFast.budget_for(n, best, skip_self), skip_self, tbl0,
             SolveFast.Hist5Ok{seen2, tbl2, m, k, b}),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
     dp: &s1: Array<Nat> -> &s2: Array<Nat> ->
         {s1 == seen2 : Array<Nat>} & {s2 == s1 : Array<Nat>}) ->
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, SolveFast.cwords_words(S), n,
     floor, best,
     SolveFast.schedule5_usable(row, g,
       FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), S, n, best, seen2, bkts,
-      tbl2, Nat.add(1n, gen), m, k,
+      tbl2, Nat.add(1n, gen), lbc, m, k,
       Bool.or(Nat.is_lt(m, n), Nat.is_le(2n, k)))):
   (s1, dp2) = dp
   (s2, pe) = dp2
@@ -3249,19 +3860,19 @@ def FTight.schedule5_hist_ok_dup(+rwsG: +List<FT.FT.RowWord>,
   %es1 : FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, ws, n, floor, best,
            SolveFast.schedule5_usable(row, g,
              FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), S, n, best, _, bkts,
-             tbl2, Nat.add(1n, gen), m, k,
+             tbl2, Nat.add(1n, gen), lbc, m, k,
              Bool.or(Nat.is_lt(m, n), Nat.is_le(2n, k))))
   FTight.schedule5_usable_spec(rwsG, G, C, n_root, row, g, S, n, floor, best,
-    s1, bkts, tbl2, Nat.add(1n, gen), m, k,
+    s1, bkts, tbl2, Nat.add(1n, gen), lbc, m, k,
     Bool.or(Nat.is_lt(m, n), Nat.is_le(2n, k)), eus, erwsG, hrwsG, hrow, hS,
-    hnd_s, hwf, hm, hk, hbump, hb, htbl2)
+    hnd_s, hwf, hm, hk, hbump, hb, htbl2, hlbc)
 
 def FTight.schedule5_hist_spec(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
     +row: U32, +g: +List<Nat>, +S: +List<SolveFast.CWord>,
     +n: Nat, +floor: Nat, +best: SolveRef.Best, +skip_self: Bool,
     bkts: Array<+List<SolveFast.CWord>>, -tbl0: Array<U32>, +gen: Nat,
-    hr: SolveFast.Hist5Res,
+    lbc: Array<+List<SolveFast.LbEntry>>, hr: SolveFast.Hist5Res,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
     +esk: {skip_self == Nat.is_eq(floor, Nat.add(n, n)) : Bool},
@@ -3273,11 +3884,12 @@ def FTight.schedule5_hist_spec(+rwsG: +List<FT.FT.RowWord>,
     +hb: FH.FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
     +htbl0: FT.FT.TblOk(G, C, n_root, tbl0),
     +hhr: FH.FH.HistSpec(g, SolveFast.cwords_words(S), Nil{}, gen,
-            SolveFast.budget_for(n, best, skip_self), skip_self, tbl0, hr)) ->
+            SolveFast.budget_for(n, best, skip_self), skip_self, tbl0, hr),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc)) ->
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, SolveFast.cwords_words(S), n,
     floor, best,
     SolveFast.schedule5_hist(row, g, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-      S, n, best, bkts, gen, hr)):
+      S, n, best, bkts, gen, lbc, hr)):
   match hr:
     case SolveFast.Hist5Pruned{seen2, tbl2}:
       +ws = SolveFast.cwords_words(S)
@@ -3303,18 +3915,19 @@ def FTight.schedule5_hist_spec(+rwsG: +List<FT.FT.RowWord>,
       Arr.DPair{
         FH.FH.schedule5_pruned_wit(G, C, n_root, g, ws, n, floor, best,
           skip_self, esk, en, hnd_s, Tree.member_word(g, ws), {==}, hpr),
-        Arr.DPair{{==}, Arr.DPair{hs2, Arr.DPair{hb, htbl2}}}}
+        Arr.DPair{{==}, Arr.DPair{hs2, Arr.DPair{hb, Arr.DPair{htbl2, hlbc}}}}}
     case SolveFast.Hist5Ok{seen2, tbl2, +m, +k, +b}:
       FTight.schedule5_hist_ok_dup(rwsG, G, C, n_root, row, g, S, n, floor,
-        best, skip_self, seen2, bkts, tbl0, tbl2, gen, m, k, b, erwsG, hrwsG,
-        hge1, en, hnd_s, hrow, hS, hb, htbl0, hhr, Arr.Arr.dup(Nat, seen2))
+        best, skip_self, seen2, bkts, tbl0, tbl2, gen, lbc, m, k, b, erwsG,
+        hrwsG, hge1, en, hnd_s, hrow, hS, hb, htbl0, hhr, hlbc,
+        Arr.Arr.dup(Nat, seen2))
 
 def FTight.guess_body_buf5_dup(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
     +row: U32, +g: +List<Nat>, +S: +List<SolveFast.CWord>,
     +n: Nat, +floor: Nat, +best: SolveRef.Best, +skip_self: Bool,
     -seen: Array<Nat>, bkts: Array<+List<SolveFast.CWord>>, -tbl: Array<U32>,
-    +gen: Nat,
+    +gen: Nat, lbc: Array<+List<SolveFast.LbEntry>>,
     +erwsG: {FT.FT.rws_words(rwsG) == G : +List<+List<Nat>>},
     +hrwsG: {FT.FT.rws_ok_b(G, n_root, rwsG) == True{} : Bool},
     +esk: {skip_self == Nat.is_eq(floor, Nat.add(n, n)) : Bool},
@@ -3326,6 +3939,7 @@ def FTight.guess_body_buf5_dup(+rwsG: +List<FT.FT.RowWord>,
     +hs: FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
     +hb: FH.FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
     +htbl: FT.FT.TblOk(G, C, n_root, tbl),
+    +hlbc: FH.FH.LbcOk(G, True{}, lbc),
     dps: &s1: Array<Nat> -> &s2: Array<Nat> ->
          {s1 == seen : Array<Nat>} & {s2 == s1 : Array<Nat>},
     dpt: &t1: Array<U32> -> &t2: Array<U32> ->
@@ -3333,7 +3947,7 @@ def FTight.guess_body_buf5_dup(+rwsG: +List<FT.FT.RowWord>,
   FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, SolveFast.cwords_words(S), n,
     floor, best,
     SolveFast.schedule5_hist(row, g, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-      S, n, best, bkts, gen,
+      S, n, best, bkts, gen, lbc,
       SolveFast.hist5_go(row, S, gen, skip_self,
         SolveFast.Hist5Ok{seen, tbl, 0n, 0n,
           SolveFast.budget_for(n, best, skip_self)}))):
@@ -3383,18 +3997,18 @@ def FTight.guess_body_buf5_dup(+rwsG: +List<FT.FT.RowWord>,
             SolveFast.hist5_go(row, S, gen, skip_self,
               SolveFast.Hist5Ok{s1, t1, 0n, 0n, budget0}), eq_12, hhr_t0)
   %es1 : FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, ws, n, floor, best,
-           SolveFast.schedule5_hist(row, g, gG, S, n, best, bkts, gen,
+           SolveFast.schedule5_hist(row, g, gG, S, n, best, bkts, gen, lbc,
              SolveFast.hist5_go(row, S, gen, skip_self,
                SolveFast.Hist5Ok{_, tbl, 0n, 0n, budget0})))
   %et1 : FH.FH.GuessSpec(G, C, n_root, True{}, True{}, g, ws, n, floor, best,
-           SolveFast.schedule5_hist(row, g, gG, S, n, best, bkts, gen,
+           SolveFast.schedule5_hist(row, g, gG, S, n, best, bkts, gen, lbc,
              SolveFast.hist5_go(row, S, gen, skip_self,
                SolveFast.Hist5Ok{s1, _, 0n, 0n, budget0})))
   FTight.schedule5_hist_spec(rwsG, G, C, n_root, row, g, S, n, floor, best,
-    skip_self, bkts, tbl, gen,
+    skip_self, bkts, tbl, gen, lbc,
     SolveFast.hist5_go(row, S, gen, skip_self,
       SolveFast.Hist5Ok{s1, t1, 0n, 0n, budget0}),
-    erwsG, hrwsG, esk, hge1, en, hnd_s, hrow, hS, hb, htbl, hhr1)
+    erwsG, hrwsG, esk, hge1, en, hnd_s, hrow, hS, hb, htbl, hhr1, hlbc)
 
 def FTight.guess_body_buf_ge2_spec(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
@@ -3422,13 +4036,13 @@ def FTight.guess_body_buf_ge2_spec(+rwsG: +List<FT.FT.RowWord>,
             FH.FH.schedule_fguess_fast_wit(G, C, n_root, True{}, g,
               SolveFast.cwords_words(S), n, floor, best, en, hnd_s),
             Unit{}}
-        case SolveFast.Buf5{s0, k0, t0, g0}:
+        case SolveFast.Buf5{s0, k0, t0, g0, l0}:
           Empty.absurd(
             FH.FH.GuessSpec(G, C, n_root, False{}, True{}, g,
               SolveFast.cwords_words(S), n, floor, best,
               SolveFast.guess_body_buf_ge2(row, g,
                 FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), S, n, best,
-                skip_self, SolveFast.Buf5{s0, k0, t0, g0})), hbuf)
+                skip_self, SolveFast.Buf5{s0, k0, t0, g0, l0})), hbuf)
     case True{}:
       match buf:
         case SolveFast.NoBuf{}:
@@ -3438,25 +4052,34 @@ def FTight.guess_body_buf_ge2_spec(+rwsG: +List<FT.FT.RowWord>,
               SolveFast.guess_body_buf_ge2(row, g,
                 FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), S, n, best,
                 skip_self, SolveFast.NoBuf{})), hbuf)
-        case SolveFast.Buf5{seen, bkts, tbl, +gen}:
+        case SolveFast.Buf5{seen, bkts, tbl, +gen, lbc}:
           +r1 = Arr.Arr.dpair_r({True{} == True{} : Bool},
                   Arr.Arr.DPair<FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
                     Arr.Arr.DPair<FH.FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
-                      FT.FT.TblOk(G, C, n_root, tbl)>>, hbuf)
+                      Arr.Arr.DPair<FT.FT.TblOk(G, C, n_root, tbl),
+                        FH.FH.LbcOk(G, True{}, lbc)>>>, hbuf)
           +hs = Arr.Arr.dpair_l(FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
                   Arr.Arr.DPair<FH.FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
-                    FT.FT.TblOk(G, C, n_root, tbl)>, r1)
+                    Arr.Arr.DPair<FT.FT.TblOk(G, C, n_root, tbl),
+                      FH.FH.LbcOk(G, True{}, lbc)>>, r1)
           +r2 = Arr.Arr.dpair_r(FH.FH.SeenTree(10n, 0, seen, gen, Nil{}),
                   Arr.Arr.DPair<FH.FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
-                    FT.FT.TblOk(G, C, n_root, tbl)>, r1)
+                    Arr.Arr.DPair<FT.FT.TblOk(G, C, n_root, tbl),
+                      FH.FH.LbcOk(G, True{}, lbc)>>, r1)
           +hb = Arr.Arr.dpair_l(FH.FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
-                  FT.FT.TblOk(G, C, n_root, tbl), r2)
-          +htbl = Arr.Arr.dpair_r(FH.FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
-                    FT.FT.TblOk(G, C, n_root, tbl), r2)
+                  Arr.Arr.DPair<FT.FT.TblOk(G, C, n_root, tbl),
+                    FH.FH.LbcOk(G, True{}, lbc)>, r2)
+          +r3 = Arr.Arr.dpair_r(FH.FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
+                  Arr.Arr.DPair<FT.FT.TblOk(G, C, n_root, tbl),
+                    FH.FH.LbcOk(G, True{}, lbc)>, r2)
+          +htbl = Arr.Arr.dpair_l(FT.FT.TblOk(G, C, n_root, tbl),
+                    FH.FH.LbcOk(G, True{}, lbc), r3)
+          +hlbc = Arr.Arr.dpair_r(FT.FT.TblOk(G, C, n_root, tbl),
+                    FH.FH.LbcOk(G, True{}, lbc), r3)
           FTight.guess_body_buf5_dup(rwsG, G, C, n_root, row, g, S, n, floor,
-            best, skip_self, seen, bkts, tbl, gen, erwsG, hrwsG, esk, hge1, en,
-            hnd_s, hrow, hS, hs, hb, htbl, Arr.Arr.dup(Nat, seen),
-            Arr.Arr.dup(U32, tbl))
+            best, skip_self, seen, bkts, tbl, gen, lbc, erwsG, hrwsG, esk,
+            hge1, en, hnd_s, hrow, hS, hs, hb, htbl, hlbc,
+            Arr.Arr.dup(Nat, seen), Arr.Arr.dup(U32, tbl))
 
 def FTight.guess_body_buf_spec(+rwsG: +List<FT.FT.RowWord>,
     +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,

@@ -9264,6 +9264,111 @@ def FH.drain5_go_spec(+fg: +List<SolveFast.FGroup>, +G: +List<+List<Nat>>,
 # Buffer invariant `FH.BufOk`, `mk_buf_tbl`, `buf_dup`, and `FH.GuessSpec`
 # ---------------------------------------------------------------------------
 
+# Invariant over the sibling-class cache. Every stored entry must certify the
+# bound for its own class: `clb_ok_b` for the stored candidate list. `nodup` is
+# always `True{}` where a `Buf5` exists; it is a parameter so the fact is stated
+# exactly as the scan produces it.
+def FH.LbEntryOk(+G: +List<+List<Nat>>, +nodup: Bool,
+    e: SolveFast.LbEntry) -> Bool:
+  match e:
+    case SolveFast.LbEntry{ws, clb, exact}:
+      LB2.LB2.clb_ok_b(G, nodup, SolveFast.cwords_words(ws), clb)
+
+def FH.LbcListOk(+G: +List<+List<Nat>>, +nodup: Bool,
+    +es: +List<SolveFast.LbEntry>) -> Bool:
+  match es:
+    case Nil{}:
+      True{}
+    case Con{e, rest}:
+      Bool.and(FH.LbEntryOk(G, nodup, e), FH.LbcListOk(G, nodup, rest))
+
+# The 1024-bucket cache, as an `Array`-shaped tree of bucket lists: depth `d`,
+# every leaf holding a sound bucket list.
+def FH.LbcTree(+G: +List<+List<Nat>>, +nodup: Bool, +d: Nat,
+    a: Array<+List<SolveFast.LbEntry>>) -> Data:
+  match d:
+    case 0n:
+      match a:
+        case ALeaf{v}:
+          {FH.LbcListOk(G, nodup, v) == True{} : Bool}
+        case ANode{xs, ys}:
+          Empty
+    case 1n++p:
+      match a:
+        case ALeaf{v}:
+          Empty
+        case ANode{xs, ys}:
+          Arr.Arr.DPair<
+            FH.LbcTree(G, nodup, p, xs),
+            FH.LbcTree(G, nodup, p, ys)>
+
+def FH.lbc_tree_transport(+G: +List<+List<Nat>>, +nodup: Bool, +d: Nat,
+    -a1: Array<+List<SolveFast.LbEntry>>,
+    -a2: Array<+List<SolveFast.LbEntry>>,
+    +ea: {a1 == a2 : Array<+List<SolveFast.LbEntry>>},
+    +hb: FH.LbcTree(G, nodup, d, a1)) ->
+  FH.LbcTree(G, nodup, d, a2):
+  %ea : FH.LbcTree(G, nodup, d, _)
+  hb
+
+def FH.lbc_tree_nodup(+G: +List<+List<Nat>>, -n1: Bool, -n2: Bool,
+    +en: {n1 == n2 : Bool}, +d: Nat,
+    -t: Array<+List<SolveFast.LbEntry>>,
+    +h: FH.LbcTree(G, n1, d, t)) -> FH.LbcTree(G, n2, d, t):
+  %en : FH.LbcTree(G, _, d, t)
+  h
+
+def FH.lbc_ok_nodup(+G: +List<+List<Nat>>, -n1: Bool, -n2: Bool,
+    +en: {n1 == n2 : Bool}, -t: Array<+List<SolveFast.LbEntry>>,
+    +h: FH.LbcOk(G, n1, t)) -> FH.LbcOk(G, n2, t):
+  %en : FH.LbcOk(G, _, t)
+  h
+
+def FH.lbc_tree_new(+G: +List<+List<Nat>>, +nodup: Bool, +d: Nat) ->
+  FH.LbcTree(G, nodup, d,
+    Array.new(+List<SolveFast.LbEntry>, d, Nil{})):
+  match d:
+    case 0n:
+      {==}
+    case 1n++p:
+      Arr.DPair{
+        FH.lbc_tree_new(G, nodup, p),
+        FH.lbc_tree_new(G, nodup, p)}
+
+# The full cache invariant: the tree predicate plus the array's depth, which
+# bucket reads and writes need.
+def FH.LbcOk(+G: +List<+List<Nat>>, +nodup: Bool,
+    a: Array<+List<SolveFast.LbEntry>>) -> Data:
+  Arr.Arr.DPair<
+    FH.LbcTree(G, nodup, 10n, a),
+    Arr.Arr.Depth(+List<SolveFast.LbEntry>, 10n, a)>
+
+def FH.lbc_ok_tree(+G: +List<+List<Nat>>, +nodup: Bool,
+    -a: Array<+List<SolveFast.LbEntry>>, +h: FH.LbcOk(G, nodup, a)) ->
+  FH.LbcTree(G, nodup, 10n, a):
+  Arr.Arr.dpair_l(FH.LbcTree(G, nodup, 10n, a),
+    Arr.Arr.Depth(+List<SolveFast.LbEntry>, 10n, a), h)
+
+def FH.lbc_ok_depth(+G: +List<+List<Nat>>, +nodup: Bool,
+    -a: Array<+List<SolveFast.LbEntry>>, +h: FH.LbcOk(G, nodup, a)) ->
+  Arr.Arr.Depth(+List<SolveFast.LbEntry>, 10n, a):
+  Arr.Arr.dpair_r(FH.LbcTree(G, nodup, 10n, a),
+    Arr.Arr.Depth(+List<SolveFast.LbEntry>, 10n, a), h)
+
+def FH.lbc_ok_transport(+G: +List<+List<Nat>>, +nodup: Bool,
+    -a1: Array<+List<SolveFast.LbEntry>>,
+    -a2: Array<+List<SolveFast.LbEntry>>,
+    +ea: {a1 == a2 : Array<+List<SolveFast.LbEntry>>},
+    +h: FH.LbcOk(G, nodup, a1)) -> FH.LbcOk(G, nodup, a2):
+  %ea : FH.LbcOk(G, nodup, _)
+  h
+
+def FH.lbc_ok_new(+G: +List<+List<Nat>>, +nodup: Bool) ->
+  FH.LbcOk(G, nodup, Array.new(+List<SolveFast.LbEntry>, 10n, Nil{})):
+  Arr.DPair{
+    FH.lbc_tree_new(G, nodup, 10n),
+    Arr.Arr.depth_new(+List<SolveFast.LbEntry>, 10n, Nil{})}
+
 def FH.BufOk(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
     +has_buf: Bool, +nodup: Bool, buf: SolveFast.Buf5) -> Data:
   match has_buf:
@@ -9271,20 +9376,22 @@ def FH.BufOk(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +n_root: Nat,
       match buf:
         case SolveFast.NoBuf{}:
           Unit
-        case SolveFast.Buf5{_, _, _, _}:
+        case SolveFast.Buf5{_, _, _, _, _}:
           Empty
     case True{}:
       match buf:
         case SolveFast.NoBuf{}:
           Empty
-        case SolveFast.Buf5{seen, buckets, tbl, gen}:
+        case SolveFast.Buf5{seen, buckets, tbl, gen, lbc}:
           Arr.Arr.DPair<
             {nodup == True{} : Bool},
             Arr.Arr.DPair<
               FH.SeenTree(10n, 0, seen, gen, Nil{}),
               Arr.Arr.DPair<
                 FH.BktTree(G, C, n_root, 10n, 0, buckets, Nil{}),
-                FT.FT.TblOk(G, C, n_root, tbl)>>>
+                Arr.Arr.DPair<
+                  FT.FT.TblOk(G, C, n_root, tbl),
+                  FH.LbcOk(G, nodup, lbc)>>>>
 
 def FH.buf_ok_transport(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +n_root: Nat, +has_buf: Bool, +nodup: Bool,
@@ -9342,7 +9449,9 @@ def FH.mk_buf_tbl_depth_ok(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
         FH.seen_tree_new(10n, 0),
         Arr.DPair{
           FH.bkt_tree_new(G, C, n, 10n, 0),
-          FT.FT.mk_tbl_ok_go(G, C, n, d, emd, hd, hb, en, hg5, hc5)}}}
+          Arr.DPair{
+            FT.FT.mk_tbl_ok_go(G, C, n, d, emd, hd, hb, en, hg5, hc5),
+            FH.lbc_ok_new(G, True{})}}}}
 
 def FH.mk_buf_tbl_if_ok(ok: Bool, +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +n: Nat,
@@ -9380,16 +9489,20 @@ def FH.mk_buf_tbl_ok(+nodup: Bool, +G: +List<+List<Nat>>,
         {==}, en)
 
 def FH.buf_dup_go(-seen: Array<Nat>, -bkts: Array<+List<SolveFast.CWord>>,
-    -tbl: Array<U32>, +gen: Nat,
+    -tbl: Array<U32>, -lbc: Array<+List<SolveFast.LbEntry>>, +gen: Nat,
     ds: &s1: Array<Nat> -> &s2: Array<Nat> ->
         {s1 == seen : Array<Nat>} & {s2 == s1 : Array<Nat>},
     db: &k1: Array<+List<SolveFast.CWord>> -> &k2: Array<+List<SolveFast.CWord>> ->
         {k1 == bkts : Array<+List<SolveFast.CWord>>}
         & {k2 == k1 : Array<+List<SolveFast.CWord>>},
     dt: &t1: Array<U32> -> &t2: Array<U32> ->
-        {t1 == tbl : Array<U32>} & {t2 == t1 : Array<U32>}) ->
+        {t1 == tbl : Array<U32>} & {t2 == t1 : Array<U32>},
+    dl: &l1: Array<+List<SolveFast.LbEntry>> ->
+        &l2: Array<+List<SolveFast.LbEntry>> ->
+        {l1 == lbc : Array<+List<SolveFast.LbEntry>>}
+        & {l2 == l1 : Array<+List<SolveFast.LbEntry>>}) ->
   &b1: SolveFast.Buf5 -> &b2: SolveFast.Buf5 ->
-  {b1 == SolveFast.Buf5{seen, bkts, tbl, gen} : SolveFast.Buf5}
+  {b1 == SolveFast.Buf5{seen, bkts, tbl, gen, lbc} : SolveFast.Buf5}
   & {b2 == b1 : SolveFast.Buf5}:
   (s1, ds2) = ds
   (s2, ps) = ds2
@@ -9400,39 +9513,55 @@ def FH.buf_dup_go(-seen: Array<Nat>, -bkts: Array<+List<SolveFast.CWord>>,
   (t1, dt2) = dt
   (t2, pt) = dt2
   (+et1, +et2) = pt
-  +e1 : {SolveFast.Buf5{s1, k1, t1, gen} == SolveFast.Buf5{seen, bkts, tbl, gen}
-         : SolveFast.Buf5} =
+  (l1, dl2) = dl
+  (l2, pl) = dl2
+  (+el1, +el2) = pl
+  +e1 : {SolveFast.Buf5{s1, k1, t1, gen, l1}
+         == SolveFast.Buf5{seen, bkts, tbl, gen, lbc} : SolveFast.Buf5} =
     Equal.trans(SolveFast.Buf5,
-      SolveFast.Buf5{s1, k1, t1, gen},
-      SolveFast.Buf5{seen, k1, t1, gen},
-      SolveFast.Buf5{seen, bkts, tbl, gen},
+      SolveFast.Buf5{s1, k1, t1, gen, l1},
+      SolveFast.Buf5{seen, k1, t1, gen, l1},
+      SolveFast.Buf5{seen, bkts, tbl, gen, lbc},
       Equal.cong(Array<Nat>, SolveFast.Buf5,
-        s => SolveFast.Buf5{s, k1, t1, gen}, s1, seen, es1),
+        s => SolveFast.Buf5{s, k1, t1, gen, l1}, s1, seen, es1),
       Equal.trans(SolveFast.Buf5,
-        SolveFast.Buf5{seen, k1, t1, gen},
-        SolveFast.Buf5{seen, bkts, t1, gen},
-        SolveFast.Buf5{seen, bkts, tbl, gen},
+        SolveFast.Buf5{seen, k1, t1, gen, l1},
+        SolveFast.Buf5{seen, bkts, t1, gen, l1},
+        SolveFast.Buf5{seen, bkts, tbl, gen, lbc},
         Equal.cong(Array<+List<SolveFast.CWord>>, SolveFast.Buf5,
-          k => SolveFast.Buf5{seen, k, t1, gen}, k1, bkts, ek1),
-        Equal.cong(Array<U32>, SolveFast.Buf5,
-          t => SolveFast.Buf5{seen, bkts, t, gen}, t1, tbl, et1)))
-  +e2 : {SolveFast.Buf5{s2, k2, t2, gen} == SolveFast.Buf5{s1, k1, t1, gen}
-         : SolveFast.Buf5} =
+          k => SolveFast.Buf5{seen, k, t1, gen, l1}, k1, bkts, ek1),
+        Equal.trans(SolveFast.Buf5,
+          SolveFast.Buf5{seen, bkts, t1, gen, l1},
+          SolveFast.Buf5{seen, bkts, tbl, gen, l1},
+          SolveFast.Buf5{seen, bkts, tbl, gen, lbc},
+          Equal.cong(Array<U32>, SolveFast.Buf5,
+            t => SolveFast.Buf5{seen, bkts, t, gen, l1}, t1, tbl, et1),
+          Equal.cong(Array<+List<SolveFast.LbEntry>>, SolveFast.Buf5,
+            l => SolveFast.Buf5{seen, bkts, tbl, gen, l}, l1, lbc, el1))))
+  +e2 : {SolveFast.Buf5{s2, k2, t2, gen, l2}
+         == SolveFast.Buf5{s1, k1, t1, gen, l1} : SolveFast.Buf5} =
     Equal.trans(SolveFast.Buf5,
-      SolveFast.Buf5{s2, k2, t2, gen},
-      SolveFast.Buf5{s1, k2, t2, gen},
-      SolveFast.Buf5{s1, k1, t1, gen},
+      SolveFast.Buf5{s2, k2, t2, gen, l2},
+      SolveFast.Buf5{s1, k2, t2, gen, l2},
+      SolveFast.Buf5{s1, k1, t1, gen, l1},
       Equal.cong(Array<Nat>, SolveFast.Buf5,
-        s => SolveFast.Buf5{s, k2, t2, gen}, s2, s1, es2),
+        s => SolveFast.Buf5{s, k2, t2, gen, l2}, s2, s1, es2),
       Equal.trans(SolveFast.Buf5,
-        SolveFast.Buf5{s1, k2, t2, gen},
-        SolveFast.Buf5{s1, k1, t2, gen},
-        SolveFast.Buf5{s1, k1, t1, gen},
+        SolveFast.Buf5{s1, k2, t2, gen, l2},
+        SolveFast.Buf5{s1, k1, t2, gen, l2},
+        SolveFast.Buf5{s1, k1, t1, gen, l1},
         Equal.cong(Array<+List<SolveFast.CWord>>, SolveFast.Buf5,
-          k => SolveFast.Buf5{s1, k, t2, gen}, k2, k1, ek2),
-        Equal.cong(Array<U32>, SolveFast.Buf5,
-          t => SolveFast.Buf5{s1, k1, t, gen}, t2, t1, et2)))
-  (SolveFast.Buf5{s1, k1, t1, gen}, (SolveFast.Buf5{s2, k2, t2, gen}, (e1, e2)))
+          k => SolveFast.Buf5{s1, k, t2, gen, l2}, k2, k1, ek2),
+        Equal.trans(SolveFast.Buf5,
+          SolveFast.Buf5{s1, k1, t2, gen, l2},
+          SolveFast.Buf5{s1, k1, t1, gen, l2},
+          SolveFast.Buf5{s1, k1, t1, gen, l1},
+          Equal.cong(Array<U32>, SolveFast.Buf5,
+            t => SolveFast.Buf5{s1, k1, t, gen, l2}, t2, t1, et2),
+          Equal.cong(Array<+List<SolveFast.LbEntry>>, SolveFast.Buf5,
+            l => SolveFast.Buf5{s1, k1, t1, gen, l}, l2, l1, el2))))
+  (SolveFast.Buf5{s1, k1, t1, gen, l1},
+   (SolveFast.Buf5{s2, k2, t2, gen, l2}, (e1, e2)))
 
 def FH.buf_dup(buf: SolveFast.Buf5) ->
   &b1: SolveFast.Buf5 -> &b2: SolveFast.Buf5 ->
@@ -9440,11 +9569,12 @@ def FH.buf_dup(buf: SolveFast.Buf5) ->
   match buf:
     case SolveFast.NoBuf{}:
       (SolveFast.NoBuf{}, (SolveFast.NoBuf{}, ({==}, {==})))
-    case SolveFast.Buf5{seen, bkts, tbl, +gen}:
-      FH.buf_dup_go(seen, bkts, tbl, gen,
+    case SolveFast.Buf5{seen, bkts, tbl, +gen, lbc}:
+      FH.buf_dup_go(seen, bkts, tbl, lbc, gen,
         Arr.Arr.dup(Nat, seen),
         Arr.Arr.dup(+List<SolveFast.CWord>, bkts),
-        Arr.Arr.dup(U32, tbl))
+        Arr.Arr.dup(U32, tbl),
+        Arr.Arr.dup(+List<SolveFast.LbEntry>, lbc))
 
 # Semantic 6-case classification for `guess_items_buf`.
 type FH.GuessCase is Data:
@@ -9530,6 +9660,7 @@ def FH.run_drain5_spec_dw(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +n_root: Nat, +g: +List<Nat>, +S: +List<+List<Nat>>, +n: Nat, +floor: Nat,
     +best: SolveRef.Best, -seen: Array<Nat>, +gen2: Nat,
     -bkts3: Array<+List<SolveFast.CWord>>, -tbl3: Array<U32>,
+    -lbc: Array<+List<SolveFast.LbEntry>>,
     +lb3: Nat, +items3: +List<SolveFast.Item>,
     +bigs3: +List<SolveFast.BigClass>,
     +hus: {Groups.groups_smaller(S, Groups.groups_build(g, S, Nil{}))
@@ -9537,12 +9668,13 @@ def FH.run_drain5_spec_dw(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +hs: FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +hb3: FH.BktTree(G, C, n_root, 10n, 0, bkts3, Nil{}),
     +htbl3: FT.FT.TblOk(G, C, n_root, tbl3),
+    +hlbc: FH.LbcOk(G, True{}, lbc),
     +dw: FH.DrainWit<G, C, n_root, SolveFast.fgroups_build_fast(g, S, Nil{}),
            n, Nil{}, Nil{}, lb3, items3, bigs3>) ->
   FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
     SolveFast.GuessRes{
       SolveFast.Begin{g} <> SolveFast.emit_bigs(bigs3, lb3, items3),
-      SolveFast.Buf5{seen, bkts3, tbl3, gen2}}):
+      SolveFast.Buf5{seen, bkts3, tbl3, gen2, lbc}}):
   match dw:
     case DWit{+ig, +perm1, +hok_bigs, +hbm, +elb, +hperm1}:
       +fg = SolveFast.fgroups_build_fast(g, S, Nil{})
@@ -9582,21 +9714,23 @@ def FH.run_drain5_spec_dw(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
       Arr.DPair{
         GWit{GCLive{ord, body, p_full},
           Arr.DPair{{==}, Arr.DPair{hus, Arr.DPair{hp_full, hbm_all}}}},
-        Arr.DPair{{==}, Arr.DPair{hs, Arr.DPair{hb3, htbl3}}}}
+        Arr.DPair{{==}, Arr.DPair{hs, Arr.DPair{hb3, Arr.DPair{htbl3, hlbc}}}}}
 
 def FH.finish_drain5_spec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +n_root: Nat, +g: +List<Nat>, +S: +List<+List<Nat>>, +n: Nat, +floor: Nat,
-    +best: SolveRef.Best, -seen: Array<Nat>, -tbl0: Array<U32>, +gen2: Nat,
+    +best: SolveRef.Best, -seen: Array<Nat>, -tbl0: Array<U32>,
+    -lbc: Array<+List<SolveFast.LbEntry>>, +gen2: Nat,
     dr: SolveFast.Drain5State,
     +hus: {Groups.groups_smaller(S, Groups.groups_build(g, S, Nil{}))
            == True{} : Bool},
     +hs: FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +htbl0: FT.FT.TblOk(G, C, n_root, tbl0),
+    +hlbc: FH.LbcOk(G, True{}, lbc),
     +hdr: FH.DrainSpec(G, C, n_root, Nil{},
             SolveFast.fgroups_build_fast(g, S, Nil{}), n, Nil{}, Nil{}, tbl0,
             dr)) ->
   FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
-    SolveFast.finish_drain5(g, seen, gen2, dr)):
+    SolveFast.finish_drain5(g, seen, gen2, lbc, dr)):
   match dr:
     case SolveFast.Drain5State{bkts3, tbl3, +lb3, +items3, +bigs3}:
       +fg = SolveFast.fgroups_build_fast(g, S, Nil{})
@@ -9619,18 +9753,20 @@ def FH.finish_drain5_spec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
       +htbl3 = FT.FT.tbl_ok_transport(G, C, n_root, tbl0, tbl3,
                  Equal.sym(Array<U32>, tbl3, tbl0, et3), htbl0)
       FH.run_drain5_spec_dw(G, C, n_root, g, S, n, floor, best, seen, gen2,
-        bkts3, tbl3, lb3, items3, bigs3, hus, hs, hb3, htbl3, dw)
+        bkts3, tbl3, lbc, lb3, items3, bigs3, hus, hs, hb3, htbl3, hlbc, dw)
 
 def FH.run_drain5_spec_dup(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +n_root: Nat, +g: +List<Nat>, +S: +List<+List<Nat>>, +n: Nat, +floor: Nat,
     +best: SolveRef.Best, -seen: Array<Nat>, +gen2: Nat,
     -bkts2: Array<+List<SolveFast.CWord>>, -tbl0: Array<U32>, -tbl2: Array<U32>,
+    -lbc: Array<+List<SolveFast.LbEntry>>,
     +touched: +List<U32>,
     +hus: {Groups.groups_smaller(S, Groups.groups_build(g, S, Nil{}))
            == True{} : Bool},
     +hnd_s: {FN.FN.no_dup_ref(S) == True{} : Bool},
     +hs: FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +htbl0: FT.FT.TblOk(G, C, n_root, tbl0),
+    +hlbc: FH.LbcOk(G, True{}, lbc),
     +et20: {tbl2 == tbl0 : Array<U32>},
     +hb2: FH.BktTree(G, C, n_root, 10n, 0, bkts2,
             SolveFast.fgroups_build_fast(g, S, Nil{})),
@@ -9644,7 +9780,7 @@ def FH.run_drain5_spec_dup(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     dpt: &t1: Array<U32> -> &t2: Array<U32> ->
          {t1 == tbl2 : Array<U32>} & {t2 == t1 : Array<U32>}) ->
   FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
-    SolveFast.finish_drain5(g, seen, gen2,
+    SolveFast.finish_drain5(g, seen, gen2, lbc,
       SolveFast.drain5_go(touched,
         SolveFast.Drain5State{bkts2, tbl2, n, SolveFast.End{} <> Nil{}, Nil{}}))):
   (b1, dpb2) = dpb
@@ -9710,36 +9846,38 @@ def FH.run_drain5_spec_dup(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
               SolveFast.Drain5State{b1, t1, n, SolveFast.End{} <> Nil{}, Nil{}}),
             eq_12, hdr_t0)
   %eb1 : FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
-           SolveFast.finish_drain5(g, seen, gen2,
+           SolveFast.finish_drain5(g, seen, gen2, lbc,
              SolveFast.drain5_go(touched,
                SolveFast.Drain5State{_, tbl2, n, SolveFast.End{} <> Nil{}, Nil{}})))
   %et1 : FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
-           SolveFast.finish_drain5(g, seen, gen2,
+           SolveFast.finish_drain5(g, seen, gen2, lbc,
              SolveFast.drain5_go(touched,
                SolveFast.Drain5State{b1, _, n, SolveFast.End{} <> Nil{}, Nil{}})))
   %Equal.sym(+List<U32>, touched, FH.rev_codes(fg, Nil{}), etouched) :
     FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
-      SolveFast.finish_drain5(g, seen, gen2,
+      SolveFast.finish_drain5(g, seen, gen2, lbc,
         SolveFast.drain5_go(_,
           SolveFast.Drain5State{b1, t1, n, SolveFast.End{} <> Nil{}, Nil{}})))
-  FH.finish_drain5_spec(G, C, n_root, g, S, n, floor, best, seen, tbl0, gen2,
+  FH.finish_drain5_spec(G, C, n_root, g, S, n, floor, best, seen, tbl0, lbc, gen2,
     SolveFast.drain5_go(FH.rev_codes(fg, Nil{}),
       SolveFast.Drain5State{b1, t1, n, SolveFast.End{} <> Nil{}, Nil{}}),
-    hus, hs, htbl0, hdr1)
+    hus, hs, htbl0, hlbc, hdr1)
 
 def FH.run_drain5_spec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +n_root: Nat, +g: +List<Nat>, +S: +List<+List<Nat>>, +n: Nat, +floor: Nat,
-    +best: SolveRef.Best, -seen: Array<Nat>, -tbl0: Array<U32>, +gen2: Nat,
+    +best: SolveRef.Best, -seen: Array<Nat>, -tbl0: Array<U32>,
+    -lbc: Array<+List<SolveFast.LbEntry>>, +gen2: Nat,
     fs: SolveFast.Fill5State,
     +hus: {Groups.groups_smaller(S, Groups.groups_build(g, S, Nil{}))
            == True{} : Bool},
     +hnd_s: {FN.FN.no_dup_ref(S) == True{} : Bool},
     +hs: FH.SeenTree(10n, 0, seen, gen2, Nil{}),
     +htbl0: FT.FT.TblOk(G, C, n_root, tbl0),
+    +hlbc: FH.LbcOk(G, True{}, lbc),
     +hfs: FH.FillSpec(G, C, n_root, SolveFast.fgroups_build_fast(g, S, Nil{}),
             Nil{}, tbl0, fs)) ->
   FH.GuessSpec(G, C, n_root, True{}, True{}, g, S, n, floor, best,
-    SolveFast.run_drain5(g, n, seen, gen2, fs)):
+    SolveFast.run_drain5(g, n, seen, gen2, lbc, fs)):
   match fs:
     case SolveFast.Fill5State{bkts2, tbl2, +touched}:
       +fg = SolveFast.fgroups_build_fast(g, S, Nil{})
@@ -9764,8 +9902,9 @@ def FH.run_drain5_spec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
       +hwf = Arr.Arr.dpair_r({touched == FH.rev_codes(fg, Nil{}) : +List<U32>},
                {FH.fgroups_wf(fg) == True{} : Bool}, r2)
       FH.run_drain5_spec_dup(G, C, n_root, g, S, n, floor, best, seen, gen2,
-        bkts2, tbl0, tbl2, touched, hus, hnd_s, hs, htbl0, et20, hb2, et, hwf,
-        Arr.Arr.dup(+List<SolveFast.CWord>, bkts2), Arr.Arr.dup(U32, tbl2))
+        bkts2, tbl0, tbl2, lbc, touched, hus, hnd_s, hs, htbl0, hlbc, et20,
+        hb2, et, hwf, Arr.Arr.dup(+List<SolveFast.CWord>, bkts2),
+        Arr.Arr.dup(U32, tbl2))
 
 def FH.fgroups_lb_nodup_eq_lb(+g: +List<Nat>, +ws: +List<+List<Nat>>, +n: Nat,
     +hnd: {FN.FN.no_dup_ref(ws) == True{} : Bool}) ->
@@ -10360,11 +10499,12 @@ def FH.guess_items_buf_false_spec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
                   SolveFast.skippable(best,
                     SolveFast.pre_lb(n, g, SolveFast.cwords_words(S)))),
                 SolveFast.NoBuf{}}), hbuf)
-        case SolveFast.Buf5{seen, bkts, tbl, gen}:
+        case SolveFast.Buf5{seen, bkts, tbl, gen, lbc}:
           +hft = Arr.Arr.dpair_l({False{} == True{} : Bool},
                    Arr.Arr.DPair<FH.SeenTree(10n, 0, seen, gen, Nil{}),
                      Arr.Arr.DPair<FH.BktTree(G, C, n_root, 10n, 0, bkts, Nil{}),
-                       FT.FT.TblOk(G, C, n_root, tbl)>>, hbuf)
+                       Arr.Arr.DPair<FT.FT.TblOk(G, C, n_root, tbl),
+                         FH.LbcOk(G, False{}, lbc)>>>, hbuf)
           Empty.absurd(
             FH.GuessSpec(G, C, n_root, True{}, False{}, g,
               SolveFast.cwords_words(S), n, floor, best,
@@ -10373,6 +10513,6 @@ def FH.guess_items_buf_false_spec(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
                   n, best,
                   SolveFast.skippable(best,
                     SolveFast.pre_lb(n, g, SolveFast.cwords_words(S)))),
-                SolveFast.Buf5{seen, bkts, tbl, gen}}),
+                SolveFast.Buf5{seen, bkts, tbl, gen, lbc}}),
             Logic.Proof.false_ne_true(hft))
 
