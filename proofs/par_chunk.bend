@@ -1153,6 +1153,195 @@ def P.chunk_best_rgs(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     hjr2)
 
 # ---------------------------------------------------------------------------
+# Witness prefix: `take_rgs` / `drop_rgs`
+# ---------------------------------------------------------------------------
+
+def P.take_rgs_ok(+fuel: Nat, +has_buf: Bool, +G: +List<+List<Nat>>,
+    +n_root: Nat, +xs: +List<Greedy.RootGuess>,
+    +h: {GR.GR.rgs_ok_b(has_buf, G, n_root, xs) == True{} : Bool}) ->
+  {GR.GR.rgs_ok_b(has_buf, G, n_root, SolveK.take_rgs(fuel, xs))
+   == True{} : Bool}:
+  match fuel:
+    case 0n:
+      {==}
+    case 1n+p:
+      match xs:
+        case Nil{}:
+          {==}
+        case Con{+x, +t}:
+          +hx = Logic.Proof.and_true_l(GR.GR.rg_ok_b(has_buf, G, n_root, x),
+                  GR.GR.rgs_ok_b(has_buf, G, n_root, t), h)
+          +ht = Logic.Proof.and_true_r(GR.GR.rg_ok_b(has_buf, G, n_root, x),
+                  GR.GR.rgs_ok_b(has_buf, G, n_root, t), h)
+          FO.FO.bool_and_intro(GR.GR.rg_ok_b(has_buf, G, n_root, x),
+            GR.GR.rgs_ok_b(has_buf, G, n_root, SolveK.take_rgs(p, t)),
+            hx, P.take_rgs_ok(p, has_buf, G, n_root, t, ht))
+
+def P.drop_rgs_ok(+fuel: Nat, +has_buf: Bool, +G: +List<+List<Nat>>,
+    +n_root: Nat, +xs: +List<Greedy.RootGuess>,
+    +h: {GR.GR.rgs_ok_b(has_buf, G, n_root, xs) == True{} : Bool}) ->
+  {GR.GR.rgs_ok_b(has_buf, G, n_root, SolveK.drop_rgs(fuel, xs))
+   == True{} : Bool}:
+  match fuel:
+    case 0n:
+      h
+    case 1n+p:
+      match xs:
+        case Nil{}:
+          {==}
+        case Con{+x, +t}:
+          +ht = Logic.Proof.and_true_r(GR.GR.rg_ok_b(has_buf, G, n_root, x),
+                  GR.GR.rgs_ok_b(has_buf, G, n_root, t), h)
+          P.drop_rgs_ok(p, has_buf, G, n_root, t, ht)
+
+def P.take_drop_append(+fuel: Nat, +xs: +List<Greedy.RootGuess>) ->
+  {List.append(&2, Greedy.RootGuess, SolveK.take_rgs(fuel, xs),
+     SolveK.drop_rgs(fuel, xs)) == xs : +List<Greedy.RootGuess>}:
+  match fuel:
+    case 0n:
+      {==}
+    case 1n+p:
+      match xs:
+        case Nil{}:
+          {==}
+        case Con{+x, +t}:
+          Equal.cong(+List<Greedy.RootGuess>, +List<Greedy.RootGuess>,
+            l => x <> l,
+            List.append(&2, Greedy.RootGuess, SolveK.take_rgs(p, t),
+              SolveK.drop_rgs(p, t)), t,
+            P.take_drop_append(p, t))
+
+def P.rgs_words_append(+xs: +List<Greedy.RootGuess>,
+    +ys: +List<Greedy.RootGuess>) ->
+  {GR.GR.rgs_words(List.append(&2, Greedy.RootGuess, xs, ys))
+   == List.append(&2, +List<Nat>, GR.GR.rgs_words(xs), GR.GR.rgs_words(ys))
+     : +List<+List<Nat>>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+x, +t}:
+      match x:
+        case Greedy.RootGuess{+row, +g}:
+          Equal.cong(+List<+List<Nat>>, +List<+List<Nat>>, l => g <> l,
+            GR.GR.rgs_words(List.append(&2, Greedy.RootGuess, t, ys)),
+            List.append(&2, +List<Nat>, GR.GR.rgs_words(t), GR.GR.rgs_words(ys)),
+            P.rgs_words_append(t, ys))
+
+def P.take_drop_words(+fuel: Nat, +xs: +List<Greedy.RootGuess>) ->
+  {GR.GR.rgs_words(xs)
+   == List.append(&2, +List<Nat>, GR.GR.rgs_words(SolveK.take_rgs(fuel, xs)),
+        GR.GR.rgs_words(SolveK.drop_rgs(fuel, xs))) : +List<+List<Nat>>}:
+  Equal.trans(+List<+List<Nat>>,
+    GR.GR.rgs_words(xs),
+    GR.GR.rgs_words(List.append(&2, Greedy.RootGuess,
+      SolveK.take_rgs(fuel, xs), SolveK.drop_rgs(fuel, xs))),
+    List.append(&2, +List<Nat>, GR.GR.rgs_words(SolveK.take_rgs(fuel, xs)),
+      GR.GR.rgs_words(SolveK.drop_rgs(fuel, xs))),
+    Equal.sym(+List<+List<Nat>>,
+      GR.GR.rgs_words(List.append(&2, Greedy.RootGuess,
+        SolveK.take_rgs(fuel, xs), SolveK.drop_rgs(fuel, xs))),
+      GR.GR.rgs_words(xs),
+      Equal.cong(+List<Greedy.RootGuess>, +List<+List<Nat>>,
+        l => GR.GR.rgs_words(l),
+        List.append(&2, Greedy.RootGuess, SolveK.take_rgs(fuel, xs),
+          SolveK.drop_rgs(fuel, xs)), xs,
+        P.take_drop_append(fuel, xs))),
+    P.rgs_words_append(SolveK.take_rgs(fuel, xs), SolveK.drop_rgs(fuel, xs)))
+
+def P.member_word_cons_append_or(+w: +List<Nat>, +h: +List<Nat>,
+    +t: +List<+List<Nat>>, +ys: +List<+List<Nat>>, eq: Bool,
+    +eeq: {eq == Feedback.word_eq(w, h) : Bool},
+    +ih: {Tree.member_word(w, List.append(&2, +List<Nat>, t, ys))
+         == Bool.or(Tree.member_word(w, t), Tree.member_word(w, ys)) : Bool}) ->
+  {Tree.member_word(w, h <> List.append(&2, +List<Nat>, t, ys))
+   == Bool.or(Tree.member_word(w, h <> t), Tree.member_word(w, ys)) : Bool}:
+  match eq:
+    case True{}:
+      +ew : {Feedback.word_eq(w, h) == True{} : Bool} =
+        Equal.trans(Bool, Feedback.word_eq(w, h), eq, True{},
+          Equal.sym(Bool, eq, Feedback.word_eq(w, h), eeq), {==})
+      +e1 : {Tree.member_word(w, h <> List.append(&2, +List<Nat>, t, ys))
+             == True{} : Bool} =
+        Equal.cong(Bool, Bool,
+          b => Feedback.Bool.case(Bool, b, True{},
+            Tree.member_word(w, List.append(&2, +List<Nat>, t, ys))),
+          Feedback.word_eq(w, h), True{}, ew)
+      +e2 : {Tree.member_word(w, h <> t) == True{} : Bool} =
+        Equal.cong(Bool, Bool,
+          b => Feedback.Bool.case(Bool, b, True{}, Tree.member_word(w, t)),
+          Feedback.word_eq(w, h), True{}, ew)
+      Equal.trans(Bool,
+        Tree.member_word(w, h <> List.append(&2, +List<Nat>, t, ys)), True{},
+        Bool.or(Tree.member_word(w, h <> t), Tree.member_word(w, ys)),
+        e1,
+        Equal.sym(Bool,
+          Bool.or(Tree.member_word(w, h <> t), Tree.member_word(w, ys)),
+          True{},
+          Equal.trans(Bool,
+            Bool.or(Tree.member_word(w, h <> t), Tree.member_word(w, ys)),
+            Bool.or(True{}, Tree.member_word(w, ys)), True{},
+            Equal.cong(Bool, Bool,
+              b => Bool.or(b, Tree.member_word(w, ys)),
+              Tree.member_word(w, h <> t), True{}, e2),
+            FH.FH.bool_or_true_l(Tree.member_word(w, ys)))))
+    case False{}:
+      +ew : {Feedback.word_eq(w, h) == False{} : Bool} =
+        Equal.trans(Bool, Feedback.word_eq(w, h), eq, False{},
+          Equal.sym(Bool, eq, Feedback.word_eq(w, h), eeq), {==})
+      +e1 : {Tree.member_word(w, h <> List.append(&2, +List<Nat>, t, ys))
+             == Tree.member_word(w, List.append(&2, +List<Nat>, t, ys))
+             : Bool} =
+        Equal.cong(Bool, Bool,
+          b => Feedback.Bool.case(Bool, b, True{},
+            Tree.member_word(w, List.append(&2, +List<Nat>, t, ys))),
+          Feedback.word_eq(w, h), False{}, ew)
+      +e2 : {Tree.member_word(w, h <> t) == Tree.member_word(w, t) : Bool} =
+        Equal.cong(Bool, Bool,
+          b => Feedback.Bool.case(Bool, b, True{}, Tree.member_word(w, t)),
+          Feedback.word_eq(w, h), False{}, ew)
+      Equal.trans(Bool,
+        Tree.member_word(w, h <> List.append(&2, +List<Nat>, t, ys)),
+        Tree.member_word(w, List.append(&2, +List<Nat>, t, ys)),
+        Bool.or(Tree.member_word(w, h <> t), Tree.member_word(w, ys)),
+        e1,
+        Equal.trans(Bool,
+          Tree.member_word(w, List.append(&2, +List<Nat>, t, ys)),
+          Bool.or(Tree.member_word(w, t), Tree.member_word(w, ys)),
+          Bool.or(Tree.member_word(w, h <> t), Tree.member_word(w, ys)),
+          ih,
+          Equal.sym(Bool,
+            Bool.or(Tree.member_word(w, h <> t), Tree.member_word(w, ys)),
+            Bool.or(Tree.member_word(w, t), Tree.member_word(w, ys)),
+            Equal.cong(Bool, Bool,
+              b => Bool.or(b, Tree.member_word(w, ys)),
+              Tree.member_word(w, h <> t), Tree.member_word(w, t), e2))))
+
+def P.member_word_append_or(+w: +List<Nat>, +xs: +List<+List<Nat>>,
+    +ys: +List<+List<Nat>>) ->
+  {Tree.member_word(w, List.append(&2, +List<Nat>, xs, ys))
+   == Bool.or(Tree.member_word(w, xs), Tree.member_word(w, ys)) : Bool}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      P.member_word_cons_append_or(w, h, t, ys, Feedback.word_eq(w, h), {==},
+        P.member_word_append_or(w, t, ys))
+
+def P.all_usable_in_transport(+cs: +List<+List<Nat>>,
+    +G: +List<+List<Nat>>, +seen: +List<+List<Nat>>,
+    +ws1: +List<+List<Nat>>, +ws2: +List<+List<Nat>>,
+    +e: {ws1 == ws2 : +List<+List<Nat>>},
+    +h: {GR.GR.all_usable_in(cs, seen, ws1) == True{} : Bool}) ->
+  {GR.GR.all_usable_in(cs, seen, ws2) == True{} : Bool}:
+  Equal.trans(Bool, GR.GR.all_usable_in(cs, seen, ws2),
+    GR.GR.all_usable_in(cs, seen, ws1), True{},
+    Equal.sym(Bool, GR.GR.all_usable_in(cs, seen, ws1),
+      GR.GR.all_usable_in(cs, seen, ws2),
+      Equal.cong(+List<+List<Nat>>, Bool,
+        ws => GR.GR.all_usable_in(cs, seen, ws), ws1, ws2, e)),
+    h)
+
+# ---------------------------------------------------------------------------
 # Round-robin splitting (`deal_even` / `deal_odd`) and `par_chunks`
 # ---------------------------------------------------------------------------
 
@@ -1725,6 +1914,176 @@ def P.guesses_fixed_of_par_chunks(+d: Nat, +rgs: +List<Greedy.RootGuess>,
         P.guesses_fixed_of_par_chunks(d, rgs, p, inf, G, cs, nd, b0, t, en,
           hz, h1, h3, h6, ai, hnd, hrgs, hb0, ht))
 
+def P.witness_bound_go(+dp: Nat, +pre: +List<Greedy.RootGuess>,
+    +post: +List<Greedy.RootGuess>, +p: Nat, +inf: Nat,
+    +G: +List<+List<Nat>>, +cs: +List<+List<Nat>>, +nd: Bool,
+    +w: SolveRef.Best, +g: +List<Nat>,
+    +hle_pre: {Nat.is_le(Eval.Eval.cost_of(w),
+                 Eval.Eval.cost_of(Eval.Eval.guesses(1n+p, G, cs, inf,
+                   GR.GR.rgs_words(pre), Eval.Eval.dummy_inf(inf))))
+               == True{} : Bool},
+    +en: {Groups.len_words(cs) == 1n+p : Nat},
+    +hz: {Nat.is_lt(0n, inf) == True{} : Bool},
+    +h1: {Nat.is_lt(1n, inf) == True{} : Bool},
+    +h3: {Nat.is_lt(3n, inf) == True{} : Bool},
+    +h6: {Nat.is_lt(6n, inf) == True{} : Bool},
+    +ai: {FO.FO.all_in_ref(cs, G) == True{} : Bool},
+    +hnd: {FN.FN.nodup_ok(nd, cs) == True{} : Bool},
+    +hrpost: {GR.GR.rgs_ok_b(FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+                G, Groups.len_words(cs), post) == True{} : Bool},
+    +hw: {GR.GR.elt_ok(inf, G, cs, w) == True{} : Bool},
+    us: Bool,
+    +eus: {us == Groups.groups_smaller(cs, Groups.groups_build(g, cs, Nil{}))
+           : Bool},
+    +hus: {Groups.groups_smaller(cs, Groups.groups_build(g, cs, Nil{}))
+           == True{} : Bool},
+    +hg: {Feedback.Bool.case(Bool, us,
+           Tree.member_word(g, List.append(&2, +List<Nat>, GR.GR.rgs_words(pre), GR.GR.rgs_words(post))),
+           True{}) == True{} : Bool},
+    mp: Bool,
+    +emp: {mp == Tree.member_word(g, GR.GR.rgs_words(pre)) : Bool}) ->
+  {Nat.is_le(
+     Eval.Eval.cost_of(
+       SolveK.fold_results(
+         SolveK.par_chunks(dp, post, 1n+p, G,
+           SolveFast.glist_of_guesses(G, 0, 1),
+           SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
+           cs, Groups.len_words(cs), nd,
+           SolveFast.init_floor(Groups.len_words(cs)), inf, w), w)),
+     Fold.OQ.ks_cost(inf, cs,
+       Eval.Eval.items(p, G, cs, g, Groups.groups_build(g, cs, Nil{}),
+         Nil{}, 0n, inf))) == True{} : Bool}:
+  match mp:
+    case True{}:
+      +n : Nat = Groups.len_words(cs)
+      +rs = SolveK.par_chunks(dp, post, 1n+p, G,
+              SolveFast.glist_of_guesses(G, 0, 1),
+              SolveFast.build_cwords(cs, G, 0,
+                U32.from_nat(Groups.len_words(G))),
+              cs, n, nd, SolveFast.init_floor(n), inf, w)
+      +hmp : {Tree.member_word(g, GR.GR.rgs_words(pre)) == True{} : Bool} =
+        Equal.trans(Bool, Tree.member_word(g, GR.GR.rgs_words(pre)), mp, True{},
+          Equal.sym(Bool, mp, Tree.member_word(g, GR.GR.rgs_words(pre)), emp),
+          {==})
+      +hle_pg = NatProof.Nat.is_le_trans(
+        Eval.Eval.cost_of(w),
+        Eval.Eval.cost_of(Eval.Eval.guesses(1n+p, G, cs, inf,
+          GR.GR.rgs_words(pre), Eval.Eval.dummy_inf(inf))),
+        Fold.OQ.ks_cost(inf, cs,
+          Eval.Eval.items(p, G, cs, g,
+            Groups.groups_build(g, cs, Nil{}), Nil{}, 0n, inf)),
+        hle_pre,
+        OQGuess.OQ.guesses_le_cand(p, G, cs, inf, GR.GR.rgs_words(pre), g,
+          Eval.Eval.dummy_inf(inf), hmp, hus))
+      NatProof.Nat.is_le_trans(
+        Eval.Eval.cost_of(SolveK.fold_results(rs, w)), Eval.Eval.cost_of(w),
+        Fold.OQ.ks_cost(inf, cs,
+          Eval.Eval.items(p, G, cs, g,
+            Groups.groups_build(g, cs, Nil{}), Nil{}, 0n, inf)),
+        P.fold_le_best(rs, w), hle_pg)
+    case False{}:
+      +hm_all = GR.GR.all_usable_in_mem_go(cs, g,
+                  List.append(&2, +List<Nat>, GR.GR.rgs_words(pre), GR.GR.rgs_words(post)), us,
+                  eus, hus, hg)
+      +hm_or = Equal.trans(Bool,
+                  Bool.or(Tree.member_word(g, GR.GR.rgs_words(pre)),
+                    Tree.member_word(g, GR.GR.rgs_words(post))),
+                  Tree.member_word(g,
+                    List.append(&2, +List<Nat>, GR.GR.rgs_words(pre), GR.GR.rgs_words(post))),
+                  True{},
+                  Equal.sym(Bool,
+                    Tree.member_word(g,
+                      List.append(&2, +List<Nat>, GR.GR.rgs_words(pre), GR.GR.rgs_words(post))),
+                    Bool.or(Tree.member_word(g, GR.GR.rgs_words(pre)),
+                      Tree.member_word(g, GR.GR.rgs_words(post))),
+                    P.member_word_append_or(g, GR.GR.rgs_words(pre),
+                      GR.GR.rgs_words(post))),
+                  hm_all)
+      +hmpf : {Tree.member_word(g, GR.GR.rgs_words(pre)) == False{} : Bool} =
+        Equal.sym(Bool, mp, Tree.member_word(g, GR.GR.rgs_words(pre)), emp)
+      +hmpost = FOpt.FOpt.bool_or_elim_r(Tree.member_word(g, GR.GR.rgs_words(pre)),
+                   Tree.member_word(g, GR.GR.rgs_words(post)), hm_or, hmpf)
+      P.par_chunks_cand_le(dp, post, p, inf, G, cs, nd, w, w, g,
+        en, hz, h1, h3, h6, ai, hnd, hrpost, hw, hmpost, hus)
+
+def P.guesses_fixed_of_witness(+dp: Nat, +pre: +List<Greedy.RootGuess>,
+    +post: +List<Greedy.RootGuess>, +p: Nat, +inf: Nat,
+    +G: +List<+List<Nat>>, +cs: +List<+List<Nat>>, +nd: Bool,
+    +w: SolveRef.Best, +rem: +List<+List<Nat>>,
+    +hle_pre: {Nat.is_le(Eval.Eval.cost_of(w),
+                 Eval.Eval.cost_of(Eval.Eval.guesses(1n+p, G, cs, inf,
+                   GR.GR.rgs_words(pre), Eval.Eval.dummy_inf(inf))))
+               == True{} : Bool},
+    +en: {Groups.len_words(cs) == 1n+p : Nat},
+    +hz: {Nat.is_lt(0n, inf) == True{} : Bool},
+    +h1: {Nat.is_lt(1n, inf) == True{} : Bool},
+    +h3: {Nat.is_lt(3n, inf) == True{} : Bool},
+    +h6: {Nat.is_lt(6n, inf) == True{} : Bool},
+    +ai: {FO.FO.all_in_ref(cs, G) == True{} : Bool},
+    +hnd: {FN.FN.nodup_ok(nd, cs) == True{} : Bool},
+    +hrpost: {GR.GR.rgs_ok_b(FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+                G, Groups.len_words(cs), post) == True{} : Bool},
+    +hw: {GR.GR.elt_ok(inf, G, cs, w) == True{} : Bool},
+    +hcov: {GR.GR.all_usable_in(cs, rem,
+              List.append(&2, +List<Nat>, GR.GR.rgs_words(pre), GR.GR.rgs_words(post))) == True{} : Bool}) ->
+  {Eval.Eval.guesses(1n+p, G, cs, inf, rem,
+     SolveK.fold_results(
+       SolveK.par_chunks(dp, post, 1n+p, G,
+         SolveFast.glist_of_guesses(G, 0, 1),
+         SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
+         cs, Groups.len_words(cs), nd,
+         SolveFast.init_floor(Groups.len_words(cs)), inf, w), w))
+   == SolveK.fold_results(
+        SolveK.par_chunks(dp, post, 1n+p, G,
+          SolveFast.glist_of_guesses(G, 0, 1),
+          SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
+          cs, Groups.len_words(cs), nd,
+          SolveFast.init_floor(Groups.len_words(cs)), inf, w), w)
+     : SolveRef.Best}:
+  match rem:
+    case Nil{}:
+      {==}
+    case Con{+g, +t}:
+      +n : Nat = Groups.len_words(cs)
+      +rs = SolveK.par_chunks(dp, post, 1n+p, G,
+              SolveFast.glist_of_guesses(G, 0, 1),
+              SolveFast.build_cwords(cs, G, 0,
+                U32.from_nat(Groups.len_words(G))),
+              cs, n, nd, SolveFast.init_floor(n), inf, w)
+      +best = SolveK.fold_results(rs, w)
+      +us : Bool = Groups.groups_smaller(cs, Groups.groups_build(g, cs, Nil{}))
+      +hg = Logic.Proof.and_true_l(
+              Feedback.Bool.case(Bool, us,
+                Tree.member_word(g,
+                  List.append(&2, +List<Nat>, GR.GR.rgs_words(pre), GR.GR.rgs_words(post))),
+                True{}),
+              GR.GR.all_usable_in(cs, t,
+                List.append(&2, +List<Nat>, GR.GR.rgs_words(pre), GR.GR.rgs_words(post))), hcov)
+      +ht = Logic.Proof.and_true_r(
+              Feedback.Bool.case(Bool, us,
+                Tree.member_word(g,
+                  List.append(&2, +List<Nat>, GR.GR.rgs_words(pre), GR.GR.rgs_words(post))),
+                True{}),
+              GR.GR.all_usable_in(cs, t,
+                List.append(&2, +List<Nat>, GR.GR.rgs_words(pre), GR.GR.rgs_words(post))), hcov)
+      +efg : {Eval.Eval.guess(p, G, cs, g, inf, best) == best : SolveRef.Best} =
+        P.guess_fixed_go(p, inf, G, cs, g, best, us, {==},
+          +hus =>
+            P.witness_bound_go(dp, pre, post, p, inf, G, cs, nd, w, g,
+              hle_pre, en, hz, h1, h3, h6, ai, hnd, hrpost, hw,
+              us, {==}, hus, hg,
+              Tree.member_word(g, GR.GR.rgs_words(pre)), {==}))
+      Equal.trans(SolveRef.Best,
+        Eval.Eval.guesses(1n+p, G, cs, inf, t,
+          Eval.Eval.guess(p, G, cs, g, inf, best)),
+        Eval.Eval.guesses(1n+p, G, cs, inf, t, best),
+        best,
+        Equal.cong(SolveRef.Best, SolveRef.Best,
+          b => Eval.Eval.guesses(1n+p, G, cs, inf, t, b),
+          Eval.Eval.guess(p, G, cs, g, inf, best), best, efg),
+        P.guesses_fixed_of_witness(dp, pre, post, p, inf, G, cs, nd, w, t,
+          hle_pre, en, hz, h1, h3, h6, ai, hnd, hrpost, hw, ht))
+
 # ---------------------------------------------------------------------------
 # Root bounds (`inf > 6`, `ref_p`, `after_prep`, `solve_chunked`)
 # ---------------------------------------------------------------------------
@@ -1957,23 +2316,98 @@ def P.after_prep_valid(+d: Nat, +p: Nat, +G: +List<+List<Nat>>,
                     Arr.Arr.DPair<FH.FH.BufOk(G, cs, n, has_buf, nd, buf0),
                       {GR.GR.all_usable_in(cs, G, GR.GR.rgs_words(rgs)) == True{} : Bool}>,
                     r1)
-          +hokl_p = P.par_chunks_ok(1n+dp, rgs, p, inf, G, cs, nd, b0, en,
-                      P.inf_gt0(cs, h3n), P.inf_gt1(cs, h3n),
-                      P.inf_gt3(cs, h3n), P.inf_gt6(cs, h3n), ai, hnd, hrgs, hb0)
-          +rs = SolveK.par_chunks(1n+dp, rgs, n, G, gG, cwS, cs, n, nd, fl, inf, b0)
-          +hokl : {P.ok_list(inf, G, cs, rs) == True{} : Bool} =
-            %Equal.sym(Nat, n, 1n+p, en) :
-              {P.ok_list(inf, G, cs,
-                 SolveK.par_chunks(1n+dp, rgs, _, G, gG, cwS, cs, n, nd, fl,
-                   inf, b0)) == True{} : Bool}
-            hokl_p
-          +hf = P.ok_list_fold(inf, G, cs, rs, b0, hokl, hb0)
-          +hok = Logic.Proof.and_true_l(
-                   FVal.FV.best_ok_b(inf, G, cs, SolveK.fold_results(rs, b0)),
-                   Nat.is_le(Eval.Eval.cost_of(SolveK.fold_results(rs, b0)), inf),
-                   hf)
-          FOpt.FOpt.valid_from_best_maybe(G, cs, inf,
-            SolveK.fold_results(rs, b0), T, hok, e)
+          +r2 = Arr.Arr.dpair_r({GR.GR.rgs_ok_b(has_buf, G, n, rgs) == True{} : Bool},
+                  Arr.Arr.DPair<FH.FH.BufOk(G, cs, n, has_buf, nd, buf0),
+                    {GR.GR.all_usable_in(cs, G, GR.GR.rgs_words(rgs)) == True{} : Bool}>,
+                  r1)
+          +hbuf0 = Arr.Arr.dpair_l(FH.FH.BufOk(G, cs, n, has_buf, nd, buf0),
+                     {GR.GR.all_usable_in(cs, G, GR.GR.rgs_words(rgs)) == True{} : Bool},
+                     r2)
+          GR.GR.with_dup_buf(Tree.Valid(T, G, cs), buf0,
+            b1 => b2 => +eb1 => +eb2 =>
+            +hbuf1 = FH.FH.buf_ok_transport(G, cs, n, has_buf, nd, buf0, b1,
+                       Equal.sym(SolveFast.Buf5, b1, buf0, eb1), hbuf0)
+            +pre = SolveK.take_rgs(SolveK.witness_len(), rgs)
+            +post = SolveK.drop_rgs(SolveK.witness_len(), rgs)
+            +hrpre = P.take_rgs_ok(SolveK.witness_len(), has_buf, G, n, rgs, hrgs)
+            +hrpost = P.drop_rgs_ok(SolveK.witness_len(), has_buf, G, n, rgs, hrgs)
+            +hjr_p = P.chunk_best_rgs(p, inf, G, cs, nd, has_buf, pre, b0, b1,
+                       en, P.inf_gt0(cs, h3n), P.inf_gt1(cs, h3n),
+                       P.inf_gt3(cs, h3n), P.inf_gt6(cs, h3n), ai, hnd,
+                       hrpre, hb0, hbuf1)
+            +eb12 : {b1 == b2 : SolveFast.Buf5} =
+              Equal.trans(SolveFast.Buf5, b1, buf0, b2, eb1,
+                Equal.sym(SolveFast.Buf5, b2, buf0, eb2))
+            +w2 = SolveK.chunk_best(n, pre, gG, cwS, n, nd, fl, inf, b0, b2)
+            +hjr2 : {P.job_res_gs_b(1n+p, inf, G, GR.GR.rgs_words(pre), cs, inf,
+                       w2) == True{} : Bool} =
+              %Equal.sym(Nat, n, 1n+p, en) :
+                {P.job_res_gs_b(1n+p, inf, G, GR.GR.rgs_words(pre), cs, inf,
+                   SolveK.chunk_best(_, pre, gG, cwS, n, nd, fl, inf, b0, b2))
+                 == True{} : Bool}
+              %eb12 :
+                {P.job_res_gs_b(1n+p, inf, G, GR.GR.rgs_words(pre), cs, inf,
+                   SolveK.chunk_best(1n+p, pre, gG, cwS, n, nd, fl, inf, b0, _))
+                 == True{} : Bool}
+              hjr_p
+            +hw = P.elt_ok_of_job_res(1n+p, inf, G, GR.GR.rgs_words(pre), cs,
+                    w2, hjr2)
+            +rs = SolveK.par_chunks(1n+dp, post, n, G, gG, cwS, cs, n, nd, fl,
+                    inf, w2)
+            +hokl_p = P.par_chunks_ok(1n+dp, post, p, inf, G, cs, nd, w2, en,
+                        P.inf_gt0(cs, h3n), P.inf_gt1(cs, h3n),
+                        P.inf_gt3(cs, h3n), P.inf_gt6(cs, h3n), ai, hnd,
+                        hrpost, hw)
+            +hokl : {P.ok_list(inf, G, cs, rs) == True{} : Bool} =
+              %Equal.sym(Nat, n, 1n+p, en) :
+                {P.ok_list(inf, G, cs,
+                   SolveK.par_chunks(1n+dp, post, _, G, gG, cwS, cs, n, nd, fl,
+                     inf, w2)) == True{} : Bool}
+              hokl_p
+            +hf = P.ok_list_fold(inf, G, cs, rs, w2, hokl, hw)
+            +hok = Logic.Proof.and_true_l(
+                     FVal.FV.best_ok_b(inf, G, cs,
+                       SolveK.fold_results(rs, w2)),
+                     Nat.is_le(Eval.Eval.cost_of(
+                       SolveK.fold_results(rs, w2)), inf), hf)
+            +ew : {w2 == SolveK.chunk_best(n, pre, gG, cwS, n, nd, fl, inf,
+                     b0, buf0) : SolveRef.Best} =
+              Equal.cong(SolveFast.Buf5, SolveRef.Best,
+                bb => SolveK.chunk_best(n, pre, gG, cwS, n, nd, fl, inf, b0, bb),
+                b2, buf0, eb2)
+            +efold : {SolveRef.best_to_maybe(inf,
+                        SolveK.fold_results(rs, w2))
+                      == SolveRef.best_to_maybe(inf,
+                        SolveK.fold_results(
+                          SolveK.par_chunks(1n+dp, post, n, G, gG, cwS, cs, n,
+                            nd, fl, inf,
+                            SolveK.chunk_best(n, pre, gG, cwS, n, nd, fl, inf,
+                              b0, buf0)),
+                          SolveK.chunk_best(n, pre, gG, cwS, n, nd, fl, inf,
+                            b0, buf0))) : Maybe<Tree.Tree>} =
+              Equal.cong(SolveRef.Best, Maybe<&1, Tree.Tree>,
+                ww => SolveRef.best_to_maybe(inf,
+                  SolveK.fold_results(
+                    SolveK.par_chunks(1n+dp, post, n, G, gG, cwS, cs, n, nd,
+                      fl, inf, ww), ww)),
+                w2, SolveK.chunk_best(n, pre, gG, cwS, n, nd, fl, inf, b0, buf0),
+                ew)
+            +e2 : {SolveRef.best_to_maybe(inf,
+                     SolveK.fold_results(rs, w2)) == Some{T}
+                   : Maybe<Tree.Tree>} =
+              Equal.trans(Maybe<&1, Tree.Tree>,
+                SolveRef.best_to_maybe(inf, SolveK.fold_results(rs, w2)),
+                SolveRef.best_to_maybe(inf,
+                  SolveK.fold_results(
+                    SolveK.par_chunks(1n+dp, post, n, G, gG, cwS, cs, n, nd,
+                      fl, inf,
+                      SolveK.chunk_best(n, pre, gG, cwS, n, nd, fl, inf,
+                        b0, buf0)),
+                    SolveK.chunk_best(n, pre, gG, cwS, n, nd, fl, inf,
+                      b0, buf0))),
+                Some{T}, efold, e)
+            FOpt.FOpt.valid_from_best_maybe(G, cs, inf,
+              SolveK.fold_results(rs, w2), T, hok, e2))
 
 def P.after_prep_optimal(+d: Nat, +p: Nat, +G: +List<+List<Nat>>,
     +cs: +List<+List<Nat>>, +nd: Bool, pr: Greedy.RootPrepRes, +T2: Tree.Tree,
@@ -2098,38 +2532,103 @@ def P.after_prep_optimal(+d: Nat, +p: Nat, +G: +List<+List<Nat>>,
                   Arr.Arr.DPair<FH.FH.BufOk(G, cs, n, has_buf, nd, buf0),
                     {GR.GR.all_usable_in(cs, G, GR.GR.rgs_words(rgs)) == True{} : Bool}>,
                   r1)
+          +hbuf0 = Arr.Arr.dpair_l(FH.FH.BufOk(G, cs, n, has_buf, nd, buf0),
+                     {GR.GR.all_usable_in(cs, G, GR.GR.rgs_words(rgs)) == True{} : Bool},
+                     r2)
           +hcov = Arr.Arr.dpair_r(FH.FH.BufOk(G, cs, n, has_buf, nd, buf0),
                     {GR.GR.all_usable_in(cs, G, GR.GR.rgs_words(rgs)) == True{} : Bool},
                     r2)
-          +hokl_p = P.par_chunks_ok(1n+dp, rgs, p, inf, G, cs, nd, b0, en,
-                      P.inf_gt0(cs, h3n), P.inf_gt1(cs, h3n),
-                      P.inf_gt3(cs, h3n), P.inf_gt6(cs, h3n), ai, hnd, hrgs, hb0)
-          +rs = SolveK.par_chunks(1n+dp, rgs, n, G, gG, cwS, cs, n, nd, fl, inf, b0)
-          +hokl : {P.ok_list(inf, G, cs, rs) == True{} : Bool} =
-            %Equal.sym(Nat, n, 1n+p, en) :
-              {P.ok_list(inf, G, cs,
-                 SolveK.par_chunks(1n+dp, rgs, _, G, gG, cwS, cs, n, nd, fl,
-                   inf, b0)) == True{} : Bool}
-            hokl_p
-          +helt = P.ok_list_fold(inf, G, cs, rs, b0, hokl, hb0)
-          +efix_p = P.guesses_fixed_of_par_chunks(1n+dp, rgs, p, inf, G, cs,
-                      nd, b0, G, en, P.inf_gt0(cs, h3n), P.inf_gt1(cs, h3n),
-                      P.inf_gt3(cs, h3n), P.inf_gt6(cs, h3n), ai, hnd, hrgs,
-                      hb0, hcov)
-          +efix : {Eval.Eval.guesses(1n+p, G, cs, inf, G,
-                     SolveK.fold_results(rs, b0))
-                   == SolveK.fold_results(rs, b0) : SolveRef.Best} =
-            %Equal.sym(Nat, n, 1n+p, en) :
-              {Eval.Eval.guesses(1n+p, G, cs, inf, G,
+          GR.GR.with_dup_buf(
+            Exists(Tree.Tree, T =>
+              {SolveRef.best_to_maybe(inf,
                  SolveK.fold_results(
-                   SolveK.par_chunks(1n+dp, rgs, _, G, gG, cwS, cs, n, nd, fl,
-                     inf, b0), b0))
-               == SolveK.fold_results(
-                    SolveK.par_chunks(1n+dp, rgs, _, G, gG, cwS, cs, n, nd, fl,
-                      inf, b0), b0) : SolveRef.Best}
-            efix_p
-          P.opt_from_best(G, cs, p, T2, SolveK.fold_results(rs, b0), helt,
-            efix, opt, fin)
+                   SolveK.par_chunks(1n+dp, SolveK.drop_rgs(SolveK.witness_len(), rgs),
+                     n, G, gG, cwS, cs, n, nd, fl, inf,
+                     SolveK.chunk_best(n, SolveK.take_rgs(SolveK.witness_len(), rgs),
+                       gG, cwS, n, nd, fl, inf, b0, buf0)),
+                   SolveK.chunk_best(n, SolveK.take_rgs(SolveK.witness_len(), rgs),
+                     gG, cwS, n, nd, fl, inf, b0, buf0)))
+               == Some{T} : Maybe<Tree.Tree>}
+              & {Nat.is_le(Tree.cost(T, cs), Tree.cost(T2, cs))
+                 == True{} : Bool}),
+            buf0,
+            b1 => b2 => +eb1 => +eb2 =>
+            +hbuf1 = FH.FH.buf_ok_transport(G, cs, n, has_buf, nd, buf0, b1,
+                       Equal.sym(SolveFast.Buf5, b1, buf0, eb1), hbuf0)
+            +pre = SolveK.take_rgs(SolveK.witness_len(), rgs)
+            +post = SolveK.drop_rgs(SolveK.witness_len(), rgs)
+            +hrpre = P.take_rgs_ok(SolveK.witness_len(), has_buf, G, n, rgs, hrgs)
+            +hrpost = P.drop_rgs_ok(SolveK.witness_len(), has_buf, G, n, rgs, hrgs)
+            +hjr_p = P.chunk_best_rgs(p, inf, G, cs, nd, has_buf, pre, b0, b1,
+                       en, P.inf_gt0(cs, h3n), P.inf_gt1(cs, h3n),
+                       P.inf_gt3(cs, h3n), P.inf_gt6(cs, h3n), ai, hnd,
+                       hrpre, hb0, hbuf1)
+            +eb12 : {b1 == b2 : SolveFast.Buf5} =
+              Equal.trans(SolveFast.Buf5, b1, buf0, b2, eb1,
+                Equal.sym(SolveFast.Buf5, b2, buf0, eb2))
+            +w2 = SolveK.chunk_best(n, pre, gG, cwS, n, nd, fl, inf, b0, b2)
+            +hjr2 : {P.job_res_gs_b(1n+p, inf, G, GR.GR.rgs_words(pre), cs, inf,
+                       w2) == True{} : Bool} =
+              %Equal.sym(Nat, n, 1n+p, en) :
+                {P.job_res_gs_b(1n+p, inf, G, GR.GR.rgs_words(pre), cs, inf,
+                   SolveK.chunk_best(_, pre, gG, cwS, n, nd, fl, inf, b0, b2))
+                 == True{} : Bool}
+              %eb12 :
+                {P.job_res_gs_b(1n+p, inf, G, GR.GR.rgs_words(pre), cs, inf,
+                   SolveK.chunk_best(1n+p, pre, gG, cwS, n, nd, fl, inf, b0, _))
+                 == True{} : Bool}
+              hjr_p
+            +hw = P.elt_ok_of_job_res(1n+p, inf, G, GR.GR.rgs_words(pre), cs,
+                    w2, hjr2)
+            +hle_pre = P.le_gs_of_job_res(1n+p, inf, G, GR.GR.rgs_words(pre), cs,
+                         w2, hjr2)
+            +rs = SolveK.par_chunks(1n+dp, post, n, G, gG, cwS, cs, n, nd, fl,
+                    inf, w2)
+            +hokl_p = P.par_chunks_ok(1n+dp, post, p, inf, G, cs, nd, w2, en,
+                        P.inf_gt0(cs, h3n), P.inf_gt1(cs, h3n),
+                        P.inf_gt3(cs, h3n), P.inf_gt6(cs, h3n), ai, hnd,
+                        hrpost, hw)
+            +hokl : {P.ok_list(inf, G, cs, rs) == True{} : Bool} =
+              %Equal.sym(Nat, n, 1n+p, en) :
+                {P.ok_list(inf, G, cs,
+                   SolveK.par_chunks(1n+dp, post, _, G, gG, cwS, cs, n, nd, fl,
+                     inf, w2)) == True{} : Bool}
+              hokl_p
+            +helt = P.ok_list_fold(inf, G, cs, rs, w2, hokl, hw)
+            +ew = P.take_drop_words(SolveK.witness_len(), rgs)
+            +hcov2 = P.all_usable_in_transport(cs, G, G,
+                       GR.GR.rgs_words(rgs),
+                       List.append(&2, +List<Nat>, GR.GR.rgs_words(pre),
+                         GR.GR.rgs_words(post)), ew, hcov)
+            +efix_p = P.guesses_fixed_of_witness(1n+dp, pre, post, p, inf, G, cs,
+                         nd, w2, G, hle_pre, en, P.inf_gt0(cs, h3n),
+                         P.inf_gt1(cs, h3n), P.inf_gt3(cs, h3n),
+                         P.inf_gt6(cs, h3n), ai, hnd, hrpost, hw, hcov2)
+            +efix : {Eval.Eval.guesses(1n+p, G, cs, inf, G,
+                       SolveK.fold_results(rs, w2))
+                     == SolveK.fold_results(rs, w2) : SolveRef.Best} =
+              %Equal.sym(Nat, n, 1n+p, en) :
+                {Eval.Eval.guesses(1n+p, G, cs, inf, G,
+                   SolveK.fold_results(
+                     SolveK.par_chunks(1n+dp, post, _, G, gG, cwS, cs, n, nd,
+                       fl, inf, w2), w2))
+                 == SolveK.fold_results(
+                      SolveK.par_chunks(1n+dp, post, _, G, gG, cwS, cs, n, nd,
+                        fl, inf, w2), w2) : SolveRef.Best}
+              efix_p
+            %eb2 :
+              Exists(Tree.Tree, T =>
+                {SolveRef.best_to_maybe(inf,
+                   SolveK.fold_results(
+                     SolveK.par_chunks(1n+dp, post, n, G, gG, cwS, cs, n, nd,
+                       fl, inf,
+                       SolveK.chunk_best(n, pre, gG, cwS, n, nd, fl, inf, b0, _)),
+                     SolveK.chunk_best(n, pre, gG, cwS, n, nd, fl, inf, b0, _)))
+                 == Some{T} : Maybe<Tree.Tree>}
+                & {Nat.is_le(Tree.cost(T, cs), Tree.cost(T2, cs))
+                   == True{} : Bool})
+            P.opt_from_best(G, cs, p, T2, SolveK.fold_results(rs, w2), helt,
+              efix, opt, fin))
 
 def P.solve_chunked_valid(+G: +List<+List<Nat>>, +cs: +List<+List<Nat>>,
     +d: Nat, +p: Nat, +T: Tree.Tree,

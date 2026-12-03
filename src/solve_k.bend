@@ -8,10 +8,12 @@
 # at the lowest-bound root guesses.
 #
 # When `d = 0` (`k <= 1`), the sorted root queue runs directly on the existing
-# buffer from `b0`. When `d >= 1` (`k >= 2`), the sorted root queue is dealt
-# round-robin (`deal_even` / `deal_odd`) into `2^d <= k` balanced chunks, every
-# chunk starts from the shared valid bound `b0` with its own feedback-table
-# buffer, and the chunk results are folded with `SolveRef.better`.
+# buffer from `b0`. When `d >= 1` (`k >= 2`), the first `witness_len()` root
+# guesses are evaluated sequentially on the root buffer from `b0` to produce a
+# near-optimal witness bound `w`, and only the remaining guesses are dealt
+# round-robin (`deal_even` / `deal_odd`) into `2^d <= k` balanced chunks that
+# start from `w`. The witness result and the chunk results are folded with
+# `SolveRef.better`.
 #
 # The search is pure: `solve_k(guesses, candidates, k)` takes the chunk count
 # as an ordinary argument and has no ambient state. `Solve.solve` is its
@@ -42,6 +44,36 @@ def depth_go(fuel: Nat, +k: Nat, +d: Nat) -> Nat:
 
 def depth_of(+k: Nat) -> Nat:
   depth_go(k, k, 0n)
+
+# The number of presorted root guesses evaluated sequentially before the
+# parallel chunks: the winning guess almost always sits in this prefix, so its
+# result is a near-optimal starting bound for every chunk.
+def witness_len() -> Nat:
+  8n
+
+# The first `fuel` root guesses.
+def take_rgs(+fuel: Nat, +xs: +List<Greedy.RootGuess>) -> +List<Greedy.RootGuess>:
+  match fuel:
+    case 0n:
+      Nil{}
+    case 1n+p:
+      match xs:
+        case Nil{}:
+          Nil{}
+        case Con{x, t}:
+          x <> take_rgs(p, t)
+
+# All root guesses after the first `fuel`.
+def drop_rgs(+fuel: Nat, +xs: +List<Greedy.RootGuess>) -> +List<Greedy.RootGuess>:
+  match fuel:
+    case 0n:
+      xs
+    case 1n+p:
+      match xs:
+        case Nil{}:
+          Nil{}
+        case Con{x, t}:
+          drop_rgs(p, t)
 
 # The best result over the root guesses `rgs`, starting from the valid initial
 # bound `b0` with the full guess list `glist_G` available at every child node.
@@ -131,8 +163,11 @@ def after_prep(+d: Nat, +G: +List<+List<Nat>>, +gG: SolveFast.GList,
     case 1n+dp:
       match pr:
         case Greedy.RootPrepRes{+b0, +rgs, buf0}:
-          +rs = par_chunks(1n+dp, rgs, n, G, gG, cwS, cs, n, nd, fl, inf, b0)
-          SolveRef.best_to_maybe(inf, fold_results(rs, b0))
+          +pre = take_rgs(witness_len(), rgs)
+          +post = drop_rgs(witness_len(), rgs)
+          +w = chunk_best(n, pre, gG, cwS, n, nd, fl, inf, b0, buf0)
+          +rs = par_chunks(1n+dp, post, n, G, gG, cwS, cs, n, nd, fl, inf, w)
+          SolveRef.best_to_maybe(inf, fold_results(rs, w))
 
 # The seeded, presorted, chunked root for a candidate list of at least three
 # words whose words are all guesses.
