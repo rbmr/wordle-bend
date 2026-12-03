@@ -23,6 +23,7 @@ import ./core_nat.bend as CN
 import ./core_natlist.bend as CNL
 import ./core_arith.bend as CA
 import ./core_store.bend as CMem
+import ./core_affine.bend as AF
 import ./core_write.bend as CWrite
 import ./core_region.bend as CR
 import ./core_distinct.bend as DD
@@ -592,3 +593,95 @@ def LP.next_dup(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
           DD.DD.passL(DD.DD.take(Nat.add(1n, ni), selN), Nil{}), etake),
         eadd))
   (h, (hcl, (epass, (et2, (ei, ek)))))
+
+# ---------------------------------------- the next candidate-set read ---
+#
+# Phase 3's successor case (`rem = 1+rm`) leaves `Array.get(a4, o + inc i)` as
+# the pair for the next phase 0.  This reads it as a constructor pair, so the
+# fuel induction can continue with a literal state.  The value is the candidate
+# index at position `1+ni` of the ghost set.
+def LP.read_next(+d: Nat, a: Array<U32>, +xs: +List<U32>, +o: U32,
+    +no: Nat, +i: U32, +ni: Nat, +k: Nat, +idxs: +List<Nat>,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hko: {Nat.is_lt(Nat.add(no, Nat.add(1n, ni)), FT.FT.pow2(d)) == True{}
+           : Bool},
+    +ho: {o == U32.from_nat(no) : U32},
+    +hi: {i == U32.from_nat(ni) : U32},
+    +hs: CMem.CM.Store(d, 0n, a, xs),
+    hset: CR.CR.Set(no, k, 0n, xs, idxs),
+    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool}) ->
+  {Array.get(U32, a, U32.add(o, U32.inc(i)))
+   == (a, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))) : Array<U32> & U32}:
+  +eadd : {U32.add(o, U32.inc(i))
+           == U32.from_nat(Nat.add(no, Nat.add(1n, ni))) : U32} =
+    Equal.trans(U32, U32.add(o, U32.inc(i)),
+      U32.add(U32.from_nat(no), U32.from_nat(Nat.add(1n, ni))),
+      U32.from_nat(Nat.add(no, Nat.add(1n, ni))),
+      Equal.trans(U32, U32.add(o, U32.inc(i)),
+        U32.add(o, U32.from_nat(Nat.add(1n, ni))),
+        U32.add(U32.from_nat(no), U32.from_nat(Nat.add(1n, ni))),
+        Equal.cong(U32, U32, z => U32.add(o, z), U32.inc(i),
+          U32.from_nat(Nat.add(1n, ni)),
+          Equal.trans(U32, U32.inc(i), U32.inc(U32.from_nat(ni)),
+            U32.from_nat(Nat.add(1n, ni)),
+            Equal.cong(U32, U32, z => U32.inc(z), i, U32.from_nat(ni), hi),
+            CA.CA.u32_inc_from_nat(ni))),
+        Equal.cong(U32, U32, z => U32.add(z, U32.from_nat(Nat.add(1n, ni))),
+          o, U32.from_nat(no), ho)),
+      FT.FT.u32_add_from_nat(no, Nat.add(1n, ni)))
+  +etn : {U32.to_nat(U32.add(o, U32.inc(i)))
+          == Nat.add(no, Nat.add(1n, ni)) : Nat} =
+    Equal.trans(Nat, U32.to_nat(U32.add(o, U32.inc(i))),
+      U32.to_nat(U32.from_nat(Nat.add(no, Nat.add(1n, ni)))),
+      Nat.add(no, Nat.add(1n, ni)),
+      Equal.cong(U32, Nat, U32.to_nat, U32.add(o, U32.inc(i)),
+        U32.from_nat(Nat.add(no, Nat.add(1n, ni))), eadd),
+      FT.FT.u32_to_nat_from_nat(d, Nat.add(no, Nat.add(1n, ni)), hd, hko))
+  +hlt : {Nat.is_lt(U32.to_nat(U32.add(o, U32.inc(i))), FT.FT.pow2(d))
+          == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.add(o, U32.inc(i))), FT.FT.pow2(d)),
+      Nat.is_lt(Nat.add(no, Nat.add(1n, ni)), FT.FT.pow2(d)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, FT.FT.pow2(d)),
+        U32.to_nat(U32.add(o, U32.inc(i))),
+        Nat.add(no, Nat.add(1n, ni)), etn), hko)
+  +zi : {Arr.Arr.u32_zero_from(d, U32.add(o, U32.inc(i))) == True{} : Bool} =
+    FT.FT.u32_zero_from_of_to_nat_lt(d, U32.add(o, U32.inc(i)), hlt)
+  +hraw : {Array.get(U32, a, U32.add(o, U32.inc(i)))
+           == (a, CS.CS.nth(xs, Nat.add(0n, U32.to_nat(U32.add(o, U32.inc(i))))))
+           : Array<U32> & U32} =
+    AF.AF.read_pair_u(d, 0n, a, xs, U32.add(o, U32.inc(i)), hd, zi,
+      hs, CC.CC.dup4(U32, a))
+  +hp1 : {Array.get(U32, a, U32.add(o, U32.inc(i)))
+          == (a, CS.CS.nth(xs, Nat.add(no, Nat.add(1n, ni))))
+          : Array<U32> & U32} =
+    AF.AF.reindex(a, U32.add(o, U32.inc(i)), 0n,
+      U32.to_nat(U32.add(o, U32.inc(i))), Nat.add(no, Nat.add(1n, ni)), xs,
+      etn, hraw)
+  +hsv : {CS.CS.nth(xs, Nat.add(no, Nat.add(0n, Nat.add(1n, ni))))
+          == U32.from_nat(CR.CR.nnth(idxs, Nat.add(0n, Nat.add(1n, ni))))
+          : U32} =
+    CR.CR.set_get(no, k, 0n, Nat.add(1n, ni), xs, idxs, hset, he)
+  +e0 : {Nat.add(0n, Nat.add(1n, ni)) == Nat.add(1n, ni) : Nat} = {==}
+  +hsv2 : {CS.CS.nth(xs, Nat.add(no, Nat.add(1n, ni)))
+           == U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))) : U32} =
+    Equal.trans(U32, CS.CS.nth(xs, Nat.add(no, Nat.add(1n, ni))),
+      CS.CS.nth(xs, Nat.add(no, Nat.add(0n, Nat.add(1n, ni)))),
+      U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))),
+      Equal.cong(Nat, U32, z => CS.CS.nth(xs, z),
+        Nat.add(no, Nat.add(1n, ni)),
+        Nat.add(no, Nat.add(0n, Nat.add(1n, ni))),
+        Equal.sym(Nat, Nat.add(no, Nat.add(0n, Nat.add(1n, ni))),
+          Nat.add(no, Nat.add(1n, ni)),
+          Equal.cong(Nat, Nat, z => Nat.add(no, z),
+            Nat.add(0n, Nat.add(1n, ni)), Nat.add(1n, ni), e0))),
+      Equal.trans(U32,
+        CS.CS.nth(xs, Nat.add(no, Nat.add(0n, Nat.add(1n, ni)))),
+        U32.from_nat(CR.CR.nnth(idxs, Nat.add(0n, Nat.add(1n, ni)))),
+        U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))), hsv,
+        Equal.cong(Nat, U32,
+          z => U32.from_nat(CR.CR.nnth(idxs, z)),
+          Nat.add(0n, Nat.add(1n, ni)), Nat.add(1n, ni), e0)))
+  AF.AF.revalue(a, U32.add(o, U32.inc(i)),
+    CS.CS.nth(xs, Nat.add(no, Nat.add(1n, ni))),
+    U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))), hsv2, hp1)

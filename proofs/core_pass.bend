@@ -18,6 +18,7 @@ import ./core_arith.bend as CA
 import ./core_region.bend as CR
 import ./core_natlist.bend as CNL
 import ./core_distinct.bend as DD
+import ./core_dcount.bend as CoreDC
 import ./nat.bend as NatProof
 import ./fast_tbl.bend as FT
 
@@ -173,3 +174,14 @@ def LP.t_new(+c: Nat, +cl: +List<Nat>, +t: U32, +v: U32,
       Equal.trans(U32, U32.add(U32.from_nat(CR.CR.nlen(cl)), 1),
         U32.from_nat(Nat.add(CR.CR.nlen(cl), 1n)),
         U32.from_nat(CR.CR.nlen(CR.CR.snoc(c, cl))), eu2, efin)))
+
+# The code list has one entry per candidate index.
+def LP.selN_len(+idxs: +List<Nat>, +ks: +List<Nat>) ->
+  {CR.CR.nlen(CoreDC.DC.selN(idxs, ks)) == CR.CR.nlen(idxs) : Nat}:
+  match idxs:
+    case Nil{}:
+      {==}
+    case Con{ci, rest}:
+      Equal.cong(Nat, Nat, n => Nat.add(1n, n),
+        CR.CR.nlen(CoreDC.DC.selN(rest, ks)), CR.CR.nlen(rest),
+        LP.selN_len(rest, ks))
