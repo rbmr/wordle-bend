@@ -63,6 +63,7 @@ import ./proofs/core_machine.bend as CoreMachine
 import ./proofs/core_dcount.bend as CoreDCount
 import ./proofs/core_cells.bend as CoreCells
 import ./proofs/core_natlist.bend as CoreNatList
+import ./proofs/core_distinct.bend as CoreDistinct
 
 def Bool.disc(b: Bool) -> Type:
   match b:
