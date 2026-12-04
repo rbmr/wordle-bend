@@ -51,11 +51,40 @@ def resp_of(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
             +w0: Nat, +w1: Nat, +w2: Nat, +w3: Nat, +w4: Nat) -> U32:
   code3(SolveFast.feedback_code5(g0, g1, g2, g3, g4, w0, w1, w2, w3, w4))
 
-# Write `rest` response slots starting at flat slot `4*tb + x`.  The candidate
-# list is consumed one word per slot; once it is exhausted the remaining slots
-# get 0, so every cell of the response region holds a byte and the pack's byte
-# extraction needs no stale-cell assumption.  A word that is not five letters
-# stops the fill (the caller guarantees five-letter words).
+# The code of one candidate word; a word that is not five letters is 0 (the
+# caller guarantees five-letter words).
+def code_of(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+            +w: +List<Nat>) -> U32:
+  match w:
+    case Nil{}:
+      0
+    case Con{w0, t1}:
+      match t1:
+        case Nil{}:
+          0
+        case Con{w1, t2}:
+          match t2:
+            case Nil{}:
+              0
+            case Con{w2, t3}:
+              match t3:
+                case Nil{}:
+                  0
+                case Con{w3, t4}:
+                  match t4:
+                    case Nil{}:
+                      0
+                    case Con{w4, t5}:
+                      match t5:
+                        case Nil{}:
+                          resp_of(g0, g1, g2, g3, g4, w0, w1, w2, w3, w4)
+                        case Con{_, _}:
+                          0
+
+# Write `rest` response slots starting at flat slot `y`.  The candidate list is
+# consumed one word per slot; once it is exhausted the remaining slots get 0,
+# so every cell of the response region holds a byte and the pack's byte
+# extraction needs no stale-cell assumption.
 def fill_go(+rest: Nat, +y: Nat,
             +g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
             C: +List<+List<Nat>>, a: Array<U32>) -> Array<U32>:
@@ -68,35 +97,8 @@ def fill_go(+rest: Nat, +y: Nat,
           fill_go(r, Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{},
             Array.set(U32, a, U32.from_nat(y), 0))
         case Con{w, more}:
-          match w:
-            case Nil{}:
-              a
-            case Con{w0, t1}:
-              match t1:
-                case Nil{}:
-                  a
-                case Con{w1, t2}:
-                  match t2:
-                    case Nil{}:
-                      a
-                    case Con{w2, t3}:
-                      match t3:
-                        case Nil{}:
-                          a
-                        case Con{w3, t4}:
-                          match t4:
-                            case Nil{}:
-                              a
-                            case Con{w4, t5}:
-                              match t5:
-                                case Nil{}:
-                                  fill_go(r, Nat.add(1n, y),
-                                    g0, g1, g2, g3, g4, more,
-                                    Array.set(U32, a, U32.from_nat(y),
-                                      resp_of(g0, g1, g2, g3, g4,
-                                        w0, w1, w2, w3, w4)))
-                                case Con{_, _}:
-                                  a
+          fill_go(r, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+            Array.set(U32, a, U32.from_nat(y), code_of(g0, g1, g2, g3, g4, w)))
 
 # Fill the response cells of one guess row: `words` packed words, i.e.
 # `4*words` flat slots, starting at absolute slot `4*tb`.
