@@ -71,6 +71,7 @@ import ./proofs/core_pass.bend as CorePass
 import ./proofs/core_bound.bend as CoreBound
 import ./proofs/core_setv.bend as CoreSetv
 import ./proofs/core_swapv.bend as CoreSwapv
+import ./proofs/core_finish.bend as CoreFinish
 
 def Bool.disc(b: Bool) -> Type:
   match b:

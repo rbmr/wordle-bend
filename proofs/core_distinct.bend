@@ -912,3 +912,16 @@ def DD.passL_mem(+x: Nat, +xs: +List<Nat>, +tl: +List<Nat>) ->
             CR.CR.mem(x, rest)),
           Bool.or(CR.CR.mem(x, tl), CR.CR.mem(x, y <> rest)),
           e1, e2))
+
+# The structural first-occurrence pass preserves distinctness: starting from a
+# duplicate-free accumulator, every appended code is new to it.
+def DD.passL_distinct(+xs: +List<Nat>, +tl: +List<Nat>,
+    +h: {DD.distinctB(tl) == True{} : Bool}) ->
+  {DD.distinctB(DD.passL(xs, tl)) == True{} : Bool}:
+  match xs:
+    case Nil{}:
+      h
+    case Con{x, rest}:
+      +h2 : {DD.distinctB(DD.add(x, tl)) == True{} : Bool} =
+        DD.add_distinct(x, tl, h)
+      DD.passL_distinct(rest, DD.add(x, tl), h2)
