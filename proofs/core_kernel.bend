@@ -19,6 +19,7 @@ import ./core_distinct.bend as DD
 import ./core_region.bend as CR
 import ./core_dcount.bend as DCD
 import ./core_natlist.bend as CNL
+import ./core_nat.bend as CN
 import ./core_bridge.bend as BR
 import ./core_pack_tbl.bend as PT
 import ./core_resp.bend as RP
@@ -348,3 +349,264 @@ def K.fb_count(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +g: Nat,
       Equal.sym(Nat, K.flen(K.fbDedup(K.fbSel(G, C, g, idxs))),
         CR.CR.nlen(CNL.CNL.dedup(K.fbCodes(K.fbSel(G, C, g, idxs)))),
         K.len_dedupFb(K.fbSel(G, C, g, idxs)))))
+
+# ---------------------------------------------------------------------------
+# List-prefix agreement and the region transports
+# ---------------------------------------------------------------------------
+
+# Cells `i .. i+n-1` of the two ghost lists hold the same values.
+def K.SameFromTo(+i: Nat, +n: Nat, xs: +List<U32>, xs0: +List<U32>) -> Data:
+  match n:
+    case 0n:
+      Unit
+    case 1n+np:
+      +Sigma<{CS.CS.nth(xs, i) == CS.CS.nth(xs0, i) : U32},
+        _ => K.SameFromTo(Nat.add(1n, i), np, xs, xs0)>
+
+# Move a `SameFromTo` prefix to a propositionally equal starting index.
+def K.sft_move(+n: Nat, +i1: Nat, +i2: Nat, +xs: +List<U32>, +xs0: +List<U32>,
+    +e: {i1 == i2 : Nat}, h: K.SameFromTo(i1, n, xs, xs0)) ->
+  K.SameFromTo(i2, n, xs, xs0):
+  match n:
+    case 0n:
+      Unit{}
+    case 1n+np:
+      (hh, ht) = h
+      +hh1 : {CS.CS.nth(xs, i2) == CS.CS.nth(xs, i1) : U32} =
+        Equal.sym(U32, CS.CS.nth(xs, i1), CS.CS.nth(xs, i2),
+          Equal.cong(Nat, U32, z => CS.CS.nth(xs, z), i1, i2, e))
+      +hh2 : {CS.CS.nth(xs0, i1) == CS.CS.nth(xs0, i2) : U32} =
+        Equal.cong(Nat, U32, z => CS.CS.nth(xs0, z), i1, i2, e)
+      +eh : {CS.CS.nth(xs, i2) == CS.CS.nth(xs0, i2) : U32} =
+        Equal.trans(U32, CS.CS.nth(xs, i2), CS.CS.nth(xs, i1),
+          CS.CS.nth(xs0, i2),
+          hh1,
+          Equal.trans(U32, CS.CS.nth(xs, i1), CS.CS.nth(xs0, i1),
+            CS.CS.nth(xs0, i2), hh, hh2))
+      +et : {Nat.add(1n, i1) == Nat.add(1n, i2) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(1n, z), i1, i2, e)
+      (eh, K.sft_move(np, Nat.add(1n, i1), Nat.add(1n, i2), xs, xs0, et, ht))
+
+# The count region only reads its own cells.
+def K.count_same(+n: Nat, +i: Nat, +xs: +List<U32>, +xs0: +List<U32>,
+    +nl: +List<Nat>, h: K.SameFromTo(i, n, xs, xs0),
+    hc: CR.CR.Count(i, n, xs0, nl)) -> CR.CR.Count(i, n, xs, nl):
+  match n:
+    case 0n:
+      Unit{}
+    case 1n+np:
+      (hh, ht) = h
+      (hc1, hct) = hc
+      +h1 : {CS.CS.nth(xs, i) == Bool.to_u32(CR.CR.mem(i, nl)) : U32} =
+        Equal.trans(U32, CS.CS.nth(xs, i), CS.CS.nth(xs0, i),
+          Bool.to_u32(CR.CR.mem(i, nl)), hh, hc1)
+      (h1, K.count_same(np, Nat.add(1n, i), xs, xs0, nl, ht, hct))
+
+# The candidate range only reads its own cells.
+def K.set_same(+k: Nat, +o: Nat, +d: Nat, +xs: +List<U32>, +xs0: +List<U32>,
+    +idxs: +List<Nat>, h: K.SameFromTo(Nat.add(o, d), k, xs, xs0),
+    hs: CR.CR.Set(o, k, d, xs0, idxs)) -> CR.CR.Set(o, k, d, xs, idxs):
+  match k:
+    case 0n:
+      Unit{}
+    case 1n+kp:
+      (hh, ht) = h
+      (hs1, hst) = hs
+      +h1 : {CS.CS.nth(xs, Nat.add(o, d))
+             == U32.from_nat(CR.CR.nnth(idxs, d)) : U32} =
+        Equal.trans(U32, CS.CS.nth(xs, Nat.add(o, d)),
+          CS.CS.nth(xs0, Nat.add(o, d)),
+          U32.from_nat(CR.CR.nnth(idxs, d)), hh, hs1)
+      +es : {Nat.add(o, 1n+d) == Nat.add(1n, Nat.add(o, d)) : Nat} =
+        NatProof.NatPrf.add_succ(o, d)
+      (h1, K.set_same(kp, o, Nat.add(1n, d), xs, xs0, idxs,
+        K.sft_move(kp, Nat.add(1n, Nat.add(o, d)), Nat.add(o, 1n+d), xs, xs0,
+          Equal.sym(Nat, Nat.add(o, 1n+d), Nat.add(1n, Nat.add(o, d)), es),
+          ht),
+        hst))
+
+# ---------------------------------------------------------------------------
+# The packed model writes only inside its word region
+# ---------------------------------------------------------------------------
+
+# A cell below the packed word base is unchanged by the pack.
+def K.fm_lt(+tb: Nat, +k: Nat, +j: Nat, +rs: +List<U32>,
+    +hj: {Nat.is_lt(j, tb) == True{} : Bool}) ->
+  {CS.CS.nth(PK.PK.FM(tb, k, rs), j) == CS.CS.nth(rs, j) : U32}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+p:
+      +hle : {Nat.is_le(tb, Nat.add(tb, p)) == True{} : Bool} =
+        CR.CR.le_add_self(tb, p)
+      +hlt : {Nat.is_lt(j, Nat.add(tb, p)) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(j, tb, Nat.add(tb, p), hj, hle)
+      +hne : {Nat.is_eq(Nat.add(tb, p), j) == False{} : Bool} =
+        CNL.CNL.is_eq_sym_false(j, Nat.add(tb, p),
+          CN.core_nat_eq_false_of_lt(j, Nat.add(tb, p), hlt))
+      Equal.trans(U32,
+        CS.CS.nth(CS.CS.set(PK.PK.FM(tb, p, rs), Nat.add(tb, p),
+          PK.PK.word_val(rs, Nat.add(tb, p))), j),
+        CS.CS.nth(PK.PK.FM(tb, p, rs), j),
+        CS.CS.nth(rs, j),
+        CS.CS.nth_set_diff(PK.PK.FM(tb, p, rs), Nat.add(tb, p), j,
+          PK.PK.word_val(rs, Nat.add(tb, p)), hne),
+        K.fm_lt(tb, p, j, rs, hj))
+
+# A cell at or above the packed prefix is still the original response code.
+def K.fm_above(+tb: Nat, +k: Nat, +j: Nat, +rs: +List<U32>,
+    +hj: {Nat.is_le(Nat.add(tb, k), j) == True{} : Bool}) ->
+  {CS.CS.nth(PK.PK.FM(tb, k, rs), j) == CS.CS.nth(rs, j) : U32}:
+  PK.PK.fm_above_at(tb, k, j, rs, hj)
+
+# The index shift of one window step: `a + (1+b) = (1+a) + b`.
+def K.add_shift(+a: Nat, +b: Nat) ->
+  {Nat.add(a, Nat.add(1n, b)) == Nat.add(Nat.add(1n, a), b) : Nat}:
+  +e1 : {Nat.add(Nat.add(a, 1n), b) == Nat.add(a, Nat.add(1n, b)) : Nat} =
+    NatProof.NatPrf.add_assoc(a, 1n, b)
+  +e2 : {Nat.add(Nat.add(a, 1n), b) == Nat.add(Nat.add(1n, a), b) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, b), Nat.add(a, 1n), Nat.add(1n, a),
+      NatProof.NatPrf.add_comm(a, 1n))
+  Equal.trans(Nat, Nat.add(a, Nat.add(1n, b)), Nat.add(Nat.add(a, 1n), b),
+    Nat.add(Nat.add(1n, a), b), Equal.sym(Nat, Nat.add(Nat.add(a, 1n), b),
+      Nat.add(a, Nat.add(1n, b)), e1), e2)
+
+# A window below the pack's word region is unchanged.
+def K.fm_same_below(+n: Nat, +tb: Nat, +k: Nat, +lo: Nat, +rs: +List<U32>,
+    +h: {Nat.is_le(Nat.add(lo, n), tb) == True{} : Bool}) ->
+  K.SameFromTo(lo, n, PK.PK.FM(tb, k, rs), rs):
+  match n:
+    case 0n:
+      Unit{}
+    case 1n+np:
+      +hpos : {Nat.is_lt(0n, 1n+np) == True{} : Bool} =
+        NatProof.Nat.is_lt_succ_of_le(0n, np, NatProof.Nat.is_le_zero_l(np))
+      +hlt0 : {Nat.is_lt(lo, Nat.add(lo, 1n+np)) == True{} : Bool} =
+        CR.CR.lt_add_pos(lo, 1n+np, hpos)
+      +hlt : {Nat.is_lt(lo, tb) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(lo, Nat.add(lo, 1n+np), tb, hlt0, h)
+      +hnext : {Nat.is_le(Nat.add(Nat.add(1n, lo), np), tb) == True{}
+                : Bool} =
+        NatProof.Nat.is_le_eq_l(tb, Nat.add(lo, 1n+np),
+          Nat.add(Nat.add(1n, lo), np), K.add_shift(lo, np), h)
+      (K.fm_lt(tb, k, lo, rs, hlt),
+        K.fm_same_below(np, tb, k, Nat.add(1n, lo), rs, hnext))
+
+# A window above the packed prefix is unchanged.
+def K.fm_same_above(+n: Nat, +tb: Nat, +k: Nat, +lo: Nat, +rs: +List<U32>,
+    +h: {Nat.is_le(Nat.add(tb, k), lo) == True{} : Bool}) ->
+  K.SameFromTo(lo, n, PK.PK.FM(tb, k, rs), rs):
+  match n:
+    case 0n:
+      Unit{}
+    case 1n+np:
+      +hnext : {Nat.is_le(Nat.add(tb, k), Nat.add(1n, lo)) == True{}
+                : Bool} =
+        NatProof.Nat.is_le_trans(Nat.add(tb, k), lo, Nat.add(1n, lo), h,
+          NatProof.Nat.is_le_of_lt(lo, Nat.add(1n, lo),
+            NatProof.Nat.is_lt_succ_self(lo)))
+      (K.fm_above(tb, k, lo, rs, h),
+        K.fm_same_above(np, tb, k, Nat.add(1n, lo), rs, hnext))
+
+# ---------------------------------------------------------------------------
+# The response-fill model writes only inside its window
+# ---------------------------------------------------------------------------
+
+def K.rows_above(+rest: Nat, +y: Nat, +j: Nat, +g0: Nat, +g1: Nat,
+    +g2: Nat, +g3: Nat, +g4: Nat, +C: +List<+List<Nat>>, +rs: +List<U32>,
+    +hj: {Nat.is_le(Nat.add(y, rest), j) == True{} : Bool}) ->
+  {CS.CS.nth(RP.RP.rows(rest, y, g0, g1, g2, g3, g4, C, rs), j)
+   == CS.CS.nth(rs, j) : U32}:
+  match rest:
+    case 0n:
+      {==}
+    case 1n+r:
+      match C:
+        case Nil{}:
+          +hnext0 : {Nat.is_le(Nat.add(y, 1n+r), j) == True{} : Bool} = hj
+          +es : {Nat.add(y, 1n+r) == Nat.add(Nat.add(1n, y), r) : Nat} =
+            RP.RP.shift(y, r)
+          +hnext : {Nat.is_le(Nat.add(Nat.add(1n, y), r), j) == True{}
+                    : Bool} =
+            NatProof.Nat.is_le_eq_l(j, Nat.add(y, 1n+r),
+              Nat.add(Nat.add(1n, y), r), es, hj)
+          Equal.trans(U32,
+            CS.CS.nth(RP.RP.rows(r, Nat.add(1n, y), g0, g1, g2, g3, g4,
+              Nil{}, CS.CS.set(rs, y, 0)), j),
+            CS.CS.nth(CS.CS.set(rs, y, 0), j),
+            CS.CS.nth(rs, j),
+            K.rows_above(r, Nat.add(1n, y), j, g0, g1, g2, g3, g4, Nil{},
+              CS.CS.set(rs, y, 0), hnext),
+            CS.CS.nth_set_diff(rs, y, j, 0,
+              CN.core_nat_eq_false_of_lt(y, j,
+                NatProof.Nat.is_lt_le_trans(y, Nat.add(y, 1n+r), j,
+                  CR.CR.lt_add_pos(y, 1n+r,
+                    NatProof.Nat.is_lt_succ_of_le(0n, r,
+                      NatProof.Nat.is_le_zero_l(r))),
+                  hj))))
+        case Con{w, more}:
+          +v = RS.code_of(g0, g1, g2, g3, g4, w)
+          +hnext0 : {Nat.is_le(Nat.add(y, 1n+r), j) == True{} : Bool} = hj
+          +es : {Nat.add(y, 1n+r) == Nat.add(Nat.add(1n, y), r) : Nat} =
+            RP.RP.shift(y, r)
+          +hnext : {Nat.is_le(Nat.add(Nat.add(1n, y), r), j) == True{}
+                    : Bool} =
+            NatProof.Nat.is_le_eq_l(j, Nat.add(y, 1n+r),
+              Nat.add(Nat.add(1n, y), r), es, hj)
+          Equal.trans(U32,
+            CS.CS.nth(RP.RP.rows(r, Nat.add(1n, y), g0, g1, g2, g3, g4,
+              more, CS.CS.set(rs, y, v)), j),
+            CS.CS.nth(CS.CS.set(rs, y, v), j),
+            CS.CS.nth(rs, j),
+            K.rows_above(r, Nat.add(1n, y), j, g0, g1, g2, g3, g4, more,
+              CS.CS.set(rs, y, v), hnext),
+            CS.CS.nth_set_diff(rs, y, j, v,
+              CN.core_nat_eq_false_of_lt(y, j,
+                NatProof.Nat.is_lt_le_trans(y, Nat.add(y, 1n+r), j,
+                  CR.CR.lt_add_pos(y, 1n+r,
+                    NatProof.Nat.is_lt_succ_of_le(0n, r,
+                      NatProof.Nat.is_le_zero_l(r))),
+                  hj))))
+
+# A window below the response fill is unchanged.
+def K.rows_same_below(+n: Nat, +rest: Nat, +y: Nat, +lo: Nat, +g0: Nat,
+    +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat, +C: +List<+List<Nat>>,
+    +rs: +List<U32>,
+    +h: {Nat.is_le(Nat.add(lo, n), y) == True{} : Bool}) ->
+  K.SameFromTo(lo, n, RP.RP.rows(rest, y, g0, g1, g2, g3, g4, C, rs), rs):
+  match n:
+    case 0n:
+      Unit{}
+    case 1n+np:
+      +hpos : {Nat.is_lt(0n, 1n+np) == True{} : Bool} =
+        NatProof.Nat.is_lt_succ_of_le(0n, np, NatProof.Nat.is_le_zero_l(np))
+      +hlt0 : {Nat.is_lt(lo, Nat.add(lo, 1n+np)) == True{} : Bool} =
+        CR.CR.lt_add_pos(lo, 1n+np, hpos)
+      +hlt : {Nat.is_lt(lo, y) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(lo, Nat.add(lo, 1n+np), y, hlt0, h)
+      +hnext : {Nat.is_le(Nat.add(Nat.add(1n, lo), np), y) == True{}
+                : Bool} =
+        NatProof.Nat.is_le_eq_l(y, Nat.add(lo, 1n+np),
+          Nat.add(Nat.add(1n, lo), np), K.add_shift(lo, np), h)
+      (RP.RP.rows_lt(rest, y, lo, g0, g1, g2, g3, g4, C, rs, hlt),
+        K.rows_same_below(np, rest, y, Nat.add(1n, lo), g0, g1, g2, g3, g4,
+          C, rs, hnext))
+
+# A window above the response fill is unchanged.
+def K.rows_same_above(+n: Nat, +rest: Nat, +y: Nat, +lo: Nat, +g0: Nat,
+    +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat, +C: +List<+List<Nat>>,
+    +rs: +List<U32>,
+    +h: {Nat.is_le(Nat.add(y, rest), lo) == True{} : Bool}) ->
+  K.SameFromTo(lo, n, RP.RP.rows(rest, y, g0, g1, g2, g3, g4, C, rs), rs):
+  match n:
+    case 0n:
+      Unit{}
+    case 1n+np:
+      +hnext : {Nat.is_le(Nat.add(y, rest), Nat.add(1n, lo)) == True{}
+                : Bool} =
+        NatProof.Nat.is_le_trans(Nat.add(y, rest), lo, Nat.add(1n, lo), h,
+          NatProof.Nat.is_le_of_lt(lo, Nat.add(1n, lo),
+            NatProof.Nat.is_lt_succ_self(lo)))
+      (K.rows_above(rest, y, lo, g0, g1, g2, g3, g4, C, rs, h),
+        K.rows_same_above(np, rest, y, Nat.add(1n, lo), g0, g1, g2, g3, g4,
+          C, rs, hnext))
