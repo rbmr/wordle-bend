@@ -107,13 +107,14 @@ def dc_go(+fuel: Nat, +ph: U32, +i: U32, +rem: Nat, +crem: Nat, +cj: U32,
           (a2, _) = p
           a2
 
-# `fb` is `g*c`; `o` is the set base and `k` its length.  The fuel is the
-# prototype's `8k + 80` (the machine uses four steps per candidate and at most
-# two per touched code).  `k >= 1`: the caller reads the first candidate cell
-# and the `rem` measure counts the candidates after it.
+# `fb` is `g*c`; `o` is the set base and `k` its length.  The fuel is
+# `4k + 512`: four steps per candidate plus at most `2*243 + 2` clear steps
+# (a response code is a five-digit base-3 number, so at most 243 codes can be
+# touched).  `k >= 1`: the caller reads the first candidate cell and the `rem`
+# measure counts the candidates after it.
 def dcount(a: Array<U32>, +fb: U32, +o: U32, +k: U32,
            +pb: U32) -> Array<U32>:
-  +fuel = Nat.add(Nat.mul(U32.to_nat(k), 8n), 80n)
+  +fuel = Nat.add(Nat.mul(U32.to_nat(k), 4n), 512n)
   dc_go(fuel, 0, 0, Nat.sub(U32.to_nat(k), 1n), 0n, 0, fb, o, 0, 0, (a, 0))
 
 def result_go(r: Array<U32> & U32) -> U32:
