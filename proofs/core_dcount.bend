@@ -232,15 +232,15 @@ def DC.code_lt_get(+idxs: +List<Nat>, +ks: +List<Nat>, +ni: Nat,
 # of exactly `Feedback.feedback(G[g], C[ci])`.  The bridge from "distinct codes"
 # to "distinct feedbacks" is `base3` injectivity (the fill slice).
 def DC.NatCodesFromFeedback(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
-    +g: Nat, +idxs: +List<Nat>, +ks: +List<Nat>) -> Type:
+    +g: Nat, +idxs: +List<Nat>, +ks: +List<Nat>) -> Data:
   match idxs:
     case Nil{}:
       Unit
     case Con{ci, rest}:
-      {CR.CR.nnth(ks, ci)
-       == DC.base3(Feedback.feedback(DC.nth_word(G, g), DC.nth_word(C, ci)))
-       : Nat}
-      & DC.NatCodesFromFeedback(G, C, g, rest, ks)
+      +Sigma<{CR.CR.nnth(ks, ci)
+              == DC.base3(Feedback.feedback(DC.nth_word(G, g),
+                   DC.nth_word(C, ci))) : Nat},
+        _ => DC.NatCodesFromFeedback(G, C, g, rest, ks)>
 
 # The exact count theorem over the machine's own data.  Given a correctly
 # filled table (`TblOkU`), the candidate range (`CR.Set`), the array model

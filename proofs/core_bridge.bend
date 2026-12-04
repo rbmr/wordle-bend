@@ -27,6 +27,8 @@ import ../src/core/fill.bend as Fill
 import ../src/feedback.bend as Feedback
 import ./core_pack.bend as PK
 import ./core_pack_tbl.bend as PT
+import ./core_resp.bend as RP
+import ../src/core/resp.bend as RSP
 
 # The feedback codes of the candidate set, in set order.
 def DC.selFb(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +g: Nat,
@@ -256,7 +258,7 @@ def FB.dcount_fill_spec(+d: Nat, a: Array<U32>, aL: Array<U32>,
     +hv: {v0 == CS.CS.nth(rs, Nat.mul(4n, tb)) : U32},
     pre: {Array.get(U32, a, U32.from_nat(Nat.mul(4n, tb))) == (aL, v0)
           : Array<U32> & U32},
-    +hsmall: PT.PT.Small(rs),
+    +hsmall: PT.PT.AllBytes(tb, words, rs),
     +hefb: {fb == U32.from_nat(Nat.mul(4n, tb)) : U32},
     +h768: {Nat.is_le(768n, tb) == True{} : Bool},
     +hr: PT.PT.RspCells(tb, words, d, rs, idxs, ks),
@@ -308,3 +310,75 @@ def FB.dcount_fill_spec(+d: Nat, a: Array<U32>, aL: Array<U32>,
     hcf,
     PT.PT.fill_spec(d, a, aL, eaL, rs, tb, words, v0, idxs, ks, fb, hd, hlenR,
       hs, hcapLt, hv, pre, hsmall, hefb, h768, hr))
+
+
+
+# ---------------------------------------------------------------------------
+# The packed table with the response layer discharged
+# ---------------------------------------------------------------------------
+#
+# `PT.fill_spec` used to take the response-window predicates (`AllBytes`,
+# `RspCells`) as hypotheses.  This theorem supplies them from the response
+# fill's own proof, so the table side is fully derived: what remains is the
+# input (five-letter candidate list, the guess word, the code list) and the
+# read fact `pre` of the row's first slot.
+
+def FB.fill_resp_spec(+d: Nat, -a: Array<U32>, aL: Array<U32>,
+    +eaL: {aL == a : Array<U32>},
+    +rs0: +List<U32>, +tb: Nat, +words: Nat, +v0: U32,
+    +idxs: +List<Nat>, +ks: +List<Nat>, +fb: U32,
+    +g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    +C: +List<+List<Nat>>, +G: +List<+List<Nat>>, +g: Nat,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlenR: {CS.CS.len(rs0) == FT.FT.pow2(d) : Nat},
+    hs: CM.CM.Store(d, 0n, aL,
+      RP.RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4, C,
+        rs0)),
+    +hcapLt: {Nat.is_lt(Nat.add(Nat.mul(4n, Nat.add(tb, words)), 4n),
+                FT.FT.pow2(d)) == True{} : Bool},
+    +hfitrow: {Nat.is_le(Nat.add(Nat.mul(4n, tb), Nat.mul(words, 4n)),
+                FT.FT.pow2(d)) == True{} : Bool},
+    +hle0: {Nat.is_le(FT.FT.pow2(d), CS.CS.len(rs0)) == True{} : Bool},
+    +hv: {v0 == CS.CS.nth(
+            RP.RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4,
+              C, rs0), Nat.mul(4n, tb)) : U32},
+    pre: {Array.get(U32, a, U32.from_nat(Nat.mul(4n, tb))) == (aL, v0)
+          : Array<U32> & U32},
+    +h5: RP.RP.c5(C),
+    +hcf: DCD.DC.NatCodesFromFeedback(G, C, g, idxs, ks),
+    +hsize: {Nat.is_le(RP.RP.wlen(C), Nat.mul(words, 4n)) == True{} : Bool},
+    +hidx: RP.RP.IdxLt(idxs, RP.RP.wlen(C)),
+    +hlay: RP.RP.Lay(tb, words, d, idxs),
+    +hg: {DCD.DC.nth_word(G, g)
+          == g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))) : +List<Nat>},
+    +hefb: {fb == U32.from_nat(Nat.mul(4n, tb)) : U32},
+    +h768: {Nat.is_le(768n, tb) == True{} : Bool}) ->
+  CM.CM.Store(d, 0n, Fill.pack(a, tb, words),
+    PK.PK.FM(tb, words,
+      RP.RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4, C,
+        rs0)))
+  & (DCD.DC.TblOkU(fb,
+       PK.PK.FM(tb, words,
+         RP.RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4,
+           C, rs0)), idxs, ks)
+     & DCD.DC.CodeLt(idxs, ks)):
+  +hlenR2 : {CS.CS.len(RP.RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0,
+                g1, g2, g3, g4, C, rs0)) == FT.FT.pow2(d) : Nat} =
+    Equal.trans(Nat,
+      CS.CS.len(RP.RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2,
+        g3, g4, C, rs0)), CS.CS.len(rs0), FT.FT.pow2(d),
+      RP.RP.rows_len(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4,
+        C, rs0),
+      hlenR)
+  +hv2 : {v0 == CS.CS.nth(
+            RP.RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4,
+              C, rs0), Nat.mul(4n, tb)) : U32} = hv
+  PT.PT.fill_spec(d, a, aL, eaL,
+    RP.RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4, C,
+      rs0),
+    tb, words, v0, idxs, ks, fb, hd, hlenR2, hs, hcapLt, hv2, pre,
+    RP.RP.rows_small(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4,
+      C, rs0, h5, d, hle0, hfitrow),
+    hefb, h768,
+    RP.RP.rsp_cells(tb, words, d, rs0, idxs, ks, C, g0, g1, g2, g3, g4, G, g,
+      h5, hcf, hsize, hidx, hlay, hg, hle0, hfitrow))

@@ -916,8 +916,7 @@ def RP.rows_nth(+rest: Nat, +y: Nat, +d: Nat, +g0: Nat, +g1: Nat, +g2: Nat,
     +hd: {Nat.is_lt(d, rest) == True{} : Bool},
     +hc: {Nat.is_lt(d, RP.wlen(C)) == True{} : Bool},
     +hlen: {Nat.is_le(FT.FT.pow2(d2), CS.CS.len(rs)) == True{} : Bool},
-    +hy: {Nat.is_le(Nat.add(y, rest), FT.FT.pow2(d2)) == True{} : Bool},
-    +h32: {Nat.is_lt(d2, 32n) == True{} : Bool}) ->
+    +hy: {Nat.is_le(Nat.add(y, rest), FT.FT.pow2(d2)) == True{} : Bool}) ->
   {CS.CS.nth(RP.rows(rest, y, g0, g1, g2, g3, g4, C, rs), Nat.add(y, d))
    == RS.code_of(g0, g1, g2, g3, g4, DCD.DC.nth_word(C, d)) : U32}:
   match rest:
@@ -992,7 +991,7 @@ def RP.rows_nth(+rest: Nat, +y: Nat, +d: Nat, +g0: Nat, +g1: Nat, +g2: Nat,
                 RP.rows_nth(r, Nat.add(1n, y), dp, g0, g1, g2, g3, g4, more,
                   CS.CS.set(rs, y, v), d2, hd2, hc2,
                   RP.hlen_set(FT.FT.pow2(d2), rs, y, v, hlen),
-                  RP.next_bound(d2, y, r, hy), h32)
+                  RP.next_bound(d2, y, r, hy))
               Equal.trans(U32,
                 CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
                     Con{w, more}, rs), Nat.add(y, Nat.add(1n, dp))),
@@ -1007,3 +1006,674 @@ def RP.rows_nth(+rest: Nat, +y: Nat, +d: Nat, +g0: Nat, +g1: Nat, +g2: Nat,
                   Nat.add(y, Nat.add(1n, dp)), Nat.add(Nat.add(1n, y), dp),
                   RP.shift(y, dp)),
                 ih)
+
+# ---------------------------------------------------------------------------
+# The response window is all bytes
+# ---------------------------------------------------------------------------
+#
+# Five-letter candidate words.  `RP.W5` is a Bool test, `RP.C5` the list
+# predicate, so a proof is Data and can be reused.
+
+def RP.w5(+w: +List<Nat>) -> Bool:
+  match w:
+    case Nil{}:
+      False{}
+    case Con{_, t1}:
+      match t1:
+        case Nil{}:
+          False{}
+        case Con{_, t2}:
+          match t2:
+            case Nil{}:
+              False{}
+            case Con{_, t3}:
+              match t3:
+                case Nil{}:
+                  False{}
+                case Con{_, t4}:
+                  match t4:
+                    case Nil{}:
+                      False{}
+                    case Con{_, t5}:
+                      match t5:
+                        case Nil{}:
+                          True{}
+                        case Con{_, _}:
+                          False{}
+
+def RP.c5(+C: +List<+List<Nat>>) -> Data:
+  match C:
+    case Nil{}:
+      Unit
+    case Con{w, more}:
+      +Sigma<{RP.w5(w) == True{} : Bool}, _ => RP.c5(more)>
+
+# The code of a five-letter word is a byte.
+def RP.code_small5(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    +w: +List<Nat>, +h5: {RP.w5(w) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(8n, RS.code_of(g0, g1, g2, g3, g4, w)) == True{}
+   : Bool}:
+  match w:
+    case Nil{}:
+      Empty.absurd(
+        {Arr.Arr.u32_zero_from(8n, RS.code_of(g0, g1, g2, g3, g4, Nil{}))
+         == True{} : Bool},
+        Logic.Proof.false_ne_true(h5))
+    case Con{w0, t1}:
+      match t1:
+        case Nil{}:
+          Empty.absurd(
+            {Arr.Arr.u32_zero_from(8n,
+               RS.code_of(g0, g1, g2, g3, g4, w0 <> Nil{})) == True{}
+             : Bool},
+            Logic.Proof.false_ne_true(h5))
+        case Con{w1, t2}:
+          match t2:
+            case Nil{}:
+              Empty.absurd(
+                {Arr.Arr.u32_zero_from(8n,
+                   RS.code_of(g0, g1, g2, g3, g4, w0 <> (w1 <> Nil{})))
+                 == True{} : Bool},
+                Logic.Proof.false_ne_true(h5))
+            case Con{w2, t3}:
+              match t3:
+                case Nil{}:
+                  Empty.absurd(
+                    {Arr.Arr.u32_zero_from(8n,
+                       RS.code_of(g0, g1, g2, g3, g4,
+                         w0 <> (w1 <> (w2 <> Nil{})))) == True{} : Bool},
+                    Logic.Proof.false_ne_true(h5))
+                case Con{w3, t4}:
+                  match t4:
+                    case Nil{}:
+                      Empty.absurd(
+                        {Arr.Arr.u32_zero_from(8n,
+                           RS.code_of(g0, g1, g2, g3, g4,
+                             w0 <> (w1 <> (w2 <> (w3 <> Nil{})))))
+                         == True{} : Bool},
+                        Logic.Proof.false_ne_true(h5))
+                    case Con{w4, t5}:
+                      match t5:
+                        case Nil{}:
+                          +gw : +List<Nat> = g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{}))))
+                          +wv : +List<Nat> = w0 <> (w1 <> (w2 <> (w3 <> (w4 <> Nil{}))))
+                          +ef : {RS.code_of(g0, g1, g2, g3, g4, wv)
+                                 == U32.from_nat(DCD.DC.base3(
+                                      Feedback.feedback(gw, wv))) : U32} =
+                            RP.code_of_spec(g0, g1, g2, g3, g4, w0, w1, w2, w3, w4)
+                          +ez : {Arr.Arr.u32_zero_from(8n,
+                                     U32.from_nat(DCD.DC.base3(
+                                       Feedback.feedback(gw, wv)))) == True{}
+                                 : Bool} =
+                            RP.code_zero8(Feedback.feedback(gw, wv),
+                              FF5.FF5.feedback_len5(g0, g1, g2, g3, g4,
+                                w0, w1, w2, w3, w4))
+                          Equal.trans(Bool,
+                            Arr.Arr.u32_zero_from(8n,
+                              RS.code_of(g0, g1, g2, g3, g4, wv)),
+                            Arr.Arr.u32_zero_from(8n,
+                              U32.from_nat(DCD.DC.base3(
+                                Feedback.feedback(gw, wv)))),
+                            True{},
+                            Equal.cong(U32, Bool,
+                              z => Arr.Arr.u32_zero_from(8n, z),
+                              RS.code_of(g0, g1, g2, g3, g4, wv),
+                              U32.from_nat(DCD.DC.base3(
+                                Feedback.feedback(gw, wv))),
+                              ef),
+                            ez)
+                        case Con{_, _}:
+                          Empty.absurd(
+                            {Arr.Arr.u32_zero_from(8n,
+                               RS.code_of(g0, g1, g2, g3, g4,
+                                 w0 <> (w1 <> (w2 <> (w3 <> (w4 <> t5))))))
+                             == True{} : Bool},
+                            Logic.Proof.false_ne_true(h5))
+
+# `u32_zero_from` of 0.
+def RP.zero_small() ->
+  {Arr.Arr.u32_zero_from(8n, 0) == True{} : Bool}:
+  {==}
+
+# Padding cells (past the candidate list) are zero.
+def RP.rows_pad(+rest: Nat, +y: Nat, +d: Nat, +g0: Nat, +g1: Nat, +g2: Nat,
+    +g3: Nat, +g4: Nat, +C: +List<+List<Nat>>, +rs: +List<U32>, +d2: Nat,
+    +hd: {Nat.is_lt(d, rest) == True{} : Bool},
+    +hc: {Nat.is_le(RP.wlen(C), d) == True{} : Bool},
+    +hlen: {Nat.is_le(FT.FT.pow2(d2), CS.CS.len(rs)) == True{} : Bool},
+    +hy: {Nat.is_le(Nat.add(y, rest), FT.FT.pow2(d2)) == True{} : Bool}) ->
+  {CS.CS.nth(RP.rows(rest, y, g0, g1, g2, g3, g4, C, rs), Nat.add(y, d))
+   == 0 : U32}:
+  match rest:
+    case 0n:
+      Empty.absurd(
+        {CS.CS.nth(RP.rows(0n, y, g0, g1, g2, g3, g4, C, rs), Nat.add(y, d))
+         == 0 : U32},
+        NatProof.Nat.not_lt_zero(d, hd))
+    case 1n+r:
+      match d:
+        case 0n:
+          match C:
+            case Nil{}:
+              +hyltR : {Nat.is_lt(y, CS.CS.len(rs)) == True{} : Bool} =
+                NatProof.Nat.is_lt_le_trans(y, FT.FT.pow2(d2), CS.CS.len(rs),
+                  NatProof.Nat.is_lt_le_trans(y, Nat.add(y, rest),
+                    FT.FT.pow2(d2), CR.CR.lt_add_succ(y, r), hy), hlen)
+              +hys : {Nat.is_lt(y, Nat.add(1n, y)) == True{} : Bool} =
+                NatProof.Nat.is_lt_succ_self(y)
+              +r0 = RP.rows(r, Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{},
+                CS.CS.set(rs, y, 0))
+              Equal.trans(U32,
+                CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{}, rs),
+                  Nat.add(y, 0n)),
+                CS.CS.nth(r0, Nat.add(y, 0n)),
+                0,
+                {==},
+                Equal.trans(U32,
+                  CS.CS.nth(r0, Nat.add(y, 0n)),
+                  CS.CS.nth(r0, y),
+                  0,
+                  Equal.cong(Nat, U32, z => CS.CS.nth(r0, z),
+                    Nat.add(y, 0n), y, NatProof.NatPrf.add_zero(y)),
+                  Equal.trans(U32,
+                    CS.CS.nth(r0, y),
+                    CS.CS.nth(CS.CS.set(rs, y, 0), y),
+                    0,
+                    RP.rows_lt(r, Nat.add(1n, y), y, g0, g1, g2, g3, g4, Nil{},
+                      CS.CS.set(rs, y, 0), hys),
+                    CS.CS.nth_set_same(rs, y, 0, hyltR))))
+            case Con{w, more}:
+              Empty.absurd(
+                {CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
+                    Con{w, more}, rs), Nat.add(y, 0n)) == 0 : U32},
+                Logic.Proof.false_ne_true(hc))
+        case 1n+dp:
+          match C:
+            case Nil{}:
+              +hd2 : {Nat.is_lt(dp, r) == True{} : Bool} =
+                PT.PT.lt_succ_inv(dp, r, hd)
+              +hc2 : {Nat.is_le(RP.wlen(Nil{}), dp) == True{} : Bool} =
+                NatProof.Nat.is_le_zero_l(dp)
+              Equal.trans(U32,
+                CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{}, rs),
+                  Nat.add(y, Nat.add(1n, dp))),
+                CS.CS.nth(RP.rows(r, Nat.add(1n, y), g0, g1, g2, g3, g4,
+                    Nil{}, CS.CS.set(rs, y, 0)),
+                  Nat.add(Nat.add(1n, y), dp)),
+                0,
+                Equal.cong(Nat, U32,
+                  z => CS.CS.nth(RP.rows(r, Nat.add(1n, y), g0, g1, g2, g3,
+                    g4, Nil{}, CS.CS.set(rs, y, 0)), z),
+                  Nat.add(y, Nat.add(1n, dp)), Nat.add(Nat.add(1n, y), dp),
+                  RP.shift(y, dp)),
+                RP.rows_pad(r, Nat.add(1n, y), dp, g0, g1, g2, g3, g4, Nil{},
+                  CS.CS.set(rs, y, 0), d2, hd2, hc2,
+                  RP.hlen_set(FT.FT.pow2(d2), rs, y, 0, hlen),
+                  RP.next_bound(d2, y, r, hy)))
+            case Con{w, more}:
+              +hd2 : {Nat.is_lt(dp, r) == True{} : Bool} =
+                PT.PT.lt_succ_inv(dp, r, hd)
+              +hc2 : {Nat.is_le(RP.wlen(more), dp) == True{} : Bool} =
+                NatProof.Nat.is_le_succ_inv(RP.wlen(more), dp, hc)
+              +v = RS.code_of(g0, g1, g2, g3, g4, w)
+              Equal.trans(U32,
+                CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
+                  Con{w, more}, rs), Nat.add(y, Nat.add(1n, dp))),
+                CS.CS.nth(RP.rows(r, Nat.add(1n, y), g0, g1, g2, g3, g4,
+                    more, CS.CS.set(rs, y, v)),
+                  Nat.add(Nat.add(1n, y), dp)),
+                0,
+                Equal.cong(Nat, U32,
+                  z => CS.CS.nth(RP.rows(r, Nat.add(1n, y), g0, g1, g2, g3,
+                    g4, more, CS.CS.set(rs, y, v)), z),
+                  Nat.add(y, Nat.add(1n, dp)), Nat.add(Nat.add(1n, y), dp),
+                  RP.shift(y, dp)),
+                RP.rows_pad(r, Nat.add(1n, y), dp, g0, g1, g2, g3, g4, more,
+                  CS.CS.set(rs, y, v), d2, hd2, hc2,
+                  RP.hlen_set(FT.FT.pow2(d2), rs, y, v, hlen),
+                  RP.next_bound(d2, y, r, hy)))
+
+# Every word of a five-letter candidate list is five letters.
+def RP.c5_nth(+C: +List<+List<Nat>>, +ci: Nat, h: RP.c5(C),
+    +hc: {Nat.is_lt(ci, RP.wlen(C)) == True{} : Bool}) ->
+  {RP.w5(DCD.DC.nth_word(C, ci)) == True{} : Bool}:
+  match C:
+    case Nil{}:
+      Empty.absurd({RP.w5(DCD.DC.nth_word(Nil{}, ci)) == True{} : Bool},
+        NatProof.Nat.not_lt_zero(ci, hc))
+    case Con{w, more}:
+      match ci:
+        case 0n:
+          (hw, ht) = h
+          hw
+        case 1n+cp:
+          (hw, ht) = h
+          RP.c5_nth(more, cp, ht, PT.PT.lt_succ_inv(cp, RP.wlen(more), hc))
+
+# The whole response window is bytes.
+def RP.rows_small(+rest: Nat, +y: Nat, +g0: Nat, +g1: Nat, +g2: Nat,
+    +g3: Nat, +g4: Nat, +C: +List<+List<Nat>>, +rs: +List<U32>,
+    +h5: RP.c5(C), +d2: Nat,
+    +hlen: {Nat.is_le(FT.FT.pow2(d2), CS.CS.len(rs)) == True{} : Bool},
+    +hy: {Nat.is_le(Nat.add(y, rest), FT.FT.pow2(d2)) == True{} : Bool}) ->
+  PT.PT.SmallFrom(y, rest, RP.rows(rest, y, g0, g1, g2, g3, g4, C, rs)):
+  match rest:
+    case 0n:
+      Unit{}
+    case 1n+r:
+      match C:
+        case Nil{}:
+          +r0 = RP.rows(r, Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{},
+            CS.CS.set(rs, y, 0))
+          +hpad : {CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{}, rs),
+                      Nat.add(y, 0n)) == 0 : U32} =
+            RP.rows_pad(1n+r, y, 0n, g0, g1, g2, g3, g4, Nil{}, rs, d2,
+              NatProof.Nat.is_lt_succ_self(0n), NatProof.Nat.is_le_zero_l(0n),
+              hlen, hy)
+          +hcell : {CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{}, rs),
+                      y) == 0 : U32} =
+            Equal.trans(U32,
+              CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{}, rs), y),
+              CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{}, rs),
+                Nat.add(y, 0n)),
+              0,
+              Equal.sym(U32,
+                CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{}, rs),
+                  Nat.add(y, 0n)),
+                CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{}, rs), y),
+                Equal.cong(Nat, U32,
+                  z => CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{},
+                    rs), z),
+                  Nat.add(y, 0n), y, NatProof.NatPrf.add_zero(y))),
+              hpad)
+          +hsmall : {Arr.Arr.u32_zero_from(8n,
+                       CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{},
+                         rs), y)) == True{} : Bool} =
+            Equal.cong(U32, Bool, z => Arr.Arr.u32_zero_from(8n, z),
+              CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{}, rs), y),
+              0, hcell)
+          (Equal.trans(Bool,
+             Arr.Arr.u32_zero_from(8n,
+               CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{}, rs), y)),
+             Arr.Arr.u32_zero_from(8n, 0),
+             True{}, hsmall, RP.zero_small()),
+           RP.rows_small(r, Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{},
+             CS.CS.set(rs, y, 0), Unit{}, d2,
+             RP.hlen_set(FT.FT.pow2(d2), rs, y, 0, hlen),
+             RP.next_bound(d2, y, r, hy)))
+        case Con{w, +more}:
+          (hw5, ht5) = h5
+          +v = RS.code_of(g0, g1, g2, g3, g4, w)
+          +hn : {CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
+                      Con{w, more}, rs), Nat.add(y, 0n)) == v : U32} =
+            RP.rows_nth(1n+r, y, 0n, g0, g1, g2, g3, g4, Con{w, more}, rs,
+              d2, NatProof.Nat.is_lt_succ_self(0n),
+              NatProof.Nat.is_le_of_lt(0n, Nat.add(1n, RP.wlen(more)),
+                NatProof.Nat.is_lt_succ_self(0n)),
+              hlen, hy)
+          +hcell : {CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
+                        Con{w, more}, rs), y) == v : U32} =
+            Equal.trans(U32,
+              CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
+                Con{w, more}, rs), y),
+              CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
+                Con{w, more}, rs), Nat.add(y, 0n)),
+              v,
+              Equal.sym(U32,
+                CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
+                  Con{w, more}, rs), Nat.add(y, 0n)),
+                CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
+                  Con{w, more}, rs), y),
+                Equal.cong(Nat, U32,
+                  z => CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
+                    Con{w, more}, rs), z),
+                  Nat.add(y, 0n), y, NatProof.NatPrf.add_zero(y))),
+              hn)
+          +hsmall : {Arr.Arr.u32_zero_from(8n, v) == True{} : Bool} =
+            RP.code_small5(g0, g1, g2, g3, g4, w, hw5)
+          (Equal.trans(Bool,
+             Arr.Arr.u32_zero_from(8n,
+               CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
+                 Con{w, more}, rs), y)),
+             Arr.Arr.u32_zero_from(8n, v),
+             True{}, Equal.cong(U32, Bool, z => Arr.Arr.u32_zero_from(8n, z),
+               CS.CS.nth(RP.rows(1n+r, y, g0, g1, g2, g3, g4,
+                 Con{w, more}, rs), y), v, hcell),
+             hsmall),
+           RP.rows_small(r, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+             CS.CS.set(rs, y, v), ht5, d2,
+             RP.hlen_set(FT.FT.pow2(d2), rs, y, v, hlen),
+             RP.next_bound(d2, y, r, hy)))
+
+
+# `feedback` of a five-letter word is a five-letter feedback.
+def RP.feedback5_list(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    +w: +List<Nat>, +h5: {RP.w5(w) == True{} : Bool}) ->
+  {FF5.FF5.is_fb5(Feedback.feedback(
+     g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))), w)) == True{} : Bool}:
+  match w:
+    case Nil{}:
+      Empty.absurd(
+        {FF5.FF5.is_fb5(Feedback.feedback(
+           g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))), Nil{})) == True{}
+         : Bool},
+        Logic.Proof.false_ne_true(h5))
+    case Con{w0, t1}:
+      match t1:
+        case Nil{}:
+          Empty.absurd(
+            {FF5.FF5.is_fb5(Feedback.feedback(
+               g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+               w0 <> Nil{})) == True{} : Bool},
+            Logic.Proof.false_ne_true(h5))
+        case Con{w1, t2}:
+          match t2:
+            case Nil{}:
+              Empty.absurd(
+                {FF5.FF5.is_fb5(Feedback.feedback(
+                   g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+                   w0 <> (w1 <> Nil{}))) == True{} : Bool},
+                Logic.Proof.false_ne_true(h5))
+            case Con{w2, t3}:
+              match t3:
+                case Nil{}:
+                  Empty.absurd(
+                    {FF5.FF5.is_fb5(Feedback.feedback(
+                       g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+                       w0 <> (w1 <> (w2 <> Nil{})))) == True{} : Bool},
+                    Logic.Proof.false_ne_true(h5))
+                case Con{w3, t4}:
+                  match t4:
+                    case Nil{}:
+                      Empty.absurd(
+                        {FF5.FF5.is_fb5(Feedback.feedback(
+                           g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+                           w0 <> (w1 <> (w2 <> (w3 <> Nil{}))))) == True{}
+                         : Bool},
+                        Logic.Proof.false_ne_true(h5))
+                    case Con{w4, t5}:
+                      match t5:
+                        case Nil{}:
+                          FF5.FF5.feedback_len5(g0, g1, g2, g3, g4,
+                            w0, w1, w2, w3, w4)
+                        case Con{_, _}:
+                          Empty.absurd(
+                            {FF5.FF5.is_fb5(Feedback.feedback(
+                               g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+                               w0 <> (w1 <> (w2 <> (w3 <> (w4 <> t5))))))
+                             == True{} : Bool},
+                            Logic.Proof.false_ne_true(h5))
+
+# The code of a five-letter word is `from_nat` of the base-3 feedback code.
+def RP.code_of_list(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    +w: +List<Nat>, +h5: {RP.w5(w) == True{} : Bool}) ->
+  {RS.code_of(g0, g1, g2, g3, g4, w)
+   == U32.from_nat(DCD.DC.base3(
+        Feedback.feedback(
+          g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))), w))) : U32}:
+  match w:
+    case Nil{}:
+      Empty.absurd(
+        {RS.code_of(g0, g1, g2, g3, g4, Nil{})
+         == U32.from_nat(DCD.DC.base3(Feedback.feedback(
+              g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))), Nil{}))) : U32},
+        Logic.Proof.false_ne_true(h5))
+    case Con{w0, t1}:
+      match t1:
+        case Nil{}:
+          Empty.absurd(
+            {RS.code_of(g0, g1, g2, g3, g4, w0 <> Nil{})
+             == U32.from_nat(DCD.DC.base3(Feedback.feedback(
+                  g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+                  w0 <> Nil{}))) : U32},
+            Logic.Proof.false_ne_true(h5))
+        case Con{w1, t2}:
+          match t2:
+            case Nil{}:
+              Empty.absurd(
+                {RS.code_of(g0, g1, g2, g3, g4, w0 <> (w1 <> Nil{}))
+                 == U32.from_nat(DCD.DC.base3(Feedback.feedback(
+                      g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+                      w0 <> (w1 <> Nil{})))) : U32},
+                Logic.Proof.false_ne_true(h5))
+            case Con{w2, t3}:
+              match t3:
+                case Nil{}:
+                  Empty.absurd(
+                    {RS.code_of(g0, g1, g2, g3, g4, w0 <> (w1 <> (w2 <> Nil{})))
+                     == U32.from_nat(DCD.DC.base3(Feedback.feedback(
+                          g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+                          w0 <> (w1 <> (w2 <> Nil{}))))) : U32},
+                    Logic.Proof.false_ne_true(h5))
+                case Con{w3, t4}:
+                  match t4:
+                    case Nil{}:
+                      Empty.absurd(
+                        {RS.code_of(g0, g1, g2, g3, g4,
+                           w0 <> (w1 <> (w2 <> (w3 <> Nil{}))))
+                         == U32.from_nat(DCD.DC.base3(Feedback.feedback(
+                              g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+                              w0 <> (w1 <> (w2 <> (w3 <> Nil{})))))) : U32},
+                        Logic.Proof.false_ne_true(h5))
+                    case Con{w4, t5}:
+                      match t5:
+                        case Nil{}:
+                          RP.code_of_spec(g0, g1, g2, g3, g4, w0, w1, w2, w3,
+                            w4)
+                        case Con{_, _}:
+                          Empty.absurd(
+                            {RS.code_of(g0, g1, g2, g3, g4,
+                               w0 <> (w1 <> (w2 <> (w3 <> (w4 <> t5)))))
+                             == U32.from_nat(DCD.DC.base3(Feedback.feedback(
+                                  g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+                                  w0 <> (w1 <> (w2 <> (w3 <> (w4 <> t5)))))))
+                             : U32},
+                            Logic.Proof.false_ne_true(h5))
+
+# The fill preserves the ghost list's length.
+def RP.rows_len(+rest: Nat, +y: Nat, +g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat,
+    +g4: Nat, +C: +List<+List<Nat>>, +rs: +List<U32>) ->
+  {CS.CS.len(RP.rows(rest, y, g0, g1, g2, g3, g4, C, rs)) == CS.CS.len(rs)
+   : Nat}:
+  match rest:
+    case 0n:
+      {==}
+    case 1n+r:
+      match C:
+        case Nil{}:
+          Equal.trans(Nat,
+            CS.CS.len(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Nil{}, rs)),
+            CS.CS.len(CS.CS.set(rs, y, 0)),
+            CS.CS.len(rs),
+            RP.rows_len(r, Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{},
+              CS.CS.set(rs, y, 0)),
+            CS.CS.len_set(rs, y, 0))
+        case Con{w, more}:
+          +v = RS.code_of(g0, g1, g2, g3, g4, w)
+          Equal.trans(Nat,
+            CS.CS.len(RP.rows(1n+r, y, g0, g1, g2, g3, g4, Con{w, more}, rs)),
+            CS.CS.len(CS.CS.set(rs, y, v)),
+            CS.CS.len(rs),
+            RP.rows_len(r, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+              CS.CS.set(rs, y, v)),
+            CS.CS.len_set(rs, y, v))
+
+# Every candidate index of the set is below `n`.
+def RP.IdxLt(+idxs: +List<Nat>, +n: Nat) -> Data:
+  match idxs:
+    case Nil{}:
+      Unit
+    case Con{ci, rest}:
+      +Sigma<{Nat.is_lt(ci, n) == True{} : Bool}, _ => RP.IdxLt(rest, n)>
+
+# The layout bounds `PT.RspCells` carries per candidate.
+def RP.Lay(+tb: Nat, +words: Nat, +d: Nat, +idxs: +List<Nat>) -> Data:
+  match idxs:
+    case Nil{}:
+      Unit
+    case Con{ci, rest}:
+      +Sigma<{Nat.is_lt(IX.IX.half(IX.IX.half(ci)), words) == True{} : Bool},
+        _ => +Sigma<{Nat.is_lt(Nat.add(Nat.mul(4n, tb), ci), FT.FT.pow2(d))
+                     == True{} : Bool},
+          _ => RP.Lay(tb, words, d, rest)>>
+
+def RP.idx_lt_le(+a: Nat, +n: Nat, +m: Nat,
+    +h: {Nat.is_lt(a, n) == True{} : Bool},
+    +hn: {Nat.is_le(n, m) == True{} : Bool}) ->
+  {Nat.is_lt(a, m) == True{} : Bool}:
+  NatProof.Nat.is_lt_le_trans(a, n, m, h, hn)
+
+# `PT.RspCells` for the filled window, from the candidate list and the codes.
+def RP.rsp_cells(+tb: Nat, +words: Nat, +d: Nat, +rs0: +List<U32>,
+    +idxs: +List<Nat>, +ks: +List<Nat>, +C: +List<+List<Nat>>,
+    +g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    +G: +List<+List<Nat>>, +g: Nat,
+    +h5: RP.c5(C), +hcf: DCD.DC.NatCodesFromFeedback(G, C, g, idxs, ks),
+    +hsize: {Nat.is_le(RP.wlen(C), Nat.mul(words, 4n)) == True{} : Bool},
+    +hidx: RP.IdxLt(idxs, RP.wlen(C)),
+    +hlay: RP.Lay(tb, words, d, idxs),
+    +hg: {DCD.DC.nth_word(G, g)
+          == g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))) : +List<Nat>},
+    +hlen: {Nat.is_le(FT.FT.pow2(d), CS.CS.len(rs0)) == True{} : Bool},
+    +hfitrow: {Nat.is_le(Nat.add(Nat.mul(4n, tb), Nat.mul(words, 4n)),
+                FT.FT.pow2(d)) == True{} : Bool}) ->
+  PT.PT.RspCells(tb, words, d,
+    RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4, C, rs0),
+    idxs, ks):
+  match idxs:
+    case Nil{}:
+      Unit{}
+    case Con{ci, rest}:
+      (hc1, hct) = hcf
+      (hi1, hit) = hidx
+      (hl1, hlt1) = hlay
+      (hl2, hlt2) = hlt1
+      +hc1b : {CR.CR.nnth(ks, ci)
+               == DCD.DC.base3(Feedback.feedback(DCD.DC.nth_word(G, g),
+                    DCD.DC.nth_word(C, ci))) : Nat} = hc1
+    +hci : {Nat.is_lt(ci, Nat.mul(words, 4n)) == True{} : Bool} =
+      RP.idx_lt_le(ci, RP.wlen(C), Nat.mul(words, 4n), hi1, hsize)
+    +hcell : {CS.CS.nth(RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1,
+                  g2, g3, g4, C, rs0), Nat.add(Nat.mul(4n, tb), ci))
+              == RS.code_of(g0, g1, g2, g3, g4, DCD.DC.nth_word(C, ci)) : U32} =
+      RP.rows_nth(Nat.mul(words, 4n), Nat.mul(4n, tb), ci, g0, g1, g2, g3, g4,
+        C, rs0, d, hci, hi1, hlen, hfitrow)
+    +h5w : {RP.w5(DCD.DC.nth_word(C, ci)) == True{} : Bool} =
+      RP.c5_nth(C, ci, h5, hi1)
+    +ecode : {RS.code_of(g0, g1, g2, g3, g4, DCD.DC.nth_word(C, ci))
+              == U32.from_nat(DCD.DC.base3(Feedback.feedback(
+                   DCD.DC.nth_word(G, g), DCD.DC.nth_word(C, ci)))) : U32} =
+      Equal.trans(U32,
+        RS.code_of(g0, g1, g2, g3, g4, DCD.DC.nth_word(C, ci)),
+        U32.from_nat(DCD.DC.base3(Feedback.feedback(
+          g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+          DCD.DC.nth_word(C, ci)))),
+        U32.from_nat(DCD.DC.base3(Feedback.feedback(
+          DCD.DC.nth_word(G, g), DCD.DC.nth_word(C, ci)))),
+        RP.code_of_list(g0, g1, g2, g3, g4, DCD.DC.nth_word(C, ci), h5w),
+        Equal.cong(+List<Feedback.Color>, U32,
+          z => U32.from_nat(DCD.DC.base3(z)),
+          Feedback.feedback(g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+            DCD.DC.nth_word(C, ci)),
+          Feedback.feedback(DCD.DC.nth_word(G, g), DCD.DC.nth_word(C, ci)),
+          Equal.cong(+List<Nat>, +List<Feedback.Color>,
+            z => Feedback.feedback(z, DCD.DC.nth_word(C, ci)),
+            g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+            DCD.DC.nth_word(G, g),
+            Equal.sym(+List<Nat>, DCD.DC.nth_word(G, g),
+              g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))), hg))))
+    +hcode : {CS.CS.nth(RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1,
+                  g2, g3, g4, C, rs0), Nat.add(Nat.mul(4n, tb), ci))
+              == U32.from_nat(CR.CR.nnth(ks, ci)) : U32} =
+      Equal.trans(U32,
+        CS.CS.nth(RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3,
+          g4, C, rs0), Nat.add(Nat.mul(4n, tb), ci)),
+        RS.code_of(g0, g1, g2, g3, g4, DCD.DC.nth_word(C, ci)),
+        U32.from_nat(CR.CR.nnth(ks, ci)),
+        hcell,
+        Equal.trans(U32,
+          RS.code_of(g0, g1, g2, g3, g4, DCD.DC.nth_word(C, ci)),
+          U32.from_nat(DCD.DC.base3(Feedback.feedback(
+            DCD.DC.nth_word(G, g), DCD.DC.nth_word(C, ci)))),
+          U32.from_nat(CR.CR.nnth(ks, ci)),
+          ecode,
+          Equal.cong(Nat, U32, z => U32.from_nat(z),
+            DCD.DC.base3(Feedback.feedback(DCD.DC.nth_word(G, g),
+              DCD.DC.nth_word(C, ci))),
+            CR.CR.nnth(ks, ci),
+            Equal.sym(Nat, CR.CR.nnth(ks, ci),
+              DCD.DC.base3(Feedback.feedback(DCD.DC.nth_word(G, g),
+                DCD.DC.nth_word(C, ci))), hc1b))))
+    +hsmall : {Nat.is_lt(CR.CR.nnth(ks, ci), 243n) == True{} : Bool} =
+      Equal.trans(Bool,
+        Nat.is_lt(CR.CR.nnth(ks, ci), 243n),
+        Nat.is_lt(DCD.DC.base3(Feedback.feedback(
+          g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+          DCD.DC.nth_word(C, ci))), 243n),
+        True{},
+        Equal.trans(Bool,
+          Nat.is_lt(CR.CR.nnth(ks, ci), 243n),
+          Nat.is_lt(DCD.DC.base3(Feedback.feedback(DCD.DC.nth_word(G, g),
+            DCD.DC.nth_word(C, ci))), 243n),
+          Nat.is_lt(DCD.DC.base3(Feedback.feedback(
+            g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+            DCD.DC.nth_word(C, ci))), 243n),
+          Equal.cong(Nat, Bool, z => Nat.is_lt(z, 243n),
+            CR.CR.nnth(ks, ci),
+            DCD.DC.base3(Feedback.feedback(DCD.DC.nth_word(G, g),
+              DCD.DC.nth_word(C, ci))), hc1),
+          Equal.cong(+List<Feedback.Color>, Bool,
+            z => Nat.is_lt(DCD.DC.base3(z), 243n),
+            Feedback.feedback(DCD.DC.nth_word(G, g), DCD.DC.nth_word(C, ci)),
+            Feedback.feedback(
+              g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+              DCD.DC.nth_word(C, ci)),
+            Equal.cong(+List<Nat>, +List<Feedback.Color>,
+              z => Feedback.feedback(z, DCD.DC.nth_word(C, ci)),
+              DCD.DC.nth_word(G, g),
+              g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))), hg))),
+        RP.base3_lt_list(Feedback.feedback(
+          g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+          DCD.DC.nth_word(C, ci)),
+          RP.feedback5_list(g0, g1, g2, g3, g4, DCD.DC.nth_word(C, ci), h5w)))
+    (hcode,
+     (hsmall,
+      (hl1,
+       (hl2,
+        RP.rsp_cells(tb, words, d, rs0, rest, ks, C, g0, g1, g2, g3, g4, G, g,
+          h5, hct, hsize, hit, hlt2, hg, hlen, hfitrow)))))
+
+# The response fill's own contract: the written array's model is `rows`, every
+# response cell is a byte and `PT.RspCells` holds.
+def RP.fill_spec(+d: Nat, a: Array<U32>, +rs0: +List<U32>, +tb: Nat,
+    +words: Nat, +g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    +C: +List<+List<Nat>>, +idxs: +List<Nat>, +ks: +List<Nat>,
+    +G: +List<+List<Nat>>, +g: Nat,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen0: {Nat.is_le(FT.FT.pow2(d), CS.CS.len(rs0)) == True{} : Bool},
+    +hfitrow: {Nat.is_le(Nat.add(Nat.mul(4n, tb), Nat.mul(words, 4n)),
+                FT.FT.pow2(d)) == True{} : Bool},
+    +h5: RP.c5(C),
+    +hcf: DCD.DC.NatCodesFromFeedback(G, C, g, idxs, ks),
+    +hsize: {Nat.is_le(RP.wlen(C), Nat.mul(words, 4n)) == True{} : Bool},
+    +hidx: RP.IdxLt(idxs, RP.wlen(C)),
+    +hlay: RP.Lay(tb, words, d, idxs),
+    +hg: {DCD.DC.nth_word(G, g)
+          == g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))) : +List<Nat>},
+    hs: CM.CM.Store(d, 0n, a, rs0)) ->
+  CM.CM.Store(d, 0n,
+    RS.fill_go(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4, C, a),
+    RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4, C, rs0))
+  & (PT.PT.AllBytes(tb, words,
+       RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4, C,
+         rs0))
+     & PT.PT.RspCells(tb, words, d,
+         RP.rows(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4, C,
+           rs0),
+         idxs, ks)):
+  (RP.fill_go_spec(Nat.mul(words, 4n), d, a, rs0, Nat.mul(4n, tb), g0, g1, g2,
+     g3, g4, C, hd, hfitrow, hlen0, hs),
+   (RP.rows_small(Nat.mul(words, 4n), Nat.mul(4n, tb), g0, g1, g2, g3, g4, C,
+      rs0, h5, d, hlen0, hfitrow),
+    RP.rsp_cells(tb, words, d, rs0, idxs, ks, C, g0, g1, g2, g3, g4, G, g, h5,
+      hcf, hsize, hidx, hlay, hg, hlen0, hfitrow)))
