@@ -241,7 +241,7 @@ def P.walk_pop_unpack(+p: Nat, +G: +List<+List<Nat>>,
     +best: SolveRef.Best, +limit: Nat, +items: +List<SolveFast.Item>,
     -buf2: SolveFast.Buf5,
     r_step: FOpt.FOpt.StepRes(p, FT.FT.glist_of_rws(t, tail), G, C_root, n_root,
-              has_buf, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, S,
+              has_buf, FOpt.FOpt.glist_full(G, rwsG), cwS, S,
               nodup, FOpt.FOpt.floor_val(mode, Groups.len_words(S)), inf, Nil{},
               items, Nil{}, 0n, best, buf2, limit,
               Eval.Eval.cost_of(Eval.Eval.guess(p, G, S, g, inf, best))),
@@ -255,7 +255,7 @@ def P.walk_pop_unpack(+p: Nat, +G: +List<+List<Nat>>,
           == True{} : Bool} ->
          P.ChunkSpec(1n+p, inf, G, gs, C_root, n_root, has_buf, nodup, S, limit,
            SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 0n, Nil{},
-             FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+             FOpt.FOpt.glist_full(G, rwsG), cwS,
              Groups.len_words(S), nodup,
              FOpt.FOpt.floor_val(mode, Groups.len_words(S)), inf,
              Nil{}, Nil{}, 0n, best2, SolveFast.dummy_step_zero(), False{},
@@ -264,7 +264,7 @@ def P.walk_pop_unpack(+p: Nat, +G: +List<+List<Nat>>,
              SolveFast.GuessRes{Nil{}, buf3}))) ->
   P.ChunkSpec(1n+p, inf, G, gs, C_root, n_root, has_buf, nodup, S, limit,
     SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 1n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+      FOpt.FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
       nodup, FOpt.FOpt.floor_val(mode, Groups.len_words(S)), inf,
       Nil{}, Nil{}, 0n, best, SolveFast.dummy_step_zero(), False{}, False{},
       SolveFast.GuessRes{items, buf2})):
@@ -283,7 +283,7 @@ def P.walk_pop_unpack(+p: Nat, +G: +List<+List<Nat>>,
                           +n : Nat = Groups.len_words(S)
                           +fl : Nat = FOpt.FOpt.floor_val(mode, n)
                           +gG : SolveFast.GList =
-                            FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                            FOpt.FOpt.glist_full(G, rwsG)
                           +gt : SolveFast.GList = FT.FT.glist_of_rws(t, tail)
                           +e_tot : {SolveFast.step(1n+p, gt, 1n, Nil{}, gG, cwS,
                                       n, nodup, fl, inf, Nil{}, Nil{}, 0n, best,
@@ -375,7 +375,7 @@ def P.walk_pop_go(+p: Nat, +G: +List<+List<Nat>>,
           == True{} : Bool} ->
          P.ChunkSpec(1n+p, inf, G, gs, C_root, n_root, has_buf, nodup, S, limit,
            SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 0n, Nil{},
-             FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+             FOpt.FOpt.glist_full(G, rwsG), cwS,
              Groups.len_words(S), nodup,
              FOpt.FOpt.floor_val(mode, Groups.len_words(S)), inf,
              Nil{}, Nil{}, 0n, best2, SolveFast.dummy_step_zero(), False{},
@@ -384,7 +384,7 @@ def P.walk_pop_go(+p: Nat, +G: +List<+List<Nat>>,
              SolveFast.GuessRes{Nil{}, buf3}))) ->
   P.ChunkSpec(1n+p, inf, G, gs, C_root, n_root, has_buf, nodup, S, limit,
     SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 1n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+      FOpt.FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
       nodup, FOpt.FOpt.floor_val(mode, Groups.len_words(S)), inf,
       Nil{}, Nil{}, 0n, best, SolveFast.dummy_step_zero(), False{}, False{}, r)):
   match r:
@@ -449,7 +449,7 @@ def P.walk_pop_dup(+p: Nat, +G: +List<+List<Nat>>,
           == True{} : Bool} ->
          P.ChunkSpec(1n+p, inf, G, gs, C_root, n_root, has_buf, nodup, S, limit,
            SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 0n, Nil{},
-             FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+             FOpt.FOpt.glist_full(G, rwsG), cwS,
              Groups.len_words(S), nodup,
              FOpt.FOpt.floor_val(mode, Groups.len_words(S)), inf,
              Nil{}, Nil{}, 0n, best2, SolveFast.dummy_step_zero(), False{},
@@ -458,18 +458,18 @@ def P.walk_pop_dup(+p: Nat, +G: +List<+List<Nat>>,
              SolveFast.GuessRes{Nil{}, buf3}))) ->
   P.ChunkSpec(1n+p, inf, G, gs, C_root, n_root, has_buf, nodup, S, limit,
     SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 1n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+      FOpt.FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
       nodup, FOpt.FOpt.floor_val(mode, Groups.len_words(S)), inf,
       Nil{}, Nil{}, 0n, best, SolveFast.dummy_step_zero(), False{}, False{},
       SolveFast.guess_items_buf(nodup, row, g,
-        FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+        FOpt.FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
         FOpt.FOpt.floor_val(mode, Groups.len_words(S)), best, buf))):
   (b1, dp2) = dp
   (b2, pe) = dp2
   (+eb1, +eb2) = pe
   +n : Nat = Groups.len_words(S)
   +fl : Nat = FOpt.FOpt.floor_val(mode, n)
-  +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+  +gG : SolveFast.GList = FOpt.FOpt.glist_full(G, rwsG)
   +gt : SolveFast.GList = FT.FT.glist_of_rws(t, tail)
   +eb2_buf : {b2 == buf : SolveFast.Buf5} =
     Equal.trans(SolveFast.Buf5, b2, b1, buf, eb2, eb1)
@@ -555,7 +555,7 @@ def P.walk_cons(+p: Nat, +G: +List<+List<Nat>>,
           == True{} : Bool} ->
          P.ChunkSpec(1n+p, inf, G, gs, C_root, n_root, has_buf, nodup, S, limit,
            SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 0n, Nil{},
-             FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+             FOpt.FOpt.glist_full(G, rwsG), cwS,
              Groups.len_words(S), nodup,
              FOpt.FOpt.floor_val(mode, Groups.len_words(S)), inf,
              Nil{}, Nil{}, 0n, best2, SolveFast.dummy_step_zero(), False{},
@@ -565,7 +565,7 @@ def P.walk_cons(+p: Nat, +G: +List<+List<Nat>>,
   P.ChunkSpec(1n+p, inf, G, gs, C_root, n_root, has_buf, nodup, S, limit,
     SolveFast.step(1n+p,
       SolveFast.GTry{row, g, FT.FT.glist_of_rws(t, tail)},
-      0n, Nil{}, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+      0n, Nil{}, FOpt.FOpt.glist_full(G, rwsG), cwS,
       Groups.len_words(S), nodup, FOpt.FOpt.floor_val(mode, Groups.len_words(S)),
       inf, Nil{}, Nil{}, 0n, best, SolveFast.dummy_step_zero(), False{}, dn,
       SolveFast.GuessRes{Nil{}, buf})):
@@ -573,7 +573,7 @@ def P.walk_cons(+p: Nat, +G: +List<+List<Nat>>,
     case True{}:
       +n : Nat = Groups.len_words(S)
       +fl : Nat = FOpt.FOpt.floor_val(mode, n)
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+      +gG : SolveFast.GList = FOpt.FOpt.glist_full(G, rwsG)
       +gt : SolveFast.GList = FT.FT.glist_of_rws(t, tail)
       +hbest = NatProof.Nat.is_le_trans(Eval.Eval.cost_of(best), limit, inf,
                  hbest_lim, hlim_inf)
@@ -607,7 +607,7 @@ def P.walk_cons(+p: Nat, +G: +List<+List<Nat>>,
     case False{}:
       +n : Nat = Groups.len_words(S)
       +fl : Nat = FOpt.FOpt.floor_val(mode, n)
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+      +gG : SolveFast.GList = FOpt.FOpt.glist_full(G, rwsG)
       +gt : SolveFast.GList = FT.FT.glist_of_rws(t, tail)
       +hbest = NatProof.Nat.is_le_trans(Eval.Eval.cost_of(best), limit, inf,
                  hbest_lim, hlim_inf)
@@ -674,7 +674,7 @@ def P.glist_walk(+rws: +List<FT.FT.RowWord>, +p: Nat,
            FT.FT.rws_words(rws), best))) == True{} : Bool} ->
       P.ChunkSpec(1n+p, inf, G, gs, C_root, n_root, has_buf, nodup, S, limit,
         SolveFast.step(1n+p, tail, 0n, Nil{},
-          FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+          FOpt.FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
           nodup, FOpt.FOpt.floor_val(mode, Groups.len_words(S)), inf,
           Nil{}, Nil{}, 0n, best_end, SolveFast.dummy_step_zero(), False{},
           SolveFast.is_floor_hit(nodup,
@@ -682,7 +682,7 @@ def P.glist_walk(+rws: +List<FT.FT.RowWord>, +p: Nat,
           SolveFast.GuessRes{Nil{}, buf_end}))) ->
   P.ChunkSpec(1n+p, inf, G, gs, C_root, n_root, has_buf, nodup, S, limit,
     SolveFast.step(1n+p, FT.FT.glist_of_rws(rws, tail), 0n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+      FOpt.FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
       nodup, FOpt.FOpt.floor_val(mode, Groups.len_words(S)), inf,
       Nil{}, Nil{}, 0n, best, SolveFast.dummy_step_zero(), False{},
       SolveFast.is_floor_hit(nodup,
@@ -781,7 +781,7 @@ def P.chunk_direct(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
   P.ChunkSpec(1n+p, inf, G, gs, cs, Groups.len_words(cs), has_buf, nodup, cs,
     inf,
     SolveFast.step(1n+p, FT.FT.glist_of_rws(rws, SolveFast.GEnd{}), 0n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(cs),
+      FOpt.FOpt.glist_full(G, rwsG), cwS, Groups.len_words(cs),
       nodup, SolveFast.init_floor(Groups.len_words(cs)), inf,
       Nil{}, Nil{}, 0n, b0, SolveFast.dummy_step_zero(), False{},
       SolveFast.is_floor_hit(nodup,
@@ -1052,7 +1052,9 @@ def P.chunk_best_rgs(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     +hb0: {GR.GR.elt_ok(inf, G, cs, b0) == True{} : Bool},
     +hbuf0: FH.FH.BufOk(G, cs, Groups.len_words(cs), has_buf, nd, buf0)) ->
   {P.job_res_gs_b(1n+p, inf, G, GR.GR.rgs_words(rgs), cs, inf,
-     SolveK.chunk_best(1n+p, rgs, SolveFast.glist_of_guesses(G, 0, 1),
+     SolveK.chunk_best(1n+p, rgs,
+       SolveFast.glist_full(Groups.len_words(G),
+         SolveFast.glist_of_guesses(G, 0, 1)),
        SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
        Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)),
        inf, b0, buf0)) == True{} : Bool}:
@@ -1077,12 +1079,20 @@ def P.chunk_best_rgs(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
               Nat.is_le(Eval.Eval.cost_of(b0), inf), hb0)
   +eg_rgs = Equal.sym(SolveFast.GList, Greedy.glist_of_rgs(rgs),
               FT.FT.glist_of_rws(rws, SolveFast.GEnd{}), GR.GR.glist_of_rgs_eq(rgs))
-  +eg_G = Equal.sym(SolveFast.GList, SolveFast.glist_of_guesses(G, 0, 1),
-            FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-            FT.FT.glist_of_guesses_eq(G, 0, 1))
+  +eg_G = Equal.sym(SolveFast.GList,
+            SolveFast.glist_full(Groups.len_words(G),
+              SolveFast.glist_of_guesses(G, 0, 1)),
+            FOpt.FOpt.glist_full(G, rwsG),
+            Equal.cong(SolveFast.GList, SolveFast.GList,
+              gl => SolveFast.glist_full(Groups.len_words(G), gl),
+              SolveFast.glist_of_guesses(G, 0, 1),
+              FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
+              FT.FT.glist_of_guesses_eq(G, 0, 1)))
   GR.GR.with_dup_buf(
     {P.job_res_gs_b(1n+p, inf, G, gs, cs, inf,
-       SolveK.chunk_best(1n+p, rgs, SolveFast.glist_of_guesses(G, 0, 1),
+       SolveK.chunk_best(1n+p, rgs,
+         SolveFast.glist_full(Groups.len_words(G),
+           SolveFast.glist_of_guesses(G, 0, 1)),
          cwS, n, nd, SolveFast.init_floor(n), inf, b0, buf0)) == True{} : Bool},
     buf0,
     b1 => b2 => +eb1 => +eb2 =>
@@ -1104,14 +1114,14 @@ def P.chunk_best_rgs(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
         Equal.sym(SolveFast.Buf5, b2, buf0, eb2))
     +hspec2 : P.ChunkSpec(1n+p, inf, G, gs, cs, n, has_buf, nd, cs, inf,
                 SolveFast.step(1n+p, FT.FT.glist_of_rws(rws, SolveFast.GEnd{}),
-                  0n, Nil{}, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+                  0n, Nil{}, FOpt.FOpt.glist_full(G, rwsG), cwS,
                   n, nd, SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n, b0,
                   SolveFast.dummy_step_zero(), False{},
                   SolveFast.is_floor_hit(nd, SolveFast.init_floor(n), b0),
                   SolveFast.GuessRes{Nil{}, b2})) =
       %eb12 : P.ChunkSpec(1n+p, inf, G, gs, cs, n, has_buf, nd, cs, inf,
                 SolveFast.step(1n+p, FT.FT.glist_of_rws(rws, SolveFast.GEnd{}),
-                  0n, Nil{}, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+                  0n, Nil{}, FOpt.FOpt.glist_full(G, rwsG), cwS,
                   n, nd, SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n, b0,
                   SolveFast.dummy_step_zero(), False{},
                   SolveFast.is_floor_hit(nd, SolveFast.init_floor(n), b0),
@@ -1119,7 +1129,7 @@ def P.chunk_best_rgs(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
       hspec1
     +hjr2 = P.job_res_gs_of_spec(1n+p, inf, G, gs, cs, n, has_buf, nd, cs, inf,
               SolveFast.step(1n+p, FT.FT.glist_of_rws(rws, SolveFast.GEnd{}),
-                0n, Nil{}, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+                0n, Nil{}, FOpt.FOpt.glist_full(G, rwsG), cwS,
                 n, nd, SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n, b0,
                 SolveFast.dummy_step_zero(), False{},
                 SolveFast.is_floor_hit(nd, SolveFast.init_floor(n), b0),
@@ -1128,7 +1138,9 @@ def P.chunk_best_rgs(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
       {P.job_res_gs_b(1n+p, inf, G, gs, cs, inf,
          SolveFast.step_res_best(
            SolveFast.step(1n+p, _, 0n, Nil{},
-             SolveFast.glist_of_guesses(G, 0, 1), cwS, n, nd,
+             SolveFast.glist_full(Groups.len_words(G),
+               SolveFast.glist_of_guesses(G, 0, 1)),
+             cwS, n, nd,
              SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n, b0,
              SolveFast.dummy_step_zero(), False{},
              SolveFast.is_floor_hit(nd, SolveFast.init_floor(n), b0),
@@ -1145,7 +1157,7 @@ def P.chunk_best_rgs(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
       {P.job_res_gs_b(1n+p, inf, G, gs, cs, inf,
          SolveFast.step_res_best(
            SolveFast.step(1n+p, FT.FT.glist_of_rws(rws, SolveFast.GEnd{}),
-             0n, Nil{}, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, n, nd,
+             0n, Nil{}, FOpt.FOpt.glist_full(G, rwsG), cwS, n, nd,
              SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n, b0,
              SolveFast.dummy_step_zero(), False{},
              SolveFast.is_floor_hit(nd, SolveFast.init_floor(n), b0),
@@ -1303,7 +1315,8 @@ def P.par_chunks_ok(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
               Groups.len_words(cs), rgs) == True{} : Bool},
     +hb0: {GR.GR.elt_ok(inf, G, cs, b0) == True{} : Bool}) ->
   {P.ok_list(inf, G, cs,
-     SolveK.par_chunks(d, rgs, 1n+p, G, SolveFast.glist_of_guesses(G, 0, 1),
+     SolveK.par_chunks(d, rgs, 1n+p, G, SolveFast.glist_full(Groups.len_words(G),
+                                          SolveFast.glist_of_guesses(G, 0, 1)),
        SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
        cs, Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)),
        inf, b0)) == True{} : Bool}:
@@ -1314,14 +1327,16 @@ def P.par_chunks_ok(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
                rgs, b0, SolveFast.mk_buf_tbl(nd, G, cs, n), en, hz, h1, h3, h6,
                ai, hnd, hrgs, hb0, FH.FH.mk_buf_tbl_ok(nd, G, cs, n, {==}))
       +helt = P.elt_ok_of_job_res(1n+p, inf, G, GR.GR.rgs_words(rgs), cs,
-                SolveK.chunk_best(1n+p, rgs, SolveFast.glist_of_guesses(G, 0, 1),
+                SolveK.chunk_best(1n+p, rgs, SolveFast.glist_full(Groups.len_words(G),
+                                               SolveFast.glist_of_guesses(G, 0, 1)),
                   SolveFast.build_cwords(cs, G, 0,
                     U32.from_nat(Groups.len_words(G))),
                   n, nd, SolveFast.init_floor(n), inf, b0,
                   SolveFast.mk_buf_tbl(nd, G, cs, n)), hjr)
       FO.FO.bool_and_intro(
         GR.GR.elt_ok(inf, G, cs,
-          SolveK.chunk_best(1n+p, rgs, SolveFast.glist_of_guesses(G, 0, 1),
+          SolveK.chunk_best(1n+p, rgs, SolveFast.glist_full(Groups.len_words(G),
+                                         SolveFast.glist_of_guesses(G, 0, 1)),
             SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
             n, nd, SolveFast.init_floor(n), inf, b0,
             SolveFast.mk_buf_tbl(nd, G, cs, n))),
@@ -1342,7 +1357,8 @@ def P.par_chunks_ok(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
               +helt = P.elt_ok_of_job_res(1n+p, inf, G,
                         GR.GR.rgs_words(w <> Nil{}), cs,
                         SolveK.chunk_best(1n+p, w <> Nil{},
-                          SolveFast.glist_of_guesses(G, 0, 1),
+                          SolveFast.glist_full(Groups.len_words(G),
+                            SolveFast.glist_of_guesses(G, 0, 1)),
                           SolveFast.build_cwords(cs, G, 0,
                             U32.from_nat(Groups.len_words(G))),
                           n, nd, SolveFast.init_floor(n), inf, b0,
@@ -1350,7 +1366,8 @@ def P.par_chunks_ok(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
               FO.FO.bool_and_intro(
                 GR.GR.elt_ok(inf, G, cs,
                   SolveK.chunk_best(1n+p, w <> Nil{},
-                    SolveFast.glist_of_guesses(G, 0, 1),
+                    SolveFast.glist_full(Groups.len_words(G),
+                      SolveFast.glist_of_guesses(G, 0, 1)),
                     SolveFast.build_cwords(cs, G, 0,
                       U32.from_nat(Groups.len_words(G))),
                     n, nd, SolveFast.init_floor(n), inf, b0,
@@ -1362,12 +1379,14 @@ def P.par_chunks_ok(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
               +hb = FH.FH.mk_buf_has(nd, G, cs, n)
               P.ok_list_append(inf, G, cs,
                 SolveK.par_chunks(dp, SolveK.deal_even(rgs0), 1n+p, G,
-                  SolveFast.glist_of_guesses(G, 0, 1),
+                  SolveFast.glist_full(Groups.len_words(G),
+                    SolveFast.glist_of_guesses(G, 0, 1)),
                   SolveFast.build_cwords(cs, G, 0,
                     U32.from_nat(Groups.len_words(G))),
                   cs, n, nd, SolveFast.init_floor(n), inf, b0),
                 SolveK.par_chunks(dp, SolveK.deal_odd(rgs0), 1n+p, G,
-                  SolveFast.glist_of_guesses(G, 0, 1),
+                  SolveFast.glist_full(Groups.len_words(G),
+                    SolveFast.glist_of_guesses(G, 0, 1)),
                   SolveFast.build_cwords(cs, G, 0,
                     U32.from_nat(Groups.len_words(G))),
                   cs, n, nd, SolveFast.init_floor(n), inf, b0),
@@ -1445,7 +1464,8 @@ def P.par_chunks_cand_le(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
      Eval.Eval.cost_of(
        SolveK.fold_results(
          SolveK.par_chunks(d, rgs, 1n+p, G,
-           SolveFast.glist_of_guesses(G, 0, 1),
+           SolveFast.glist_full(Groups.len_words(G),
+             SolveFast.glist_of_guesses(G, 0, 1)),
            SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
            cs, Groups.len_words(cs), nd,
            SolveFast.init_floor(Groups.len_words(cs)), inf, b0),
@@ -1456,7 +1476,8 @@ def P.par_chunks_cand_le(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
   match d:
     case 0n:
       +n : Nat = Groups.len_words(cs)
-      +r = SolveK.chunk_best(1n+p, rgs, SolveFast.glist_of_guesses(G, 0, 1),
+      +r = SolveK.chunk_best(1n+p, rgs, SolveFast.glist_full(Groups.len_words(G),
+                                          SolveFast.glist_of_guesses(G, 0, 1)),
              SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
              n, nd, SolveFast.init_floor(n), inf, b0,
              SolveFast.mk_buf_tbl(nd, G, cs, n))
@@ -1504,7 +1525,8 @@ def P.par_chunks_cand_le(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
             case Nil{}:
               +n : Nat = Groups.len_words(cs)
               +r = SolveK.chunk_best(1n+p, w <> Nil{},
-                     SolveFast.glist_of_guesses(G, 0, 1),
+                     SolveFast.glist_full(Groups.len_words(G),
+                       SolveFast.glist_of_guesses(G, 0, 1)),
                      SolveFast.build_cwords(cs, G, 0,
                        U32.from_nat(Groups.len_words(G))),
                      n, nd, SolveFast.init_floor(n), inf, b0,
@@ -1548,12 +1570,14 @@ def P.par_chunks_cand_le(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
               +n : Nat = Groups.len_words(cs)
               +hb = FH.FH.mk_buf_has(nd, G, cs, n)
               +ra = SolveK.par_chunks(dp, SolveK.deal_even(rgs0), 1n+p, G,
-                      SolveFast.glist_of_guesses(G, 0, 1),
+                      SolveFast.glist_full(Groups.len_words(G),
+                        SolveFast.glist_of_guesses(G, 0, 1)),
                       SolveFast.build_cwords(cs, G, 0,
                         U32.from_nat(Groups.len_words(G))),
                       cs, n, nd, SolveFast.init_floor(n), inf, b0)
               +rb = SolveK.par_chunks(dp, SolveK.deal_odd(rgs0), 1n+p, G,
-                      SolveFast.glist_of_guesses(G, 0, 1),
+                      SolveFast.glist_full(Groups.len_words(G),
+                        SolveFast.glist_of_guesses(G, 0, 1)),
                       SolveFast.build_cwords(cs, G, 0,
                         U32.from_nat(Groups.len_words(G))),
                       cs, n, nd, SolveFast.init_floor(n), inf, b0)
@@ -1674,14 +1698,16 @@ def P.guesses_fixed_of_par_chunks(+d: Nat, +rgs: +List<Greedy.RootGuess>,
   {Eval.Eval.guesses(1n+p, G, cs, inf, rem,
      SolveK.fold_results(
        SolveK.par_chunks(d, rgs, 1n+p, G,
-         SolveFast.glist_of_guesses(G, 0, 1),
+         SolveFast.glist_full(Groups.len_words(G),
+           SolveFast.glist_of_guesses(G, 0, 1)),
          SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
          cs, Groups.len_words(cs), nd,
          SolveFast.init_floor(Groups.len_words(cs)), inf, b0),
        b0))
    == SolveK.fold_results(
         SolveK.par_chunks(d, rgs, 1n+p, G,
-          SolveFast.glist_of_guesses(G, 0, 1),
+          SolveFast.glist_full(Groups.len_words(G),
+            SolveFast.glist_of_guesses(G, 0, 1)),
           SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
           cs, Groups.len_words(cs), nd,
           SolveFast.init_floor(Groups.len_words(cs)), inf, b0),
@@ -1693,7 +1719,8 @@ def P.guesses_fixed_of_par_chunks(+d: Nat, +rgs: +List<Greedy.RootGuess>,
       +n : Nat = Groups.len_words(cs)
       +best = SolveK.fold_results(
                 SolveK.par_chunks(d, rgs, 1n+p, G,
-                  SolveFast.glist_of_guesses(G, 0, 1),
+                  SolveFast.glist_full(Groups.len_words(G),
+                    SolveFast.glist_of_guesses(G, 0, 1)),
                   SolveFast.build_cwords(cs, G, 0,
                     U32.from_nat(Groups.len_words(G))),
                   cs, n, nd, SolveFast.init_floor(n), inf, b0),
@@ -1860,7 +1887,8 @@ def P.after_prep_valid(+d: Nat, +p: Nat, +G: +List<+List<Nat>>,
     +hnd: {FN.FN.nodup_ok(nd, cs) == True{} : Bool},
     +hpr: GR.GR.RootPrepSpec(SolveRef.inf_of(Groups.len_words(cs)), G, cs,
             FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)), nd, pr),
-    e: {SolveK.after_prep(d, G, SolveFast.glist_of_guesses(G, 0, 1),
+    e: {SolveK.after_prep(d, G, SolveFast.glist_full(Groups.len_words(G),
+                                  SolveFast.glist_of_guesses(G, 0, 1)),
           SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
           cs, Groups.len_words(cs), nd,
           SolveFast.init_floor(Groups.len_words(cs)),
@@ -1874,7 +1902,8 @@ def P.after_prep_valid(+d: Nat, +p: Nat, +G: +List<+List<Nat>>,
           +n : Nat = Groups.len_words(cs)
           +inf : Nat = SolveRef.inf_of(n)
           +has_buf : Bool = FH.FH.mk_buf_has(nd, G, cs, n)
-          +gG = SolveFast.glist_of_guesses(G, 0, 1)
+          +gG = SolveFast.glist_full(Groups.len_words(G),
+          SolveFast.glist_of_guesses(G, 0, 1))
           +cwS = SolveFast.build_cwords(cs, G, 0,
                    U32.from_nat(Groups.len_words(G)))
           +fl = SolveFast.init_floor(n)
@@ -1939,7 +1968,8 @@ def P.after_prep_valid(+d: Nat, +p: Nat, +G: +List<+List<Nat>>,
           +n : Nat = Groups.len_words(cs)
           +inf : Nat = SolveRef.inf_of(n)
           +has_buf : Bool = FH.FH.mk_buf_has(nd, G, cs, n)
-          +gG = SolveFast.glist_of_guesses(G, 0, 1)
+          +gG = SolveFast.glist_full(Groups.len_words(G),
+          SolveFast.glist_of_guesses(G, 0, 1))
           +cwS = SolveFast.build_cwords(cs, G, 0,
                    U32.from_nat(Groups.len_words(G)))
           +fl = SolveFast.init_floor(n)
@@ -1988,7 +2018,8 @@ def P.after_prep_optimal(+d: Nat, +p: Nat, +G: +List<+List<Nat>>,
     +fin: {Nat.is_lt(Eval.Eval.cost_of(P.ref_p(G, cs, p)),
              SolveRef.inf_of(Groups.len_words(cs))) == True{} : Bool}) ->
   Exists(Tree.Tree, T =>
-    {SolveK.after_prep(d, G, SolveFast.glist_of_guesses(G, 0, 1),
+    {SolveK.after_prep(d, G, SolveFast.glist_full(Groups.len_words(G),
+                               SolveFast.glist_of_guesses(G, 0, 1)),
        SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
        cs, Groups.len_words(cs), nd,
        SolveFast.init_floor(Groups.len_words(cs)),
@@ -2002,7 +2033,8 @@ def P.after_prep_optimal(+d: Nat, +p: Nat, +G: +List<+List<Nat>>,
           +n : Nat = Groups.len_words(cs)
           +inf : Nat = SolveRef.inf_of(n)
           +has_buf : Bool = FH.FH.mk_buf_has(nd, G, cs, n)
-          +gG = SolveFast.glist_of_guesses(G, 0, 1)
+          +gG = SolveFast.glist_full(Groups.len_words(G),
+          SolveFast.glist_of_guesses(G, 0, 1))
           +cwS = SolveFast.build_cwords(cs, G, 0,
                    U32.from_nat(Groups.len_words(G)))
           +fl = SolveFast.init_floor(n)
@@ -2076,7 +2108,8 @@ def P.after_prep_optimal(+d: Nat, +p: Nat, +G: +List<+List<Nat>>,
           +n : Nat = Groups.len_words(cs)
           +inf : Nat = SolveRef.inf_of(n)
           +has_buf : Bool = FH.FH.mk_buf_has(nd, G, cs, n)
-          +gG = SolveFast.glist_of_guesses(G, 0, 1)
+          +gG = SolveFast.glist_full(Groups.len_words(G),
+          SolveFast.glist_of_guesses(G, 0, 1))
           +cwS = SolveFast.build_cwords(cs, G, 0,
                    U32.from_nat(Groups.len_words(G)))
           +fl = SolveFast.init_floor(n)
@@ -2142,7 +2175,8 @@ def P.solve_chunked_valid(+G: +List<+List<Nat>>, +cs: +List<+List<Nat>>,
   +inf : Nat = SolveRef.inf_of(n)
   +nd : Bool = SolveFast.no_dup_fast(cs)
   +has_buf : Bool = FH.FH.mk_buf_has(nd, G, cs, n)
-  +gG = SolveFast.glist_of_guesses(G, 0, 1)
+  +gG = SolveFast.glist_full(Groups.len_words(G),
+          SolveFast.glist_of_guesses(G, 0, 1))
   +cwS = SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G)))
   +ecwS = FT.FT.build_cwords_words(cs, G, 0, U32.from_nat(Groups.len_words(G)))
   +hcwS = FOpt.FOpt.build_cwords_ok_if(has_buf, G, cs, n, ai)
@@ -2170,7 +2204,8 @@ def P.solve_chunked_optimal(+G: +List<+List<Nat>>, +cs: +List<+List<Nat>>,
   +inf : Nat = SolveRef.inf_of(n)
   +nd : Bool = SolveFast.no_dup_fast(cs)
   +has_buf : Bool = FH.FH.mk_buf_has(nd, G, cs, n)
-  +gG = SolveFast.glist_of_guesses(G, 0, 1)
+  +gG = SolveFast.glist_full(Groups.len_words(G),
+          SolveFast.glist_of_guesses(G, 0, 1))
   +cwS = SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G)))
   +ecwS = FT.FT.build_cwords_words(cs, G, 0, U32.from_nat(Groups.len_words(G)))
   +hcwS = FOpt.FOpt.build_cwords_ok_if(has_buf, G, cs, n, ai)

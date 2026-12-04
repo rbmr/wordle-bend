@@ -36,6 +36,7 @@ import ./fast_tbl.bend as FT
 import ./fast_hist5.bend as FH
 import ./fast_valid.bend as FVal
 import ./fast_opt.bend as FOpt
+import ./fast_tight.bend as FTight
 
 # ---------------------------------------------------------------------------
 # Section 1: `RootGuess` list helpers and word membership
@@ -380,11 +381,24 @@ def GR.glist_ok_b(+G: +List<+List<Nat>>, +n_root: Nat,
   match gs:
     case SolveFast.GEnd{}:
       True{}
-    case SolveFast.GThen{rest}:
+    case SolveFast.GThen{_, rest}:
       GR.glist_ok_b(G, n_root, rest)
     case SolveFast.GTry{row, g, rest}:
       Bool.and(FT.FT.gentry_ok_b(G, n_root, row, g),
         Bool.and(Tree.member_word(g, G), GR.glist_ok_b(G, n_root, rest)))
+
+# Stripping the row-count wrapper does not change the guess-list check.
+def GR.glist_ok_b_inner(+G: +List<+List<Nat>>, +n_root: Nat,
+    +gs: SolveFast.GList) ->
+  {GR.glist_ok_b(G, n_root, SolveFast.glist_inner(gs))
+   == GR.glist_ok_b(G, n_root, gs) : Bool}:
+  match gs:
+    case SolveFast.GEnd{}:
+      {==}
+    case SolveFast.GThen{_, rest}:
+      {==}
+    case SolveFast.GTry{row, g, rest}:
+      {==}
 
 def GR.glist_of_rws_ok(+G: +List<+List<Nat>>, +n_root: Nat,
     +rws: +List<FT.FT.RowWord>, +tail: SolveFast.GList,
@@ -866,7 +880,7 @@ def GR.gpick_loop_ok(+gs: SolveFast.GList, +G: +List<+List<Nat>>,
   match gs:
     case SolveFast.GEnd{}:
       hst
-    case SolveFast.GThen{rest}:
+    case SolveFast.GThen{_, rest}:
       match st:
         case Greedy.GPickOk{seen, tbl, +gen, +has, +brow, +bg, +blb, hit}:
           GR.gpick_loop_ok(rest, G, C_root, n_root, S, n, Nat.add(n, n), True{},
@@ -1312,9 +1326,13 @@ def GR.greedy_expand_spec(+G: +List<+List<Nat>>, +C_root: +List<+List<Nat>>,
       +hlbc = Arr.Arr.dpair_r(FT.FT.TblOk(G, C_root, n_root, tbl),
                 FH.FH.LbcOk(G, True{}, lbc), r3)
       +fl = SolveFast.init_floor(n)
-      +q = SolveFast.glist_of_cwords(S, SolveFast.GThen{gG})
-      +hq = GR.glist_of_cwords_ok(G, C_root, n_root, S, SolveFast.GThen{gG},
-              hS, hai, hgG)
+      +hgGi : {GR.glist_ok_b(G, n_root, SolveFast.glist_inner(gG)) == True{} : Bool} =
+        Equal.trans(Bool, GR.glist_ok_b(G, n_root, SolveFast.glist_inner(gG)),
+          GR.glist_ok_b(G, n_root, gG), True{},
+          GR.glist_ok_b_inner(G, n_root, gG), hgG)
+      +q = SolveFast.glist_of_cwords(S, SolveFast.GThen{0n, SolveFast.glist_inner(gG)})
+      +hq = GR.glist_of_cwords_ok(G, C_root, n_root, S, SolveFast.GThen{0n, SolveFast.glist_inner(gG)},
+              hS, hai, hgGi)
       GR.with_dup_arr(Nat,
         GR.ExpSpec(G, C_root, n_root, ws, n,
           Greedy.gpick_split(S, n, bkts, lbc,
@@ -4859,7 +4877,8 @@ def GR.root_prepare_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     +gG: SolveFast.GList, +cwS: +List<SolveFast.CWord>,
     buf: SolveFast.Buf5,
     +en: {Groups.len_words(cs) == 1n+p : Nat},
-    +egG: {gG == SolveFast.glist_of_guesses(G, 0, 1) : SolveFast.GList},
+    +egG: {gG == SolveFast.glist_full(Groups.len_words(G),
+             SolveFast.glist_of_guesses(G, 0, 1)) : SolveFast.GList},
     +ecwS: {SolveFast.cwords_words(cwS) == cs : +List<+List<Nat>>},
     +hcwS: {FH.FH.cwords_ok_if(has_buf, G, cs, Groups.len_words(cs), cwS)
             == True{} : Bool},
@@ -4957,16 +4976,25 @@ def GR.root_prepare_spec(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
                 FT.FT.rws_words(rwsG), G, erwsG), GR.all_in_refl(G))
           +hgG_rws = GR.glist_of_rws_ok(G, n, rwsG, SolveFast.GEnd{}, hrwsG,
                        hai_rws, {==})
-          +hgG : {GR.glist_ok_b(G, n, gG) == True{} : Bool} =
-            Equal.trans(Bool, GR.glist_ok_b(G, n, gG),
+          +hgi : {GR.glist_ok_b(G, n, SolveFast.glist_of_guesses(G, 0, 1))
+                  == True{} : Bool} =
+            Equal.trans(Bool,
+              GR.glist_ok_b(G, n, SolveFast.glist_of_guesses(G, 0, 1)),
               GR.glist_ok_b(G, n, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})),
               True{},
+              Equal.cong(SolveFast.GList, Bool,
+                gl => GR.glist_ok_b(G, n, gl),
+                SolveFast.glist_of_guesses(G, 0, 1),
+                FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
+                FT.FT.glist_of_guesses_eq(G, 0, 1)), hgG_rws)
+          +hgG : {GR.glist_ok_b(G, n, gG) == True{} : Bool} =
+            Equal.trans(Bool, GR.glist_ok_b(G, n, gG),
+              GR.glist_ok_b(G, n, SolveFast.glist_full(Groups.len_words(G),
+                SolveFast.glist_of_guesses(G, 0, 1))),
+              True{},
               Equal.cong(SolveFast.GList, Bool, gl => GR.glist_ok_b(G, n, gl),
-                gG, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}),
-                Equal.trans(SolveFast.GList, gG,
-                  SolveFast.glist_of_guesses(G, 0, 1),
-                  FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), egG,
-                  FT.FT.glist_of_guesses_eq(G, 0, 1))), hgG_rws)
+                gG, SolveFast.glist_full(Groups.len_words(G),
+                  SolveFast.glist_of_guesses(G, 0, 1)), egG), hgi)
           +hge1 : {Nat.is_le(1n, n) == True{} : Bool} =
             Equal.trans(Bool, Nat.is_le(1n, n), Nat.is_le(1n, 1n+p), True{},
               Equal.cong(Nat, Bool, x => Nat.is_le(1n, x), n, 1n+p, en),
