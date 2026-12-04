@@ -321,16 +321,13 @@ def solve_lists(
     case Con{+g, +gt}:
       with_guesses(Con{g, gt}, candidates, candidates_path, chunks)
 
-# More chunks than threads keeps every worker busy: with one chunk per thread
-# the runtime can run two chunks back to back on the same worker while another
-# worker sits idle. One thread keeps the sequential root; otherwise each thread
-# gets two chunks, so the root split follows the machine.
+# One chunk per thread: the root is dealt into the whole chunk tree before the
+# first fork, so every chunk already has its own list when the workers start and
+# there is no deal work left to serialize. One thread keeps the sequential root.
+# Measured on a 4-core machine (N=500, 4 threads): 33.5 s with one chunk per thread against
+# 42.6 s with two, and 42.2 s for the old tree.
 def chunk_count_of(+n: Nat) -> Nat:
-  match n:
-    case 1n:
-      1n
-    case m:
-      Nat.mul(2n, m)
+  n
 
 def chunk_count(+threads: U32) -> Nat:
   chunk_count_of(U32.to_nat(threads))
