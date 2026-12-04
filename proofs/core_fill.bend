@@ -1059,3 +1059,261 @@ def FL.field33(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
                                       +et : {FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8) : U32} =
                                         Equal.cong(Word(24n), U32, x => FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, x), z0, t8, Equal.sym(Word(24n), t8, z0, ew))
                                       Equal.trans(U32, FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8), e, Equal.trans(U32, FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8), cc, et))
+# ------------------------------------------- mask-left AND distribution -----
+
+def FL.u32_and_comm_gen(+a: U32, +b: U32) ->
+  {U32.and(a, b) == U32.and(b, a) : U32}:
+  match a b:
+    case U32{wa} U32{wb}:
+      Equal.cong(Word(32n), U32, x => U32{x},
+        Word.and(32n, wa, wb), Word.and(32n, wb, wa),
+        FL.word_and_comm(32n, wa, wb))
+
+def FL.u32_and_or_distrib_l(+a: U32, +b: U32, +c: U32) ->
+  {U32.and(a, U32.or(b, c))
+   == U32.or(U32.and(a, b), U32.and(a, c)) : U32}:
+  Equal.trans(U32,
+    U32.and(a, U32.or(b, c)),
+    U32.and(U32.or(b, c), a),
+    U32.or(U32.and(a, b), U32.and(a, c)),
+    FL.u32_and_comm_gen(a, U32.or(b, c)),
+    Equal.trans(U32,
+      U32.and(U32.or(b, c), a),
+      U32.or(U32.and(b, a), U32.and(c, a)),
+      U32.or(U32.and(a, b), U32.and(a, c)),
+      FF5.FF5.u32_and_or_distrib(b, c, a),
+      Equal.trans(U32,
+        U32.or(U32.and(b, a), U32.and(c, a)),
+        U32.or(U32.and(a, b), U32.and(c, a)),
+        U32.or(U32.and(a, b), U32.and(a, c)),
+        Equal.cong(U32, U32, x => U32.or(x, U32.and(c, a)),
+          U32.and(b, a), U32.and(a, b), FL.u32_and_comm_gen(b, a)),
+        Equal.cong(U32, U32, x => U32.or(U32.and(a, b), x),
+          U32.and(c, a), U32.and(a, c), FL.u32_and_comm_gen(c, a)))))
+# --------------------------------------------------------- packed word ---
+
+# `FL.pack4` is the little-endian four-byte pack of `src/core/fill.bend`.
+
+# `FL.pack_bytej` proves that byte `j` of the packed word is `c_j`.
+
+def FL.pack4(+c0: U32, +c1: U32, +c2: U32, +c3: U32) -> U32:
+  U32.or(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), U32.shln(c3, 24n))
+
+def FL.m25500(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 0n), 0n)) == c : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 0n), 0n)), U32.and(U32.shrn(U32.shln(c, 0n), 0n), 255), c,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 0n), 0n), 255), U32.and(255, U32.shrn(U32.shln(c, 0n), 0n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 0n), 0n))),
+    FL.field00(c, h))
+
+def FL.m25501(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 0n), 8n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 0n), 8n)), U32.and(U32.shrn(U32.shln(c, 0n), 8n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 0n), 8n), 255), U32.and(255, U32.shrn(U32.shln(c, 0n), 8n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 0n), 8n))),
+    FL.field01(c, h))
+
+def FL.m25502(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 0n), 16n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 0n), 16n)), U32.and(U32.shrn(U32.shln(c, 0n), 16n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 0n), 16n), 255), U32.and(255, U32.shrn(U32.shln(c, 0n), 16n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 0n), 16n))),
+    FL.field02(c, h))
+
+def FL.m25503(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 0n), 24n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 0n), 24n)), U32.and(U32.shrn(U32.shln(c, 0n), 24n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 0n), 24n), 255), U32.and(255, U32.shrn(U32.shln(c, 0n), 24n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 0n), 24n))),
+    FL.field03(c, h))
+
+def FL.m25510(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 8n), 0n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 8n), 0n)), U32.and(U32.shrn(U32.shln(c, 8n), 0n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 8n), 0n), 255), U32.and(255, U32.shrn(U32.shln(c, 8n), 0n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 8n), 0n))),
+    FL.field10(c, h))
+
+def FL.m25511(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 8n), 8n)) == c : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 8n), 8n)), U32.and(U32.shrn(U32.shln(c, 8n), 8n), 255), c,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 8n), 8n), 255), U32.and(255, U32.shrn(U32.shln(c, 8n), 8n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 8n), 8n))),
+    FL.field11(c, h))
+
+def FL.m25512(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 8n), 16n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 8n), 16n)), U32.and(U32.shrn(U32.shln(c, 8n), 16n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 8n), 16n), 255), U32.and(255, U32.shrn(U32.shln(c, 8n), 16n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 8n), 16n))),
+    FL.field12(c, h))
+
+def FL.m25513(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 8n), 24n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 8n), 24n)), U32.and(U32.shrn(U32.shln(c, 8n), 24n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 8n), 24n), 255), U32.and(255, U32.shrn(U32.shln(c, 8n), 24n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 8n), 24n))),
+    FL.field13(c, h))
+
+def FL.m25520(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 16n), 0n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 16n), 0n)), U32.and(U32.shrn(U32.shln(c, 16n), 0n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 16n), 0n), 255), U32.and(255, U32.shrn(U32.shln(c, 16n), 0n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 16n), 0n))),
+    FL.field20(c, h))
+
+def FL.m25521(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 16n), 8n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 16n), 8n)), U32.and(U32.shrn(U32.shln(c, 16n), 8n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 16n), 8n), 255), U32.and(255, U32.shrn(U32.shln(c, 16n), 8n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 16n), 8n))),
+    FL.field21(c, h))
+
+def FL.m25522(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 16n), 16n)) == c : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 16n), 16n)), U32.and(U32.shrn(U32.shln(c, 16n), 16n), 255), c,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 16n), 16n), 255), U32.and(255, U32.shrn(U32.shln(c, 16n), 16n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 16n), 16n))),
+    FL.field22(c, h))
+
+def FL.m25523(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 16n), 24n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 16n), 24n)), U32.and(U32.shrn(U32.shln(c, 16n), 24n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 16n), 24n), 255), U32.and(255, U32.shrn(U32.shln(c, 16n), 24n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 16n), 24n))),
+    FL.field23(c, h))
+
+def FL.m25530(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 24n), 0n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 24n), 0n)), U32.and(U32.shrn(U32.shln(c, 24n), 0n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 24n), 0n), 255), U32.and(255, U32.shrn(U32.shln(c, 24n), 0n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 24n), 0n))),
+    FL.field30(c, h))
+
+def FL.m25531(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 24n), 8n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 24n), 8n)), U32.and(U32.shrn(U32.shln(c, 24n), 8n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 24n), 8n), 255), U32.and(255, U32.shrn(U32.shln(c, 24n), 8n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 24n), 8n))),
+    FL.field31(c, h))
+
+def FL.m25532(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 24n), 16n)) == 0 : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 24n), 16n)), U32.and(U32.shrn(U32.shln(c, 24n), 16n), 255), 0,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 24n), 16n), 255), U32.and(255, U32.shrn(U32.shln(c, 24n), 16n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 24n), 16n))),
+    FL.field32(c, h))
+
+def FL.m25533(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(255, U32.shrn(U32.shln(c, 24n), 24n)) == c : U32}:
+  Equal.trans(U32, U32.and(255, U32.shrn(U32.shln(c, 24n), 24n)), U32.and(U32.shrn(U32.shln(c, 24n), 24n), 255), c,
+    Equal.sym(U32, U32.and(U32.shrn(U32.shln(c, 24n), 24n), 255), U32.and(255, U32.shrn(U32.shln(c, 24n), 24n)), FL.u32_and_comm(U32.shrn(U32.shln(c, 24n), 24n))),
+    FL.field33(c, h))
+# --------------------------------------------------------- packed word ---
+
+# Byte `j` of the little-endian four-byte pack is `c_j`.
+
+def FL.pack_byte0(+c0: U32, +c1: U32, +c2: U32, +c3: U32,
+    +h0: {Arr.Arr.u32_zero_from(8n, c0) == True{} : Bool},
+    +h1: {Arr.Arr.u32_zero_from(8n, c1) == True{} : Bool},
+    +h2: {Arr.Arr.u32_zero_from(8n, c2) == True{} : Bool},
+    +h3: {Arr.Arr.u32_zero_from(8n, c3) == True{} : Bool}) ->
+  {Packed.byte(FL.pack4(c0, c1, c2, c3), 0) == c0 : U32}:
+  +e0 : {Packed.byte(FL.pack4(c0, c1, c2, c3), 0) == U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 0n), 255) : U32} = FL.byte0(FL.pack4(c0, c1, c2, c3))
+  +e1 : {U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 0n), 255) == U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 0n)) : U32} = FL.u32_and_comm(U32.shrn(FL.pack4(c0, c1, c2, c3), 0n))
+  +bB : {U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 0n) == U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)) : U32} = FL.shrn_or(c0, U32.shln(c1, 8n), 0n)
+  +bA0 : {U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 0n) == U32.or(U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 0n), U32.shrn(U32.shln(c2, 16n), 0n)) : U32} = FL.shrn_or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n), 0n)
+  +bA : {U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 0n) == U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)) : U32} =
+    Equal.trans(U32, U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 0n), U32.or(U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 0n), U32.shrn(U32.shln(c2, 16n), 0n)), U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), bA0, Equal.cong(U32, U32, x => U32.or(x, U32.shrn(U32.shln(c2, 16n), 0n)), U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 0n), U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), bB))
+  +bP0 : {U32.shrn(FL.pack4(c0, c1, c2, c3), 0n) == U32.or(U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 0n), U32.shrn(U32.shln(c3, 24n), 0n)) : U32} = FL.shrn_or(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), U32.shln(c3, 24n), 0n)
+  +bP : {U32.shrn(FL.pack4(c0, c1, c2, c3), 0n) == U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), U32.shrn(U32.shln(c3, 24n), 0n)) : U32} =
+    Equal.trans(U32, U32.shrn(FL.pack4(c0, c1, c2, c3), 0n), U32.or(U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 0n), U32.shrn(U32.shln(c3, 24n), 0n)), U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), U32.shrn(U32.shln(c3, 24n), 0n)), bP0, Equal.cong(U32, U32, x => U32.or(x, U32.shrn(U32.shln(c3, 24n), 0n)), U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 0n), U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), bA))
+  +e2 : {U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 0n)) == U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), U32.shrn(U32.shln(c3, 24n), 0n))) : U32} =
+    Equal.cong(U32, U32, x => U32.and(255, x), U32.shrn(FL.pack4(c0, c1, c2, c3), 0n), U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), U32.shrn(U32.shln(c3, 24n), 0n)), bP)
+  +d01 : {U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n))) == U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 0n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))) : U32} = FL.u32_and_or_distrib_l(255, U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n))
+  +d0120 : {U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n))) == U32.or(U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))) : U32} = FL.u32_and_or_distrib_l(255, U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n))
+  +d012 : {U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n))) == U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 0n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))) : U32} =
+    Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n))), U32.or(U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 0n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), d0120, Equal.cong(U32, U32, x => U32.or(x, U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n))), U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 0n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))), d01))
+  +d01230 : {U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), U32.shrn(U32.shln(c3, 24n), 0n))) == U32.or(U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))) : U32} = FL.u32_and_or_distrib_l(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), U32.shrn(U32.shln(c3, 24n), 0n))
+  +d0123 : {U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), U32.shrn(U32.shln(c3, 24n), 0n))) == U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 0n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))) : U32} =
+    Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), U32.shrn(U32.shln(c3, 24n), 0n))), U32.or(U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 0n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), d01230, Equal.cong(U32, U32, x => U32.or(x, U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n))), U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 0n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), d012))
+  +f0 : {U32.and(255, U32.shrn(U32.shln(c0, 0n), 0n)) == c0 : U32} = FL.m25500(c0, h0)
+  +f1 : {U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n)) == 0 : U32} = FL.m25510(c1, h1)
+  +f2 : {U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n)) == 0 : U32} = FL.m25520(c2, h2)
+  +f3 : {U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n)) == 0 : U32} = FL.m25530(c3, h3)
+  Equal.trans(U32, Packed.byte(FL.pack4(c0, c1, c2, c3), 0), U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 0n), 255), c0, e0, Equal.trans(U32, U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 0n), 255), U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 0n)), c0, e1, Equal.trans(U32, U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 0n)), U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), U32.shrn(U32.shln(c3, 24n), 0n))), c0, e2, Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 0n), U32.shrn(U32.shln(c1, 8n), 0n)), U32.shrn(U32.shln(c2, 16n), 0n)), U32.shrn(U32.shln(c3, 24n), 0n))), U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 0n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), c0, d0123, Equal.trans(U32, U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 0n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), U32.or(U32.or(U32.or(c0, U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), c0, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(xx, U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), U32.and(255, U32.shrn(U32.shln(c0, 0n), 0n)), c0, f0), Equal.trans(U32, U32.or(U32.or(U32.or(c0, U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), U32.or(U32.or(U32.or(c0, 0), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), c0, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(c0, xx), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), U32.and(255, U32.shrn(U32.shln(c1, 8n), 0n)), 0, f1), Equal.trans(U32, U32.or(U32.or(U32.or(c0, 0), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), U32.or(U32.or(U32.or(c0, 0), 0), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), c0, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(c0, 0), xx), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 0n)), 0, f2), Equal.trans(U32, U32.or(U32.or(U32.or(c0, 0), 0), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n))), U32.or(U32.or(U32.or(c0, 0), 0), 0), c0, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(c0, 0), 0), xx), U32.and(255, U32.shrn(U32.shln(c3, 24n), 0n)), 0, f3), Equal.trans(U32, U32.or(U32.or(U32.or(c0, 0), 0), 0), U32.or(U32.or(c0, 0), 0), c0, Equal.cong(U32, U32, xx => U32.or(U32.or(xx, 0), 0), U32.or(c0, 0), c0, FF5.FF5.u32_or_zero_r(c0)), Equal.trans(U32, U32.or(U32.or(c0, 0), 0), U32.or(c0, 0), c0, Equal.cong(U32, U32, xx => U32.or(xx, 0), U32.or(c0, 0), c0, FF5.FF5.u32_or_zero_r(c0)), Equal.cong(U32, U32, xx => xx, U32.or(c0, 0), c0, FF5.FF5.u32_or_zero_r(c0))))))))))))
+
+def FL.pack_byte1(+c0: U32, +c1: U32, +c2: U32, +c3: U32,
+    +h0: {Arr.Arr.u32_zero_from(8n, c0) == True{} : Bool},
+    +h1: {Arr.Arr.u32_zero_from(8n, c1) == True{} : Bool},
+    +h2: {Arr.Arr.u32_zero_from(8n, c2) == True{} : Bool},
+    +h3: {Arr.Arr.u32_zero_from(8n, c3) == True{} : Bool}) ->
+  {Packed.byte(FL.pack4(c0, c1, c2, c3), 1) == c1 : U32}:
+  +e0 : {Packed.byte(FL.pack4(c0, c1, c2, c3), 1) == U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 8n), 255) : U32} = FL.byte1(FL.pack4(c0, c1, c2, c3))
+  +e1 : {U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 8n), 255) == U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 8n)) : U32} = FL.u32_and_comm(U32.shrn(FL.pack4(c0, c1, c2, c3), 8n))
+  +bB : {U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 8n) == U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)) : U32} = FL.shrn_or(c0, U32.shln(c1, 8n), 8n)
+  +bA0 : {U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 8n) == U32.or(U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 8n), U32.shrn(U32.shln(c2, 16n), 8n)) : U32} = FL.shrn_or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n), 8n)
+  +bA : {U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 8n) == U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)) : U32} =
+    Equal.trans(U32, U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 8n), U32.or(U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 8n), U32.shrn(U32.shln(c2, 16n), 8n)), U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), bA0, Equal.cong(U32, U32, x => U32.or(x, U32.shrn(U32.shln(c2, 16n), 8n)), U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 8n), U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), bB))
+  +bP0 : {U32.shrn(FL.pack4(c0, c1, c2, c3), 8n) == U32.or(U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 8n), U32.shrn(U32.shln(c3, 24n), 8n)) : U32} = FL.shrn_or(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), U32.shln(c3, 24n), 8n)
+  +bP : {U32.shrn(FL.pack4(c0, c1, c2, c3), 8n) == U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), U32.shrn(U32.shln(c3, 24n), 8n)) : U32} =
+    Equal.trans(U32, U32.shrn(FL.pack4(c0, c1, c2, c3), 8n), U32.or(U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 8n), U32.shrn(U32.shln(c3, 24n), 8n)), U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), U32.shrn(U32.shln(c3, 24n), 8n)), bP0, Equal.cong(U32, U32, x => U32.or(x, U32.shrn(U32.shln(c3, 24n), 8n)), U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 8n), U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), bA))
+  +e2 : {U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 8n)) == U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), U32.shrn(U32.shln(c3, 24n), 8n))) : U32} =
+    Equal.cong(U32, U32, x => U32.and(255, x), U32.shrn(FL.pack4(c0, c1, c2, c3), 8n), U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), U32.shrn(U32.shln(c3, 24n), 8n)), bP)
+  +d01 : {U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n))) == U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 8n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))) : U32} = FL.u32_and_or_distrib_l(255, U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n))
+  +d0120 : {U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n))) == U32.or(U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))) : U32} = FL.u32_and_or_distrib_l(255, U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n))
+  +d012 : {U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n))) == U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 8n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))) : U32} =
+    Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n))), U32.or(U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 8n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), d0120, Equal.cong(U32, U32, x => U32.or(x, U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n))), U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 8n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))), d01))
+  +d01230 : {U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), U32.shrn(U32.shln(c3, 24n), 8n))) == U32.or(U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))) : U32} = FL.u32_and_or_distrib_l(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), U32.shrn(U32.shln(c3, 24n), 8n))
+  +d0123 : {U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), U32.shrn(U32.shln(c3, 24n), 8n))) == U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 8n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))) : U32} =
+    Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), U32.shrn(U32.shln(c3, 24n), 8n))), U32.or(U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 8n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), d01230, Equal.cong(U32, U32, x => U32.or(x, U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n))), U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 8n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), d012))
+  +f0 : {U32.and(255, U32.shrn(U32.shln(c0, 0n), 8n)) == 0 : U32} = FL.m25501(c0, h0)
+  +f1 : {U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n)) == c1 : U32} = FL.m25511(c1, h1)
+  +f2 : {U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n)) == 0 : U32} = FL.m25521(c2, h2)
+  +f3 : {U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n)) == 0 : U32} = FL.m25531(c3, h3)
+  Equal.trans(U32, Packed.byte(FL.pack4(c0, c1, c2, c3), 1), U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 8n), 255), c1, e0, Equal.trans(U32, U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 8n), 255), U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 8n)), c1, e1, Equal.trans(U32, U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 8n)), U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), U32.shrn(U32.shln(c3, 24n), 8n))), c1, e2, Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 8n), U32.shrn(U32.shln(c1, 8n), 8n)), U32.shrn(U32.shln(c2, 16n), 8n)), U32.shrn(U32.shln(c3, 24n), 8n))), U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 8n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), c1, d0123, Equal.trans(U32, U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 8n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), U32.or(U32.or(U32.or(0, U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), c1, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(xx, U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), U32.and(255, U32.shrn(U32.shln(c0, 0n), 8n)), 0, f0), Equal.trans(U32, U32.or(U32.or(U32.or(0, U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), U32.or(U32.or(U32.or(0, c1), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), c1, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(0, xx), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), U32.and(255, U32.shrn(U32.shln(c1, 8n), 8n)), c1, f1), Equal.trans(U32, U32.or(U32.or(U32.or(0, c1), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), U32.or(U32.or(U32.or(0, c1), 0), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), c1, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(0, c1), xx), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 8n)), 0, f2), Equal.trans(U32, U32.or(U32.or(U32.or(0, c1), 0), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n))), U32.or(U32.or(U32.or(0, c1), 0), 0), c1, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(0, c1), 0), xx), U32.and(255, U32.shrn(U32.shln(c3, 24n), 8n)), 0, f3), Equal.trans(U32, U32.or(U32.or(U32.or(0, c1), 0), 0), U32.or(U32.or(c1, 0), 0), c1, Equal.cong(U32, U32, xx => U32.or(U32.or(xx, 0), 0), U32.or(0, c1), c1, FF5.FF5.u32_or_zero_l(c1)), Equal.trans(U32, U32.or(U32.or(c1, 0), 0), U32.or(c1, 0), c1, Equal.cong(U32, U32, xx => U32.or(xx, 0), U32.or(c1, 0), c1, FF5.FF5.u32_or_zero_r(c1)), Equal.cong(U32, U32, xx => xx, U32.or(c1, 0), c1, FF5.FF5.u32_or_zero_r(c1))))))))))))
+
+def FL.pack_byte2(+c0: U32, +c1: U32, +c2: U32, +c3: U32,
+    +h0: {Arr.Arr.u32_zero_from(8n, c0) == True{} : Bool},
+    +h1: {Arr.Arr.u32_zero_from(8n, c1) == True{} : Bool},
+    +h2: {Arr.Arr.u32_zero_from(8n, c2) == True{} : Bool},
+    +h3: {Arr.Arr.u32_zero_from(8n, c3) == True{} : Bool}) ->
+  {Packed.byte(FL.pack4(c0, c1, c2, c3), 2) == c2 : U32}:
+  +e0 : {Packed.byte(FL.pack4(c0, c1, c2, c3), 2) == U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 16n), 255) : U32} = FL.byte2(FL.pack4(c0, c1, c2, c3))
+  +e1 : {U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 16n), 255) == U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 16n)) : U32} = FL.u32_and_comm(U32.shrn(FL.pack4(c0, c1, c2, c3), 16n))
+  +bB : {U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 16n) == U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)) : U32} = FL.shrn_or(c0, U32.shln(c1, 8n), 16n)
+  +bA0 : {U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 16n) == U32.or(U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 16n), U32.shrn(U32.shln(c2, 16n), 16n)) : U32} = FL.shrn_or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n), 16n)
+  +bA : {U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 16n) == U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)) : U32} =
+    Equal.trans(U32, U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 16n), U32.or(U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 16n), U32.shrn(U32.shln(c2, 16n), 16n)), U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), bA0, Equal.cong(U32, U32, x => U32.or(x, U32.shrn(U32.shln(c2, 16n), 16n)), U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 16n), U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), bB))
+  +bP0 : {U32.shrn(FL.pack4(c0, c1, c2, c3), 16n) == U32.or(U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 16n), U32.shrn(U32.shln(c3, 24n), 16n)) : U32} = FL.shrn_or(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), U32.shln(c3, 24n), 16n)
+  +bP : {U32.shrn(FL.pack4(c0, c1, c2, c3), 16n) == U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), U32.shrn(U32.shln(c3, 24n), 16n)) : U32} =
+    Equal.trans(U32, U32.shrn(FL.pack4(c0, c1, c2, c3), 16n), U32.or(U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 16n), U32.shrn(U32.shln(c3, 24n), 16n)), U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), U32.shrn(U32.shln(c3, 24n), 16n)), bP0, Equal.cong(U32, U32, x => U32.or(x, U32.shrn(U32.shln(c3, 24n), 16n)), U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 16n), U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), bA))
+  +e2 : {U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 16n)) == U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), U32.shrn(U32.shln(c3, 24n), 16n))) : U32} =
+    Equal.cong(U32, U32, x => U32.and(255, x), U32.shrn(FL.pack4(c0, c1, c2, c3), 16n), U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), U32.shrn(U32.shln(c3, 24n), 16n)), bP)
+  +d01 : {U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n))) == U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 16n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))) : U32} = FL.u32_and_or_distrib_l(255, U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n))
+  +d0120 : {U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n))) == U32.or(U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))) : U32} = FL.u32_and_or_distrib_l(255, U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n))
+  +d012 : {U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n))) == U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 16n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))) : U32} =
+    Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n))), U32.or(U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 16n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), d0120, Equal.cong(U32, U32, x => U32.or(x, U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n))), U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 16n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))), d01))
+  +d01230 : {U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), U32.shrn(U32.shln(c3, 24n), 16n))) == U32.or(U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))) : U32} = FL.u32_and_or_distrib_l(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), U32.shrn(U32.shln(c3, 24n), 16n))
+  +d0123 : {U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), U32.shrn(U32.shln(c3, 24n), 16n))) == U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 16n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))) : U32} =
+    Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), U32.shrn(U32.shln(c3, 24n), 16n))), U32.or(U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 16n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), d01230, Equal.cong(U32, U32, x => U32.or(x, U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n))), U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 16n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), d012))
+  +f0 : {U32.and(255, U32.shrn(U32.shln(c0, 0n), 16n)) == 0 : U32} = FL.m25502(c0, h0)
+  +f1 : {U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n)) == 0 : U32} = FL.m25512(c1, h1)
+  +f2 : {U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n)) == c2 : U32} = FL.m25522(c2, h2)
+  +f3 : {U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n)) == 0 : U32} = FL.m25532(c3, h3)
+  Equal.trans(U32, Packed.byte(FL.pack4(c0, c1, c2, c3), 2), U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 16n), 255), c2, e0, Equal.trans(U32, U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 16n), 255), U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 16n)), c2, e1, Equal.trans(U32, U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 16n)), U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), U32.shrn(U32.shln(c3, 24n), 16n))), c2, e2, Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 16n), U32.shrn(U32.shln(c1, 8n), 16n)), U32.shrn(U32.shln(c2, 16n), 16n)), U32.shrn(U32.shln(c3, 24n), 16n))), U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 16n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), c2, d0123, Equal.trans(U32, U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 16n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), U32.or(U32.or(U32.or(0, U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), c2, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(xx, U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), U32.and(255, U32.shrn(U32.shln(c0, 0n), 16n)), 0, f0), Equal.trans(U32, U32.or(U32.or(U32.or(0, U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), U32.or(U32.or(U32.or(0, 0), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), c2, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(0, xx), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), U32.and(255, U32.shrn(U32.shln(c1, 8n), 16n)), 0, f1), Equal.trans(U32, U32.or(U32.or(U32.or(0, 0), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), U32.or(U32.or(U32.or(0, 0), c2), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), c2, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(0, 0), xx), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 16n)), c2, f2), Equal.trans(U32, U32.or(U32.or(U32.or(0, 0), c2), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n))), U32.or(U32.or(U32.or(0, 0), c2), 0), c2, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(0, 0), c2), xx), U32.and(255, U32.shrn(U32.shln(c3, 24n), 16n)), 0, f3), Equal.trans(U32, U32.or(U32.or(U32.or(0, 0), c2), 0), U32.or(U32.or(0, c2), 0), c2, Equal.cong(U32, U32, xx => U32.or(U32.or(xx, c2), 0), U32.or(0, 0), 0, FF5.FF5.u32_or_zero_l(0)), Equal.trans(U32, U32.or(U32.or(0, c2), 0), U32.or(c2, 0), c2, Equal.cong(U32, U32, xx => U32.or(xx, 0), U32.or(0, c2), c2, FF5.FF5.u32_or_zero_l(c2)), Equal.cong(U32, U32, xx => xx, U32.or(c2, 0), c2, FF5.FF5.u32_or_zero_r(c2))))))))))))
+
+def FL.pack_byte3(+c0: U32, +c1: U32, +c2: U32, +c3: U32,
+    +h0: {Arr.Arr.u32_zero_from(8n, c0) == True{} : Bool},
+    +h1: {Arr.Arr.u32_zero_from(8n, c1) == True{} : Bool},
+    +h2: {Arr.Arr.u32_zero_from(8n, c2) == True{} : Bool},
+    +h3: {Arr.Arr.u32_zero_from(8n, c3) == True{} : Bool}) ->
+  {Packed.byte(FL.pack4(c0, c1, c2, c3), 3) == c3 : U32}:
+  +e0 : {Packed.byte(FL.pack4(c0, c1, c2, c3), 3) == U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 24n), 255) : U32} = FL.byte3(FL.pack4(c0, c1, c2, c3))
+  +e1 : {U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 24n), 255) == U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 24n)) : U32} = FL.u32_and_comm(U32.shrn(FL.pack4(c0, c1, c2, c3), 24n))
+  +bB : {U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 24n) == U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)) : U32} = FL.shrn_or(c0, U32.shln(c1, 8n), 24n)
+  +bA0 : {U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 24n) == U32.or(U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 24n), U32.shrn(U32.shln(c2, 16n), 24n)) : U32} = FL.shrn_or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n), 24n)
+  +bA : {U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 24n) == U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)) : U32} =
+    Equal.trans(U32, U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 24n), U32.or(U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 24n), U32.shrn(U32.shln(c2, 16n), 24n)), U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), bA0, Equal.cong(U32, U32, x => U32.or(x, U32.shrn(U32.shln(c2, 16n), 24n)), U32.shrn(U32.or(c0, U32.shln(c1, 8n)), 24n), U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), bB))
+  +bP0 : {U32.shrn(FL.pack4(c0, c1, c2, c3), 24n) == U32.or(U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 24n), U32.shrn(U32.shln(c3, 24n), 24n)) : U32} = FL.shrn_or(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), U32.shln(c3, 24n), 24n)
+  +bP : {U32.shrn(FL.pack4(c0, c1, c2, c3), 24n) == U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), U32.shrn(U32.shln(c3, 24n), 24n)) : U32} =
+    Equal.trans(U32, U32.shrn(FL.pack4(c0, c1, c2, c3), 24n), U32.or(U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 24n), U32.shrn(U32.shln(c3, 24n), 24n)), U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), U32.shrn(U32.shln(c3, 24n), 24n)), bP0, Equal.cong(U32, U32, x => U32.or(x, U32.shrn(U32.shln(c3, 24n), 24n)), U32.shrn(U32.or(U32.or(c0, U32.shln(c1, 8n)), U32.shln(c2, 16n)), 24n), U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), bA))
+  +e2 : {U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 24n)) == U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), U32.shrn(U32.shln(c3, 24n), 24n))) : U32} =
+    Equal.cong(U32, U32, x => U32.and(255, x), U32.shrn(FL.pack4(c0, c1, c2, c3), 24n), U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), U32.shrn(U32.shln(c3, 24n), 24n)), bP)
+  +d01 : {U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n))) == U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 24n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))) : U32} = FL.u32_and_or_distrib_l(255, U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n))
+  +d0120 : {U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n))) == U32.or(U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))) : U32} = FL.u32_and_or_distrib_l(255, U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n))
+  +d012 : {U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n))) == U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 24n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))) : U32} =
+    Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n))), U32.or(U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 24n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), d0120, Equal.cong(U32, U32, x => U32.or(x, U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n))), U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 24n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))), d01))
+  +d01230 : {U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), U32.shrn(U32.shln(c3, 24n), 24n))) == U32.or(U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))) : U32} = FL.u32_and_or_distrib_l(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), U32.shrn(U32.shln(c3, 24n), 24n))
+  +d0123 : {U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), U32.shrn(U32.shln(c3, 24n), 24n))) == U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 24n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))) : U32} =
+    Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), U32.shrn(U32.shln(c3, 24n), 24n))), U32.or(U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 24n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), d01230, Equal.cong(U32, U32, x => U32.or(x, U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), U32.and(255, U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n))), U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 24n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), d012))
+  +f0 : {U32.and(255, U32.shrn(U32.shln(c0, 0n), 24n)) == 0 : U32} = FL.m25503(c0, h0)
+  +f1 : {U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n)) == 0 : U32} = FL.m25513(c1, h1)
+  +f2 : {U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n)) == 0 : U32} = FL.m25523(c2, h2)
+  +f3 : {U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n)) == c3 : U32} = FL.m25533(c3, h3)
+  Equal.trans(U32, Packed.byte(FL.pack4(c0, c1, c2, c3), 3), U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 24n), 255), c3, e0, Equal.trans(U32, U32.and(U32.shrn(FL.pack4(c0, c1, c2, c3), 24n), 255), U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 24n)), c3, e1, Equal.trans(U32, U32.and(255, U32.shrn(FL.pack4(c0, c1, c2, c3), 24n)), U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), U32.shrn(U32.shln(c3, 24n), 24n))), c3, e2, Equal.trans(U32, U32.and(255, U32.or(U32.or(U32.or(U32.shrn(U32.shln(c0, 0n), 24n), U32.shrn(U32.shln(c1, 8n), 24n)), U32.shrn(U32.shln(c2, 16n), 24n)), U32.shrn(U32.shln(c3, 24n), 24n))), U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 24n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), c3, d0123, Equal.trans(U32, U32.or(U32.or(U32.or(U32.and(255, U32.shrn(U32.shln(c0, 0n), 24n)), U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), U32.or(U32.or(U32.or(0, U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), c3, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(xx, U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), U32.and(255, U32.shrn(U32.shln(c0, 0n), 24n)), 0, f0), Equal.trans(U32, U32.or(U32.or(U32.or(0, U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), U32.or(U32.or(U32.or(0, 0), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), c3, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(0, xx), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), U32.and(255, U32.shrn(U32.shln(c1, 8n), 24n)), 0, f1), Equal.trans(U32, U32.or(U32.or(U32.or(0, 0), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n))), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), U32.or(U32.or(U32.or(0, 0), 0), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), c3, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(0, 0), xx), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), U32.and(255, U32.shrn(U32.shln(c2, 16n), 24n)), 0, f2), Equal.trans(U32, U32.or(U32.or(U32.or(0, 0), 0), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n))), U32.or(U32.or(U32.or(0, 0), 0), c3), c3, Equal.cong(U32, U32, xx => U32.or(U32.or(U32.or(0, 0), 0), xx), U32.and(255, U32.shrn(U32.shln(c3, 24n), 24n)), c3, f3), Equal.trans(U32, U32.or(U32.or(U32.or(0, 0), 0), c3), U32.or(U32.or(0, 0), c3), c3, Equal.cong(U32, U32, xx => U32.or(U32.or(xx, 0), c3), U32.or(0, 0), 0, FF5.FF5.u32_or_zero_l(0)), Equal.trans(U32, U32.or(U32.or(0, 0), c3), U32.or(0, c3), c3, Equal.cong(U32, U32, xx => U32.or(xx, c3), U32.or(0, 0), 0, FF5.FF5.u32_or_zero_l(0)), Equal.cong(U32, U32, xx => xx, U32.or(0, c3), c3, FF5.FF5.u32_or_zero_l(c3))))))))))))
