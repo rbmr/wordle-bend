@@ -46,9 +46,12 @@ import ./logic.bend as Logic
 # the cursor's code: `rem_all(c, cl)` where `c = nnth(tl, cj)`, and that is
 # `ndrop(1+cj, tl)` (`DD.clear_ndrop`).  The touched list and every other region
 # are untouched (the write is at `c < 256`).
-def LP.invd_clear(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+def LP.invd_clear(+d: Nat, a: Array<U32>, -a2: Array<U32>,
+    +c: Nat, +tc: U32,
+    +hes: {a2 == Array.set(U32, a, tc, 0) : Array<U32>},
+    +xs: +List<U32>, +xs0: +List<U32>,
     +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
-    +c: Nat, +tc: U32, +cj: Nat,
+    +cj: Nat,
     +htc: {tc == U32.from_nat(c) : U32},
     +hcn: {c == CR.CR.nnth(tl, cj) : Nat},
     +hq: {cl == CR.CR.ndrop(cj, tl) : +List<Nat>},
@@ -61,7 +64,7 @@ def LP.invd_clear(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
     +hlt: {Nat.is_lt(cj, CR.CR.nlen(tl)) == True{} : Bool},
     +ho: {Nat.is_le(768n, o) == True{} : Bool},
     h: CMm.CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
-  CMm.CMm.InvD(d, Array.set(U32, a, tc, 0), CS.CS.set(xs, c, 0), xs0,
+  CMm.CMm.InvD(d, a2, CS.CS.set(xs, c, 0), xs0,
     CR.CR.rem_all(c, cl), tl, o, k, idxs)
   & {CR.CR.rem_all(c, cl) == CR.CR.ndrop(Nat.add(1n, cj), tl) : +List<Nat>}:
   (hs, (hcount, (htouch, (hdist, (ha, hset))))) = h
@@ -78,6 +81,10 @@ def LP.invd_clear(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
       Array.set(U32, a, tc, 0), CS.CS.set(xs, c, 0),
       Equal.sym(Array<U32>, Array.set(U32, a, tc, 0),
         Array.set(U32, a, U32.from_nat(c), 0), ea), hs2)
+  +hs4 : CMem.CM.Store(d, 0n, a2, CS.CS.set(xs, c, 0)) =
+    CMem.CM.store_transport(d, 0n, Array.set(U32, a, tc, 0), a2,
+      CS.CS.set(xs, c, 0),
+      Equal.sym(Array<U32>, a2, Array.set(U32, a, tc, 0), hes), hs3)
   hcount2 : CR.CR.Count(0n, 256n, CS.CS.set(xs, c, 0), CR.CR.rem_all(c, cl)) =
     CR.CR.count_clear(256n, 0n, c, xs, cl, hcount, hc256, hend)
   htouch2 : CR.CR.Touch(0n, CS.CS.set(xs, c, 0), tl) =
@@ -111,7 +118,7 @@ def LP.invd_clear(+d: Nat, a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
       CR.CR.rem_all(c, CR.CR.ndrop(cj, tl)),
       CR.CR.rem_all(CR.CR.nnth(tl, cj), CR.CR.ndrop(cj, tl)),
       CR.CR.ndrop(Nat.add(1n, cj), tl), e2, e3))
-  ((hs3, (hcount2, (htouch2, (hdist2, (ha2, hset2))))), hq2)
+  ((hs4, (hcount2, (htouch2, (hdist2, (ha2, hset2))))), hq2)
 
 # ------------------------------------------------------- phase 6: result ---
 #

@@ -415,14 +415,14 @@ def CMm.phase3_more(+f: Nat, +i: U32, +rm: Nat, +crem: Nat, +cj: U32,
   {==}
 
 def CMm.phase4_done(+f: Nat, +i: U32, +rem: Nat, +cj: U32, +fb: U32,
-    +o: U32, +t: U32, +code: U32, a: Array<U32>, +v: U32) ->
+    +o: U32, +t: U32, +code: U32, -a: Array<U32>, +v: U32) ->
   {DCount.dc_go(1n+f, 4, i, rem, 0n, cj, fb, o, t, code, (a, v))
    == DCount.dc_go(f, 6, i, rem, 0n, cj, fb, o, t, code, (a, v))
    : Array<U32>}:
   {==}
 
 def CMm.phase5_step(+f: Nat, +i: U32, +rem: Nat, +crem: Nat, +cj: U32,
-    +fb: U32, +o: U32, +t: U32, +code: U32, a: Array<U32>, +tc: U32) ->
+    +fb: U32, +o: U32, +t: U32, +code: U32, -a: Array<U32>, +tc: U32) ->
   {DCount.dc_go(1n+f, 5, i, rem, crem, cj, fb, o, t, code, (a, tc))
    == DCount.dc_go(f, 4, i, rem, crem, U32.inc(cj), fb, o, t, code,
         (Array.set(U32, a, tc, 0), 0)) : Array<U32>}:

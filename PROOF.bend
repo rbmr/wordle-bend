@@ -72,6 +72,7 @@ import ./proofs/core_bound.bend as CoreBound
 import ./proofs/core_setv.bend as CoreSetv
 import ./proofs/core_swapv.bend as CoreSwapv
 import ./proofs/core_finish.bend as CoreFinish
+import ./proofs/core_run4.bend as CoreRun4
 
 def Bool.disc(b: Bool) -> Type:
   match b:
