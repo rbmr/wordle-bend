@@ -1,0 +1,906 @@
+# The response-cell fill: correctness of `src/core/resp.bend`.
+#
+# The response cells of one guess row hold `base3(Feedback.feedback(G[g],
+# C[ci]))`, the base-3 code the count machine's packed table stores in a byte.
+# `RS.resp_of` computes that code from the certified 2-bit feedback encoder
+# (`SolveFast.feedback_code5`), so the proof has two layers:
+#
+# 1. the digit arithmetic: the 2-bit fields of the encoder, mapped to the
+#    prototype's base-3 digits (gray 0, green 1, yellow 2) and folded with
+#    additions only, equal `DC.base3` of the feedback list;
+# 2. the fill loop: it writes those codes at the flat slots `4*tb + ci` and
+#    zeros the padding of the last word, so every response cell is a byte and
+#    the table's `PT.RspCells`/`PT.AllBytes` input contract holds.
+import Base
+import ../src/core/resp.bend as RS
+import ../src/feedback.bend as Feedback
+import ../src/solve_fast.bend as SolveFast
+import ./core_dcount.bend as DCD
+import ./core_list.bend as CS
+import ./core_nat.bend as CN
+import ./core_fill.bend as FL
+import ./core_store.bend as CM
+import ./core_write.bend as CW
+import ./core_swapv.bend as X
+import ./core_pack_tbl.bend as PT
+import ./core_region.bend as CR
+import ./core_bound.bend as BD
+import ./core_index.bend as IX
+import ./core_natlist.bend as CNL
+import ./fast_fb5.bend as FF5
+import ./fast_tbl.bend as FT
+import ./nat.bend as NatProof
+import ./logic.bend as Logic
+import ./array.bend as Arr
+import ./classbound_nat.bend as CB
+import ./cover.bend as Cover
+
+# ---------------------------------------------------------------------------
+# `times3` is `q + (q + q)`
+# ---------------------------------------------------------------------------
+#
+# `DC.times3` is the structural `3 + times3(p)` recursion the spec uses;
+# `RS.mul3` is `q + (q + q)`, the shape the runtime adds with.  The two agree.
+
+def RP.times3_add3(+q: Nat) ->
+  {DCD.DC.times3(q) == Nat.add(q, Nat.add(q, q)) : Nat}:
+  match q:
+    case 0n:
+      {==}
+    case 1n+p:
+      +ih : {DCD.DC.times3(p) == Nat.add(p, Nat.add(p, p)) : Nat} =
+        RP.times3_add3(p)
+      +e1 : {DCD.DC.times3(1n+p)
+             == Nat.add(3n, Nat.add(p, Nat.add(p, p))) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(3n, z), DCD.DC.times3(p),
+          Nat.add(p, Nat.add(p, p)), ih)
+      +e2 : {Nat.add(3n, Nat.add(p, Nat.add(p, p)))
+             == Nat.add(1n, Nat.add(1n, Nat.add(1n,
+                  Nat.add(p, Nat.add(p, p))))) : Nat} =
+        {==}
+      +eA : {Nat.add(1n+p, 1n+p)
+             == Nat.add(1n, Nat.add(1n, Nat.add(p, p))) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(1n, z), Nat.add(p, 1n+p),
+          Nat.add(1n, Nat.add(p, p)), NatProof.NatPrf.add_succ(p, p))
+      +eB : {Nat.add(1n+p, Nat.add(1n+p, 1n+p))
+             == Nat.add(1n, Nat.add(p, Nat.add(1n,
+                  Nat.add(1n, Nat.add(p, p))))) : Nat} =
+        Equal.trans(Nat,
+          Nat.add(1n+p, Nat.add(1n+p, 1n+p)),
+          Nat.add(1n, Nat.add(p, Nat.add(1n+p, 1n+p))),
+          Nat.add(1n, Nat.add(p, Nat.add(1n, Nat.add(1n, Nat.add(p, p))))),
+          {==},
+          Equal.cong(Nat, Nat, z => Nat.add(1n, Nat.add(p, z)),
+            Nat.add(1n+p, 1n+p), Nat.add(1n, Nat.add(1n, Nat.add(p, p))),
+            eA))
+      +eC : {Nat.add(p, Nat.add(1n, Nat.add(1n, Nat.add(p, p))))
+             == Nat.add(1n, Nat.add(p, Nat.add(1n, Nat.add(p, p)))) : Nat} =
+        NatProof.NatPrf.add_succ(p, Nat.add(1n, Nat.add(p, p)))
+      +eD : {Nat.add(p, Nat.add(1n, Nat.add(p, p)))
+             == Nat.add(1n, Nat.add(p, Nat.add(p, p))) : Nat} =
+        NatProof.NatPrf.add_succ(p, Nat.add(p, p))
+      +eE : {Nat.add(1n+p, Nat.add(1n+p, 1n+p))
+             == Nat.add(1n, Nat.add(1n, Nat.add(1n,
+                  Nat.add(p, Nat.add(p, p))))) : Nat} =
+        Equal.trans(Nat,
+          Nat.add(1n+p, Nat.add(1n+p, 1n+p)),
+          Nat.add(1n, Nat.add(p, Nat.add(1n, Nat.add(1n, Nat.add(p, p))))),
+          Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(p, Nat.add(p, p))))),
+          eB,
+          Equal.trans(Nat,
+            Nat.add(1n, Nat.add(p, Nat.add(1n, Nat.add(1n, Nat.add(p, p))))),
+            Nat.add(1n, Nat.add(1n, Nat.add(p, Nat.add(1n, Nat.add(p, p))))),
+            Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(p, Nat.add(p, p))))),
+            Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+              Nat.add(p, Nat.add(1n, Nat.add(1n, Nat.add(p, p)))),
+              Nat.add(1n, Nat.add(p, Nat.add(1n, Nat.add(p, p)))), eC),
+            Equal.cong(Nat, Nat, z => Nat.add(1n, Nat.add(1n, z)),
+              Nat.add(p, Nat.add(1n, Nat.add(p, p))),
+              Nat.add(1n, Nat.add(p, Nat.add(p, p))), eD)))
+      Equal.trans(Nat, DCD.DC.times3(1n+p),
+        Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(p, Nat.add(p, p))))),
+        Nat.add(1n+p, Nat.add(1n+p, 1n+p)),
+        Equal.trans(Nat, DCD.DC.times3(1n+p),
+          Nat.add(3n, Nat.add(p, Nat.add(p, p))),
+          Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(p, Nat.add(p, p))))),
+          e1, e2),
+        Equal.sym(Nat, Nat.add(1n+p, Nat.add(1n+p, 1n+p)),
+          Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(p, Nat.add(p, p))))),
+          eE))
+
+# `mul3` on a `from_nat` value.
+def RP.mul3_from_nat(+q: Nat) ->
+  {RS.mul3(U32.from_nat(q)) == U32.from_nat(Nat.add(q, Nat.add(q, q))) : U32}:
+  Equal.trans(U32,
+    RS.mul3(U32.from_nat(q)),
+    U32.add(U32.from_nat(q), U32.from_nat(Nat.add(q, q))),
+    U32.from_nat(Nat.add(q, Nat.add(q, q))),
+    Equal.cong(U32, U32, z => U32.add(U32.from_nat(q), z),
+      U32.add(U32.from_nat(q), U32.from_nat(q)),
+      U32.from_nat(Nat.add(q, q)),
+      FT.FT.u32_add_from_nat(q, q)),
+    FT.FT.u32_add_from_nat(q, Nat.add(q, q)))
+
+# ---------------------------------------------------------------------------
+# The five 2-bit fields, mapped to the base-3 digits
+# ---------------------------------------------------------------------------
+#
+# `FF5.encode_and_slotj` extracts field `j` of `encode_fb5` with the mask of
+# the other fields; with the field's own mask it *is* the field.  After the
+# colour case split the digit map and the extract are closed computations.
+
+def RP.dig0(+c0: Feedback.Color, +c1: Feedback.Color,
+    +c2: Feedback.Color, +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3))
+   == U32.from_nat(DCD.DC.fbnum(c0)) : U32}:
+  match c0:
+    case Feedback.Gray{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3) == U32.and(SolveFast.col_u32(c0, 1, 2), 3) : U32} =
+        FF5.FF5.encode_and_slot0(c0, c1, c2, c3, c4, 3,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(z), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3), U32.and(SolveFast.col_u32(c0, 1, 2), 3), e)
+    case Feedback.Yellow{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3) == U32.and(SolveFast.col_u32(c0, 1, 2), 3) : U32} =
+        FF5.FF5.encode_and_slot0(c0, c1, c2, c3, c4, 3,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(z), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3), U32.and(SolveFast.col_u32(c0, 1, 2), 3), e)
+    case Feedback.Green{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3) == U32.and(SolveFast.col_u32(c0, 1, 2), 3) : U32} =
+        FF5.FF5.encode_and_slot0(c0, c1, c2, c3, c4, 3,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(z), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3), U32.and(SolveFast.col_u32(c0, 1, 2), 3), e)
+
+def RP.dig1(+c0: Feedback.Color, +c1: Feedback.Color,
+    +c2: Feedback.Color, +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n))
+   == U32.from_nat(DCD.DC.fbnum(c1)) : U32}:
+  match c1:
+    case Feedback.Gray{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12) == U32.and(SolveFast.col_u32(c1, 4, 8), 12) : U32} =
+        FF5.FF5.encode_and_slot1(c0, c1, c2, c3, c4, 12,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 2n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), U32.and(SolveFast.col_u32(c1, 4, 8), 12), e)
+    case Feedback.Yellow{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12) == U32.and(SolveFast.col_u32(c1, 4, 8), 12) : U32} =
+        FF5.FF5.encode_and_slot1(c0, c1, c2, c3, c4, 12,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 2n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), U32.and(SolveFast.col_u32(c1, 4, 8), 12), e)
+    case Feedback.Green{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12) == U32.and(SolveFast.col_u32(c1, 4, 8), 12) : U32} =
+        FF5.FF5.encode_and_slot1(c0, c1, c2, c3, c4, 12,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 2n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), U32.and(SolveFast.col_u32(c1, 4, 8), 12), e)
+
+def RP.dig2(+c0: Feedback.Color, +c1: Feedback.Color,
+    +c2: Feedback.Color, +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n))
+   == U32.from_nat(DCD.DC.fbnum(c2)) : U32}:
+  match c2:
+    case Feedback.Gray{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48) == U32.and(SolveFast.col_u32(c2, 16, 32), 48) : U32} =
+        FF5.FF5.encode_and_slot2(c0, c1, c2, c3, c4, 48,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 4n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), U32.and(SolveFast.col_u32(c2, 16, 32), 48), e)
+    case Feedback.Yellow{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48) == U32.and(SolveFast.col_u32(c2, 16, 32), 48) : U32} =
+        FF5.FF5.encode_and_slot2(c0, c1, c2, c3, c4, 48,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 4n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), U32.and(SolveFast.col_u32(c2, 16, 32), 48), e)
+    case Feedback.Green{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48) == U32.and(SolveFast.col_u32(c2, 16, 32), 48) : U32} =
+        FF5.FF5.encode_and_slot2(c0, c1, c2, c3, c4, 48,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 4n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), U32.and(SolveFast.col_u32(c2, 16, 32), 48), e)
+
+def RP.dig3(+c0: Feedback.Color, +c1: Feedback.Color,
+    +c2: Feedback.Color, +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), 6n))
+   == U32.from_nat(DCD.DC.fbnum(c3)) : U32}:
+  match c3:
+    case Feedback.Gray{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192) == U32.and(SolveFast.col_u32(c3, 64, 128), 192) : U32} =
+        FF5.FF5.encode_and_slot3(c0, c1, c2, c3, c4, 192,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 6n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), U32.and(SolveFast.col_u32(c3, 64, 128), 192), e)
+    case Feedback.Yellow{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192) == U32.and(SolveFast.col_u32(c3, 64, 128), 192) : U32} =
+        FF5.FF5.encode_and_slot3(c0, c1, c2, c3, c4, 192,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 6n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), U32.and(SolveFast.col_u32(c3, 64, 128), 192), e)
+    case Feedback.Green{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192) == U32.and(SolveFast.col_u32(c3, 64, 128), 192) : U32} =
+        FF5.FF5.encode_and_slot3(c0, c1, c2, c3, c4, 192,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 6n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), U32.and(SolveFast.col_u32(c3, 64, 128), 192), e)
+
+def RP.dig4(+c0: Feedback.Color, +c1: Feedback.Color,
+    +c2: Feedback.Color, +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 768), 8n))
+   == U32.from_nat(DCD.DC.fbnum(c4)) : U32}:
+  match c4:
+    case Feedback.Gray{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 768) == U32.and(SolveFast.col_u32(c4, 256, 512), 768) : U32} =
+        FF5.FF5.encode_and_slot4(c0, c1, c2, c3, c4, 768,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 8n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 768), U32.and(SolveFast.col_u32(c4, 256, 512), 768), e)
+    case Feedback.Yellow{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 768) == U32.and(SolveFast.col_u32(c4, 256, 512), 768) : U32} =
+        FF5.FF5.encode_and_slot4(c0, c1, c2, c3, c4, 768,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 8n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 768), U32.and(SolveFast.col_u32(c4, 256, 512), 768), e)
+    case Feedback.Green{}:
+      +e : {U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 768) == U32.and(SolveFast.col_u32(c4, 256, 512), 768) : U32} =
+        FF5.FF5.encode_and_slot4(c0, c1, c2, c3, c4, 768,
+          {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+      Equal.cong(U32, U32, z => RS.dig(U32.shrn(z, 8n)), U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 768), U32.and(SolveFast.col_u32(c4, 256, 512), 768), e)
+
+
+# ---------------------------------------------------------------------------
+# The Horner fold over five Nat digits
+# ---------------------------------------------------------------------------
+
+def RP.T(+x: Nat) -> Nat:
+  Nat.add(x, Nat.add(x, x))
+
+def RP.W4(+n4: Nat) -> Nat:
+  RP.T(n4)
+
+def RP.W3(+n3: Nat, +n4: Nat) -> Nat:
+  RP.T(Nat.add(n3, RP.W4(n4)))
+
+def RP.W2(+n2: Nat, +n3: Nat, +n4: Nat) -> Nat:
+  RP.T(Nat.add(n2, RP.W3(n3, n4)))
+
+def RP.W1(+n1: Nat, +n2: Nat, +n3: Nat, +n4: Nat) -> Nat:
+  RP.T(Nat.add(n1, RP.W2(n2, n3, n4)))
+
+def RP.H(+n0: Nat, +n1: Nat, +n2: Nat, +n3: Nat, +n4: Nat) -> Nat:
+  Nat.add(n0, RP.W1(n1, n2, n3, n4))
+
+# `code3_of` on five `from_nat` digits is `from_nat` of the Nat fold.  Each
+# level is one addition law (`FT.u32_add_from_nat`) and one `mul3` law.
+def RP.code3_of_from_nat(+n0: Nat, +n1: Nat, +n2: Nat, +n3: Nat, +n4: Nat) ->
+  {RS.code3_of(U32.from_nat(n0), U32.from_nat(n1), U32.from_nat(n2),
+     U32.from_nat(n3), U32.from_nat(n4))
+   == U32.from_nat(RP.H(n0, n1, n2, n3, n4)) : U32}:
+  +m4 : {RS.mul3(U32.from_nat(n4)) == U32.from_nat(RP.W4(n4)) : U32} =
+    RP.mul3_from_nat(n4)
+  +b3 : {U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))
+         == U32.from_nat(Nat.add(n3, RP.W4(n4))) : U32} =
+    Equal.trans(U32,
+      U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4))),
+      U32.add(U32.from_nat(n3), U32.from_nat(RP.W4(n4))),
+      U32.from_nat(Nat.add(n3, RP.W4(n4))),
+      Equal.cong(U32, U32, z => U32.add(U32.from_nat(n3), z),
+        RS.mul3(U32.from_nat(n4)), U32.from_nat(RP.W4(n4)), m4),
+      FT.FT.u32_add_from_nat(n3, RP.W4(n4)))
+  +m3 : {RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))) == U32.from_nat(RP.W3(n3, n4)) : U32} =
+    Equal.trans(U32,
+      RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))),
+      RS.mul3(U32.from_nat(Nat.add(n3, RP.W4(n4)))),
+      U32.from_nat(RP.W3(n3, n4)),
+      Equal.cong(U32, U32, z => RS.mul3(z),
+        U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4))),
+        U32.from_nat(Nat.add(n3, RP.W4(n4))), b3),
+      RP.mul3_from_nat(Nat.add(n3, RP.W4(n4))))
+  +b2 : {U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))))
+         == U32.from_nat(Nat.add(n2, RP.W3(n3, n4))) : U32} =
+    Equal.trans(U32,
+      U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4))))),
+      U32.add(U32.from_nat(n2), U32.from_nat(RP.W3(n3, n4))),
+      U32.from_nat(Nat.add(n2, RP.W3(n3, n4))),
+      Equal.cong(U32, U32, z => U32.add(U32.from_nat(n2), z),
+        RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))), U32.from_nat(RP.W3(n3, n4)), m3),
+      FT.FT.u32_add_from_nat(n2, RP.W3(n3, n4)))
+  +m2 : {RS.mul3(U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))))) == U32.from_nat(RP.W2(n2, n3, n4)) : U32} =
+    Equal.trans(U32,
+      RS.mul3(U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))))),
+      RS.mul3(U32.from_nat(Nat.add(n2, RP.W3(n3, n4)))),
+      U32.from_nat(RP.W2(n2, n3, n4)),
+      Equal.cong(U32, U32, z => RS.mul3(z),
+        U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4))))),
+        U32.from_nat(Nat.add(n2, RP.W3(n3, n4))), b2),
+      RP.mul3_from_nat(Nat.add(n2, RP.W3(n3, n4))))
+  +b1 : {U32.add(U32.from_nat(n1), RS.mul3(U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))))))
+         == U32.from_nat(Nat.add(n1, RP.W2(n2, n3, n4))) : U32} =
+    Equal.trans(U32,
+      U32.add(U32.from_nat(n1), RS.mul3(U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4))))))),
+      U32.add(U32.from_nat(n1), U32.from_nat(RP.W2(n2, n3, n4))),
+      U32.from_nat(Nat.add(n1, RP.W2(n2, n3, n4))),
+      Equal.cong(U32, U32, z => U32.add(U32.from_nat(n1), z),
+        RS.mul3(U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))))), U32.from_nat(RP.W2(n2, n3, n4)), m2),
+      FT.FT.u32_add_from_nat(n1, RP.W2(n2, n3, n4)))
+  +m1 : {RS.mul3(U32.add(U32.from_nat(n1), RS.mul3(U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))))))) == U32.from_nat(RP.W1(n1, n2, n3, n4)) : U32} =
+    Equal.trans(U32,
+      RS.mul3(U32.add(U32.from_nat(n1), RS.mul3(U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))))))),
+      RS.mul3(U32.from_nat(Nat.add(n1, RP.W2(n2, n3, n4)))),
+      U32.from_nat(RP.W1(n1, n2, n3, n4)),
+      Equal.cong(U32, U32, z => RS.mul3(z),
+        U32.add(U32.from_nat(n1), RS.mul3(U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4))))))),
+        U32.from_nat(Nat.add(n1, RP.W2(n2, n3, n4))), b1),
+      RP.mul3_from_nat(Nat.add(n1, RP.W2(n2, n3, n4))))
+  Equal.trans(U32,
+    RS.code3_of(U32.from_nat(n0), U32.from_nat(n1), U32.from_nat(n2),
+      U32.from_nat(n3), U32.from_nat(n4)),
+    U32.add(U32.from_nat(n0), U32.from_nat(RP.W1(n1, n2, n3, n4))),
+    U32.from_nat(RP.H(n0, n1, n2, n3, n4)),
+    Equal.cong(U32, U32, z => U32.add(U32.from_nat(n0), z),
+      RS.mul3(U32.add(U32.from_nat(n1), RS.mul3(U32.add(U32.from_nat(n2), RS.mul3(U32.add(U32.from_nat(n3), RS.mul3(U32.from_nat(n4)))))))), U32.from_nat(RP.W1(n1, n2, n3, n4)), m1),
+    FT.FT.u32_add_from_nat(n0, RP.W1(n1, n2, n3, n4)))
+
+# `base3` of a five-colour feedback is the `RP.H` fold of its digits.  The
+# recursion is bottom up: `times3` at each level is `RP.times3_add3`, and the
+# innermost digit needs `Nat.add(n, 0) = n`.
+def RP.base3_H(+c0: Feedback.Color, +c1: Feedback.Color, +c2: Feedback.Color,
+    +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {DCD.DC.base3(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{})))))
+   == RP.H(DCD.DC.fbnum(c0), DCD.DC.fbnum(c1), DCD.DC.fbnum(c2),
+        DCD.DC.fbnum(c3), DCD.DC.fbnum(c4)) : Nat}:
+  +n0 = DCD.DC.fbnum(c0)
+  +n1 = DCD.DC.fbnum(c1)
+  +n2 = DCD.DC.fbnum(c2)
+  +n3 = DCD.DC.fbnum(c3)
+  +n4 = DCD.DC.fbnum(c4)
+  +t4 : {DCD.DC.times3(DCD.DC.base3(c4 <> Nil{})) == RP.W4(n4) : Nat} =
+    Equal.trans(Nat,
+      DCD.DC.times3(DCD.DC.base3(c4 <> Nil{})),
+      DCD.DC.times3(n4),
+      RP.W4(n4),
+      Equal.cong(Nat, Nat, z => DCD.DC.times3(z),
+        DCD.DC.base3(c4 <> Nil{}), n4, NatProof.NatPrf.add_zero(n4)),
+      RP.times3_add3(n4))
+  +t3 : {DCD.DC.times3(DCD.DC.base3(c3 <> (c4 <> Nil{}))) == RP.W3(n3, n4) : Nat} =
+    Equal.trans(Nat,
+      DCD.DC.times3(DCD.DC.base3(c3 <> (c4 <> Nil{}))),
+      DCD.DC.times3(Nat.add(n3, RP.W4(n4))),
+      RP.W3(n3, n4),
+      Equal.cong(Nat, Nat, z => DCD.DC.times3(z),
+        DCD.DC.base3(c3 <> (c4 <> Nil{})), Nat.add(n3, RP.W4(n4)),
+        Equal.cong(Nat, Nat, z => Nat.add(n3, z),
+          DCD.DC.times3(DCD.DC.base3(c4 <> Nil{})), RP.W4(n4), t4)),
+      RP.times3_add3(Nat.add(n3, RP.W4(n4))))
+  +t2 : {DCD.DC.times3(DCD.DC.base3(c2 <> (c3 <> (c4 <> Nil{}))))
+         == RP.W2(n2, n3, n4) : Nat} =
+    Equal.trans(Nat,
+      DCD.DC.times3(DCD.DC.base3(c2 <> (c3 <> (c4 <> Nil{})))),
+      DCD.DC.times3(Nat.add(n2, RP.W3(n3, n4))),
+      RP.W2(n2, n3, n4),
+      Equal.cong(Nat, Nat, z => DCD.DC.times3(z),
+        DCD.DC.base3(c2 <> (c3 <> (c4 <> Nil{}))),
+        Nat.add(n2, RP.W3(n3, n4)),
+        Equal.cong(Nat, Nat, z => Nat.add(n2, z),
+          DCD.DC.times3(DCD.DC.base3(c3 <> (c4 <> Nil{}))),
+          RP.W3(n3, n4), t3)),
+      RP.times3_add3(Nat.add(n2, RP.W3(n3, n4))))
+  +t1 : {DCD.DC.times3(DCD.DC.base3(c1 <> (c2 <> (c3 <> (c4 <> Nil{})))))
+         == RP.W1(n1, n2, n3, n4) : Nat} =
+    Equal.trans(Nat,
+      DCD.DC.times3(DCD.DC.base3(c1 <> (c2 <> (c3 <> (c4 <> Nil{}))))),
+      DCD.DC.times3(Nat.add(n1, RP.W2(n2, n3, n4))),
+      RP.W1(n1, n2, n3, n4),
+      Equal.cong(Nat, Nat, z => DCD.DC.times3(z),
+        DCD.DC.base3(c1 <> (c2 <> (c3 <> (c4 <> Nil{})))),
+        Nat.add(n1, RP.W2(n2, n3, n4)),
+        Equal.cong(Nat, Nat, z => Nat.add(n1, z),
+          DCD.DC.times3(DCD.DC.base3(c2 <> (c3 <> (c4 <> Nil{})))),
+          RP.W2(n2, n3, n4), t2)),
+      RP.times3_add3(Nat.add(n1, RP.W2(n2, n3, n4))))
+  Equal.cong(Nat, Nat, z => Nat.add(n0, z),
+    DCD.DC.times3(DCD.DC.base3(c1 <> (c2 <> (c3 <> (c4 <> Nil{}))))),
+    RP.W1(n1, n2, n3, n4), t1)
+
+
+# ---------------------------------------------------------------------------
+# The base-3 code of a five-colour feedback
+# ---------------------------------------------------------------------------
+
+def RP.code3_five(+c0: Feedback.Color, +c1: Feedback.Color,
+    +c2: Feedback.Color, +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {RS.code3(FF5.FF5.encode_fb5_list(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{}))))))
+   == U32.from_nat(DCD.DC.base3(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{})))))) : U32}:
+  +g4 : {RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), 6n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 768), 8n)))
+         == RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), 6n)), U32.from_nat(DCD.DC.fbnum(c4))) : U32} =
+    Equal.cong(U32, U32, z => RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), 6n)), z), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 768), 8n)), U32.from_nat(DCD.DC.fbnum(c4)), RP.dig4(c0, c1, c2, c3, c4))
+  +g3 : {RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), 6n)), U32.from_nat(DCD.DC.fbnum(c4)))
+         == RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))) : U32} =
+    Equal.cong(U32, U32, z => RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), z, U32.from_nat(DCD.DC.fbnum(c4))), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), 6n)), U32.from_nat(DCD.DC.fbnum(c3)), RP.dig3(c0, c1, c2, c3, c4))
+  +g2 : {RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4)))
+         == RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))) : U32} =
+    Equal.cong(U32, U32, z => RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), z, U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), U32.from_nat(DCD.DC.fbnum(c2)), RP.dig2(c0, c1, c2, c3, c4))
+  +g1 : {RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4)))
+         == RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), U32.from_nat(DCD.DC.fbnum(c1)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))) : U32} =
+    Equal.cong(U32, U32, z => RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), z, U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), U32.from_nat(DCD.DC.fbnum(c1)), RP.dig1(c0, c1, c2, c3, c4))
+  +g0 : {RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), U32.from_nat(DCD.DC.fbnum(c1)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4)))
+         == RS.code3_of(U32.from_nat(DCD.DC.fbnum(c0)), U32.from_nat(DCD.DC.fbnum(c1)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))) : U32} =
+    Equal.cong(U32, U32, z => RS.code3_of(z, U32.from_nat(DCD.DC.fbnum(c1)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))), RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), U32.from_nat(DCD.DC.fbnum(c0)), RP.dig0(c0, c1, c2, c3, c4))
+  Equal.trans(U32,
+    RS.code3(FF5.FF5.encode_fb5_list(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{})))))),
+    U32.from_nat(RP.H(DCD.DC.fbnum(c0), DCD.DC.fbnum(c1), DCD.DC.fbnum(c2),
+      DCD.DC.fbnum(c3), DCD.DC.fbnum(c4))),
+    U32.from_nat(DCD.DC.base3(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{})))))),
+    Equal.trans(U32,
+      RS.code3(FF5.FF5.encode_fb5_list(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{})))))),
+      RS.code3_of(U32.from_nat(DCD.DC.fbnum(c0)), U32.from_nat(DCD.DC.fbnum(c1)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))),
+      U32.from_nat(RP.H(DCD.DC.fbnum(c0), DCD.DC.fbnum(c1), DCD.DC.fbnum(c2),
+        DCD.DC.fbnum(c3), DCD.DC.fbnum(c4))),
+      Equal.trans(U32,
+      RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), 6n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 768), 8n))),
+      RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), 6n)), U32.from_nat(DCD.DC.fbnum(c4))),
+      RS.code3_of(U32.from_nat(DCD.DC.fbnum(c0)), U32.from_nat(DCD.DC.fbnum(c1)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))),
+      g4,
+      Equal.trans(U32,
+      RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 192), 6n)), U32.from_nat(DCD.DC.fbnum(c4))),
+      RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))),
+      RS.code3_of(U32.from_nat(DCD.DC.fbnum(c0)), U32.from_nat(DCD.DC.fbnum(c1)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))),
+      g3,
+      Equal.trans(U32,
+      RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 48), 4n)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))),
+      RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))),
+      RS.code3_of(U32.from_nat(DCD.DC.fbnum(c0)), U32.from_nat(DCD.DC.fbnum(c1)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))),
+      g2,
+      Equal.trans(U32,
+      RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), RS.dig(U32.shrn(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 12), 2n)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))),
+      RS.code3_of(RS.dig(U32.and(SolveFast.encode_fb5(c0, c1, c2, c3, c4), 3)), U32.from_nat(DCD.DC.fbnum(c1)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))),
+      RS.code3_of(U32.from_nat(DCD.DC.fbnum(c0)), U32.from_nat(DCD.DC.fbnum(c1)), U32.from_nat(DCD.DC.fbnum(c2)), U32.from_nat(DCD.DC.fbnum(c3)), U32.from_nat(DCD.DC.fbnum(c4))),
+      g1,
+      g0)))),
+      RP.code3_of_from_nat(DCD.DC.fbnum(c0), DCD.DC.fbnum(c1),
+        DCD.DC.fbnum(c2), DCD.DC.fbnum(c3), DCD.DC.fbnum(c4))),
+    Equal.cong(Nat, U32, z => U32.from_nat(z),
+      RP.H(DCD.DC.fbnum(c0), DCD.DC.fbnum(c1), DCD.DC.fbnum(c2),
+        DCD.DC.fbnum(c3), DCD.DC.fbnum(c4)),
+      DCD.DC.base3(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{}))))),
+      Equal.sym(Nat, DCD.DC.base3(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{}))))),
+        RP.H(DCD.DC.fbnum(c0), DCD.DC.fbnum(c1), DCD.DC.fbnum(c2),
+          DCD.DC.fbnum(c3), DCD.DC.fbnum(c4)),
+        RP.base3_H(c0, c1, c2, c3, c4))))
+
+# The same statement for an arbitrary five-letter feedback list.
+def RP.code3_list(+fb: +List<Feedback.Color>,
+    +h5: {FF5.FF5.is_fb5(fb) == True{} : Bool}) ->
+  {RS.code3(FF5.FF5.encode_fb5_list(fb))
+   == U32.from_nat(DCD.DC.base3(fb)) : U32}:
+  match fb:
+    case Nil{}:
+      Empty.absurd(
+        {RS.code3(FF5.FF5.encode_fb5_list(Nil{}))
+         == U32.from_nat(DCD.DC.base3(Nil{})) : U32},
+        Logic.Proof.false_ne_true(h5))
+    case Con{+c0, +t1}:
+      match t1:
+        case Nil{}:
+          Empty.absurd(
+            {RS.code3(FF5.FF5.encode_fb5_list(c0 <> Nil{}))
+             == U32.from_nat(DCD.DC.base3(c0 <> Nil{})) : U32},
+            Logic.Proof.false_ne_true(h5))
+        case Con{+c1, +t2}:
+          match t2:
+            case Nil{}:
+              Empty.absurd(
+                {RS.code3(FF5.FF5.encode_fb5_list(c0 <> (c1 <> Nil{})))
+                 == U32.from_nat(DCD.DC.base3(c0 <> (c1 <> Nil{}))) : U32},
+                Logic.Proof.false_ne_true(h5))
+            case Con{+c2, +t3}:
+              match t3:
+                case Nil{}:
+                  Empty.absurd(
+                    {RS.code3(FF5.FF5.encode_fb5_list(
+                        c0 <> (c1 <> (c2 <> Nil{}))))
+                     == U32.from_nat(DCD.DC.base3(
+                          c0 <> (c1 <> (c2 <> Nil{})))) : U32},
+                    Logic.Proof.false_ne_true(h5))
+                case Con{+c3, +t4}:
+                  match t4:
+                    case Nil{}:
+                      Empty.absurd(
+                        {RS.code3(FF5.FF5.encode_fb5_list(
+                            c0 <> (c1 <> (c2 <> (c3 <> Nil{})))))
+                         == U32.from_nat(DCD.DC.base3(
+                              c0 <> (c1 <> (c2 <> (c3 <> Nil{}))))) : U32},
+                        Logic.Proof.false_ne_true(h5))
+                    case Con{+c4, +t5}:
+                      match t5:
+                        case Nil{}:
+                          RP.code3_five(c0, c1, c2, c3, c4)
+                        case Con{+c5, +t6}:
+                          Empty.absurd(
+                            {RS.code3(FF5.FF5.encode_fb5_list(
+                                c0 <> (c1 <> (c2 <> (c3 <> (c4 <> (c5 <> t6)))))))
+                             == U32.from_nat(DCD.DC.base3(
+                                  c0 <> (c1 <> (c2 <> (c3 <> (c4 <> (c5 <> t6)))))))
+                             : U32},
+                            Logic.Proof.false_ne_true(h5))
+
+# The base-3 code of one guess/candidate pair is `DC.base3` of the feedback.
+def RP.resp_of_spec(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    +w0: Nat, +w1: Nat, +w2: Nat, +w3: Nat, +w4: Nat) ->
+  {RS.resp_of(g0, g1, g2, g3, g4, w0, w1, w2, w3, w4)
+   == U32.from_nat(DCD.DC.base3(
+        Feedback.feedback(
+          g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+          w0 <> (w1 <> (w2 <> (w3 <> (w4 <> Nil{}))))))) : U32}:
+  +gw : +List<Nat> = g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{}))))
+  +aw : +List<Nat> = w0 <> (w1 <> (w2 <> (w3 <> (w4 <> Nil{}))))
+  +e2 : {RS.code3(SolveFast.feedback_code5(g0, g1, g2, g3, g4,
+              w0, w1, w2, w3, w4))
+         == RS.code3(FF5.FF5.encode_fb5_list(Feedback.feedback(gw, aw)))
+         : U32} =
+    Equal.cong(U32, U32, z => RS.code3(z),
+      SolveFast.feedback_code5(g0, g1, g2, g3, g4, w0, w1, w2, w3, w4),
+      FF5.FF5.encode_fb5_list(Feedback.feedback(gw, aw)),
+      FF5.FF5.feedback_code5_eq(g0, g1, g2, g3, g4, w0, w1, w2, w3, w4))
+  Equal.trans(U32,
+    RS.resp_of(g0, g1, g2, g3, g4, w0, w1, w2, w3, w4),
+    RS.code3(FF5.FF5.encode_fb5_list(Feedback.feedback(gw, aw))),
+    U32.from_nat(DCD.DC.base3(Feedback.feedback(gw, aw))),
+    e2,
+    RP.code3_list(Feedback.feedback(gw, aw),
+      FF5.FF5.feedback_len5(g0, g1, g2, g3, g4, w0, w1, w2, w3, w4)))
+
+# ---------------------------------------------------------------------------
+# The code space: a five-digit base-3 code is below 243
+# ---------------------------------------------------------------------------
+#
+# `fbnum` is 0, 1 or 2, and the fold is `n0 + T(n1 + T(n2 + T(n3 + T(n4))))`
+# with `T(x) = x + x + x`, so the value is at most
+# `2 + 3*(2 + 3*(2 + 3*(2 + 3*2))) = 242`.
+
+def RP.fbnum_le2(+c: Feedback.Color) ->
+  {Nat.is_le(DCD.DC.fbnum(c), 2n) == True{} : Bool}:
+  match c:
+    case Feedback.Gray{}:
+      {==}
+    case Feedback.Yellow{}:
+      {==}
+    case Feedback.Green{}:
+      {==}
+
+def RP.T_le(+x: Nat, +b: Nat,
+    +h: {Nat.is_le(x, b) == True{} : Bool}) ->
+  {Nat.is_le(RP.T(x), Nat.add(b, Nat.add(b, b))) == True{} : Bool}:
+  +e : {Nat.is_le(Nat.add(x, x), Nat.add(b, b)) == True{} : Bool} =
+    CB.CB.is_le_add(x, b, x, b, h, h)
+  CB.CB.is_le_add(x, b, Nat.add(x, x), Nat.add(b, b), h, e)
+
+def RP.base3_le_five(+c0: Feedback.Color, +c1: Feedback.Color,
+    +c2: Feedback.Color, +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {Nat.is_le(DCD.DC.base3(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{}))))),
+     242n) == True{} : Bool}:
+  +n0 = DCD.DC.fbnum(c0)
+  +n1 = DCD.DC.fbnum(c1)
+  +n2 = DCD.DC.fbnum(c2)
+  +n3 = DCD.DC.fbnum(c3)
+  +n4 = DCD.DC.fbnum(c4)
+  +h0 = RP.fbnum_le2(c0)
+  +h1 = RP.fbnum_le2(c1)
+  +h2 = RP.fbnum_le2(c2)
+  +h3 = RP.fbnum_le2(c3)
+  +h4 = RP.fbnum_le2(c4)
+  +t4 : {Nat.is_le(RP.T(n4), 6n) == True{} : Bool} = RP.T_le(n4, 2n, h4)
+  +a3 : {Nat.is_le(Nat.add(n3, RP.T(n4)), 8n) == True{} : Bool} =
+    CB.CB.is_le_add(n3, 2n, RP.T(n4), 6n, h3, t4)
+  +t3 : {Nat.is_le(RP.T(Nat.add(n3, RP.T(n4))), 24n) == True{} : Bool} =
+    RP.T_le(Nat.add(n3, RP.T(n4)), 8n, a3)
+  +a2 : {Nat.is_le(Nat.add(n2, RP.T(Nat.add(n3, RP.T(n4)))), 26n)
+         == True{} : Bool} =
+    CB.CB.is_le_add(n2, 2n, RP.T(Nat.add(n3, RP.T(n4))), 24n, h2, t3)
+  +t2 : {Nat.is_le(RP.T(Nat.add(n2, RP.T(Nat.add(n3, RP.T(n4))))), 78n)
+         == True{} : Bool} =
+    RP.T_le(Nat.add(n2, RP.T(Nat.add(n3, RP.T(n4)))), 26n, a2)
+  +a1 : {Nat.is_le(Nat.add(n1,
+           RP.T(Nat.add(n2, RP.T(Nat.add(n3, RP.T(n4)))))), 80n)
+         == True{} : Bool} =
+    CB.CB.is_le_add(n1, 2n,
+      RP.T(Nat.add(n2, RP.T(Nat.add(n3, RP.T(n4))))), 78n, h1, t2)
+  +t1 : {Nat.is_le(RP.T(Nat.add(n1,
+           RP.T(Nat.add(n2, RP.T(Nat.add(n3, RP.T(n4))))))), 240n)
+         == True{} : Bool} =
+    RP.T_le(Nat.add(n1, RP.T(Nat.add(n2, RP.T(Nat.add(n3, RP.T(n4)))))), 80n,
+      a1)
+  +a0 : {Nat.is_le(Nat.add(n0, RP.T(Nat.add(n1,
+           RP.T(Nat.add(n2, RP.T(Nat.add(n3, RP.T(n4)))))))), 242n)
+         == True{} : Bool} =
+    CB.CB.is_le_add(n0, 2n,
+      RP.T(Nat.add(n1, RP.T(Nat.add(n2, RP.T(Nat.add(n3, RP.T(n4))))))),
+      240n, h0, t1)
+  +eb : {Nat.is_le(DCD.DC.base3(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{}))))),
+           242n)
+         == Nat.is_le(RP.H(n0, n1, n2, n3, n4), 242n) : Bool} =
+    Equal.cong(Nat, Bool, z => Nat.is_le(z, 242n),
+      DCD.DC.base3(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{}))))),
+      RP.H(n0, n1, n2, n3, n4), RP.base3_H(c0, c1, c2, c3, c4))
+  Equal.trans(Bool,
+    Nat.is_le(DCD.DC.base3(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{}))))), 242n),
+    Nat.is_le(RP.H(n0, n1, n2, n3, n4), 242n),
+    True{}, eb, a0)
+
+def RP.base3_lt_five(+c0: Feedback.Color, +c1: Feedback.Color,
+    +c2: Feedback.Color, +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {Nat.is_lt(DCD.DC.base3(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{}))))),
+     243n) == True{} : Bool}:
+  NatProof.Nat.is_le_lt_trans(
+    DCD.DC.base3(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{}))))),
+    242n, 243n, RP.base3_le_five(c0, c1, c2, c3, c4), {==})
+
+def RP.base3_lt_list(+fb: +List<Feedback.Color>,
+    +h5: {FF5.FF5.is_fb5(fb) == True{} : Bool}) ->
+  {Nat.is_lt(DCD.DC.base3(fb), 243n) == True{} : Bool}:
+  match fb:
+    case Nil{}:
+      Empty.absurd({Nat.is_lt(DCD.DC.base3(Nil{}), 243n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h5))
+    case Con{+c0, +t1}:
+      match t1:
+        case Nil{}:
+          Empty.absurd(
+            {Nat.is_lt(DCD.DC.base3(c0 <> Nil{}), 243n) == True{} : Bool},
+            Logic.Proof.false_ne_true(h5))
+        case Con{+c1, +t2}:
+          match t2:
+            case Nil{}:
+              Empty.absurd(
+                {Nat.is_lt(DCD.DC.base3(c0 <> (c1 <> Nil{})), 243n)
+                 == True{} : Bool},
+                Logic.Proof.false_ne_true(h5))
+            case Con{+c2, +t3}:
+              match t3:
+                case Nil{}:
+                  Empty.absurd(
+                    {Nat.is_lt(DCD.DC.base3(c0 <> (c1 <> (c2 <> Nil{}))), 243n)
+                     == True{} : Bool},
+                    Logic.Proof.false_ne_true(h5))
+                case Con{+c3, +t4}:
+                  match t4:
+                    case Nil{}:
+                      Empty.absurd(
+                        {Nat.is_lt(DCD.DC.base3(
+                            c0 <> (c1 <> (c2 <> (c3 <> Nil{})))), 243n)
+                         == True{} : Bool},
+                        Logic.Proof.false_ne_true(h5))
+                    case Con{+c4, +t5}:
+                      match t5:
+                        case Nil{}:
+                          RP.base3_lt_five(c0, c1, c2, c3, c4)
+                        case Con{+c5, +t6}:
+                          Empty.absurd(
+                            {Nat.is_lt(DCD.DC.base3(
+                                c0 <> (c1 <> (c2 <> (c3 <> (c4 <> (c5 <> t6)))))), 243n)
+                             == True{} : Bool},
+                            Logic.Proof.false_ne_true(h5))
+
+# A five-digit base-3 code is a byte.
+def RP.code_zero8(+fb: +List<Feedback.Color>,
+    +h5: {FF5.FF5.is_fb5(fb) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(8n, U32.from_nat(DCD.DC.base3(fb))) == True{}
+   : Bool}:
+  +hlt : {Nat.is_lt(DCD.DC.base3(fb), 256n) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(DCD.DC.base3(fb), 243n, 256n,
+      RP.base3_lt_list(fb, h5), {==})
+  FT.FT.u32_zero_from_from_nat(8n, DCD.DC.base3(fb), {==}, hlt)
+
+# ---------------------------------------------------------------------------
+# The fill loop
+# ---------------------------------------------------------------------------
+#
+# `RP.rows(y, rest, g0..g4, C, rs)` is the ghost list the fill produces: the
+# next `rest` flat slots from `y` up get the candidate codes (zero once `C` is
+# exhausted), exactly `fill_go`'s write sequence.
+
+def RP.rows(+rest: Nat, +y: Nat, +g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat,
+    +g4: Nat, +C: +List<+List<Nat>>, +rs: +List<U32>) -> +List<U32>:
+  match rest:
+    case 0n:
+      rs
+    case 1n+r:
+      match C:
+        case Nil{}:
+          RP.rows(r, Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{},
+            CS.CS.set(rs, y, 0))
+        case Con{w, +more}:
+          match w:
+            case Nil{}:
+              rs
+            case Con{w0, t1}:
+              match t1:
+                case Nil{}:
+                  rs
+                case Con{w1, t2}:
+                  match t2:
+                    case Nil{}:
+                      rs
+                    case Con{w2, t3}:
+                      match t3:
+                        case Nil{}:
+                          rs
+                        case Con{w3, t4}:
+                          match t4:
+                            case Nil{}:
+                              rs
+                            case Con{w4, t5}:
+                              match t5:
+                                case Nil{}:
+                                  RP.rows(r, Nat.add(1n, y), g0, g1, g2, g3, g4,
+                                    more,
+                                    CS.CS.set(rs, y,
+                                      RS.resp_of(g0, g1, g2, g3, g4,
+                                        w0, w1, w2, w3, w4)))
+                                case Con{_, _}:
+                                  rs
+
+# The counter shift for the loop's write window.
+def RP.shift(+a: Nat, +b: Nat) ->
+  {Nat.add(a, Nat.add(1n, b)) == Nat.add(Nat.add(1n, a), b) : Nat}:
+  Equal.trans(Nat,
+    Nat.add(a, Nat.add(1n, b)),
+    Nat.add(Nat.add(1n, a), b),
+    Nat.add(Nat.add(1n, a), b),
+    NatProof.NatPrf.add_succ(a, b), {==})
+
+# The ghost list's length is unchanged by a cell write, so the array-model
+# length bound survives the loop's writes.
+def RP.hlen_set(+p: Nat, +rs: +List<U32>, +y: Nat, +v: U32,
+    +h: {Nat.is_le(p, CS.CS.len(rs)) == True{} : Bool}) ->
+  {Nat.is_le(p, CS.CS.len(CS.CS.set(rs, y, v))) == True{} : Bool}:
+  +e : {CS.CS.len(CS.CS.set(rs, y, v)) == CS.CS.len(rs) : Nat} =
+    CS.CS.len_set(rs, y, v)
+  Equal.trans(Bool,
+    Nat.is_le(p, CS.CS.len(CS.CS.set(rs, y, v))),
+    Nat.is_le(p, CS.CS.len(rs)),
+    True{},
+    Equal.sym(Bool, Nat.is_le(p, CS.CS.len(rs)),
+      Nat.is_le(p, CS.CS.len(CS.CS.set(rs, y, v))),
+      Equal.cong(Nat, Bool, z => Nat.is_le(p, z), CS.CS.len(rs),
+        CS.CS.len(CS.CS.set(rs, y, v)),
+        Equal.sym(Nat, CS.CS.len(CS.CS.set(rs, y, v)), CS.CS.len(rs), e))),
+    h)
+# One slot's write, eliminated: the continuation receives the written array,
+# its model and the loop-term equation and continues on the candidate tail.
+def RP.fill_elim(+rest: Nat, +d: Nat, -a: Array<U32>, +rs: +List<U32>,
+    +y: Nat, +v: U32, +more: +List<+List<Nat>>,
+    +g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    r: Exists(Array<U32>, b =>
+      CM.CM.Store(d, 0n, b, CS.CS.set(rs, y, v))
+      & {Array.set(U32, a, U32.from_nat(y), v) == b : Array<U32>}),
+    cont: @b: Array<U32> -> CM.CM.Store(d, 0n, b, CS.CS.set(rs, y, v)) ->
+      {RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+         Array.set(U32, a, U32.from_nat(y), v))
+       == RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more, b)
+       : Array<U32>} ->
+      CM.CM.Store(d, 0n,
+        RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+          Array.set(U32, a, U32.from_nat(y), v)),
+        RP.rows(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+          CS.CS.set(rs, y, v)))) ->
+  CM.CM.Store(d, 0n,
+    RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+      Array.set(U32, a, U32.from_nat(y), v)),
+    RP.rows(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+      CS.CS.set(rs, y, v))):
+  (b, p) = r
+  (hb, eq) = p
+  +e : {RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+         Array.set(U32, a, U32.from_nat(y), v))
+        == RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more, b)
+        : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      z => RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more, z),
+      Array.set(U32, a, U32.from_nat(y), v), b, eq)
+  cont(b, hb, e)
+
+# The shift of the slot bound `y + (1+r) <= 2^d` to the next window
+# `(1+y) + r <= 2^d`.
+def RP.next_bound(+d: Nat, +y: Nat, +r: Nat,
+    +hy: {Nat.is_le(Nat.add(y, Nat.add(1n, r)), FT.FT.pow2(d)) == True{}
+          : Bool}) ->
+  {Nat.is_le(Nat.add(Nat.add(1n, y), r), FT.FT.pow2(d)) == True{} : Bool}:
+  Equal.trans(Bool,
+    Nat.is_le(Nat.add(Nat.add(1n, y), r), FT.FT.pow2(d)),
+    Nat.is_le(Nat.add(y, Nat.add(1n, r)), FT.FT.pow2(d)),
+    True{},
+    Equal.sym(Bool, Nat.is_le(Nat.add(y, Nat.add(1n, r)), FT.FT.pow2(d)),
+      Nat.is_le(Nat.add(Nat.add(1n, y), r), FT.FT.pow2(d)),
+      Equal.cong(Nat, Bool, z => Nat.is_le(z, FT.FT.pow2(d)),
+        Nat.add(y, Nat.add(1n, r)), Nat.add(Nat.add(1n, y), r),
+        RP.shift(y, r))),
+    hy)
+
+# The loop: from a modelled array and `rest` slots starting at `y`, the fill
+# reaches `RP.rows`.  `y` is the machine's absolute flat slot.  The writes go
+# through `X.setv2n`, whose continuation is the recursive call.
+def RP.fill_go_spec(+rest: Nat, +d: Nat, a: Array<U32>, +rs: +List<U32>,
+    +y: Nat, +g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    C: +List<+List<Nat>>,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hy: {Nat.is_le(Nat.add(y, rest), FT.FT.pow2(d)) == True{} : Bool},
+    +hlen: {Nat.is_le(FT.FT.pow2(d), CS.CS.len(rs)) == True{} : Bool},
+    hs: CM.CM.Store(d, 0n, a, rs)) ->
+  CM.CM.Store(d, 0n, RS.fill_go(rest, y, g0, g1, g2, g3, g4, C, a),
+    RP.rows(rest, y, g0, g1, g2, g3, g4, C, rs)):
+  match rest:
+    case 0n:
+      hs
+    case 1n+r:
+      match C:
+        case Nil{}:
+          +hylt : {Nat.is_lt(y, FT.FT.pow2(d)) == True{} : Bool} =
+            NatProof.Nat.is_lt_le_trans(y, Nat.add(y, Nat.add(1n, r)),
+              FT.FT.pow2(d), CR.CR.lt_add_succ(y, r), hy)
+          +hnext = RP.next_bound(d, y, r, hy)
+          RP.fill_elim(r, d, a, rs, y, 0, Nil{}, g0, g1, g2, g3, g4,
+            X.X.setv2n(d, a, rs, y, 0, hd, hylt, hs, hlen),
+            b => hb => e =>
+              CM.CM.store_transport(d, 0n,
+                RS.fill_go(r, Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{}, b),
+                RS.fill_go(r, Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{},
+                  Array.set(U32, a, U32.from_nat(y), 0)),
+                RP.rows(r, Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{},
+                  CS.CS.set(rs, y, 0)),
+                Equal.sym(Array<U32>,
+                  RS.fill_go(r, Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{},
+                    Array.set(U32, a, U32.from_nat(y), 0)),
+                  RS.fill_go(r, Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{}, b),
+                  e),
+                RP.fill_go_spec(r, d, b, CS.CS.set(rs, y, 0), Nat.add(1n, y),
+                  g0, g1, g2, g3, g4, Nil{}, hd, hnext,
+                  RP.hlen_set(FT.FT.pow2(d), rs, y, 0, hlen), hb)))
+        case Con{w, +more}:
+          match w:
+            case Nil{}:
+              hs
+            case Con{w0, t1}:
+              match t1:
+                case Nil{}:
+                  hs
+                case Con{w1, t2}:
+                  match t2:
+                    case Nil{}:
+                      hs
+                    case Con{w2, t3}:
+                      match t3:
+                        case Nil{}:
+                          hs
+                        case Con{w3, t4}:
+                          match t4:
+                            case Nil{}:
+                              hs
+                            case Con{w4, t5}:
+                              match t5:
+                                case Nil{}:
+                                  +v = RS.resp_of(g0, g1, g2, g3, g4,
+                                    w0, w1, w2, w3, w4)
+                                  +hylt : {Nat.is_lt(y, FT.FT.pow2(d))
+                                           == True{} : Bool} =
+                                    NatProof.Nat.is_lt_le_trans(y,
+                                      Nat.add(y, Nat.add(1n, r)),
+                                      FT.FT.pow2(d),
+                                      CR.CR.lt_add_succ(y, r), hy)
+                                  +hnext = RP.next_bound(d, y, r, hy)
+                                  RP.fill_elim(r, d, a, rs, y, v, more,
+                                    g0, g1, g2, g3, g4,
+                                    X.X.setv2n(d, a, rs, y, v, hd, hylt, hs,
+                                      hlen),
+                                    b => hb => e =>
+                                      CM.CM.store_transport(d, 0n,
+                                        RS.fill_go(r, Nat.add(1n, y), g0, g1,
+                                          g2, g3, g4, more, b),
+                                        RS.fill_go(r, Nat.add(1n, y), g0, g1,
+                                          g2, g3, g4, more,
+                                          Array.set(U32, a, U32.from_nat(y),
+                                            v)),
+                                        RP.rows(r, Nat.add(1n, y), g0, g1, g2,
+                                          g3, g4, more,
+                                          CS.CS.set(rs, y, v)),
+                                        Equal.sym(Array<U32>,
+                                          RS.fill_go(r, Nat.add(1n, y), g0, g1,
+                                            g2, g3, g4, more,
+                                            Array.set(U32, a, U32.from_nat(y),
+                                              v)),
+                                          RS.fill_go(r, Nat.add(1n, y), g0, g1,
+                                            g2, g3, g4, more, b), e),
+                                        RP.fill_go_spec(r, d, b,
+                                          CS.CS.set(rs, y, v), Nat.add(1n, y),
+                                          g0, g1, g2, g3, g4, more, hd, hnext,
+                                          RP.hlen_set(FT.FT.pow2(d), rs, y, v,
+                                            hlen), hb)))
+                                case Con{_, _}:
+                                  hs
