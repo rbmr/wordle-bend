@@ -851,3 +851,422 @@ def R4.run0_last(+b: Bool, +f4: Nat, +d: Nat, a: Array<U32>, aL: Array<U32>,
 # `f`: four literal successor steps per candidate, then `cand_more` or
 # `cand_last`, with the next state's `CInv`/`FInv` threaded through the
 # continuation eliminators.
+
+# `a + (1 + (1 + b)) = (1 + a) + (1 + b)`, the regrouping that turns the pass
+# invariant `k = ni + (1 + (1 + rm))` into the candidate bound `1 + ni < k`.
+def R4.add_shift2(+a: Nat, +b: Nat) ->
+  {Nat.add(a, Nat.add(1n, Nat.add(1n, b)))
+   == Nat.add(Nat.add(1n, a), Nat.add(1n, b)) : Nat}:
+  +e1 : {Nat.add(a, Nat.add(1n, Nat.add(1n, b)))
+         == Nat.add(1n, Nat.add(a, Nat.add(1n, b))) : Nat} =
+    NatProof.NatPrf.add_succ(a, Nat.add(1n, b))
+  +e2 : {Nat.add(1n, Nat.add(a, Nat.add(1n, b)))
+         == Nat.add(1n, Nat.add(1n, Nat.add(a, b))) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+      Nat.add(a, Nat.add(1n, b)), Nat.add(1n, Nat.add(a, b)),
+      NatProof.NatPrf.add_succ(a, b))
+  +e3 : {Nat.add(Nat.add(1n, a), Nat.add(1n, b))
+         == Nat.add(1n, Nat.add(Nat.add(1n, a), b)) : Nat} =
+    NatProof.NatPrf.add_succ(Nat.add(1n, a), b)
+  +e4 : {Nat.add(1n, Nat.add(Nat.add(1n, a), b))
+         == Nat.add(1n, Nat.add(1n, Nat.add(a, b))) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+      Nat.add(Nat.add(1n, a), b), Nat.add(1n, Nat.add(a, b)),
+      NatProof.NatPrf.add_assoc(1n, a, b))
+  Equal.trans(Nat,
+    Nat.add(a, Nat.add(1n, Nat.add(1n, b))),
+    Nat.add(1n, Nat.add(1n, Nat.add(a, b))),
+    Nat.add(Nat.add(1n, a), Nat.add(1n, b)),
+    Equal.trans(Nat, Nat.add(a, Nat.add(1n, Nat.add(1n, b))),
+      Nat.add(1n, Nat.add(a, Nat.add(1n, b))),
+      Nat.add(1n, Nat.add(1n, Nat.add(a, b))), e1, e2),
+    Equal.sym(Nat, Nat.add(Nat.add(1n, a), Nat.add(1n, b)),
+      Nat.add(1n, Nat.add(1n, Nat.add(a, b))),
+      Equal.trans(Nat, Nat.add(Nat.add(1n, a), Nat.add(1n, b)),
+        Nat.add(1n, Nat.add(Nat.add(1n, a), b)),
+        Nat.add(1n, Nat.add(1n, Nat.add(a, b))), e3, e4)))
+
+# Move a `CInv` to a propositionally equal array (only the `InvD` names it).
+def R4.cinv_move(+d: Nat, -a1: Array<U32>, -a2: Array<U32>,
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ni: Nat, +rem: Nat, +t: U32, +i: U32,
+    +e: {a1 == a2 : Array<U32>},
+    h: LP.LP.CInv(d, a1, xs, xs0, cl, tl, o, k, idxs, selN, ni, rem, t, i)) ->
+  LP.LP.CInv(d, a2, xs, xs0, cl, tl, o, k, idxs, selN, ni, rem, t, i):
+  (hinv, rest) = h
+  (LP.LP.invd_move(d, a1, a2, xs, xs0, cl, tl, o, k, idxs, e, hinv), rest)
+
+# The two live copies a candidate step needs: `x1` is the machine term's array
+# and `x2` the next invariant's live array.
+def R4.dup2_go(-R: Type, -a: Array<U32>,
+    dp: &x1: Array<U32> -> &x2: Array<U32> ->
+        ({x1 == a : Array<U32>} & {x2 == x1 : Array<U32>}),
+    k: @x1: Array<U32> -> @x2: Array<U32> ->
+       {x1 == a : Array<U32>} -> {x2 == x1 : Array<U32>} -> R) -> R:
+  (x1, p) = dp
+  (x2, q) = p
+  (+e1, +e2) = q
+  k(x1, x2, e1, e2)
+
+def R4.dup2(-R: Type, a: Array<U32>,
+    k: @x1: Array<U32> -> @x2: Array<U32> ->
+       {x1 == a : Array<U32>} -> {x2 == x1 : Array<U32>} -> R) -> R:
+  R4.dup2_go(R, a, Arr.Arr.dup(U32, a), k)
+
+# The candidate-pass run.  `f` is the fuel, `rem` the candidates after the
+# current one.  A candidate is four machine steps, so the fuel case is four
+# successors; `cand_more` (rem = 1 + rm) and `cand_last` (rem = 0) are the two
+# step results.  The array is duplicated only at the recursion: one copy names
+# the machine term, the other is the next invariant's live array.
+def R4.run0(+f: Nat, +d: Nat, -a: Array<U32>, aL: Array<U32>,
+    +eaL: {aL == a : Array<U32>},
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +oU: U32, +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ks: +List<Nat>, +ni: Nat, +rem: Nat, +t: U32, +i: U32, +v0: U32,
+    +fb: U32, +crem: Nat, +cj: U32,
+    +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
+    +hselN: {selN == DC.DC.selN(idxs, ks) : +List<Nat>},
+    +ho: {oU == U32.from_nat(no) : U32},
+    +hno: {Nat.is_le(768n, no) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +h512: {Nat.is_le(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hk512: {Nat.is_lt(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hfit: {Nat.is_le(Nat.add(no, k), FT.FT.pow2(d)) == True{} : Bool},
+    +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
+    +hdist: {DD.DD.distinctB(tl) == True{} : Bool},
+    +hall: BD.BD.AllLt(tl, 243n),
+    +htbl: DC.DC.TblOkU(fb, xs, idxs, ks),
+    +hclt: DC.DC.CodeLt(idxs, ks),
+    +hi: {i == U32.from_nat(ni) : U32},
+    +hk: {k == Nat.add(ni, 1n+rem) : Nat},
+    +hf: {Nat.is_le(R4.w0(rem), f) == True{} : Bool},
+    h: LP.LP.CInv(d, aL, xs, xs0, cl, tl, no, k, idxs, selN, ni, rem, t, i)) ->
+  FIN.FN.POut(d,
+    DCount.dc_go(f, 0, i, rem, crem, cj, fb, oU, t, 0, (a, v0)),
+    xs0, selN):
+  match f:
+    case 0n:
+      +hl : {Nat.is_le(4n, 0n) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(4n, R4.w0(rem), 0n, R4.w0_ge4(rem), hf)
+      Empty.absurd(
+        FIN.FN.POut(d,
+          DCount.dc_go(0n, 0, i, rem, crem, cj, fb, oU, t, 0, (a, v0)),
+          xs0, selN),
+        Logic.Proof.false_ne_true(hl))
+    case 1n+0n:
+      +hl : {Nat.is_le(4n, 1n) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(4n, R4.w0(rem), 1n, R4.w0_ge4(rem), hf)
+      Empty.absurd(
+        FIN.FN.POut(d,
+          DCount.dc_go(1n, 0, i, rem, crem, cj, fb, oU, t, 0, (a, v0)),
+          xs0, selN),
+        Logic.Proof.false_ne_true(hl))
+    case 1n+(1n+0n):
+      +hl : {Nat.is_le(4n, 1n+(1n+0n)) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(4n, R4.w0(rem), 1n+(1n+0n), R4.w0_ge4(rem),
+          hf)
+      Empty.absurd(
+        FIN.FN.POut(d,
+          DCount.dc_go(1n+(1n+0n), 0, i, rem, crem, cj, fb, oU, t, 0,
+            (a, v0)),
+          xs0, selN),
+        Logic.Proof.false_ne_true(hl))
+    case 1n+(1n+(1n+0n)):
+      +hl : {Nat.is_le(4n, 1n+(1n+(1n+0n))) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(4n, R4.w0(rem), 1n+(1n+(1n+0n)),
+          R4.w0_ge4(rem), hf)
+      Empty.absurd(
+        FIN.FN.POut(d,
+          DCount.dc_go(1n+(1n+(1n+0n)), 0, i, rem, crem, cj, fb, oU, t, 0,
+            (a, v0)),
+          xs0, selN),
+        Logic.Proof.false_ne_true(hl))
+    case 1n+(1n+(1n+(1n+q))):
+      match rem:
+        case 0n:
+          +cs : Nat = CR.CR.nnth(selN, ni)
+          +bs : Bool = CR.CR.mem(cs, cl)
+          +hcsel : {cs == CR.CR.nnth(selN, ni) : Nat} = {==}
+          +hltk : {Nat.is_lt(ni, k) == True{} : Bool} =
+            CR.CR.is_lt_rewrite_r(ni, Nat.add(ni, 1n+0n), k,
+              Equal.sym(Nat, k, Nat.add(ni, 1n+0n), hk),
+              CR.CR.lt_add_succ(ni, 0n))
+          +hn : {Nat.is_lt(ni, CR.CR.nlen(idxs)) == True{} : Bool} =
+            CR.CR.is_lt_rewrite_r(ni, k, CR.CR.nlen(idxs),
+              Equal.sym(Nat, CR.CR.nlen(idxs), k, hidxlen), hltk)
+          +hnlk : {CR.CR.nlen(selN) == k : Nat} =
+            Equal.trans(Nat, CR.CR.nlen(selN),
+              CR.CR.nlen(DC.DC.selN(idxs, ks)), k,
+              Equal.cong(+List<Nat>, Nat, z => CR.CR.nlen(z), selN,
+                DC.DC.selN(idxs, ks), hselN),
+              Equal.trans(Nat, CR.CR.nlen(DC.DC.selN(idxs, ks)),
+                CR.CR.nlen(idxs), k, CP.LP.selN_len(idxs, ks), hidxlen))
+          +hns : {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool} =
+            CR.CR.is_lt_rewrite_r(ni, k, CR.CR.nlen(selN),
+              Equal.sym(Nat, CR.CR.nlen(selN), k, hnlk), hltk)
+          +hcselK : {cs == CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)) : Nat} =
+            Equal.trans(Nat, CR.CR.nnth(selN, ni),
+              CR.CR.nnth(DC.DC.selN(idxs, ks), ni),
+              CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)),
+              Equal.cong(+List<Nat>, Nat, z => CR.CR.nnth(z, ni), selN,
+                DC.DC.selN(idxs, ks), hselN),
+              CP.LP.selN_nth(idxs, ks, ni, hn))
+          +hcode : {Nat.is_lt(
+                     CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), 243n) == True{}
+                   : Bool} =
+            DC.DC.code_lt_get(idxs, ks, ni, hclt, hn)
+          +hc243 : {Nat.is_lt(cs, 243n) == True{} : Bool} =
+            CR.CR.lt_rewrite_l(CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), cs,
+              243n, Equal.sym(Nat, cs,
+                CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), hcselK), hcode)
+          +hf488 : {Nat.is_le(488n, q) == True{} : Bool} =
+            R4.le_four_inv(488n, q, hf)
+          R4.dup2(
+            FIN.FN.POut(d,
+              DCount.dc_go(1n+(1n+(1n+(1n+q))), 0, i, 0n, crem, cj, fb, oU,
+                t, 0, (a, v0)), xs0, selN),
+            aL,
+            z1 => z2 => +e1 => +e2 =>
+              +e2aL : {z2 == aL : Array<U32>} =
+                Equal.trans(Array<U32>, z2, z1, aL, e2, e1)
+              h2 : LP.LP.CInv(d, z2, xs, xs0, cl, tl, no, k, idxs, selN, ni,
+                  0n, t, i) =
+                R4.cinv_move(d, aL, z2, xs, xs0, cl, tl, no, k, idxs, selN,
+                  ni, 0n, t, i, Equal.sym(Array<U32>, z2, aL, e2aL), h)
+              r = R4.run0_last(bs, q, d, z1, z2, e2, xs, xs0, cl, tl, oU,
+                no, k, idxs, selN, ks, ni, 0n, t, i, v0, cs, fb, crem, cj,
+                {==}, hcsel, hcselK, ho, hno, hi, hd, hlen, hcap, h512,
+                hk512, hfit, hidxlen, hns, hnlk, hd256, hf488, htbl, hclt,
+                hall, hc243, h2)
+              +eza : {z1 == a : Array<U32>} =
+                Equal.trans(Array<U32>, z1, aL, a, e1, eaL)
+              +econg : {DCount.dc_go(1n+(1n+(1n+(1n+q))), 0, i, 0n, crem, cj,
+                          fb, oU, t, 0, (z1, v0))
+                        == DCount.dc_go(1n+(1n+(1n+(1n+q))), 0, i, 0n, crem,
+                          cj, fb, oU, t, 0, (a, v0)) : Array<U32>} =
+                Equal.cong(Array<U32> & U32, Array<U32>,
+                  p => DCount.dc_go(1n+(1n+(1n+(1n+q))), 0, i, 0n, crem,
+                    cj, fb, oU, t, 0, p),
+                  (z1, v0), (a, v0),
+                  Equal.cong(Array<U32>, Array<U32> & U32, z => (z, v0),
+                    z1, a, eza))
+              FIN.FN.pout_transport(d,
+                DCount.dc_go(1n+(1n+(1n+(1n+q))), 0, i, 0n, crem, cj, fb, oU,
+                  t, 0, (z1, v0)),
+                DCount.dc_go(1n+(1n+(1n+(1n+q))), 0, i, 0n, crem, cj, fb, oU,
+                  t, 0, (a, v0)),
+                econg, xs0, selN, r))
+        case 1n+rm:
+          +cs : Nat = CR.CR.nnth(selN, ni)
+          +bs : Bool = CR.CR.mem(cs, cl)
+          +hcsel : {cs == CR.CR.nnth(selN, ni) : Nat} = {==}
+          +hltk : {Nat.is_lt(ni, k) == True{} : Bool} =
+            CR.CR.is_lt_rewrite_r(ni, Nat.add(ni, 1n+(1n+rm)), k,
+              Equal.sym(Nat, k, Nat.add(ni, 1n+(1n+rm)), hk),
+              CR.CR.lt_add_succ(ni, 1n+rm))
+          +hn : {Nat.is_lt(ni, CR.CR.nlen(idxs)) == True{} : Bool} =
+            CR.CR.is_lt_rewrite_r(ni, k, CR.CR.nlen(idxs),
+              Equal.sym(Nat, CR.CR.nlen(idxs), k, hidxlen), hltk)
+          +hnlk : {CR.CR.nlen(selN) == k : Nat} =
+            Equal.trans(Nat, CR.CR.nlen(selN),
+              CR.CR.nlen(DC.DC.selN(idxs, ks)), k,
+              Equal.cong(+List<Nat>, Nat, z => CR.CR.nlen(z), selN,
+                DC.DC.selN(idxs, ks), hselN),
+              Equal.trans(Nat, CR.CR.nlen(DC.DC.selN(idxs, ks)),
+                CR.CR.nlen(idxs), k, CP.LP.selN_len(idxs, ks), hidxlen))
+          +hnsel : {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool} =
+            CR.CR.is_lt_rewrite_r(ni, k, CR.CR.nlen(selN),
+              Equal.sym(Nat, CR.CR.nlen(selN), k, hnlk), hltk)
+          +he : {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool} =
+            CR.CR.is_lt_rewrite_r(Nat.add(1n, ni),
+              Nat.add(Nat.add(1n, ni), 1n+rm), k,
+              Equal.sym(Nat, k, Nat.add(Nat.add(1n, ni), 1n+rm),
+                Equal.trans(Nat, k, Nat.add(ni, 1n+(1n+rm)),
+                  Nat.add(Nat.add(1n, ni), 1n+rm), hk,
+                  R4.add_shift2(ni, rm))),
+              CR.CR.lt_add_succ(Nat.add(1n, ni), rm))
+          +hcselK : {cs == CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)) : Nat} =
+            Equal.trans(Nat, CR.CR.nnth(selN, ni),
+              CR.CR.nnth(DC.DC.selN(idxs, ks), ni),
+              CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)),
+              Equal.cong(+List<Nat>, Nat, z => CR.CR.nnth(z, ni), selN,
+                DC.DC.selN(idxs, ks), hselN),
+              CP.LP.selN_nth(idxs, ks, ni, hn))
+          +hcode : {Nat.is_lt(
+                     CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), 243n) == True{}
+                   : Bool} =
+            DC.DC.code_lt_get(idxs, ks, ni, hclt, hn)
+          +hc243 : {Nat.is_lt(cs, 243n) == True{} : Bool} =
+            CR.CR.lt_rewrite_l(CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), cs,
+              243n, Equal.sym(Nat, cs,
+                CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), hcselK), hcode)
+          +hf4 : {Nat.is_le(R4.w0(rm), q) == True{} : Bool} =
+            R4.le_four_inv(R4.w0(rm), q, hf)
+          R4.more_elim(q, d, xs0,
+            CS.CS.set(CS.CS.set(xs, cs, 1),
+              Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs)),
+            LP.LP.clnext(bs, cs, cl), LP.LP.tlnext(bs, cs, tl), no, k, idxs,
+            selN, Nat.add(1n, ni), rm,
+            U32.add(t, U32.sub(1, LP.LP.cvv(xs, ks, idxs, ni))), U32.inc(i),
+            U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))), crem, cj, fb,
+            oU, t, i, v0, a,
+            R4.run0_more(q, d, a, aL, eaL, xs, xs0, cl, tl, oU, no, k, idxs,
+              selN, ks, ni, rm, t, i, v0, cs, fb, crem, cj, bs, hcsel,
+              hcselK, {==}, ho, hno, hi, hd, hlen, hcap, h512, hfit,
+              hidxlen, hnsel, he, hd256, htbl, hclt, hall, h),
+            bOut => hs => hcount => htouch => +hdistN => ha => hset =>
+              hclN => hpassN => htN => +hiN => +hkN => +hallN => eq =>
+              +eLenN : {CS.CS.len(CS.CS.set(CS.CS.set(xs, cs, 1),
+                            Nat.add(256n, CR.CR.nlen(tl)),
+                            U32.from_nat(cs)))
+                        == CS.CS.len(xs) : Nat} =
+                R4.len_set2(xs, cs, Nat.add(256n, CR.CR.nlen(tl)),
+                  U32.from_nat(cs))
+              +hlenN : {CS.CS.len(CS.CS.set(CS.CS.set(xs, cs, 1),
+                            Nat.add(256n, CR.CR.nlen(tl)),
+                            U32.from_nat(cs)))
+                        == FT.FT.pow2(d) : Nat} =
+                Equal.trans(Nat,
+                  CS.CS.len(CS.CS.set(CS.CS.set(xs, cs, 1),
+                    Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs))),
+                  CS.CS.len(xs), FT.FT.pow2(d), eLenN, hlen)
+              +hd256N : {Nat.is_lt(256n,
+                          CS.CS.len(CS.CS.set(CS.CS.set(xs, cs, 1),
+                            Nat.add(256n, CR.CR.nlen(tl)),
+                            U32.from_nat(cs)))) == True{} : Bool} =
+                CR.CR.is_lt_rewrite_r(256n, CS.CS.len(xs),
+                  CS.CS.len(CS.CS.set(CS.CS.set(xs, cs, 1),
+                    Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs))),
+                  Equal.sym(Nat,
+                    CS.CS.len(CS.CS.set(CS.CS.set(xs, cs, 1),
+                      Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs))),
+                    CS.CS.len(xs), eLenN), hd256)
+              +hc768 : {Nat.is_lt(cs, 768n) == True{} : Bool} =
+                NatProof.Nat.is_lt_le_trans(cs, 243n, 768n, hc243, {==})
+              +hw512 : {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), 512n)
+                        == True{} : Bool} =
+                BD.BD.touch_512(tl, hall, hdist)
+              +hw768 : {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), 768n)
+                        == True{} : Bool} =
+                NatProof.Nat.is_lt_le_trans(Nat.add(256n, CR.CR.nlen(tl)),
+                  512n, 768n, hw512, {==})
+              +ha1 : CR.CR.Agree(CS.CS.set(xs, cs, 1), xs) =
+                CR.CR.agree_after_set(xs, xs, cs, 1, {==}, hc768)
+              +ha2 : CR.CR.Agree(CS.CS.set(CS.CS.set(xs, cs, 1),
+                          Nat.add(256n, CR.CR.nlen(tl)),
+                          U32.from_nat(cs)), xs) =
+                CR.CR.agree_after_set(CS.CS.set(xs, cs, 1), xs,
+                  Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs), ha1, hw768)
+              +haS : CR.CR.Agree(xs,
+                       CS.CS.set(CS.CS.set(xs, cs, 1),
+                         Nat.add(256n, CR.CR.nlen(tl)),
+                         U32.from_nat(cs))) =
+                Equal.sym(+List<U32>,
+                  CR.CR.drop(768n, CS.CS.set(CS.CS.set(xs, cs, 1),
+                    Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs))),
+                  CR.CR.drop(768n, xs), ha2)
+              htblN = DC.DC.tbl_ok_agree(fb, xs,
+                CS.CS.set(CS.CS.set(xs, cs, 1),
+                  Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs)),
+                idxs, ks, eLenN, haS, htbl)
+              hinvN = LP.LP.mk_invd(d, bOut,
+                CS.CS.set(CS.CS.set(xs, cs, 1),
+                  Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs)),
+                xs0, LP.LP.clnext(bs, cs, cl), LP.LP.tlnext(bs, cs, tl), no,
+                k, idxs, hs, hcount, htouch, hdistN, ha, hset)
+              R4.dup2(
+                FIN.FN.POut(d,
+                  DCount.dc_go(1n+(1n+(1n+(1n+q))), 0, i, 1n+rm, crem, cj,
+                    fb, oU, t, 0, (a, v0)), xs0, selN),
+                bOut,
+                x1 => x2 => +g1 => +g2 =>
+                  +eB2 : {bOut == x2 : Array<U32>} =
+                    Equal.trans(Array<U32>, bOut, x1, x2,
+                      Equal.sym(Array<U32>, x1, bOut, g1),
+                      Equal.sym(Array<U32>, x2, x1, g2))
+                  hinv2 : CMm.CMm.InvD(d, x2,
+                      CS.CS.set(CS.CS.set(xs, cs, 1),
+                        Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs)),
+                      xs0, LP.LP.clnext(bs, cs, cl), LP.LP.tlnext(bs, cs, tl),
+                      no, k, idxs) =
+                    LP.LP.invd_move(d, bOut, x2,
+                      CS.CS.set(CS.CS.set(xs, cs, 1),
+                        Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs)),
+                      xs0, LP.LP.clnext(bs, cs, cl), LP.LP.tlnext(bs, cs, tl),
+                      no, k, idxs, eB2, hinvN)
+                  hnext : LP.LP.CInv(d, x2,
+                      CS.CS.set(CS.CS.set(xs, cs, 1),
+                        Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs)),
+                      xs0, LP.LP.clnext(bs, cs, cl), LP.LP.tlnext(bs, cs, tl),
+                      no, k, idxs, selN, Nat.add(1n, ni), rm,
+                      U32.add(t, U32.sub(1, LP.LP.cvv(xs, ks, idxs, ni))),
+                      U32.inc(i)) =
+                    (hinv2, (hclN, (hpassN, (htN, (hiN, hkN)))))
+                  r2 = R4.run0(q, d, x1, x2, g2,
+                    CS.CS.set(CS.CS.set(xs, cs, 1),
+                      Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(cs)),
+                    xs0, LP.LP.clnext(bs, cs, cl), LP.LP.tlnext(bs, cs, tl),
+                    oU, no, k, idxs, selN, ks, Nat.add(1n, ni), rm,
+                    U32.add(t, U32.sub(1, LP.LP.cvv(xs, ks, idxs, ni))),
+                    U32.inc(i),
+                    U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))), fb,
+                    crem, cj, hidxlen, hselN, ho, hno, hd, hlenN, hcap,
+                    h512, hk512, hfit, hd256N, hdistN, hallN, htblN, hclt,
+                    hiN, hkN, hf4, hnext)
+                  +econg2 : {DCount.dc_go(q, 0, U32.inc(i), rm, crem, cj, fb,
+                               oU,
+                               U32.add(t, U32.sub(1,
+                                 LP.LP.cvv(xs, ks, idxs, ni))), 0,
+                               (x1, U32.from_nat(
+                                 CR.CR.nnth(idxs, Nat.add(1n, ni)))))
+                             == DCount.dc_go(q, 0, U32.inc(i), rm, crem, cj,
+                               fb, oU,
+                               U32.add(t, U32.sub(1,
+                                 LP.LP.cvv(xs, ks, idxs, ni))), 0,
+                               (bOut, U32.from_nat(
+                                 CR.CR.nnth(idxs, Nat.add(1n, ni)))))
+                             : Array<U32>} =
+                    Equal.cong(Array<U32> & U32, Array<U32>,
+                      p => DCount.dc_go(q, 0, U32.inc(i), rm, crem, cj, fb,
+                        oU, U32.add(t, U32.sub(1,
+                          LP.LP.cvv(xs, ks, idxs, ni))), 0, p),
+                      (x1, U32.from_nat(CR.CR.nnth(idxs,
+                        Nat.add(1n, ni)))),
+                      (bOut, U32.from_nat(CR.CR.nnth(idxs,
+                        Nat.add(1n, ni)))),
+                      Equal.cong(Array<U32>, Array<U32> & U32,
+                        z => (z, U32.from_nat(CR.CR.nnth(idxs,
+                          Nat.add(1n, ni)))), x1, bOut, g1))
+                  FIN.FN.pout_transport(d,
+                    DCount.dc_go(q, 0, U32.inc(i), rm, crem, cj, fb, oU,
+                      U32.add(t, U32.sub(1,
+                        LP.LP.cvv(xs, ks, idxs, ni))), 0,
+                      (bOut, U32.from_nat(CR.CR.nnth(idxs,
+                        Nat.add(1n, ni))))),
+                    DCount.dc_go(1n+(1n+(1n+(1n+q))), 0, i, 1n+rm, crem, cj,
+                      fb, oU, t, 0, (a, v0)),
+                    Equal.sym(Array<U32>,
+                      DCount.dc_go(1n+(1n+(1n+(1n+q))), 0, i, 1n+rm, crem,
+                        cj, fb, oU, t, 0, (a, v0)),
+                      DCount.dc_go(q, 0, U32.inc(i), rm, crem, cj, fb, oU,
+                        U32.add(t, U32.sub(1,
+                          LP.LP.cvv(xs, ks, idxs, ni))), 0,
+                        (bOut, U32.from_nat(CR.CR.nnth(idxs,
+                          Nat.add(1n, ni))))),
+                      eq),
+                    xs0, selN,
+                    FIN.FN.pout_transport(d,
+                      DCount.dc_go(q, 0, U32.inc(i), rm, crem, cj, fb, oU,
+                        U32.add(t, U32.sub(1,
+                          LP.LP.cvv(xs, ks, idxs, ni))), 0,
+                        (x1, U32.from_nat(CR.CR.nnth(idxs,
+                          Nat.add(1n, ni))))),
+                      DCount.dc_go(q, 0, U32.inc(i), rm, crem, cj, fb, oU,
+                        U32.add(t, U32.sub(1,
+                          LP.LP.cvv(xs, ks, idxs, ni))), 0,
+                        (bOut, U32.from_nat(CR.CR.nnth(idxs,
+                          Nat.add(1n, ni))))),
+                      econg2, xs0, selN, r2))))
