@@ -57,54 +57,63 @@ def PK.step4s(+f: Nat, +rm: Nat, +k: Nat, +acc: U32, a: Array<U32>, +v: U32) ->
    : Array<U32>}:
   {==}
 
-# The four source codes of word `k` packed into one word.  This is exactly
+# The four source codes of word `w` packed into one word.  This is exactly
 # `Fill.pack4` of the response cells of the original table.
-def PK.word_val(+rs: +List<U32>, +k: Nat) -> U32:
-  Fill.pack4(CS.CS.nth(rs, Nat.mul(4n, k)),
-    CS.CS.nth(rs, Nat.add(Nat.mul(4n, k), 1n)),
-    CS.CS.nth(rs, Nat.add(Nat.mul(4n, k), 2n)),
-    CS.CS.nth(rs, Nat.add(Nat.mul(4n, k), 3n)))
+def PK.word_val(+rs: +List<U32>, +w: Nat) -> U32:
+  Fill.pack4(CS.CS.nth(rs, Nat.mul(4n, w)),
+    CS.CS.nth(rs, Nat.add(Nat.mul(4n, w), 1n)),
+    CS.CS.nth(rs, Nat.add(Nat.mul(4n, w), 2n)),
+    CS.CS.nth(rs, Nat.add(Nat.mul(4n, w), 3n)))
 
-# The model after packing the first `k` words: cells `0..k-1` are the packed
-# words, every cell from `k` on is still the original response code.
-def PK.FM(+k: Nat, +rs: +List<U32>) -> +List<U32>:
+# The model after packing the first `k` words starting at absolute word index
+# `tb`: cells `tb..tb+k-1` are the packed words, every other cell is still the
+# original response code.
+def PK.FM(+tb: Nat, +k: Nat, +rs: +List<U32>) -> +List<U32>:
   match k:
     case 0n:
       rs
     case 1n+p:
-      CS.CS.set(PK.FM(p, rs), p, PK.word_val(rs, p))
+      CS.CS.set(PK.FM(tb, p, rs), Nat.add(tb, p),
+        PK.word_val(rs, Nat.add(tb, p)))
 
-def PK.fm_len(+k: Nat, +rs: +List<U32>) ->
-  {CS.CS.len(PK.FM(k, rs)) == CS.CS.len(rs) : Nat}:
+def PK.fm_len(+tb: Nat, +k: Nat, +rs: +List<U32>) ->
+  {CS.CS.len(PK.FM(tb, k, rs)) == CS.CS.len(rs) : Nat}:
   match k:
     case 0n:
       {==}
     case 1n+p:
-      Equal.trans(Nat, CS.CS.len(PK.FM(1n+p, rs)),
-        CS.CS.len(PK.FM(p, rs)), CS.CS.len(rs),
-        CS.CS.len_set(PK.FM(p, rs), p, PK.word_val(rs, p)),
-        PK.fm_len(p, rs))
+      Equal.trans(Nat, CS.CS.len(PK.FM(tb, 1n+p, rs)),
+        CS.CS.len(PK.FM(tb, p, rs)), CS.CS.len(rs),
+        CS.CS.len_set(PK.FM(tb, p, rs), Nat.add(tb, p),
+          PK.word_val(rs, Nat.add(tb, p))),
+        PK.fm_len(tb, p, rs))
 
 # A cell at or after the packed prefix is still the original response code.
-def PK.fm_above(+k: Nat, +i: Nat, +rs: +List<U32>,
+def PK.fm_above(+tb: Nat, +k: Nat, +i: Nat, +rs: +List<U32>,
     +h: {Nat.is_le(k, i) == True{} : Bool}) ->
-  {CS.CS.nth(PK.FM(k, rs), i) == CS.CS.nth(rs, i) : U32}:
+  {CS.CS.nth(PK.FM(tb, k, rs), Nat.add(tb, i))
+   == CS.CS.nth(rs, Nat.add(tb, i)) : U32}:
   match k:
     case 0n:
       {==}
     case 1n+p:
       +hlt : {Nat.is_lt(p, i) == True{} : Bool} =
         CN.core_nat_lt_of_le_succ(p, i, h)
-      +hne : {Nat.is_eq(p, i) == False{} : Bool} =
-        SN.SN.nat_is_eq_false_of_lt(p, i, hlt)
+      +hlt2 : {Nat.is_lt(Nat.add(tb, p), Nat.add(tb, i)) == True{}
+               : Bool} =
+        BD.BD.is_lt_add_l(p, i, tb, hlt)
+      +hne : {Nat.is_eq(Nat.add(tb, p), Nat.add(tb, i)) == False{} : Bool} =
+        SN.SN.nat_is_eq_false_of_lt(Nat.add(tb, p), Nat.add(tb, i), hlt2)
       +hle : {Nat.is_le(p, i) == True{} : Bool} =
         NatProof.Nat.is_le_of_lt(p, i, hlt)
       Equal.trans(U32,
-        CS.CS.nth(CS.CS.set(PK.FM(p, rs), p, PK.word_val(rs, p)), i),
-        CS.CS.nth(PK.FM(p, rs), i),
-        CS.CS.nth(rs, i),
-        CS.CS.nth_set_diff(PK.FM(p, rs), p, i, PK.word_val(rs, p), hne),
-        PK.fm_above(p, i, rs, hle))
+        CS.CS.nth(CS.CS.set(PK.FM(tb, p, rs), Nat.add(tb, p),
+          PK.word_val(rs, Nat.add(tb, p))), Nat.add(tb, i)),
+        CS.CS.nth(PK.FM(tb, p, rs), Nat.add(tb, i)),
+        CS.CS.nth(rs, Nat.add(tb, i)),
+        CS.CS.nth_set_diff(PK.FM(tb, p, rs), Nat.add(tb, p),
+          Nat.add(tb, i), PK.word_val(rs, Nat.add(tb, p)), hne),
+        PK.fm_above(tb, p, i, rs, hle))
 
 
 # Boolean elimination: the two branches are ordinary functions of the branch
@@ -119,27 +128,71 @@ def PK.bool_elim(b: Bool, P: Bool -> Type,
     case False{}:
       kf({==})
 
+# The same "still the original response code" fact for an arbitrary absolute
+# index `idx` instead of the `tb + i` form.  The fill loop reads the source
+# cells `4w..4w+3`, which are not naturally written as `tb + i`.
+def PK.fm_above_at(+tb: Nat, +k: Nat, +idx: Nat, +rs: +List<U32>,
+    +h: {Nat.is_le(Nat.add(tb, k), idx) == True{} : Bool}) ->
+  {CS.CS.nth(PK.FM(tb, k, rs), idx) == CS.CS.nth(rs, idx) : U32}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+p:
+      +hsucc : {Nat.add(tb, 1n+p) == Nat.add(1n, Nat.add(tb, p)) : Nat} =
+        NatProof.NatPrf.add_succ(tb, p)
+      +hle : {Nat.is_le(Nat.add(1n, Nat.add(tb, p)), idx) == True{}
+              : Bool} =
+        NatProof.Nat.is_le_eq_l(idx, Nat.add(tb, 1n+p),
+          Nat.add(1n, Nat.add(tb, p)), hsucc, h)
+      +hlt0 : {Nat.is_lt(Nat.add(tb, p), Nat.add(1n, Nat.add(tb, p)))
+               == True{} : Bool} =
+        NatProof.Nat.is_lt_succ_self(Nat.add(tb, p))
+      +hlt : {Nat.is_lt(Nat.add(tb, p), idx) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(Nat.add(tb, p),
+          Nat.add(1n, Nat.add(tb, p)), idx, hlt0, hle)
+      +hne : {Nat.is_eq(Nat.add(tb, p), idx) == False{} : Bool} =
+        CN.core_nat_eq_false_of_lt(Nat.add(tb, p), idx, hlt)
+      +hle2 : {Nat.is_le(Nat.add(tb, p), idx) == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt(Nat.add(tb, p), idx, hlt)
+      Equal.trans(U32,
+        CS.CS.nth(CS.CS.set(PK.FM(tb, p, rs), Nat.add(tb, p),
+          PK.word_val(rs, Nat.add(tb, p))), idx),
+        CS.CS.nth(PK.FM(tb, p, rs), idx),
+        CS.CS.nth(rs, idx),
+        CS.CS.nth_set_diff(PK.FM(tb, p, rs), Nat.add(tb, p),
+          idx, PK.word_val(rs, Nat.add(tb, p)), hne),
+        PK.fm_above_at(tb, p, idx, rs, hle2))
+
 # A cell before the packed prefix is the packed word of its four source codes.
-def PK.fm_below(+k: Nat, +i: Nat, +rs: +List<U32>,
-    +hlen: {Nat.is_le(k, CS.CS.len(rs)) == True{} : Bool},
+def PK.fm_below(+tb: Nat, +k: Nat, +i: Nat, +rs: +List<U32>,
+    +hlen: {Nat.is_le(Nat.add(tb, k), CS.CS.len(rs)) == True{} : Bool},
     +h: {Nat.is_lt(i, k) == True{} : Bool}) ->
-  {CS.CS.nth(PK.FM(k, rs), i) == PK.word_val(rs, i) : U32}:
+  {CS.CS.nth(PK.FM(tb, k, rs), Nat.add(tb, i))
+   == PK.word_val(rs, Nat.add(tb, i)) : U32}:
   match k:
     case 0n:
       Empty.absurd(
-        {CS.CS.nth(PK.FM(0n, rs), i) == PK.word_val(rs, i) : U32},
+        {CS.CS.nth(PK.FM(tb, 0n, rs), Nat.add(tb, i))
+         == PK.word_val(rs, Nat.add(tb, i)) : U32},
         NatProof.Nat.not_lt_zero(i, h))
     case 1n+p:
       +hle : {Nat.is_le(i, p) == True{} : Bool} =
         NatProof.Nat.is_le_of_lt_succ(i, p, h)
       +b : Bool = Nat.is_eq(i, p)
       +hb : {b == Nat.is_eq(i, p) : Bool} = {==}
-      +hltp : {Nat.is_lt(p, CS.CS.len(rs)) == True{} : Bool} =
-        CN.core_nat_lt_of_le_succ(p, CS.CS.len(rs), hlen)
-      +hlen_p : {Nat.is_le(p, CS.CS.len(rs)) == True{} : Bool} =
-        NatProof.Nat.is_le_of_lt(p, CS.CS.len(rs), hltp)
+      +hsucc : {Nat.add(tb, 1n+p) == Nat.add(1n, Nat.add(tb, p)) : Nat} =
+        NatProof.NatPrf.add_succ(tb, p)
+      +hsucc_le : {Nat.is_le(Nat.add(1n, Nat.add(tb, p)), CS.CS.len(rs))
+                   == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(CS.CS.len(rs),
+          Nat.add(tb, 1n+p), Nat.add(1n, Nat.add(tb, p)), hsucc, hlen)
+      +hltp : {Nat.is_lt(Nat.add(tb, p), CS.CS.len(rs)) == True{} : Bool} =
+        CN.core_nat_lt_of_le_succ(Nat.add(tb, p), CS.CS.len(rs), hsucc_le)
+      +hlen_p : {Nat.is_le(Nat.add(tb, p), CS.CS.len(rs)) == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt(Nat.add(tb, p), CS.CS.len(rs), hltp)
       PK.bool_elim(b,
-        bb => {CS.CS.nth(PK.FM(1n+p, rs), i) == PK.word_val(rs, i) : U32},
+        bb => {CS.CS.nth(PK.FM(tb, 1n+p, rs), Nat.add(tb, i))
+               == PK.word_val(rs, Nat.add(tb, i)) : U32},
         et =>
           +eit : {Nat.is_eq(i, p) == True{} : Bool} =
             Equal.trans(Bool, Nat.is_eq(i, p), b, True{},
@@ -147,34 +200,40 @@ def PK.fm_below(+k: Nat, +i: Nat, +rs: +List<U32>,
               Equal.sym(Bool, True{}, b, et))
           +eip : {i == p : Nat} =
             NatProof.NatPrf.is_eq_true(i, p, eit)
-          +hltlen0 : {Nat.is_lt(p, CS.CS.len(rs)) == True{} : Bool} = hltp
-          +hltlen : {Nat.is_lt(p, CS.CS.len(PK.FM(p, rs))) == True{}
-                     : Bool} =
+          +eidx : {Nat.add(tb, i) == Nat.add(tb, p) : Nat} =
+            Equal.cong(Nat, Nat, z => Nat.add(tb, z), i, p, eip)
+          +hltlen0 : {Nat.is_lt(Nat.add(tb, p), CS.CS.len(rs))
+                      == True{} : Bool} = hltp
+          +hltlen : {Nat.is_lt(Nat.add(tb, p),
+                       CS.CS.len(PK.FM(tb, p, rs))) == True{} : Bool} =
             Equal.trans(Bool,
-              Nat.is_lt(p, CS.CS.len(PK.FM(p, rs))),
-              Nat.is_lt(p, CS.CS.len(rs)), True{},
-              Equal.cong(Nat, Bool, z => Nat.is_lt(p, z),
-                CS.CS.len(PK.FM(p, rs)), CS.CS.len(rs),
-                PK.fm_len(p, rs)),
+              Nat.is_lt(Nat.add(tb, p), CS.CS.len(PK.FM(tb, p, rs))),
+              Nat.is_lt(Nat.add(tb, p), CS.CS.len(rs)), True{},
+              Equal.cong(Nat, Bool,
+                z => Nat.is_lt(Nat.add(tb, p), z),
+                CS.CS.len(PK.FM(tb, p, rs)), CS.CS.len(rs),
+                PK.fm_len(tb, p, rs)),
               hltlen0)
           Equal.trans(U32,
-            CS.CS.nth(CS.CS.set(PK.FM(p, rs), p,
-              PK.word_val(rs, p)), i),
-            CS.CS.nth(CS.CS.set(PK.FM(p, rs), p,
-              PK.word_val(rs, p)), p),
-            PK.word_val(rs, i),
+            CS.CS.nth(CS.CS.set(PK.FM(tb, p, rs), Nat.add(tb, p),
+              PK.word_val(rs, Nat.add(tb, p))), Nat.add(tb, i)),
+            CS.CS.nth(CS.CS.set(PK.FM(tb, p, rs), Nat.add(tb, p),
+              PK.word_val(rs, Nat.add(tb, p))), Nat.add(tb, p)),
+            PK.word_val(rs, Nat.add(tb, i)),
             Equal.cong(Nat, U32,
-              z => CS.CS.nth(CS.CS.set(PK.FM(p, rs), p,
-                PK.word_val(rs, p)), z), i, p, eip),
+              z => CS.CS.nth(CS.CS.set(PK.FM(tb, p, rs), Nat.add(tb, p),
+                PK.word_val(rs, Nat.add(tb, p))), z),
+              Nat.add(tb, i), Nat.add(tb, p), eidx),
             Equal.trans(U32,
-              CS.CS.nth(CS.CS.set(PK.FM(p, rs), p,
-                PK.word_val(rs, p)), p),
-              PK.word_val(rs, p),
-              PK.word_val(rs, i),
-              CS.CS.nth_set_same(PK.FM(p, rs), p,
-                PK.word_val(rs, p), hltlen),
+              CS.CS.nth(CS.CS.set(PK.FM(tb, p, rs), Nat.add(tb, p),
+                PK.word_val(rs, Nat.add(tb, p))), Nat.add(tb, p)),
+              PK.word_val(rs, Nat.add(tb, p)),
+              PK.word_val(rs, Nat.add(tb, i)),
+              CS.CS.nth_set_same(PK.FM(tb, p, rs), Nat.add(tb, p),
+                PK.word_val(rs, Nat.add(tb, p)), hltlen),
               Equal.cong(Nat, U32, z => PK.word_val(rs, z),
-                p, i, Equal.sym(Nat, i, p, eip))))
+                Nat.add(tb, p), Nat.add(tb, i),
+                Equal.sym(Nat, Nat.add(tb, i), Nat.add(tb, p), eidx))))
         ef =>
           +hne : {Nat.is_eq(i, p) == False{} : Bool} =
             Equal.trans(Bool, Nat.is_eq(i, p), b, False{},
@@ -184,11 +243,19 @@ def PK.fm_below(+k: Nat, +i: Nat, +rs: +List<U32>,
             CN.core_nat_eq_false_sym(i, p, hne)
           +hlt : {Nat.is_lt(i, p) == True{} : Bool} =
             BD.BD.lt_of_le_ne(i, p, hle, hne)
+          +hlt2 : {Nat.is_lt(Nat.add(tb, i), Nat.add(tb, p)) == True{}
+                   : Bool} =
+            BD.BD.is_lt_add_l(i, p, tb, hlt)
+          +hne3 : {Nat.is_eq(Nat.add(tb, p), Nat.add(tb, i))
+                    == False{} : Bool} =
+            CN.core_nat_eq_false_sym(Nat.add(tb, i), Nat.add(tb, p),
+              SN.SN.nat_is_eq_false_of_lt(Nat.add(tb, i), Nat.add(tb, p),
+                hlt2))
           Equal.trans(U32,
-            CS.CS.nth(CS.CS.set(PK.FM(p, rs), p,
-              PK.word_val(rs, p)), i),
-            CS.CS.nth(PK.FM(p, rs), i),
-            PK.word_val(rs, i),
-            CS.CS.nth_set_diff(PK.FM(p, rs), p, i,
-              PK.word_val(rs, p), hne2),
-            PK.fm_below(p, i, rs, hlen_p, hlt)))
+            CS.CS.nth(CS.CS.set(PK.FM(tb, p, rs), Nat.add(tb, p),
+              PK.word_val(rs, Nat.add(tb, p))), Nat.add(tb, i)),
+            CS.CS.nth(PK.FM(tb, p, rs), Nat.add(tb, i)),
+            PK.word_val(rs, Nat.add(tb, i)),
+            CS.CS.nth_set_diff(PK.FM(tb, p, rs), Nat.add(tb, p),
+              Nat.add(tb, i), PK.word_val(rs, Nat.add(tb, p)), hne3),
+            PK.fm_below(tb, p, i, rs, hlen_p, hlt)))

@@ -2,14 +2,16 @@
 #
 # The response table is a flat `Array<U32>` of base-3 response codes, four
 # codes per cell, exactly the layout `src/core/packed.bend` reads and the
-# prototype's `tab.pack_fb` builds:
+# prototype's `tab.pack_fb` builds.  The table starts at the flat slot base
+# `4*tb` and its packed words start at cell `tb`, so the count machine reads
+# it with `fb = 4*tb`:
 #
-#   word `k` = pack4(cells[4k], cells[4k+1], cells[4k+2], cells[4k+3])
+#   word `tb+k` = pack4(slots[4*(tb+k)] .. slots[4*(tb+k)+3])
 #
 # with the bytes little-endian (`code 0` in the low byte).  Packing is in
-# place and ascending.  Ascending order is safe: when word `k` is written the
-# only cells already overwritten are `0..k-1`, all strictly below the four
-# sources `4k..4k+3`, so no source word has been clobbered.
+# place and ascending.  Ascending order is safe: when word `tb+k` is written
+# the only cells already overwritten are `tb..tb+k-1`, all strictly below the
+# four sources `4*(tb+k)..4*(tb+k)+3`, so no source word has been clobbered.
 #
 # `pack` is a once-per-table build, not part of the search loop; it uses the
 # natural-number cursor so the proof can talk about the four source cells with
@@ -72,9 +74,12 @@ def pack_go(+fuel: Nat, +ph: U32, +rest: Nat, +k: Nat, +acc: U32,
           (a1, _) = p
           a1
 
-# Pack the first `words` words of the response table in place.  Fuel is five
-# steps per word: four reads and one write.  The first source cell is read
-# here so phase 0 receives it as its pair.
-def pack(a: Array<U32>, +words: Nat) -> Array<U32>:
-  pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, 0n, 0,
-    Array.get(U32, a, U32.from_nat(0n)))
+# Pack `words` words of the response table in place, starting at the absolute
+# word index `tb`.  Word `tb+k` is built from the flat slots `4*(tb+k)..` and
+# written to cell `tb+k`, which is the layout the count machine reads with
+# `fb = 4*tb`: slot `fb+ci` is byte `ci&3` of word `tb + ci/4`.  Fuel is five
+# steps per word: four reads and one write.  The first source cell is read here
+# so phase 0 receives it as its pair.
+def pack(a: Array<U32>, +tb: Nat, +words: Nat) -> Array<U32>:
+  pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0,
+    Array.get(U32, a, U32.from_nat(Nat.mul(4n, tb))))
