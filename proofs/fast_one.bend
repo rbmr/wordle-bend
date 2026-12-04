@@ -76,9 +76,131 @@ def FO.member_word_go_eq(+w: +List<Nat>, +gs: +List<+List<Nat>>, hit: Bool,
             Tree.member_word(w, h <> t),
             e1, e2)
 
+# `Bool.or(a, b)` is the same choice as `Feedback.Bool.case` with `True` first.
+def FO.or_case(a: Bool, b: Bool) ->
+  {Bool.or(a, b) == Feedback.Bool.case(Bool, a, True{}, b) : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def FO.member_word_scan_eq(+w: +List<Nat>, +gs: +List<+List<Nat>>, hit: Bool) ->
+  {SolveFast.member_word_scan(w, gs, hit)
+   == Bool.or(hit, Tree.member_word(w, gs)) : Bool}:
+  match gs:
+    case Nil{}:
+      match hit:
+        case True{}:
+          {==}
+        case False{}:
+          {==}
+    case Con{+h, +t}:
+      match hit:
+        case True{}:
+          {==}
+        case False{}:
+          +ih : {SolveFast.member_word_scan(w, t,
+                    SolveFast.word_eq_scan(w, h, True{}))
+                 == Bool.or(SolveFast.word_eq_scan(w, h, True{}),
+                      Tree.member_word(w, t)) : Bool} =
+            FO.member_word_scan_eq(w, t, SolveFast.word_eq_scan(w, h, True{}))
+          +ec : {Bool.or(SolveFast.word_eq_scan(w, h, True{}),
+                    Tree.member_word(w, t))
+                 == Bool.or(Feedback.word_eq(w, h),
+                      Tree.member_word(w, t)) : Bool} =
+            Equal.cong(Bool, Bool,
+              b => Bool.or(b, Tree.member_word(w, t)),
+              SolveFast.word_eq_scan(w, h, True{}), Feedback.word_eq(w, h),
+              FG.FG.word_eq_scan_true_eq(w, h))
+          Equal.trans(Bool,
+            SolveFast.member_word_scan(w, t,
+              SolveFast.word_eq_scan(w, h, True{})),
+            Bool.or(Feedback.word_eq(w, h), Tree.member_word(w, t)),
+            Tree.member_word(w, h <> t),
+            Equal.trans(Bool,
+              SolveFast.member_word_scan(w, t,
+                SolveFast.word_eq_scan(w, h, True{})),
+              Bool.or(SolveFast.word_eq_scan(w, h, True{}),
+                Tree.member_word(w, t)),
+              Bool.or(Feedback.word_eq(w, h), Tree.member_word(w, t)),
+              ih, ec),
+            FO.or_case(Feedback.word_eq(w, h), Tree.member_word(w, t)))
+
 def FO.member_word_fast_eq(+w: +List<Nat>, +gs: +List<+List<Nat>>) ->
   {SolveFast.member_word_fast(w, gs) == Tree.member_word(w, gs) : Bool}:
-  FO.member_word_go_eq(w, gs, SolveFast.next_word_hit(w, gs), {==})
+  Equal.trans(Bool,
+    SolveFast.member_word_fast(w, gs),
+    Bool.or(False{}, Tree.member_word(w, gs)),
+    Tree.member_word(w, gs),
+    FO.member_word_scan_eq(w, gs, False{}),
+    {==})
+
+# The direct `CWord` walk gives the same membership answer as the word list.
+def FO.member_cword_scan_eq(+w: +List<Nat>, +cs: +List<SolveFast.CWord>,
+    hit: Bool) ->
+  {SolveFast.member_cword_scan(w, cs, hit)
+   == Bool.or(hit, Tree.member_word(w, SolveFast.cwords_words(cs)))
+   : Bool}:
+  match cs:
+    case Nil{}:
+      match hit:
+        case True{}:
+          {==}
+        case False{}:
+          {==}
+    case Con{cw, +t}:
+      match cw:
+        case SolveFast.CWord{ci, grow, cw_w}:
+          match hit:
+            case True{}:
+              {==}
+            case False{}:
+              +ih : {SolveFast.member_cword_scan(w, t,
+                        SolveFast.word_eq_scan(w, cw_w, True{}))
+                     == Bool.or(SolveFast.word_eq_scan(w, cw_w, True{}),
+                          Tree.member_word(w, SolveFast.cwords_words(t)))
+                     : Bool} =
+                FO.member_cword_scan_eq(w, t,
+                  SolveFast.word_eq_scan(w, cw_w, True{}))
+              +ec : {Bool.or(SolveFast.word_eq_scan(w, cw_w, True{}),
+                        Tree.member_word(w, SolveFast.cwords_words(t)))
+                     == Bool.or(Feedback.word_eq(w, cw_w),
+                          Tree.member_word(w, SolveFast.cwords_words(t)))
+                     : Bool} =
+                Equal.cong(Bool, Bool,
+                  b => Bool.or(b,
+                    Tree.member_word(w, SolveFast.cwords_words(t))),
+                  SolveFast.word_eq_scan(w, cw_w, True{}),
+                  Feedback.word_eq(w, cw_w),
+                  FG.FG.word_eq_scan_true_eq(w, cw_w))
+              Equal.trans(Bool,
+                SolveFast.member_cword_scan(w, t,
+                  SolveFast.word_eq_scan(w, cw_w, True{})),
+                Bool.or(Feedback.word_eq(w, cw_w),
+                  Tree.member_word(w, SolveFast.cwords_words(t))),
+                Tree.member_word(w, SolveFast.cwords_words(
+                  SolveFast.CWord{ci, grow, cw_w} <> t)),
+                Equal.trans(Bool,
+                  SolveFast.member_cword_scan(w, t,
+                    SolveFast.word_eq_scan(w, cw_w, True{})),
+                  Bool.or(SolveFast.word_eq_scan(w, cw_w, True{}),
+                    Tree.member_word(w, SolveFast.cwords_words(t))),
+                  Bool.or(Feedback.word_eq(w, cw_w),
+                    Tree.member_word(w, SolveFast.cwords_words(t))),
+                  ih, ec),
+                FO.or_case(Feedback.word_eq(w, cw_w),
+                  Tree.member_word(w, SolveFast.cwords_words(t))))
+
+def FO.member_cword_fast_eq(+w: +List<Nat>, +cs: +List<SolveFast.CWord>) ->
+  {SolveFast.member_cword_fast(w, cs)
+   == Tree.member_word(w, SolveFast.cwords_words(cs)) : Bool}:
+  Equal.trans(Bool,
+    SolveFast.member_cword_fast(w, cs),
+    Bool.or(False{}, Tree.member_word(w, SolveFast.cwords_words(cs))),
+    Tree.member_word(w, SolveFast.cwords_words(cs)),
+    FO.member_cword_scan_eq(w, cs, False{}),
+    {==})
 
 # `all_in_go` agrees with `FO.all_in_ref`.
 def FO.all_in_go_eq(+S: +List<+List<Nat>>, +G: +List<+List<Nat>>, ok: Bool,
