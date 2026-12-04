@@ -143,7 +143,8 @@ def solve_chunked(+G: +List<+List<Nat>>, +cs: +List<+List<Nat>>,
   +inf : Nat = SolveRef.inf_of(n)
   +nd : Bool = SolveFast.no_dup_fast(cs)
   +fl : Nat = SolveFast.init_floor(n)
-  +gG : SolveFast.GList = SolveFast.glist_of_guesses(G, 0, 1)
+  +gInner : SolveFast.GList = SolveFast.glist_of_guesses(G, 0, 1)
+  +gG : SolveFast.GList = SolveFast.glist_full(Groups.len_words(G), gInner)
   +cwS : +List<SolveFast.CWord> = SolveFast.build_cwords(cs, G, 0, gcount)
   after_prep(d, G, gG, cwS, cs, n, nd, fl, inf,
     Greedy.root_prepare(G, gG, cwS, n, inf, SolveFast.mk_buf_tbl(nd, G, cs, n)))

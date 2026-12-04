@@ -1099,7 +1099,7 @@ def guess_items(+nodup: Bool, +g: +List<Nat>, +S: +List<+List<Nat>>, +n: Nat,
 type GList is Data:
   GEnd{}
   GTry{row: U32, g: +List<Nat>, rest: GList}
-  GThen{rest: GList}
+  GThen{n: Nat, rest: GList}
 
 def glist_of_words(+ws: +List<+List<Nat>>, +tail: GList) -> GList:
   match ws:
@@ -1124,13 +1124,36 @@ def glist_of_guesses(+G: +List<+List<Nat>>, +row: U32, +stride: U32) -> GList:
     case Con{g, rest}:
       GTry{row, g, glist_of_guesses(rest, U32.add(row, stride), stride)}
 
+# A full guess list is wrapped in `GThen{count, list}` so the scan can read the
+# row count in O(1) without walking the shared spine.
+def glist_full(+n: Nat, +gs: GList) -> GList:
+  GThen{n, gs}
+
+def glist_size(+gs: GList) -> Nat:
+  match gs:
+    case GThen{n, rest}:
+      n
+    case GEnd{}:
+      0n
+    case GTry{row, g, rest}:
+      0n
+
+def glist_inner(+gs: GList) -> GList:
+  match gs:
+    case GThen{n, rest}:
+      rest
+    case GEnd{}:
+      GEnd{}
+    case GTry{row, g, rest}:
+      GTry{row, g, rest}
+
 def child_glist_nodup(+words: +List<CWord>, +glist_G: GList,
                       le_2n: Bool) -> GList:
   match le_2n:
     case True{}:
       glist_of_cwords(words, GEnd{})
     case False{}:
-      glist_of_cwords(words, GThen{glist_G})
+      glist_of_cwords(words, GThen{0n, glist_inner(glist_G)})
 
 def child_glist(+nodup: Bool, +words: +List<CWord>, +wlen: Nat,
                 +b0: SolveRef.Best, +glist_G: GList) -> GList:
@@ -1138,7 +1161,7 @@ def child_glist(+nodup: Bool, +words: +List<CWord>, +wlen: Nat,
     case True{}:
       child_glist_nodup(words, glist_G, skippable(b0, Nat.add(wlen, wlen)))
     case False{}:
-      glist_G
+      glist_inner(glist_G)
 
 # A cached sibling class lower bound: the class candidate list `ws`, its
 # tightened bound `clb`, and whether the scan was exact (`False` means the scan
@@ -1741,12 +1764,33 @@ def lb2_bgt(+len: Nat, +cur: Nat, skip_self: Bool) -> Nat:
     case False{}:
       Nat.sub(cur, Nat.add(len, len))
 
-def scan_lb2_step(+gs: GList, +ws: +List<CWord>, +len: Nat, +floor: Nat,
-                  +skip_self: Bool, st: LB2Res) -> LB2Res:
+# Second scan stage: the whole guess list, visited by table row `0 .. count-1`.
+# The rows are consecutive, so the loop needs only a counter and a fuel count
+# instead of taking the shared `GList` apart node by node.
+def scan_lb2_rows(+fuel: Nat, +row: Nat, +ws: +List<CWord>, +len: Nat,
+                  +floor: Nat, +skip_self: Bool, st: LB2Res) -> LB2Res:
+  match fuel:
+    case 0n:
+      st
+    case 1n+p:
+      match st:
+        case LB2Res{+cur, seen, tbl, +gen, hit}:
+          match hit:
+            case True{}:
+              LB2Res{cur, seen, tbl, gen, True{}}
+            case False{}:
+              +bgt = lb2_bgt(len, cur, skip_self)
+              scan_lb2_rows(p, Nat.add(1n, row), ws, len, floor, skip_self,
+                lb2_hist_res(len, cur, floor, gen,
+                  hist5_go(U32.from_nat(row), ws, gen, skip_self,
+                    Hist5Ok{seen, tbl, 0n, 0n, bgt})))
+
+def scan_lb2_step(+gcount: Nat, +gs: GList, +ws: +List<CWord>, +len: Nat,
+                  +floor: Nat, +skip_self: Bool, st: LB2Res) -> LB2Res:
   match gs:
     case GEnd{}:
       st
-    case GThen{grest}:
+    case GThen{gn, grest}:
       match st:
         case LB2Res{+cur, seen, tbl, +gen, hit}:
           match hit:
@@ -1754,7 +1798,7 @@ def scan_lb2_step(+gs: GList, +ws: +List<CWord>, +len: Nat, +floor: Nat,
               LB2Res{cur, seen, tbl, gen, True{}}
             case False{}:
               +fl2 = Nat.add(len, len)
-              scan_lb2_step(grest, ws, len, fl2, True{},
+              scan_lb2_rows(gcount, 0n, ws, len, fl2, True{},
                 LB2Res{cur, seen, tbl, gen, Nat.is_le(cur, fl2)})
     case GTry{+row, +g, +grest}:
       match st:
@@ -1764,7 +1808,7 @@ def scan_lb2_step(+gs: GList, +ws: +List<CWord>, +len: Nat, +floor: Nat,
               LB2Res{cur, seen, tbl, gen, True{}}
             case False{}:
               +bgt = lb2_bgt(len, cur, skip_self)
-              scan_lb2_step(grest, ws, len, floor, skip_self,
+              scan_lb2_step(gcount, grest, ws, len, floor, skip_self,
                 lb2_hist_res(len, cur, floor, gen,
                   hist5_go(row, ws, gen, skip_self,
                     Hist5Ok{seen, tbl, 0n, 0n, bgt})))
@@ -1921,7 +1965,7 @@ def tighten_one_cached(+fb: +List<Feedback.Color>, +ws: +List<CWord>,
   tighten_one_check(fb, ws, len, cached, new_tot, rest_bigs, seen, tbl, gen,
     lb_write(lbc, idx, bucket), Nat.is_le(b_cost, new_tot))
 
-def tighten_one_hit(+glist_G: GList, +fb: +List<Feedback.Color>,
+def tighten_one_hit(+gcount: Nat, +fb: +List<Feedback.Color>,
                     +ws: +List<CWord>, +len: Nat, +base_lb: Nat, +b_cost: Nat,
                     +rest_bigs: +List<BigClass>, seen: Array<Nat>,
                     tbl: Array<U32>, +gen: Nat, +idx: U32,
@@ -1934,20 +1978,20 @@ def tighten_one_hit(+glist_G: GList, +fb: +List<Feedback.Color>,
     case LbMiss{}:
       tighten_one_finish(fb, ws, len, base_lb, b_cost, rest_bigs, idx,
         bucket, cap, fl, lbc,
-        scan_lb2_step(glist_of_cwords(ws, GThen{glist_G}), ws, len, fl,
-          False{}, LB2Res{cap, seen, tbl, gen, Nat.is_le(cap, fl)}))
+        scan_lb2_step(gcount, glist_of_cwords(ws, GThen{0n, GEnd{}}), ws, len,
+          fl, False{}, LB2Res{cap, seen, tbl, gen, Nat.is_le(cap, fl)}))
 
-def tighten_one_get(+glist_G: GList, +fb: +List<Feedback.Color>,
+def tighten_one_get(+gcount: Nat, +fb: +List<Feedback.Color>,
                     +ws: +List<CWord>, +len: Nat, +base_lb: Nat, +b_cost: Nat,
                     +rest_bigs: +List<BigClass>, seen: Array<Nat>,
                     tbl: Array<U32>, +gen: Nat, +idx: U32, +cap: Nat,
                     +fl: Nat,
                     r: Array<+List<LbEntry>> & +List<LbEntry>) -> TightRes:
   (lbc2, +bucket) = r
-  tighten_one_hit(glist_G, fb, ws, len, base_lb, b_cost, rest_bigs, seen,
+  tighten_one_hit(gcount, fb, ws, len, base_lb, b_cost, rest_bigs, seen,
     tbl, gen, idx, bucket, lbc2, cap, fl, lb_lookup(ws, bucket, cap))
 
-def tighten_one(+glist_G: GList, +fb: +List<Feedback.Color>, +ws: +List<CWord>,
+def tighten_one(+gcount: Nat, +fb: +List<Feedback.Color>, +ws: +List<CWord>,
                 +len: Nat, +old_clb: Nat, +total_lb: Nat, +b_cost: Nat,
                 +rest_bigs: +List<BigClass>, seen: Array<Nat>, tbl: Array<U32>,
                 +gen: Nat, lbc: Array<+List<LbEntry>>, do_scan: Bool) -> TightRes:
@@ -1961,20 +2005,20 @@ def tighten_one(+glist_G: GList, +fb: +List<Feedback.Color>, +ws: +List<CWord>,
       +base_lb = Nat.sub(total_lb, old_clb)
       +fl = init_floor(len)
       +idx = lb_index(ws, len)
-      tighten_one_get(glist_G, fb, ws, len, base_lb, b_cost, rest_bigs, seen,
+      tighten_one_get(gcount, fb, ws, len, base_lb, b_cost, rest_bigs, seen,
         tbl, gen, idx, cap, fl, Array.get(+List<LbEntry>, lbc, idx))
 
-def tighten_bigs_step(+glist_G: GList, +fb: +List<Feedback.Color>,
+def tighten_bigs_step(+gcount: Nat, +fb: +List<Feedback.Color>,
                       +ws: +List<CWord>, +len: Nat, +clb: Nat, +b_cost: Nat,
                       tr: TightRes) -> TightRes:
   match tr:
     case TightPruned{seen2, tbl2, +gen2, lbc}:
       TightPruned{seen2, tbl2, gen2, lbc}
     case TightOk{+tot2, +rest2, seen2, tbl2, +gen2, lbc}:
-      tighten_one(glist_G, fb, ws, len, clb, tot2, b_cost, rest2,
+      tighten_one(gcount, fb, ws, len, clb, tot2, b_cost, rest2,
         seen2, tbl2, gen2, lbc, Nat.is_le(8n, len))
 
-def tighten_bigs_go(+glist_G: GList, +bs: +List<BigClass>, +total_lb: Nat,
+def tighten_bigs_go(+gcount: Nat, +bs: +List<BigClass>, +total_lb: Nat,
                     +b_cost: Nat, seen: Array<Nat>, tbl: Array<U32>,
                     +gen: Nat, lbc: Array<+List<LbEntry>>) -> TightRes:
   match bs:
@@ -1983,8 +2027,8 @@ def tighten_bigs_go(+glist_G: GList, +bs: +List<BigClass>, +total_lb: Nat,
     case Con{bc, rest}:
       match bc:
         case BigClass{+fb, +ws, +len, +clb}:
-          tighten_bigs_step(glist_G, fb, ws, len, clb, b_cost,
-            tighten_bigs_go(glist_G, rest, total_lb, b_cost, seen, tbl, gen,
+          tighten_bigs_step(gcount, fb, ws, len, clb, b_cost,
+            tighten_bigs_go(gcount, rest, total_lb, b_cost, seen, tbl, gen,
               lbc))
 
 def finish_tight(+g: +List<Nat>, +rem_lb: Nat, +items: +List<Item>,
@@ -2007,7 +2051,8 @@ def finish_drain5_check(+g: +List<Nat>, +glist_G: GList, +b_cost: Nat,
       GuessRes{Nil{}, Buf5{seen, buckets3, tbl3, gen2, lbc}}
     case False{}:
       finish_tight(g, rem_lb, items, buckets3,
-        tighten_bigs_go(glist_G, bigs, total_lb, b_cost, seen, tbl3, gen2, lbc))
+        tighten_bigs_go(glist_size(glist_G), bigs, total_lb, b_cost, seen,
+          tbl3, gen2, lbc))
 
 def finish_drain5(+g: +List<Nat>, seen: Array<Nat>, +gen2: Nat,
                   lbc: Array<+List<LbEntry>>, dr: Drain5State) -> GuessRes:
@@ -2244,7 +2289,7 @@ def step(+fuel: Nat, +gs: GList, +phase: Nat, +cs: +List<Item>,
                        floor, inf, Nil{}, Nil{}, 0n,
                        SolveRef.finish_guess(inf, g, kids, sum, n, best),
                        dummy_step_zero(), False{}, False{}, gres)
-        case GThen{grest}:
+        case GThen{gn, grest}:
           match cs:
             case Nil{}:
               step(0n, grest, phase, Nil{}, glist_G, S, n, nodup,
@@ -2391,12 +2436,12 @@ def step(+fuel: Nat, +gs: GList, +phase: Nat, +cs: +List<Item>,
                                nodup, floor, inf, Nil{}, Nil{}, 0n, best2,
                                dummy_step_zero(), False{},
                                is_floor_hit(nodup, floor, best2), gres)
-        case GThen{grest}:
+        case GThen{gn, grest}:
           match phase:
             case 1n+q:
               match gres:
                 case GuessRes{items, buf2}:
-                  step(fuel, GThen{grest}, q, items, glist_G, S, n, nodup,
+                  step(fuel, GThen{gn, grest}, q, items, glist_G, S, n, nodup,
                        floor, inf, Nil{}, Nil{}, 0n, best, dummy_step_zero(),
                        False{}, False{}, GuessRes{Nil{}, buf2})
             case 0n:
@@ -2413,13 +2458,13 @@ def step(+fuel: Nat, +gs: GList, +phase: Nat, +cs: +List<Item>,
                 case Con{item, rest}:
                   match item:
                     case Begin{g2}:
-                      step(fuel, GThen{grest}, 0n, rest, glist_G, S, n, nodup,
+                      step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n, nodup,
                            floor, inf, g2, Nil{}, 0n, best, dummy_step_zero(),
                            False{}, False{}, gres)
                     case ClassItem{fb, words, +wlen, +tail_lb}:
                       match skip:
                         case True{}:
-                          step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                          step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                nodup, floor, inf, g, kids, sum, best,
                                dummy_step_zero(), True{}, False{}, gres)
                         case False{}:
@@ -2427,7 +2472,7 @@ def step(+fuel: Nat, +gs: GList, +phase: Nat, +cs: +List<Item>,
                             case GuessRes{_, buf}:
                               +b0 = dummy_inf(Nat.sub(best_cost(best), Nat.add(sum, tail_lb)))
                               +fl = init_floor(wlen)
-                              step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                              step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                    nodup, floor, inf, g, kids, sum, best,
                                    step(p, child_glist(nodup, words, wlen, b0, glist_G),
                                         0n, Nil{}, glist_G, words, wlen, nodup, fl,
@@ -2438,11 +2483,11 @@ def step(+fuel: Nat, +gs: GList, +phase: Nat, +cs: +List<Item>,
                     case OneItem{fb, w}:
                       match skip:
                         case True{}:
-                          step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                          step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                nodup, floor, inf, g, kids, sum, best,
                                dummy_step_zero(), True{}, False{}, gres)
                         case False{}:
-                          step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                          step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                nodup, floor, inf, g,
                                Tree.Child{fb, Tree.Node{w, Nil{}}} <> kids,
                                SolveRef.sat_add(inf, sum, 1n), best,
@@ -2450,11 +2495,11 @@ def step(+fuel: Nat, +gs: GList, +phase: Nat, +cs: +List<Item>,
                     case TwoItem{fb, w1, w2}:
                       match skip:
                         case True{}:
-                          step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                          step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                nodup, floor, inf, g, kids, sum, best,
                                dummy_step_zero(), True{}, False{}, gres)
                         case False{}:
-                          step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                          step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                nodup, floor, inf, g,
                                Tree.Child{fb, two_tree(w1, w2)} <> kids,
                                SolveRef.sat_add(inf, sum, 3n), best,
@@ -2462,11 +2507,11 @@ def step(+fuel: Nat, +gs: GList, +phase: Nat, +cs: +List<Item>,
                     case DoneItem{fb, tree, cost}:
                       match skip:
                         case True{}:
-                          step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                          step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                nodup, floor, inf, g, kids, sum, best,
                                dummy_step_zero(), True{}, False{}, gres)
                         case False{}:
-                          step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                          step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                nodup, floor, inf, g,
                                Tree.Child{fb, tree} <> kids,
                                SolveRef.sat_add(inf, sum, cost), best,
@@ -2478,12 +2523,12 @@ def step(+fuel: Nat, +gs: GList, +phase: Nat, +cs: +List<Item>,
                             case SolveRef.Best{tree, +cost}:
                               match skip:
                                 case True{}:
-                                  step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                                  step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                        nodup, floor, inf, g, kids, sum, best,
                                        dummy_step_zero(), True{}, False{}, gres)
                                 case False{}:
                                   +sum2 = SolveRef.sat_add(inf, sum, cost)
-                                  step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                                  step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                        nodup, floor, inf, g,
                                        Tree.Child{fb, tree} <> kids,
                                        sum2, best, dummy_step_zero(),
@@ -2492,12 +2537,12 @@ def step(+fuel: Nat, +gs: GList, +phase: Nat, +cs: +List<Item>,
                     case End{}:
                       match skip:
                         case True{}:
-                          step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                          step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                nodup, floor, inf, Nil{}, Nil{}, 0n, best,
                                dummy_step_zero(), False{}, False{}, gres)
                         case False{}:
                           +best2 = SolveRef.finish_guess(inf, g, kids, sum, n, best)
-                          step(fuel, GThen{grest}, 0n, rest, glist_G, S, n,
+                          step(fuel, GThen{gn, grest}, 0n, rest, glist_G, S, n,
                                nodup, floor, inf, Nil{}, Nil{}, 0n, best2,
                                dummy_step_zero(), False{},
                                is_floor_hit(nodup, floor, best2), gres)
@@ -2651,11 +2696,12 @@ def solve_fast_valid(+guesses: +List<+List<Nat>>,
               +nd = no_dup_fast(ws)
               +b0 = dummy_inf(inf)
               +fl = init_floor(n)
-              +gG = glist_of_guesses(guesses, 0, 1)
+              +inner = glist_of_guesses(guesses, 0, 1)
+              +gG = glist_full(Groups.len_words(guesses), inner)
               +cs = build_cwords(ws, guesses, 0, gcount)
               SolveRef.best_to_maybe(inf,
                 step_res_best(
-                  step(n, gG, 0n, Nil{}, gG, cs, n, nd, fl, inf,
+                  step(n, inner, 0n, Nil{}, gG, cs, n, nd, fl, inf,
                        Nil{}, Nil{}, 0n, b0, dummy_step_zero(), False{},
                        is_floor_hit(nd, fl, b0),
                        GuessRes{Nil{}, mk_buf_tbl(nd, guesses, ws, n)})))

@@ -53,6 +53,13 @@ import ./fast_valid.bend as FVal
 # Small arithmetic, list, and `sat_add` helpers
 # ---------------------------------------------------------------------------
 
+
+# The full guess list with its row count, wrapped for the row scan.
+def FOpt.glist_full(+G: +List<+List<Nat>>,
+    +rws: +List<FT.FT.RowWord>) -> SolveFast.GList:
+  SolveFast.glist_full(Groups.len_words(G),
+    FT.FT.glist_of_rws(rws, SolveFast.GEnd{}))
+
 def FOpt.nat_pred(n: Nat) -> Nat:
   match n:
     case 0n:
@@ -255,7 +262,7 @@ def FOpt.EJob(+fuel: Nat, +inf: Nat, +G: +List<+List<Nat>>,
   FOpt.JobResSpec(fuel, inf, G, C_root, n_root, has_buf, nodup, S,
     Eval.Eval.cost_of(best0),
     FS.FS.run_child_from(fuel, inf,
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, nodup, best0, buf0))
+      FOpt.glist_full(G, rwsG), cwS, nodup, best0, buf0))
 
 def FOpt.EFlat(+fuel: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     +C_root: +List<+List<Nat>>, +n_root: Nat, +has_buf: Bool, +nodup: Bool,
@@ -2721,7 +2728,7 @@ def FOpt.live_group_class_dup2(+p: Nat, +gs: SolveFast.GList,
     +hspec1: FOpt.JobResSpec(p, inf, G, C_root, n_root, has_buf, nodup, ws,
                FS.FS.child_cutoff(best, sum, tlb),
                FS.FS.run_child_from(p, inf,
-                 FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cws, nodup,
+                 FOpt.glist_full(G, rwsG), cws, nodup,
                  SolveFast.dummy_inf(FS.FS.child_cutoff(best, sum, tlb)), b1)),
     dp2: &b1a: SolveFast.Buf5 -> &b1b: SolveFast.Buf5 ->
          {b1a == b1 : SolveFast.Buf5} & {b1b == b1a : SolveFast.Buf5},
@@ -2759,7 +2766,7 @@ def FOpt.live_group_class_dup2(+p: Nat, +gs: SolveFast.GList,
          Tree.Child{f2, Eval.Eval.tree_of(search_in)} <> kids,
          SolveRef.sat_add(inf, sum, Eval.Eval.cost_of(search_in))) == True{} : Bool} ->
       FOpt.StepRes(p, gs, G, C_root, n_root, has_buf,
-        FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, S, nodup,
+        FOpt.glist_full(G, rwsG), cwS, S, nodup,
         floor, inf, g, restb2,
         Tree.Child{f2, Eval.Eval.tree_of(search_in)} <> kids,
         SolveRef.sat_add(inf, sum, Eval.Eval.cost_of(search_in)),
@@ -2769,7 +2776,7 @@ def FOpt.live_group_class_dup2(+p: Nat, +gs: SolveFast.GList,
             SolveRef.sat_add(inf, sum_ref,
               Eval.Eval.cost_of(FS.FS.ref_run_at(p, inf, G, ws))), inf)))) ->
   FOpt.StepRes(p, gs, G, C_root, n_root, has_buf,
-    FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, S, nodup, floor, inf,
+    FOpt.glist_full(G, rwsG), cwS, S, nodup, floor, inf,
     g, SolveFast.ClassItem{f, cws, wlen, tlb}
        <> (SolveFast.Add{f2, tlb2} <> restb2),
     kids, sum, best, b1, limit,
@@ -2779,7 +2786,7 @@ def FOpt.live_group_class_dup2(+p: Nat, +gs: SolveFast.GList,
   (b1a, d2) = dp2
   (b1b, pe) = d2
   (+eb1a, +eb1b) = pe
-  +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+  +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
   +n : Nat = Groups.len_words(S)
   +cut : Nat = FS.FS.child_cutoff(best, sum, tlb)
   +ewlen : {wlen == Groups.len_words(SolveFast.cwords_words(cws)) : Nat} =
@@ -2978,7 +2985,7 @@ def FOpt.live_group_class_dup1(+p: Nat, +gs: SolveFast.GList,
          Tree.Child{f2, Eval.Eval.tree_of(search_in)} <> kids,
          SolveRef.sat_add(inf, sum, Eval.Eval.cost_of(search_in))) == True{} : Bool} ->
       FOpt.StepRes(p, gs, G, C_root, n_root, has_buf,
-        FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, S, nodup,
+        FOpt.glist_full(G, rwsG), cwS, S, nodup,
         floor, inf, g, restb2,
         Tree.Child{f2, Eval.Eval.tree_of(search_in)} <> kids,
         SolveRef.sat_add(inf, sum, Eval.Eval.cost_of(search_in)),
@@ -2988,7 +2995,7 @@ def FOpt.live_group_class_dup1(+p: Nat, +gs: SolveFast.GList,
             SolveRef.sat_add(inf, sum_ref,
               Eval.Eval.cost_of(FS.FS.ref_run_at(p, inf, G, ws))), inf)))) ->
   FOpt.StepRes(p, gs, G, C_root, n_root, has_buf,
-    FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, S, nodup, floor, inf,
+    FOpt.glist_full(G, rwsG), cwS, S, nodup, floor, inf,
     g, SolveFast.ClassItem{f, cws, wlen, tlb}
        <> (SolveFast.Add{f2, tlb2} <> restb2),
     kids, sum, best, buf, limit,
@@ -2998,7 +3005,7 @@ def FOpt.live_group_class_dup1(+p: Nat, +gs: SolveFast.GList,
   (b1, d2) = dp1
   (b2, pe) = d2
   (+eb1, +eb2) = pe
-  +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+  +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
   +B : Nat = Eval.Eval.cost_of(best)
   +cut : Nat = FS.FS.child_cutoff(best, sum, tlb)
   +cut_eq : {cut == Nat.sub(B, Nat.add(sum, tlb)) : Nat} =
@@ -3073,13 +3080,13 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
             Groups.len_words(S), groups, body),
     ec: FOpt.EClass(p, inf, G, C_root, n_root, has_buf, nodup, groups)) ->
   FOpt.StepRes(p, gs, G, C_root, n_root, has_buf,
-    FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, S, nodup, floor, inf,
+    FOpt.glist_full(G, rwsG), cwS, S, nodup, floor, inf,
     g, body, kids, sum, best, buf, limit,
     Fold.OQ.ks_cost(inf, S,
       Eval.Eval.items(p, G, S, g, groups, Nil{}, sum_ref, inf))):
   match groups:
     case Nil{}:
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+      +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
       %Equal.sym(+List<SolveFast.Item>, body, SolveFast.End{} <> Nil{}, hbm) :
         FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG, cwS, S, nodup,
           floor, inf, g, _, kids, sum, best, buf, limit,
@@ -3093,7 +3100,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
         case Groups.Group{+fb, +ws}:
           match body:
             case Nil{}:
-              +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+              +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
               Empty.absurd(
                 FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG, cwS, S,
                   nodup, floor, inf, g, Nil{}, kids, sum, best, buf, limit,
@@ -3103,7 +3110,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
             case Con{it, restb}:
               match it:
                 case SolveFast.Begin{g2}:
-                  +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                  +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                   Empty.absurd(
                     FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG, cwS, S,
                       nodup, floor, inf, g, SolveFast.Begin{g2} <> restb,
@@ -3116,7 +3123,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                   (+ble, bt) = bounds
                   (eh, et) = ec
                   +n : Nat = Groups.len_words(S)
-                  +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                  +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                   +ef = Arr.Arr.dpair_l({f == fb : +List<Feedback.Color>},
                           Arr.Arr.DPair<{ws == w <> Nil{} : +List<+List<Nat>>},
                             FH.FH.BodyMatch(G, C_root, n_root, has_buf, nodup,
@@ -3211,7 +3218,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                   (+ble, bt) = bounds
                   (eh, et) = ec
                   +n : Nat = Groups.len_words(S)
-                  +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                  +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                   +ws2 : +List<+List<Nat>> = w1 <> (w2 <> Nil{})
                   +end = Arr.Arr.dpair_l({nodup == True{} : Bool},
                            Arr.Arr.DPair<{f == fb : +List<Feedback.Color>},
@@ -3329,7 +3336,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                   (+ble, bt) = bounds
                   (eh, et) = ec
                   +n : Nat = Groups.len_words(S)
-                  +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                  +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                   +end = Arr.Arr.dpair_l({nodup == True{} : Bool},
                            Arr.Arr.DPair<{f == fb : +List<Feedback.Color>},
                              Arr.Arr.DPair<
@@ -3404,7 +3411,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                 case SolveFast.ClassItem{+f, +cws, +wlen, +tlb}:
                   match restb:
                     case Nil{}:
-                      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                      +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                       Empty.absurd(
                         FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG, cwS,
                           S, nodup, floor, inf, g,
@@ -3420,7 +3427,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                           (+ble, bt) = bounds
                           (eh, et) = ec
                           +n : Nat = Groups.len_words(S)
-                          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                           +ef = Arr.Arr.dpair_l({f == fb : +List<Feedback.Color>},
                                   Arr.Arr.DPair<{f2 == fb : +List<Feedback.Color>},
                                     Arr.Arr.DPair<
@@ -3618,7 +3625,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                                     ag_rest, ng_rest, hbest, hok, hd, hsum2,
                                     hkids2, hbm2, et)))
                         case SolveFast.Begin{g2}:
-                          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                           Empty.absurd(
                             FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG,
                               cwS, S, nodup, floor, inf, g,
@@ -3630,7 +3637,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                                   Groups.Group{fb, ws} <> restg, Nil{},
                                   sum_ref, inf))), hbm)
                         case SolveFast.ClassItem{fa, ca, la, ta}:
-                          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                           Empty.absurd(
                             FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG,
                               cwS, S, nodup, floor, inf, g,
@@ -3642,7 +3649,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                                   Groups.Group{fb, ws} <> restg, Nil{},
                                   sum_ref, inf))), hbm)
                         case SolveFast.OneItem{fa, wa}:
-                          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                           Empty.absurd(
                             FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG,
                               cwS, S, nodup, floor, inf, g,
@@ -3654,7 +3661,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                                   Groups.Group{fb, ws} <> restg, Nil{},
                                   sum_ref, inf))), hbm)
                         case SolveFast.TwoItem{fa, wa1, wa2}:
-                          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                           Empty.absurd(
                             FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG,
                               cwS, S, nodup, floor, inf, g,
@@ -3666,7 +3673,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                                   Groups.Group{fb, ws} <> restg, Nil{},
                                   sum_ref, inf))), hbm)
                         case SolveFast.DoneItem{fa, tra, ca}:
-                          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                           Empty.absurd(
                             FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG,
                               cwS, S, nodup, floor, inf, g,
@@ -3678,7 +3685,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                                   Groups.Group{fb, ws} <> restg, Nil{},
                                   sum_ref, inf))), hbm)
                         case SolveFast.End{}:
-                          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                           Empty.absurd(
                             FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG,
                               cwS, S, nodup, floor, inf, g,
@@ -3690,7 +3697,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                                   Groups.Group{fb, ws} <> restg, Nil{},
                                   sum_ref, inf))), hbm)
                 case SolveFast.Add{f2, tlb2}:
-                  +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                  +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                   Empty.absurd(
                     FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG, cwS, S,
                       nodup, floor, inf, g, SolveFast.Add{f2, tlb2} <> restb,
@@ -3700,7 +3707,7 @@ def FOpt.live_groups_ok(+groups: +List<Groups.Group>,
                           Groups.Group{fb, ws} <> restg, Nil{}, sum_ref, inf))),
                     hbm)
                 case SolveFast.End{}:
-                  +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                  +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
                   Empty.absurd(
                     FOpt.StepRes(p, gs, G, C_root, n_root, has_buf, gG, cwS, S,
                       nodup, floor, inf, g, SolveFast.End{} <> restb,
@@ -3953,7 +3960,7 @@ def FOpt.guess_case_ok(+p: Nat, +gs: SolveFast.GList, +G: +List<+List<Nat>>,
             p, inf, G, C_root, n_root, has_buf, nodup,
             Groups.groups_build(g, S, Nil{}))) ->
   FOpt.StepRes(p, gs, G, C_root, n_root, has_buf,
-    FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, S, nodup,
+    FOpt.glist_full(G, rwsG), cwS, S, nodup,
     FOpt.floor_val(mode, Groups.len_words(S)), inf, Nil{}, items, Nil{}, 0n,
     best, buf, limit,
     Eval.Eval.cost_of(Eval.Eval.guess(p, G, S, g, inf, best))):
@@ -3963,7 +3970,7 @@ def FOpt.guess_case_ok(+p: Nat, +gs: SolveFast.GList, +G: +List<+List<Nat>>,
         case FH.GCSkipSelf{}:
           +n : Nat = Groups.len_words(S)
           +fl : Nat = FOpt.floor_val(mode, n)
-          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
           +eits = Arr.Arr.dpair_l({items == Nil{} : +List<SolveFast.Item>},
                     Arr.Arr.DPair<{nodup == True{} : Bool},
                       Arr.Arr.DPair<{fl == Nat.add(n, n) : Nat},
@@ -4000,7 +4007,7 @@ def FOpt.guess_case_ok(+p: Nat, +gs: SolveFast.GList, +G: +List<+List<Nat>>,
         case FH.GCSkipUnusable{}:
           +n : Nat = Groups.len_words(S)
           +fl : Nat = FOpt.floor_val(mode, n)
-          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
           +full : +List<Groups.Group> = Groups.groups_build(g, S, Nil{})
           +eits = Arr.Arr.dpair_l({items == Nil{} : +List<SolveFast.Item>},
                     {Groups.groups_smaller(S, full) == False{} : Bool}, hgc)
@@ -4029,7 +4036,7 @@ def FOpt.guess_case_ok(+p: Nat, +gs: SolveFast.GList, +G: +List<+List<Nat>>,
         case FH.GCSkipPre{}:
           +n : Nat = Groups.len_words(S)
           +fl : Nat = FOpt.floor_val(mode, n)
-          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
           +eits = Arr.Arr.dpair_l({items == Nil{} : +List<SolveFast.Item>},
                     {Nat.is_le(Eval.Eval.cost_of(best),
                        SolveFast.pre_lb(n, g, S)) == True{} : Bool}, hgc)
@@ -4057,7 +4064,7 @@ def FOpt.guess_case_ok(+p: Nat, +gs: SolveFast.GList, +G: +List<+List<Nat>>,
         case FH.GCSkipLb{}:
           +n : Nat = Groups.len_words(S)
           +fl : Nat = FOpt.floor_val(mode, n)
-          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
           +full : +List<Groups.Group> = Groups.groups_build(g, S, Nil{})
           +eits = Arr.Arr.dpair_l({items == Nil{} : +List<SolveFast.Item>},
                     {Nat.is_le(Eval.Eval.cost_of(best),
@@ -4086,7 +4093,7 @@ def FOpt.guess_case_ok(+p: Nat, +gs: SolveFast.GList, +G: +List<+List<Nat>>,
         case FH.GCSkipBody{+ord, +body, +tot, +perm}:
           +n : Nat = Groups.len_words(S)
           +fl : Nat = FOpt.floor_val(mode, n)
-          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
           +full : +List<Groups.Group> = Groups.groups_build(g, S, Nil{})
           +eits = Arr.Arr.dpair_l({items == Nil{} : +List<SolveFast.Item>},
                     Arr.Arr.DPair<{Groups.groups_smaller(S, full) == True{} : Bool},
@@ -4241,7 +4248,7 @@ def FOpt.guess_case_ok(+p: Nat, +gs: SolveFast.GList, +G: +List<+List<Nat>>,
         case FH.GCLive{+ord, +body, +perm}:
           +n : Nat = Groups.len_words(S)
           +fl : Nat = FOpt.floor_val(mode, n)
-          +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+          +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
           +full : +List<Groups.Group> = Groups.groups_build(g, S, Nil{})
           +eits = Arr.Arr.dpair_l(
                     {items == SolveFast.Begin{g} <> body : +List<SolveFast.Item>},
@@ -4354,7 +4361,7 @@ def FOpt.walk_pop_unpack(+p: Nat, +G: +List<+List<Nat>>,
     +best: SolveRef.Best, +limit: Nat, +items: +List<SolveFast.Item>,
     -buf2: SolveFast.Buf5,
     r_step: FOpt.StepRes(p, FT.FT.glist_of_rws(t, tail), G, C_root, n_root,
-              has_buf, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, S,
+              has_buf, FOpt.glist_full(G, rwsG), cwS, S,
               nodup, FOpt.floor_val(mode, Groups.len_words(S)), inf, Nil{},
               items, Nil{}, 0n, best, buf2, limit,
               Eval.Eval.cost_of(Eval.Eval.guess(p, G, S, g, inf, best))),
@@ -4368,7 +4375,7 @@ def FOpt.walk_pop_unpack(+p: Nat, +G: +List<+List<Nat>>,
           == True{} : Bool} ->
          FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S, limit,
            SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 0n, Nil{},
-             FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+             FOpt.glist_full(G, rwsG), cwS,
              Groups.len_words(S), nodup,
              FOpt.floor_val(mode, Groups.len_words(S)), inf,
              Nil{}, Nil{}, 0n, best2, SolveFast.dummy_step_zero(), False{},
@@ -4377,7 +4384,7 @@ def FOpt.walk_pop_unpack(+p: Nat, +G: +List<+List<Nat>>,
              SolveFast.GuessRes{Nil{}, buf3}))) ->
   FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S, limit,
     SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 1n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+      FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
       nodup, FOpt.floor_val(mode, Groups.len_words(S)), inf,
       Nil{}, Nil{}, 0n, best, SolveFast.dummy_step_zero(), False{}, False{},
       SolveFast.GuessRes{items, buf2})):
@@ -4396,7 +4403,7 @@ def FOpt.walk_pop_unpack(+p: Nat, +G: +List<+List<Nat>>,
                           +n : Nat = Groups.len_words(S)
                           +fl : Nat = FOpt.floor_val(mode, n)
                           +gG : SolveFast.GList =
-                            FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+                            FOpt.glist_full(G, rwsG)
                           +gt : SolveFast.GList = FT.FT.glist_of_rws(t, tail)
                           +e_tot : {SolveFast.step(1n+p, gt, 1n, Nil{}, gG, cwS,
                                       n, nodup, fl, inf, Nil{}, Nil{}, 0n, best,
@@ -4487,7 +4494,7 @@ def FOpt.walk_pop_go(+p: Nat, +G: +List<+List<Nat>>,
           == True{} : Bool} ->
          FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S, limit,
            SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 0n, Nil{},
-             FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+             FOpt.glist_full(G, rwsG), cwS,
              Groups.len_words(S), nodup,
              FOpt.floor_val(mode, Groups.len_words(S)), inf,
              Nil{}, Nil{}, 0n, best2, SolveFast.dummy_step_zero(), False{},
@@ -4496,7 +4503,7 @@ def FOpt.walk_pop_go(+p: Nat, +G: +List<+List<Nat>>,
              SolveFast.GuessRes{Nil{}, buf3}))) ->
   FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S, limit,
     SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 1n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+      FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
       nodup, FOpt.floor_val(mode, Groups.len_words(S)), inf,
       Nil{}, Nil{}, 0n, best, SolveFast.dummy_step_zero(), False{}, False{}, r)):
   match r:
@@ -4560,7 +4567,7 @@ def FOpt.walk_pop_dup(+p: Nat, +G: +List<+List<Nat>>,
           == True{} : Bool} ->
          FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S, limit,
            SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 0n, Nil{},
-             FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+             FOpt.glist_full(G, rwsG), cwS,
              Groups.len_words(S), nodup,
              FOpt.floor_val(mode, Groups.len_words(S)), inf,
              Nil{}, Nil{}, 0n, best2, SolveFast.dummy_step_zero(), False{},
@@ -4569,18 +4576,18 @@ def FOpt.walk_pop_dup(+p: Nat, +G: +List<+List<Nat>>,
              SolveFast.GuessRes{Nil{}, buf3}))) ->
   FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S, limit,
     SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 1n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+      FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
       nodup, FOpt.floor_val(mode, Groups.len_words(S)), inf,
       Nil{}, Nil{}, 0n, best, SolveFast.dummy_step_zero(), False{}, False{},
       SolveFast.guess_items_buf(nodup, row, g,
-        FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+        FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
         FOpt.floor_val(mode, Groups.len_words(S)), best, buf))):
   (b1, dp2) = dp
   (b2, pe) = dp2
   (+eb1, +eb2) = pe
   +n : Nat = Groups.len_words(S)
   +fl : Nat = FOpt.floor_val(mode, n)
-  +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+  +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
   +gt : SolveFast.GList = FT.FT.glist_of_rws(t, tail)
   +eb2_buf : {b2 == buf : SolveFast.Buf5} =
     Equal.trans(SolveFast.Buf5, b2, b1, buf, eb2, eb1)
@@ -4665,7 +4672,7 @@ def FOpt.walk_cons(+p: Nat, +G: +List<+List<Nat>>,
           == True{} : Bool} ->
          FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S, limit,
            SolveFast.step(1n+p, FT.FT.glist_of_rws(t, tail), 0n, Nil{},
-             FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+             FOpt.glist_full(G, rwsG), cwS,
              Groups.len_words(S), nodup,
              FOpt.floor_val(mode, Groups.len_words(S)), inf,
              Nil{}, Nil{}, 0n, best2, SolveFast.dummy_step_zero(), False{},
@@ -4675,7 +4682,7 @@ def FOpt.walk_cons(+p: Nat, +G: +List<+List<Nat>>,
   FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S, limit,
     SolveFast.step(1n+p,
       SolveFast.GTry{row, g, FT.FT.glist_of_rws(t, tail)},
-      0n, Nil{}, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+      0n, Nil{}, FOpt.glist_full(G, rwsG), cwS,
       Groups.len_words(S), nodup, FOpt.floor_val(mode, Groups.len_words(S)),
       inf, Nil{}, Nil{}, 0n, best, SolveFast.dummy_step_zero(), False{}, dn,
       SolveFast.GuessRes{Nil{}, buf})):
@@ -4683,7 +4690,7 @@ def FOpt.walk_cons(+p: Nat, +G: +List<+List<Nat>>,
     case True{}:
       +n : Nat = Groups.len_words(S)
       +fl : Nat = FOpt.floor_val(mode, n)
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+      +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
       +gt : SolveFast.GList = FT.FT.glist_of_rws(t, tail)
       +hbest = NatProof.Nat.is_le_trans(Eval.Eval.cost_of(best), limit, inf,
                  hbest_lim, hlim_inf)
@@ -4717,7 +4724,7 @@ def FOpt.walk_cons(+p: Nat, +G: +List<+List<Nat>>,
     case False{}:
       +n : Nat = Groups.len_words(S)
       +fl : Nat = FOpt.floor_val(mode, n)
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+      +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
       +gt : SolveFast.GList = FT.FT.glist_of_rws(t, tail)
       +hbest = NatProof.Nat.is_le_trans(Eval.Eval.cost_of(best), limit, inf,
                  hbest_lim, hlim_inf)
@@ -4783,7 +4790,7 @@ def FOpt.glist_walk(+rws: +List<FT.FT.RowWord>, +p: Nat,
            FT.FT.rws_words(rws), best))) == True{} : Bool} ->
       FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S, limit,
         SolveFast.step(1n+p, tail, 0n, Nil{},
-          FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+          FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
           nodup, FOpt.floor_val(mode, Groups.len_words(S)), inf,
           Nil{}, Nil{}, 0n, best_end, SolveFast.dummy_step_zero(), False{},
           SolveFast.is_floor_hit(nodup,
@@ -4791,7 +4798,7 @@ def FOpt.glist_walk(+rws: +List<FT.FT.RowWord>, +p: Nat,
           SolveFast.GuessRes{Nil{}, buf_end}))) ->
   FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S, limit,
     SolveFast.step(1n+p, FT.FT.glist_of_rws(rws, tail), 0n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+      FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
       nodup, FOpt.floor_val(mode, Groups.len_words(S)), inf,
       Nil{}, Nil{}, 0n, best, SolveFast.dummy_step_zero(), False{},
       SolveFast.is_floor_hit(nodup,
@@ -4871,8 +4878,8 @@ def FOpt.walk_gthen_after(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
                  Eval.Eval.dummy_inf(inf)))) == True{} : Bool},
     fG: FOpt.EByGs(p, inf, G, C_root, n_root, has_buf, S, True{}, G)) ->
   FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, True{}, S, limit,
-    SolveFast.step(1n+p, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), 0n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+    SolveFast.step(1n+p, SolveFast.glist_inner(FOpt.glist_full(G, rwsG)), 0n, Nil{},
+      FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
       True{}, Nat.add(Groups.len_words(S), Groups.len_words(S)), inf,
       Nil{}, Nil{}, 0n, best_mid, SolveFast.dummy_step_zero(), False{},
       SolveFast.is_floor_hit(True{},
@@ -4967,8 +4974,8 @@ def FOpt.walk_gthen(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     fG: FOpt.EByGs(p, inf, G, C_root, n_root, has_buf, S, True{}, G)) ->
   FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, True{}, S, limit,
     SolveFast.step(1n+p,
-      SolveFast.GThen{FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})}, 0n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+      SolveFast.GThen{0n, SolveFast.glist_inner(FOpt.glist_full(G, rwsG))}, 0n, Nil{},
+      FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
       True{}, SolveFast.init_floor(Groups.len_words(S)), inf,
       Nil{}, Nil{}, 0n, best_mid, SolveFast.dummy_step_zero(), False{}, dn,
       SolveFast.GuessRes{Nil{}, buf_mid})):
@@ -4976,7 +4983,7 @@ def FOpt.walk_gthen(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     case True{}:
       +n : Nat = Groups.len_words(S)
       +fl : Nat = SolveFast.init_floor(n)
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+      +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
       +hmid_inf = NatProof.Nat.is_le_trans(Eval.Eval.cost_of(best_mid), limit,
                     inf, hmid_lim, hlim_inf)
       +ht = Equal.sym(Bool, True{},
@@ -4995,44 +5002,46 @@ def FOpt.walk_gthen(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
               hmid_inf, FLB.FS.skippable_to_le(best_mid, fl, ht))))
       FOpt.job_res_spec_transport(1n+p, inf, G, C_root, n_root, has_buf, True{},
         S, limit, SolveFast.StepRes{best_mid, buf_mid},
-        SolveFast.step(1n+p, SolveFast.GThen{gG}, 0n, Nil{}, gG, cwS, n,
+        SolveFast.step(1n+p, SolveFast.GThen{0n, SolveFast.glist_inner(gG)}, 0n, Nil{}, gG, cwS, n,
           True{}, fl, inf, Nil{}, Nil{}, 0n, best_mid,
           SolveFast.dummy_step_zero(), False{}, True{},
           SolveFast.GuessRes{Nil{}, buf_mid}),
         Equal.sym(SolveFast.StepRes,
-          SolveFast.step(1n+p, SolveFast.GThen{gG}, 0n, Nil{}, gG, cwS, n,
+          SolveFast.step(1n+p, SolveFast.GThen{0n, SolveFast.glist_inner(gG)}, 0n, Nil{}, gG, cwS, n,
             True{}, fl, inf, Nil{}, Nil{}, 0n, best_mid,
             SolveFast.dummy_step_zero(), False{}, True{},
             SolveFast.GuessRes{Nil{}, buf_mid}),
           SolveFast.StepRes{best_mid, buf_mid},
-          FS.FS.done_exit(p, SolveFast.GThen{gG}, gG, cwS, n, True{}, fl, inf,
+          FS.FS.done_exit(p, SolveFast.GThen{0n, SolveFast.glist_inner(gG)}, gG, cwS, n, True{}, fl, inf,
             best_mid, SolveFast.GuessRes{Nil{}, buf_mid})),
         Arr.DPair{hjr, hbuf_mid})
     case False{}:
       +n : Nat = Groups.len_words(S)
       +fl : Nat = SolveFast.init_floor(n)
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+      +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
       FOpt.job_res_spec_transport(1n+p, inf, G, C_root, n_root, has_buf, True{},
         S, limit,
-        SolveFast.step(1n+p, gG, 0n, Nil{}, gG, cwS, n, True{}, Nat.add(n, n),
+        SolveFast.step(1n+p, SolveFast.glist_inner(gG), 0n, Nil{}, gG, cwS, n, True{}, Nat.add(n, n),
           inf, Nil{}, Nil{}, 0n, best_mid, SolveFast.dummy_step_zero(), False{},
           SolveFast.is_floor_hit(True{}, Nat.add(n, n), best_mid),
           SolveFast.GuessRes{Nil{}, buf_mid}),
-        SolveFast.step(1n+p, SolveFast.GThen{gG}, 0n, Nil{}, gG, cwS, n,
+        SolveFast.step(1n+p, SolveFast.GThen{0n, SolveFast.glist_inner(gG)}, 0n, Nil{}, gG, cwS, n,
           True{}, fl, inf, Nil{}, Nil{}, 0n, best_mid,
           SolveFast.dummy_step_zero(), False{}, False{},
           SolveFast.GuessRes{Nil{}, buf_mid}),
         Equal.sym(SolveFast.StepRes,
-          SolveFast.step(1n+p, SolveFast.GThen{gG}, 0n, Nil{}, gG, cwS, n,
-            True{}, fl, inf, Nil{}, Nil{}, 0n, best_mid,
+          SolveFast.step(1n+p,
+            SolveFast.GThen{0n, SolveFast.glist_inner(gG)}, 0n, Nil{}, gG, cwS,
+            n, True{}, fl, inf, Nil{}, Nil{}, 0n, best_mid,
             SolveFast.dummy_step_zero(), False{}, False{},
             SolveFast.GuessRes{Nil{}, buf_mid}),
-          SolveFast.step(1n+p, gG, 0n, Nil{}, gG, cwS, n, True{}, Nat.add(n, n),
+          SolveFast.step(1n+p, SolveFast.glist_inner(gG), 0n, Nil{}, gG, cwS,
+            n, True{}, Nat.add(n, n),
             inf, Nil{}, Nil{}, 0n, best_mid, SolveFast.dummy_step_zero(),
             False{}, SolveFast.is_floor_hit(True{}, Nat.add(n, n), best_mid),
             SolveFast.GuessRes{Nil{}, buf_mid}),
-          FS.FS.gthen_step(p, gG, gG, cwS, n, True{}, fl, inf, best_mid,
-            SolveFast.GuessRes{Nil{}, buf_mid})),
+          FS.FS.gthen_step(p, SolveFast.glist_inner(gG), gG, cwS, n, True{},
+            fl, inf, best_mid, SolveFast.GuessRes{Nil{}, buf_mid})),
         FOpt.walk_gthen_after(p, inf, G, C_root, n_root, has_buf, rwsG, cwS, S,
           best_mid, limit, buf_mid, hbuf_mid, erwsG, hrwsG, ecwS, hcwS, ele,
           hz, h1, h3, h6, ai, nd, hmid_lim, hlim_inf, hok_mid, hle_s, fG))
@@ -5063,8 +5072,8 @@ def FOpt.ejob_succ_nodup(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     Eval.Eval.cost_of(best0),
     SolveFast.step(1n+p,
       SolveFast.child_glist_nodup(cwS,
-        FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), le_2n),
-      0n, Nil{}, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+        FOpt.glist_full(G, rwsG), le_2n),
+      0n, Nil{}, FOpt.glist_full(G, rwsG), cwS,
       Groups.len_words(S), True{}, SolveFast.init_floor(Groups.len_words(S)),
       inf, Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
       SolveFast.is_floor_hit(True{}, SolveFast.init_floor(Groups.len_words(S)),
@@ -5074,7 +5083,7 @@ def FOpt.ejob_succ_nodup(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     case True{}:
       +n : Nat = Groups.len_words(S)
       +limit : Nat = Eval.Eval.cost_of(best0)
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+      +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
       +rwsS : +List<FT.FT.RowWord> = FT.FT.cwords_to_rws(cwS)
       +erwsS : {FT.FT.rws_words(rwsS) == S : +List<+List<Nat>>} =
         Equal.trans(+List<+List<Nat>>, FT.FT.rws_words(rwsS),
@@ -5145,7 +5154,7 @@ def FOpt.ejob_succ_nodup(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     case False{}:
       +n : Nat = Groups.len_words(S)
       +limit : Nat = Eval.Eval.cost_of(best0)
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+      +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
       +rwsS : +List<FT.FT.RowWord> = FT.FT.cwords_to_rws(cwS)
       +erwsS : {FT.FT.rws_words(rwsS) == S : +List<+List<Nat>>} =
         Equal.trans(+List<+List<Nat>>, FT.FT.rws_words(rwsS),
@@ -5164,9 +5173,9 @@ def FOpt.ejob_succ_nodup(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
           Equal.sym(+List<+List<Nat>>, FT.FT.rws_words(rwsS), S, erwsS), fS)
       +hok0 = FVal.FV.best_ok_init(limit, G, S, best0, Nat.ge_refl(limit))
       %Equal.sym(SolveFast.GList,
-         SolveFast.glist_of_cwords(cwS, SolveFast.GThen{gG}),
-         FT.FT.glist_of_rws(rwsS, SolveFast.GThen{gG}),
-         FT.FT.glist_of_cwords_eq(cwS, SolveFast.GThen{gG})) :
+         SolveFast.glist_of_cwords(cwS, SolveFast.GThen{0n, SolveFast.glist_inner(gG)}),
+         FT.FT.glist_of_rws(rwsS, SolveFast.GThen{0n, SolveFast.glist_inner(gG)}),
+         FT.FT.glist_of_cwords_eq(cwS, SolveFast.GThen{0n, SolveFast.glist_inner(gG)})) :
         FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, True{}, S, limit,
           SolveFast.step(1n+p, _, 0n, Nil{}, gG, cwS, n, True{},
             SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n, best0,
@@ -5174,7 +5183,7 @@ def FOpt.ejob_succ_nodup(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
             SolveFast.is_floor_hit(True{}, SolveFast.init_floor(n), best0),
             SolveFast.GuessRes{Nil{}, buf0}))
       FOpt.glist_walk(rwsS, p, G, C_root, n_root, has_buf, rwsG, cwS, S, True{},
-        FloorInit{}, inf, SolveFast.GThen{gG}, best0, limit, buf0, hbuf0,
+        FloorInit{}, inf, SolveFast.GThen{0n, SolveFast.glist_inner(gG)}, best0, limit, buf0, hbuf0,
         erwsG, hrwsG, ecwS, hcwS, hs_in, hrwsS, ele, hz, h1, h3, h6, ai, nd,
         NatProof.Nat.is_le_refl(limit), hb0, hok0, {==}, fS_rws,
         +best_mid => buf_mid => +hbuf_mid => +hok_mid => +hle_b0 => +hle_rws =>
@@ -5221,8 +5230,8 @@ def FOpt.ejob_succ_direct(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     fG: FOpt.EByGs(p, inf, G, C_root, n_root, has_buf, S, nodup, G)) ->
   FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S,
     Eval.Eval.cost_of(best0),
-    SolveFast.step(1n+p, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), 0n, Nil{},
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, Groups.len_words(S),
+    SolveFast.step(1n+p, SolveFast.glist_inner(FOpt.glist_full(G, rwsG)), 0n, Nil{},
+      FOpt.glist_full(G, rwsG), cwS, Groups.len_words(S),
       nodup, SolveFast.init_floor(Groups.len_words(S)), inf,
       Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
       SolveFast.is_floor_hit(nodup, SolveFast.init_floor(Groups.len_words(S)),
@@ -5309,11 +5318,11 @@ def FOpt.ejob_succ_at(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
   FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, nodup, S,
     Eval.Eval.cost_of(best0),
     FS.FS.run_child_from(1n+p, inf,
-      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, nodup, best0, buf0)):
+      FOpt.glist_full(G, rwsG), cwS, nodup, best0, buf0)):
   match nodup:
     case True{}:
       +n : Nat = Groups.len_words(S)
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+      +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
       %Equal.sym(+List<+List<Nat>>, SolveFast.cwords_words(cwS), S, ecwS) :
         FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, True{}, S,
           Eval.Eval.cost_of(best0),
@@ -5330,11 +5339,11 @@ def FOpt.ejob_succ_at(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
         erwsG, hrwsG, ecwS, hcwS, hb0, hbuf0, ele, hz, h1, h3, h6, ai, nd,
         fS, fG)
     case False{}:
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+      +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
       %Equal.sym(+List<+List<Nat>>, SolveFast.cwords_words(cwS), S, ecwS) :
         FOpt.JobResSpec(1n+p, inf, G, C_root, n_root, has_buf, False{}, S,
           Eval.Eval.cost_of(best0),
-          SolveFast.step(1n+p, gG, 0n, Nil{}, gG, cwS, Groups.len_words(_),
+          SolveFast.step(1n+p, SolveFast.glist_inner(gG), 0n, Nil{}, gG, cwS, Groups.len_words(_),
             False{}, SolveFast.init_floor(Groups.len_words(_)), inf,
             Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
             SolveFast.is_floor_hit(False{},
@@ -5545,8 +5554,8 @@ def FOpt.ejob_nil_nodup(+inf: Nat, +G: +List<+List<Nat>>,
     Eval.Eval.cost_of(best0),
     SolveFast.step(0n,
       SolveFast.child_glist_nodup(Nil{},
-        FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), le0),
-      0n, Nil{}, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), Nil{}, 0n, True{},
+        FOpt.glist_full(G, rwsG), le0),
+      0n, Nil{}, FOpt.glist_full(G, rwsG), Nil{}, 0n, True{},
       0n, inf, Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
       SolveFast.is_floor_hit(True{}, 0n, best0),
       SolveFast.GuessRes{Nil{}, buf0})):
@@ -5573,15 +5582,15 @@ def FOpt.ejob_nil_nodup(+inf: Nat, +G: +List<+List<Nat>>,
       Arr.DPair{hjr, hbuf0}
     case False{}:
       +limit : Nat = Eval.Eval.cost_of(best0)
-      +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
-      +eq1 : {SolveFast.step(0n, gG, 0n, Nil{}, gG, Nil{}, 0n, True{}, 0n, inf,
+      +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
+      +eq1 : {SolveFast.step(0n, SolveFast.glist_inner(gG), 0n, Nil{}, gG, Nil{}, 0n, True{}, 0n, inf,
                 Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
                 False{}, SolveFast.GuessRes{Nil{}, buf0})
               == SolveFast.StepRes{
                    Eval.Eval.guesses(0n, G, Nil{}, inf, G, best0), buf0}
               : SolveFast.StepRes} =
         Equal.trans(SolveFast.StepRes,
-          SolveFast.step(0n, gG, 0n, Nil{}, gG, Nil{}, 0n, True{}, 0n, inf,
+          SolveFast.step(0n, SolveFast.glist_inner(gG), 0n, Nil{}, gG, Nil{}, 0n, True{}, 0n, inf,
             Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
             False{}, SolveFast.GuessRes{Nil{}, buf0}),
           SolveFast.StepRes{
@@ -5598,11 +5607,11 @@ def FOpt.ejob_nil_nodup(+inf: Nat, +G: +List<+List<Nat>>,
       FOpt.job_res_spec_transport(0n, inf, G, C_root, n_root, has_buf, True{},
         Nil{}, limit,
         SolveFast.StepRes{Eval.Eval.guesses(0n, G, Nil{}, inf, G, best0), buf0},
-        SolveFast.step(0n, gG, 0n, Nil{}, gG, Nil{}, 0n, True{}, 0n, inf,
+        SolveFast.step(0n, SolveFast.glist_inner(gG), 0n, Nil{}, gG, Nil{}, 0n, True{}, 0n, inf,
           Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
           False{}, SolveFast.GuessRes{Nil{}, buf0}),
         Equal.sym(SolveFast.StepRes,
-          SolveFast.step(0n, gG, 0n, Nil{}, gG, Nil{}, 0n, True{}, 0n, inf,
+          SolveFast.step(0n, SolveFast.glist_inner(gG), 0n, Nil{}, gG, Nil{}, 0n, True{}, 0n, inf,
             Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
             False{}, SolveFast.GuessRes{Nil{}, buf0}),
           SolveFast.StepRes{Eval.Eval.guesses(0n, G, Nil{}, inf, G, best0), buf0},
@@ -5621,7 +5630,7 @@ def FOpt.ejob_nil(+inf: Nat, +G: +List<+List<Nat>>,
           FOpt.JobResSpec(0n, inf, G, C_root, n_root, has_buf, True{}, Nil{},
             Eval.Eval.cost_of(best0),
             FS.FS.run_child_from(0n, inf,
-              FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), _, True{}, best0,
+              FOpt.glist_full(G, rwsG), _, True{}, best0,
               buf0))
         FOpt.ejob_nil_nodup(inf, G, C_root, n_root, has_buf, rwsG, best0, buf0,
           SolveFast.skippable(best0, 0n), {==}, erwsG, hb0, hbuf0)
@@ -5629,15 +5638,15 @@ def FOpt.ejob_nil(+inf: Nat, +G: +List<+List<Nat>>,
       +rwsG => +cwS => +best0 => buf0 => +erwsG => +hrwsG => +ecwS => +hcwS =>
       +hb0 => +hbuf0 =>
         +ecw_nil = FOpt.cwords_nil_of_words_nil(cwS, ecwS)
-        +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
-        +eq1 : {SolveFast.step(0n, gG, 0n, Nil{}, gG, Nil{}, 0n, False{}, 0n,
+        +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
+        +eq1 : {SolveFast.step(0n, SolveFast.glist_inner(gG), 0n, Nil{}, gG, Nil{}, 0n, False{}, 0n,
                   inf, Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(),
                   False{}, False{}, SolveFast.GuessRes{Nil{}, buf0})
                 == SolveFast.StepRes{
                      Eval.Eval.guesses(0n, G, Nil{}, inf, G, best0), buf0}
                 : SolveFast.StepRes} =
           Equal.trans(SolveFast.StepRes,
-            SolveFast.step(0n, gG, 0n, Nil{}, gG, Nil{}, 0n, False{}, 0n, inf,
+            SolveFast.step(0n, SolveFast.glist_inner(gG), 0n, Nil{}, gG, Nil{}, 0n, False{}, 0n, inf,
               Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
               False{}, SolveFast.GuessRes{Nil{}, buf0}),
             SolveFast.StepRes{
@@ -5658,11 +5667,11 @@ def FOpt.ejob_nil(+inf: Nat, +G: +List<+List<Nat>>,
         FOpt.job_res_spec_transport(0n, inf, G, C_root, n_root, has_buf,
           False{}, Nil{}, Eval.Eval.cost_of(best0),
           SolveFast.StepRes{Eval.Eval.guesses(0n, G, Nil{}, inf, G, best0), buf0},
-          SolveFast.step(0n, gG, 0n, Nil{}, gG, Nil{}, 0n, False{}, 0n, inf,
+          SolveFast.step(0n, SolveFast.glist_inner(gG), 0n, Nil{}, gG, Nil{}, 0n, False{}, 0n, inf,
             Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
             False{}, SolveFast.GuessRes{Nil{}, buf0}),
           Equal.sym(SolveFast.StepRes,
-            SolveFast.step(0n, gG, 0n, Nil{}, gG, Nil{}, 0n, False{}, 0n, inf,
+            SolveFast.step(0n, SolveFast.glist_inner(gG), 0n, Nil{}, gG, Nil{}, 0n, False{}, 0n, inf,
               Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
               False{}, SolveFast.GuessRes{Nil{}, buf0}),
             SolveFast.StepRes{
@@ -5841,8 +5850,8 @@ def FOpt.root_ge3_dup(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     fG: FOpt.EByGs(p, inf, G, cs, Groups.len_words(cs), has_buf, cs, nd, G)) ->
   {FOpt.job_res_b(1n+p, inf, G, cs, inf,
      SolveFast.step_res_best(
-       SolveFast.step(1n+p, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), 0n,
-         Nil{}, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS,
+       SolveFast.step(1n+p, SolveFast.glist_inner(FOpt.glist_full(G, rwsG)), 0n,
+         Nil{}, FOpt.glist_full(G, rwsG), cwS,
          Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)),
          inf, Nil{}, Nil{}, 0n, SolveFast.dummy_inf(inf),
          SolveFast.dummy_step_zero(), False{},
@@ -5853,7 +5862,7 @@ def FOpt.root_ge3_dup(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
   (b2, pe) = d2
   (+eb1, +eb2) = pe
   +n : Nat = Groups.len_words(cs)
-  +gG : SolveFast.GList = FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{})
+  +gG : SolveFast.GList = FOpt.glist_full(G, rwsG)
   +b0 : SolveRef.Best = SolveFast.dummy_inf(inf)
   +fl : Nat = SolveFast.init_floor(n)
   +ele : {Nat.is_le(n, 1n+p) == True{} : Bool} =
@@ -5867,28 +5876,28 @@ def FOpt.root_ge3_dup(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
               hbuf2, ele, hz, h1, h3, h6, ai, hnd, fG)
   +hspec1 = FOpt.job_res_spec_transport(1n+p, inf, G, cs, n, has_buf, nd, cs,
               inf,
-              SolveFast.step(1n+p, gG, 0n, Nil{}, gG, cwS, n, nd, fl, inf,
+              SolveFast.step(1n+p, SolveFast.glist_inner(gG), 0n, Nil{}, gG, cwS, n, nd, fl, inf,
                 Nil{}, Nil{}, 0n, b0, SolveFast.dummy_step_zero(), False{},
                 SolveFast.is_floor_hit(nd, fl, b0),
                 SolveFast.GuessRes{Nil{}, b2}),
-              SolveFast.step(1n+p, gG, 0n, Nil{}, gG, cwS, n, nd, fl, inf,
+              SolveFast.step(1n+p, SolveFast.glist_inner(gG), 0n, Nil{}, gG, cwS, n, nd, fl, inf,
                 Nil{}, Nil{}, 0n, b0, SolveFast.dummy_step_zero(), False{},
                 SolveFast.is_floor_hit(nd, fl, b0),
                 SolveFast.GuessRes{Nil{}, b1}),
               Equal.cong(SolveFast.Buf5, SolveFast.StepRes,
-                b => SolveFast.step(1n+p, gG, 0n, Nil{}, gG, cwS, n, nd, fl,
+                b => SolveFast.step(1n+p, SolveFast.glist_inner(gG), 0n, Nil{}, gG, cwS, n, nd, fl,
                        inf, Nil{}, Nil{}, 0n, b0, SolveFast.dummy_step_zero(),
                        False{}, SolveFast.is_floor_hit(nd, fl, b0),
                        SolveFast.GuessRes{Nil{}, b}), b2, b1, eb2),
               hspec2)
   %eb1 : {FOpt.job_res_b(1n+p, inf, G, cs, inf,
             SolveFast.step_res_best(
-              SolveFast.step(1n+p, gG, 0n, Nil{}, gG, cwS, n, nd, fl, inf,
+              SolveFast.step(1n+p, SolveFast.glist_inner(gG), 0n, Nil{}, gG, cwS, n, nd, fl, inf,
                 Nil{}, Nil{}, 0n, b0, SolveFast.dummy_step_zero(), False{},
                 SolveFast.is_floor_hit(nd, fl, b0),
                 SolveFast.GuessRes{Nil{}, _}))) == True{} : Bool}
   FOpt.job_res_of_spec(1n+p, inf, G, cs, n, has_buf, nd, cs, inf,
-    SolveFast.step(1n+p, gG, 0n, Nil{}, gG, cwS, n, nd, fl, inf,
+    SolveFast.step(1n+p, SolveFast.glist_inner(gG), 0n, Nil{}, gG, cwS, n, nd, fl, inf,
       Nil{}, Nil{}, 0n, b0, SolveFast.dummy_step_zero(), False{},
       SolveFast.is_floor_hit(nd, fl, b0), SolveFast.GuessRes{Nil{}, b1}),
     hspec1)
@@ -5906,7 +5915,8 @@ def FOpt.root_ge3_ok(+G: +List<+List<Nat>>, +w: +List<Nat>, +w2: +List<Nat>,
          Groups.len_words(w <> (w2 <> (w3 <> t3))),
          SolveFast.glist_of_guesses(G, 0, 1),
          0n, Nil{},
-         SolveFast.glist_of_guesses(G, 0, 1),
+         SolveFast.glist_full(Groups.len_words(G),
+           SolveFast.glist_of_guesses(G, 0, 1)),
          SolveFast.build_cwords(w <> (w2 <> (w3 <> t3)), G, 0,
            U32.from_nat(Groups.len_words(G))),
          Groups.len_words(w <> (w2 <> (w3 <> t3))),
@@ -5973,18 +5983,39 @@ def FOpt.root_ge3_ok(+G: +List<+List<Nat>>, +w: +List<Nat>, +w2: +List<Nat>,
      FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), egG) :
     {FOpt.job_res_b(n, inf, G, cs, inf,
        SolveFast.step_res_best(
-         SolveFast.step(n, _, 0n, Nil{}, _, cwS, n, nd,
+         SolveFast.step(n, _, 0n, Nil{},
+           SolveFast.glist_full(Groups.len_words(G),
+             SolveFast.glist_of_guesses(G, 0, 1)),
+           cwS, n, nd,
            SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n,
            SolveFast.dummy_inf(inf), SolveFast.dummy_step_zero(), False{},
            SolveFast.is_floor_hit(nd, SolveFast.init_floor(n),
              SolveFast.dummy_inf(inf)),
            SolveFast.GuessRes{Nil{}, SolveFast.mk_buf_tbl(nd, G, cs, n)})))
-     == True{} : Bool}
+     == True{} : Bool};
+  %Equal.sym(SolveFast.GList,
+     SolveFast.glist_full(Groups.len_words(G),
+       SolveFast.glist_of_guesses(G, 0, 1)),
+     FOpt.glist_full(G, rwsG),
+     Equal.cong(SolveFast.GList, SolveFast.GList,
+       gl => SolveFast.glist_full(Groups.len_words(G), gl),
+       SolveFast.glist_of_guesses(G, 0, 1),
+       FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), egG)) :
+    {FOpt.job_res_b(n, inf, G, cs, inf,
+       SolveFast.step_res_best(
+         SolveFast.step(n, SolveFast.glist_inner(FOpt.glist_full(G, rwsG)), 0n,
+           Nil{}, _, cwS, n, nd,
+           SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n,
+           SolveFast.dummy_inf(inf), SolveFast.dummy_step_zero(), False{},
+           SolveFast.is_floor_hit(nd, SolveFast.init_floor(n),
+             SolveFast.dummy_inf(inf)),
+           SolveFast.GuessRes{Nil{}, SolveFast.mk_buf_tbl(nd, G, cs, n)})))
+     == True{} : Bool};
   MV.MV.use_pair(
     {FOpt.job_res_b(n, inf, G, cs, inf,
        SolveFast.step_res_best(
-         SolveFast.step(n, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), 0n,
-           Nil{}, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, n, nd,
+         SolveFast.step(n, SolveFast.glist_inner(FOpt.glist_full(G, rwsG)), 0n,
+           Nil{}, FOpt.glist_full(G, rwsG), cwS, n, nd,
            SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n,
            SolveFast.dummy_inf(inf), SolveFast.dummy_step_zero(), False{},
            SolveFast.is_floor_hit(nd, SolveFast.init_floor(n),
@@ -6003,8 +6034,8 @@ def FOpt.root_ge3_ok(+G: +List<+List<Nat>>, +w: +List<Nat>, +w2: +List<Nat>,
       MV.MV.use_pair(
         {FOpt.job_res_b(n, inf, G, cs, inf,
            SolveFast.step_res_best(
-             SolveFast.step(n, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), 0n,
-               Nil{}, FT.FT.glist_of_rws(rwsG, SolveFast.GEnd{}), cwS, n, nd,
+             SolveFast.step(n, SolveFast.glist_inner(FOpt.glist_full(G, rwsG)), 0n,
+               Nil{}, FOpt.glist_full(G, rwsG), cwS, n, nd,
                SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n,
                SolveFast.dummy_inf(inf), SolveFast.dummy_step_zero(), False{},
                SolveFast.is_floor_hit(nd, SolveFast.init_floor(n),
@@ -6163,10 +6194,12 @@ def FOpt.solve_valid_all_in(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
               +gcount : U32 = U32.from_nat(Groups.len_words(G))
               +inf : Nat = SolveRef.inf_of(n)
               +nd : Bool = SolveFast.no_dup_fast(cs)
-              +gG : SolveFast.GList = SolveFast.glist_of_guesses(G, 0, 1)
+              +gG : SolveFast.GList =
+                SolveFast.glist_full(Groups.len_words(G),
+                  SolveFast.glist_of_guesses(G, 0, 1))
               +res : SolveRef.Best =
                 SolveFast.step_res_best(
-                  SolveFast.step(n, gG, 0n, Nil{}, gG,
+                  SolveFast.step(n, SolveFast.glist_inner(gG), 0n, Nil{}, gG,
                     SolveFast.build_cwords(cs, G, 0, gcount), n, nd,
                     SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n,
                     SolveFast.dummy_inf(inf), SolveFast.dummy_step_zero(),
@@ -6295,10 +6328,12 @@ def FOpt.solve_opt_all_in(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
               +gcount : U32 = U32.from_nat(Groups.len_words(G))
               +inf : Nat = SolveRef.inf_of(n)
               +nd : Bool = SolveFast.no_dup_fast(cs)
-              +gG : SolveFast.GList = SolveFast.glist_of_guesses(G, 0, 1)
+              +gG : SolveFast.GList =
+                SolveFast.glist_full(Groups.len_words(G),
+                  SolveFast.glist_of_guesses(G, 0, 1))
               +res : SolveRef.Best =
                 SolveFast.step_res_best(
-                  SolveFast.step(n, gG, 0n, Nil{}, gG,
+                  SolveFast.step(n, SolveFast.glist_inner(gG), 0n, Nil{}, gG,
                     SolveFast.build_cwords(cs, G, 0, gcount), n, nd,
                     SolveFast.init_floor(n), inf, Nil{}, Nil{}, 0n,
                     SolveFast.dummy_inf(inf), SolveFast.dummy_step_zero(),
