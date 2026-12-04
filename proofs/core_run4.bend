@@ -15,6 +15,7 @@ import ./core_distinct.bend as DD
 import ./core_machine.bend as CMm
 import ./core_run.bend as CRun
 import ./core_loop.bend as LP
+import ./core_pass.bend as CP
 import ./core_store.bend as CM
 import ./core_bound.bend as BD
 import ./core_arith.bend as CA
@@ -503,33 +504,350 @@ def R4.run0_more(+f4: Nat, +d: Nat, -a: Array<U32>, aL: Array<U32>,
     hi, hd, hlen, hcap, h512, hfit, hidxlen, hnsel, he, hd256, htbl, hclt,
     hall, h)
 
+# The continuation eliminator for one non-last candidate step.  The predicate
+# is exactly `R4.run0_more`'s result.  The continuation receives the `CInv`
+# components separately, so the recursive run can be written without matching
+# a hypothesis (Bend forbids matching a parameter after a match on fuel).
 def R4.more_elim(+f4: Nat, +d: Nat, +xs0: +List<U32>, +xsN: +List<U32>,
     +clN: +List<Nat>, +tlN: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
-    +selN: +List<Nat>, +ni: Nat, +rm: Nat, +t: U32, +i: U32,
-    +crem: Nat, +cj: U32, +fb: U32, +oU: U32, +v0: U32,
-    -a: Array<U32>,
+    +selN: +List<Nat>, +niN: Nat, +rm: Nat, +tN: U32, +iN: U32, +vN: U32,
+    +crem: Nat, +cj: U32, +fb: U32, +oU: U32, +t0: U32, +i0: U32,
+    +v0: U32, -a: Array<U32>,
     r: Exists(Array<U32>, bOut =>
-      LP.LP.CInv(d, bOut, xsN, xs0, clN, tlN, o, k, idxs, selN, ni, rm, t, i)
+      LP.LP.CInv(d, bOut, xsN, xs0, clN, tlN, o, k, idxs, selN, niN, rm, tN,
+        iN)
       & (BD.BD.AllLt(tlN, 243n)
-         & {DCount.dc_go(4n+f4, 0, i, 1n+rm, crem, cj, fb, oU, t, 0,
+         & {DCount.dc_go(4n+f4, 0, i0, 1n+rm, crem, cj, fb, oU, t0, 0,
               (a, v0))
-            == DCount.dc_go(f4, 0, i, rm, crem, cj, fb, oU, t, 0,
-              (bOut, t)) : Array<U32>})),
+            == DCount.dc_go(f4, 0, iN, rm, crem, cj, fb, oU, tN, 0,
+              (bOut, vN)) : Array<U32>})),
     cont: @bOut: Array<U32> ->
-      LP.LP.CInv(d, bOut, xsN, xs0, clN, tlN, o, k, idxs, selN, ni, rm, t, i) ->
+      CM.CM.Store(d, 0n, bOut, xsN) ->
+      CR.CR.Count(0n, 256n, xsN, clN) ->
+      CR.CR.Touch(0n, xsN, tlN) ->
+      {DD.DD.distinctB(tlN) == True{} : Bool} ->
+      CR.CR.Agree(xsN, xs0) ->
+      CR.CR.Set(o, k, 0n, xsN, idxs) ->
+      {clN == tlN : +List<Nat>} ->
+      {tlN == DD.DD.passL(DD.DD.take(niN, selN), Nil{}) : +List<Nat>} ->
+      {tN == U32.from_nat(CR.CR.nlen(tlN)) : U32} ->
+      {iN == U32.from_nat(niN) : U32} ->
+      {k == Nat.add(niN, 1n+rm) : Nat} ->
       BD.BD.AllLt(tlN, 243n) ->
-      {DCount.dc_go(4n+f4, 0, i, 1n+rm, crem, cj, fb, oU, t, 0,
-         (a, v0))
-       == DCount.dc_go(f4, 0, i, rm, crem, cj, fb, oU, t, 0,
-         (bOut, t)) : Array<U32>} ->
+      {DCount.dc_go(4n+f4, 0, i0, 1n+rm, crem, cj, fb, oU, t0, 0, (a, v0))
+       == DCount.dc_go(f4, 0, iN, rm, crem, cj, fb, oU, tN, 0,
+         (bOut, vN)) : Array<U32>} ->
       FIN.FN.POut(d,
-        DCount.dc_go(4n+f4, 0, i, 1n+rm, crem, cj, fb, oU, t, 0, (a, v0)),
+        DCount.dc_go(4n+f4, 0, i0, 1n+rm, crem, cj, fb, oU, t0, 0, (a, v0)),
         xs0, selN)) ->
   FIN.FN.POut(d,
-    DCount.dc_go(4n+f4, 0, i, 1n+rm, crem, cj, fb, oU, t, 0, (a, v0)),
+    DCount.dc_go(4n+f4, 0, i0, 1n+rm, crem, cj, fb, oU, t0, 0, (a, v0)),
     xs0, selN):
-  (bOut, rest) = r
-  (inv, rest2) = rest
-  (hall2, eq) = rest2
-  cont(bOut, inv, hall2, eq)
+  (bOut, ((((hs, (hcount, (htouch, (hdist, (ha, hset))))),
+            (hcl, (hpass, (ht, (hi, hk))))), (hall2, eq)))) = r
+  cont(bOut, hs, hcount, htouch, hdist, ha, hset, hcl, hpass, ht, hi, hk,
+    hall2, eq)
 
+# ------------------------------------------------- candidate-pass measure ---
+def R4.w0(+rem: Nat) -> Nat:
+  match rem:
+    case 0n:
+      492n
+    case 1n+rm:
+      Nat.add(4n, R4.w0(rm))
+
+def R4.w0_ge4(+rem: Nat) ->
+  {Nat.is_le(4n, R4.w0(rem)) == True{} : Bool}:
+  match rem:
+    case 0n:
+      {==}
+    case 1n+rm:
+      +h : {Nat.is_le(Nat.add(4n, 0n), Nat.add(4n, R4.w0(rm))) == True{}
+            : Bool} =
+        NatProof.Nat.is_le_add_l(0n, R4.w0(rm), 4n,
+          NatProof.Nat.is_le_zero_l(R4.w0(rm)))
+      h
+
+def R4.w0_le(+rem: Nat) ->
+  {Nat.is_le(R4.w0(rem), Nat.add(Nat.mul(rem, 4n), 512n)) == True{}
+   : Bool}:
+  match rem:
+    case 0n:
+      {==}
+    case 1n+rm:
+      +ih : {Nat.is_le(R4.w0(rm),
+              Nat.add(Nat.mul(rm, 4n), 512n)) == True{} : Bool} =
+        R4.w0_le(rm)
+      +h1 : {Nat.is_le(Nat.add(4n, R4.w0(rm)),
+               Nat.add(4n, Nat.add(Nat.mul(rm, 4n), 512n))) == True{}
+             : Bool} =
+        NatProof.Nat.is_le_add_l(R4.w0(rm),
+          Nat.add(Nat.mul(rm, 4n), 512n), 4n, ih)
+      +e : {Nat.add(Nat.mul(1n+rm, 4n), 512n)
+            == Nat.add(4n, Nat.add(Nat.mul(rm, 4n), 512n)) : Nat} =
+        Equal.sym(Nat, Nat.add(4n, Nat.add(Nat.mul(rm, 4n), 512n)),
+          Nat.add(Nat.add(4n, Nat.mul(rm, 4n)), 512n),
+          NatProof.NatPrf.add_assoc(4n, Nat.mul(rm, 4n), 512n))
+      NatProof.Nat.is_le_eq_r(Nat.add(4n, R4.w0(rm)),
+        Nat.add(4n, Nat.add(Nat.mul(rm, 4n), 512n)),
+        Nat.add(Nat.mul(1n+rm, 4n), 512n), e, h1)
+
+def R4.w0_init(+k: Nat,
+    +hk: {Nat.is_lt(0n, k) == True{} : Bool}) ->
+  {Nat.is_le(R4.w0(Nat.sub(k, 1n)), Nat.add(Nat.mul(k, 4n), 512n))
+   == True{} : Bool}:
+  match k:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(R4.w0(Nat.sub(0n, 1n)),
+           Nat.add(Nat.mul(0n, 4n), 512n)) == True{} : Bool},
+        NatProof.Nat.not_lt_zero(0n, hk))
+    case 1n+kp:
+      +h : {Nat.is_le(R4.w0(kp),
+             Nat.add(Nat.mul(kp, 4n), 512n)) == True{} : Bool} =
+        R4.w0_le(kp)
+      +hle : {Nat.is_le(Nat.add(Nat.mul(kp, 4n), 512n),
+                Nat.add(4n, Nat.add(Nat.mul(kp, 4n), 512n))) == True{}
+              : Bool} =
+        NatProof.Nat.is_le_add_self_l(4n, Nat.add(Nat.mul(kp, 4n), 512n))
+      +e : {Nat.add(4n, Nat.add(Nat.mul(kp, 4n), 512n))
+            == Nat.add(Nat.mul(1n+kp, 4n), 512n) : Nat} =
+        Equal.sym(Nat, Nat.add(Nat.mul(1n+kp, 4n), 512n),
+          Nat.add(Nat.add(4n, Nat.mul(kp, 4n)), 512n),
+          NatProof.NatPrf.add_assoc(4n, Nat.mul(kp, 4n), 512n))
+      +hle2 : {Nat.is_le(Nat.add(Nat.mul(kp, 4n), 512n),
+                 Nat.add(Nat.mul(1n+kp, 4n), 512n)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.add(Nat.mul(kp, 4n), 512n),
+          Nat.add(4n, Nat.add(Nat.mul(kp, 4n), 512n)),
+          Nat.add(Nat.mul(1n+kp, 4n), 512n), e, hle)
+      +hres : {Nat.is_le(R4.w0(kp),
+                 Nat.add(Nat.mul(1n+kp, 4n), 512n)) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(R4.w0(kp),
+          Nat.add(Nat.mul(kp, 4n), 512n),
+          Nat.add(Nat.mul(1n+kp, 4n), 512n), h, hle2)
+      +esub : {Nat.sub(kp, 0n) == kp : Nat} = FIN.FN.sub_zero(kp)
+      +ew : {R4.w0(kp) == R4.w0(Nat.sub(kp, 0n)) : Nat} =
+        Equal.sym(Nat, R4.w0(Nat.sub(kp, 0n)), R4.w0(kp),
+          Equal.cong(Nat, Nat, z => R4.w0(z), Nat.sub(kp, 0n), kp, esub))
+      NatProof.Nat.is_le_eq_l(Nat.add(Nat.mul(1n+kp, 4n), 512n),
+        R4.w0(kp), R4.w0(Nat.sub(kp, 0n)), ew, hres)
+
+def R4.le_four_inv(+a: Nat, +b: Nat,
+    +h: {Nat.is_le(Nat.add(4n, a), Nat.add(4n, b)) == True{} : Bool}) ->
+  {Nat.is_le(a, b) == True{} : Bool}:
+  NatProof.Nat.is_le_succ_inv(1n+(1n+(1n+a)), 1n+(1n+(1n+b)),
+    NatProof.Nat.is_le_succ_inv(1n+(1n+a), 1n+(1n+b),
+      NatProof.Nat.is_le_succ_inv(1n+a, 1n+b,
+        NatProof.Nat.is_le_succ_inv(a, b, h))))
+
+def R4.clnext_eq(+b: Bool, +c: Nat, +cl: +List<Nat>, +tl: +List<Nat>,
+    +h: {cl == tl : +List<Nat>}) ->
+  {LP.LP.clnext(b, c, cl) == LP.LP.tlnext(b, c, tl) : +List<Nat>}:
+  match b:
+    case True{}:
+      h
+    case False{}:
+      Equal.cong(+List<Nat>, +List<Nat>, z => CR.CR.snoc(c, z), cl, tl, h)
+
+def R4.len_set2(+xs: +List<U32>, +c: Nat, +w: Nat, +v: U32) ->
+  {CS.CS.len(CS.CS.set(CS.CS.set(xs, c, 1), w, v)) == CS.CS.len(xs)
+   : Nat}:
+  +e1 : {CS.CS.len(CS.CS.set(xs, c, 1)) == CS.CS.len(xs) : Nat} =
+    CS.CS.len_set(xs, c, 1)
+  +e2 : {CS.CS.len(CS.CS.set(CS.CS.set(xs, c, 1), w, v))
+          == CS.CS.len(CS.CS.set(xs, c, 1)) : Nat} =
+    CS.CS.len_set(CS.CS.set(xs, c, 1), w, v)
+  Equal.trans(Nat, CS.CS.len(CS.CS.set(CS.CS.set(xs, c, 1), w, v)),
+    CS.CS.len(CS.CS.set(xs, c, 1)), CS.CS.len(xs), e2, e1)
+
+# -------------------------------------------------- the last candidate step ---
+#
+# Consume the last candidate's phase-3 result.  `a4` is the machine's written
+# array term, `xs4`/`cl4`/`tl4` the branch-selected ghost lists, `t2` the new
+# count.  The clear pass then runs with `crem = to_nat t2`; the 488 bound
+# (`2*243+2`) is exactly what `hf488` provides.
+def R4.last_go2(+f4: Nat, +d: Nat, -a: Array<U32>, a4: Array<U32>,
+    +xs4: +List<U32>, +xs0: +List<U32>, +cl4: +List<Nat>, +tl4: +List<Nat>,
+    +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ni: Nat, +t: U32, +i: U32, +t2: U32,
+    +fb: U32, +ou: U32, +crem: Nat, +cj: U32, +v0: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs4) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +h512: {Nat.is_le(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hk512: {Nat.is_lt(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hno: {Nat.is_le(768n, no) == True{} : Bool},
+    +hf488: {Nat.is_le(488n, f4) == True{} : Bool},
+    +hall4: BD.BD.AllLt(tl4, 243n),
+    hs: CM.CM.Store(d, 0n, a4, xs4),
+    hcount: CR.CR.Count(0n, 256n, xs4, cl4),
+    htouch: CR.CR.Touch(0n, xs4, tl4),
+    ha: CR.CR.Agree(xs4, xs0),
+    hset: CR.CR.Set(no, k, 0n, xs4, idxs),
+    hcl: {cl4 == CR.CR.ndrop(0n, tl4) : +List<Nat>},
+    hpass: {tl4 == DD.DD.passL(selN, Nil{}) : +List<Nat>},
+    ht: {t2 == U32.from_nat(CR.CR.nlen(tl4)) : U32},
+    +hdist: {DD.DD.distinctB(tl4) == True{} : Bool},
+    +hlenF: {CR.CR.nlen(tl4) == U32.to_nat(t2) : Nat},
+    eq: {DCount.dc_go(4n+f4, 0, i, 0n, crem, cj, fb, ou, t, 0, (a, v0))
+         == DCount.dc_go(f4, 4, i, 0n, U32.to_nat(t2), 0, fb, ou, t2, 0,
+           (a4, 0)) : Array<U32>}) ->
+  FIN.FN.POut(d,
+    DCount.dc_go(4n+f4, 0, i, 0n, crem, cj, fb, ou, t, 0, (a, v0)),
+    xs0, selN):
+  +hle243 : {Nat.is_le(CR.CR.nlen(tl4), 243n) == True{} : Bool} =
+    BD.BD.nlen_le(243n, tl4, hall4, hdist)
+  +hle243u : {Nat.is_le(U32.to_nat(t2), 243n) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(243n, CR.CR.nlen(tl4), U32.to_nat(t2), hlenF,
+      hle243)
+  +hw1 : {Nat.is_le(FIN.FN.w4(U32.to_nat(t2)), FIN.FN.w4(243n)) == True{}
+          : Bool} =
+    FIN.FN.w4_le(U32.to_nat(t2), 243n, hle243u)
+  +hw2 : {Nat.is_le(FIN.FN.w4(U32.to_nat(t2)), 488n) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(FIN.FN.w4(U32.to_nat(t2)), FIN.FN.w4(243n), 488n,
+      FIN.FN.w4_243(), hw1)
+  +hf4 : {Nat.is_le(FIN.FN.w4(U32.to_nat(t2)), f4) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(FIN.FN.w4(U32.to_nat(t2)), 488n, f4, hw2, hf488)
+  +hke4 : {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs4)) == True{}
+           : Bool} =
+    NatProof.Nat.is_le_eq_r(Nat.add(0n, FT.FT.pow2(d)), FT.FT.pow2(d),
+      CS.CS.len(xs4), Equal.sym(Nat, CS.CS.len(xs4), FT.FT.pow2(d), hlen),
+      NatProof.Nat.is_le_refl(Nat.add(0n, FT.FT.pow2(d))))
+  +hd2564 : {Nat.is_lt(256n, CS.CS.len(xs4)) == True{} : Bool} =
+    CR.CR.is_lt_rewrite_r(256n, FT.FT.pow2(d), CS.CS.len(xs4),
+      Equal.sym(Nat, CS.CS.len(xs4), FT.FT.pow2(d), hlen),
+      NatProof.Nat.is_lt_le_trans(256n, 512n, FT.FT.pow2(d), {==}, h512))
+  +hi5124 : {Nat.is_lt(512n, CS.CS.len(xs4)) == True{} : Bool} =
+    CR.CR.is_lt_rewrite_r(512n, FT.FT.pow2(d), CS.CS.len(xs4),
+      Equal.sym(Nat, CS.CS.len(xs4), FT.FT.pow2(d), hlen), hk512)
+  inv4 : FIN.FN.SInv(4, d, a4, xs4, xs0, cl4, tl4, no, k, idxs, selN, ni, 0n,
+      U32.to_nat(t2), 0n, 0, t2, i) =
+    (((hs, (hcount, (htouch, (hdist, (ha, hset))))),
+      (hcl, (hpass, (ht, hlenF)))),
+     {==})
+  hout = R4.run4(f4, U32.to_nat(t2), d, a4, a4, {==}, xs4, xs0, cl4, tl4, no,
+    no, k, idxs, selN, ni, 0n, 0n, 0, t2, i, fb, ou, 0, hd, hlen, hcap, h512,
+    hk512, hke4, hd2564, hi5124, hno, hf4, hall4, inv4)
+  FIN.FN.pout_transport(d,
+    DCount.dc_go(f4, 4, i, 0n, U32.to_nat(t2), 0, fb, ou, t2, 0, (a4, 0)),
+    DCount.dc_go(4n+f4, 0, i, 0n, crem, cj, fb, ou, t, 0, (a, v0)),
+    Equal.sym(Array<U32>,
+      DCount.dc_go(4n+f4, 0, i, 0n, crem, cj, fb, ou, t, 0, (a, v0)),
+      DCount.dc_go(f4, 4, i, 0n, U32.to_nat(t2), 0, fb, ou, t2, 0, (a4, 0)),
+      eq),
+    xs0, selN, hout)
+
+# Consume the last candidate's phase-3 result.  `a4` is the machine's written
+# array term, `xs4`/`cl4`/`tl4` the branch-selected ghost lists, `t2` the new
+# count.  The clear pass then runs with `crem = to_nat t2`; the 488 bound
+# (`2*243+2`) is exactly what `hf488` provides.  This wrapper only destructures
+# the pair; `last_go2` uses the two copyable equalities more than once.
+def R4.last_go(+f4: Nat, +d: Nat, -a: Array<U32>, a4: Array<U32>,
+    +xs4: +List<U32>, +xs0: +List<U32>, +cl4: +List<Nat>, +tl4: +List<Nat>,
+    +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ni: Nat, +t: U32, +i: U32, +t2: U32,
+    +fb: U32, +ou: U32, +crem: Nat, +cj: U32, +v0: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs4) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +h512: {Nat.is_le(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hk512: {Nat.is_lt(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hno: {Nat.is_le(768n, no) == True{} : Bool},
+    +hf488: {Nat.is_le(488n, f4) == True{} : Bool},
+    +hall4: BD.BD.AllLt(tl4, 243n),
+    r: LP.LP.FInv(d, a4, xs4, xs0, cl4, tl4, no, k, idxs, selN, 0n,
+         U32.to_nat(t2), t2)
+       & {DCount.dc_go(4n+f4, 0, i, 0n, crem, cj, fb, ou, t, 0, (a, v0))
+          == DCount.dc_go(f4, 4, i, 0n, U32.to_nat(t2), 0, fb, ou, t2, 0,
+            (a4, 0)) : Array<U32>}) ->
+  FIN.FN.POut(d,
+    DCount.dc_go(4n+f4, 0, i, 0n, crem, cj, fb, ou, t, 0, (a, v0)),
+    xs0, selN):
+  (((hs, (hcount, (htouch, (hdist, (ha, hset))))),
+    (hcl, (hpass, (ht, hlenF)))), eq) = r
+  R4.last_go2(f4, d, a, a4, xs4, xs0, cl4, tl4, no, k, idxs, selN, ni, t, i,
+    t2, fb, ou, crem, cj, v0, hd, hlen, hcap, h512, hk512, hno, hf488, hall4,
+    hs, hcount, htouch, ha, hset, hcl, hpass, ht, hdist, hlenF, eq)
+
+def R4.run0_last(+b: Bool, +f4: Nat, +d: Nat, a: Array<U32>, aL: Array<U32>,
+    +eaL: {aL == a : Array<U32>},
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +oU: U32, +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ks: +List<Nat>, +ni: Nat, +rm: Nat, +t: U32, +i: U32, +v0: U32,
+    +c: Nat, +fb: U32, +crem: Nat, +cj: U32,
+    +hb: {b == CR.CR.mem(c, cl) : Bool},
+    +hcsel: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hcselK: {c == CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)) : Nat},
+    +ho: {oU == U32.from_nat(no) : U32},
+    +hno: {Nat.is_le(768n, no) == True{} : Bool},
+    +hi: {i == U32.from_nat(ni) : U32},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +h512: {Nat.is_le(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hk512: {Nat.is_lt(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hfit: {Nat.is_le(Nat.add(no, k), FT.FT.pow2(d)) == True{} : Bool},
+    +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
+    +hns: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +hnlk: {CR.CR.nlen(selN) == k : Nat},
+    +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
+    +hf488: {Nat.is_le(488n, f4) == True{} : Bool},
+    htbl: DC.DC.TblOkU(fb, xs, idxs, ks),
+    hclt: DC.DC.CodeLt(idxs, ks),
+    +hall: BD.BD.AllLt(tl, 243n),
+    +hc243: {Nat.is_lt(c, 243n) == True{} : Bool},
+    h: LP.LP.CInv(d, aL, xs, xs0, cl, tl, no, k, idxs, selN, ni, 0n, t, i)) ->
+  FIN.FN.POut(d,
+    DCount.dc_go(4n+f4, 0, i, 0n, crem, cj, fb, oU, t, 0, (a, v0)),
+    xs0, selN):
+  match b:
+    case True{}:
+      +code : U32 = LP.LP.ccode(fb, xs, idxs, ni)
+      +vv : U32 = LP.LP.cvv(xs, ks, idxs, ni)
+      +t2 : U32 = U32.add(t, U32.sub(1, vv))
+      +xs4 : +List<U32> =
+        CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+          U32.from_nat(c))
+      a4 : Array<U32> =
+        Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code)
+      +eLen : {CS.CS.len(xs4) == CS.CS.len(xs) : Nat} =
+        R4.len_set2(xs, c, Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(c))
+      +hlen4 : {CS.CS.len(xs4) == FT.FT.pow2(d) : Nat} =
+        Equal.trans(Nat, CS.CS.len(xs4), CS.CS.len(xs), FT.FT.pow2(d), eLen,
+          hlen)
+      R4.last_go(f4, d, a, a4, xs4, xs0, cl, tl, no, k, idxs, selN, ni, t, i,
+        t2, fb, oU, crem, cj, v0, hd, hlen4, hcap, h512, hk512, hno, hf488,
+        hall,
+        LP.LP.cand_last(f4, d, a, aL, eaL, xs, xs0, cl, tl, oU, no, k, idxs,
+          selN, ks, ni, rm, t, i, v0, c, fb, crem, cj, True{}, hcsel, hcselK,
+          hb, ho, hno, hi, hd, hlen, hcap, h512, hfit, hidxlen, hns,
+          hnlk, hd256, htbl, hclt, hall, h))
+    case False{}:
+      +code : U32 = LP.LP.ccode(fb, xs, idxs, ni)
+      +vv : U32 = LP.LP.cvv(xs, ks, idxs, ni)
+      +t2 : U32 = U32.add(t, U32.sub(1, vv))
+      +xs4 : +List<U32> =
+        CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+          U32.from_nat(c))
+      a4 : Array<U32> =
+        Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code)
+      +eLen : {CS.CS.len(xs4) == CS.CS.len(xs) : Nat} =
+        R4.len_set2(xs, c, Nat.add(256n, CR.CR.nlen(tl)), U32.from_nat(c))
+      +hlen4 : {CS.CS.len(xs4) == FT.FT.pow2(d) : Nat} =
+        Equal.trans(Nat, CS.CS.len(xs4), CS.CS.len(xs), FT.FT.pow2(d), eLen,
+          hlen)
+      +hall2 : BD.BD.AllLt(CR.CR.snoc(c, tl), 243n) =
+        BD.BD.allLt_snoc(c, tl, 243n, hall, hc243)
+      R4.last_go(f4, d, a, a4, xs4, xs0, CR.CR.snoc(c, cl),
+        CR.CR.snoc(c, tl), no, k, idxs, selN, ni, t, i, t2, fb, oU, crem, cj,
+        v0, hd, hlen4, hcap, h512, hk512, hno, hf488, hall2,
+        LP.LP.cand_last(f4, d, a, aL, eaL, xs, xs0, cl, tl, oU, no, k, idxs,
+          selN, ks, ni, rm, t, i, v0, c, fb, crem, cj, False{}, hcsel, hcselK,
+          hb, ho, hno, hi, hd, hlen, hcap, h512, hfit, hidxlen, hns,
+          hnlk, hd256, htbl, hclt, hall, h))
+
+# The candidate-pass run.  `f` is the machine fuel, `rem` the candidates after
+# the current one, and `hf` says the fuel covers `w0 rem`.  The recursion is on
+# `f`: four literal successor steps per candidate, then `cand_more` or
+# `cand_last`, with the next state's `CInv`/`FInv` threaded through the
+# continuation eliminators.
