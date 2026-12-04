@@ -1270,3 +1270,186 @@ def R4.run0(+f: Nat, +d: Nat, -a: Array<U32>, aL: Array<U32>,
                         (bOut, U32.from_nat(CR.CR.nnth(idxs,
                           Nat.add(1n, ni))))),
                       econg2, xs0, selN, r2))))
+
+# ------------------------------------------------------ the final assembly ---
+#
+# `DCountSpecP` moves along a propositionally equal machine term: only its
+# first component (the result-cell read) names the array.
+def R4.spec_transport(+d: Nat, -a1: Array<U32>, -a2: Array<U32>,
+    +e: {a1 == a2 : Array<U32>}, +t: Nat, +tl: +List<Nat>,
+    +ks: +List<Nat>, +idxs: +List<Nat>, +xs0: +List<U32>,
+    +xs1: +List<U32>,
+    h: DC.DC.DCountSpecP(a1, t, tl, ks, idxs, xs0, xs1)) ->
+  DC.DC.DCountSpecP(a2, t, tl, ks, idxs, xs0, xs1):
+  (hread, rest) = h
+  +hread2 : {Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a2, 512))
+              == U32.from_nat(t) : U32} =
+    Equal.trans(U32,
+      Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a2, 512)),
+      Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a1, 512)),
+      U32.from_nat(t),
+      Equal.sym(U32,
+        Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a1, 512)),
+        Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a2, 512)),
+        Equal.cong(Array<U32>, U32,
+          z => Arr.Arr.snd(Array<U32>, U32, Array.get(U32, z, 512)),
+          a1, a2, e)),
+      hread)
+  (hread2, rest)
+
+def R4.spec_out_transport(+d: Nat, -a1: Array<U32>, -a2: Array<U32>,
+    +e: {a1 == a2 : Array<U32>}, +ks: +List<Nat>, +idxs: +List<Nat>,
+    +xs0: +List<U32>,
+    r: Exists(+List<U32>, xs1 => Exists(+List<Nat>, lt =>
+      DC.DC.DCountSpecP(a1, CR.CR.nlen(lt), lt, ks, idxs, xs0, xs1)))) ->
+  Exists(+List<U32>, xs1 => Exists(+List<Nat>, lt =>
+    DC.DC.DCountSpecP(a2, CR.CR.nlen(lt), lt, ks, idxs, xs0, xs1))):
+  (+xs1, (+lt, h)) = r
+  Tuple{xs1, Tuple{lt,
+    R4.spec_transport(d, a1, a2, e, CR.CR.nlen(lt), lt, ks, idxs, xs0, xs1,
+      h)}}
+
+# Turn the run's `POut` into `DCountSpecP` over the same machine term.  The
+# live array `aL` (equal to the term) is what `store_read` needs; it is read
+# once at cell 512, the result cell the run has just written.
+def R4.pout_spec(+d: Nat, -m: Array<U32>, aL: Array<U32>,
+    +e: {m == aL : Array<U32>},
+    +xs0: +List<U32>, +selN: +List<Nat>, +ks: +List<Nat>,
+    +idxs: +List<Nat>,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk512: {Nat.is_lt(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hselN: {selN == DC.DC.selN(idxs, ks) : +List<Nat>},
+    r: FIN.FN.POut(d, m, xs0, selN)) ->
+  Exists(+List<U32>, xs1 => Exists(+List<Nat>, lt =>
+    DC.DC.DCountSpecP(m, CR.CR.nlen(lt), lt, ks, idxs, xs0, xs1))):
+  (+xs1, (+lt, hfinal)) = r
+  (hsF, (hcount, (htouch, (hdist, (ha, (hpass, hres)))))) = hfinal
+  +hsL : CM.CM.Store(d, 0n, aL, xs1) =
+    CM.CM.store_transport(d, 0n, m, aL, xs1, e, hsF)
+  +srd : {Arr.Arr.snd(Array<U32>, U32, Array.get(U32, aL, 512))
+           == CS.CS.nth(xs1, 512n) : U32} =
+    CM.CM.store_read(d, aL, xs1, 512n, hd, hk512, hsL)
+  +hreadL : {Arr.Arr.snd(Array<U32>, U32, Array.get(U32, aL, 512))
+              == U32.from_nat(CR.CR.nlen(lt)) : U32} =
+    Equal.trans(U32,
+      Arr.Arr.snd(Array<U32>, U32, Array.get(U32, aL, 512)),
+      CS.CS.nth(xs1, 512n), U32.from_nat(CR.CR.nlen(lt)), srd, hres)
+  +hread : {Arr.Arr.snd(Array<U32>, U32, Array.get(U32, m, 512))
+             == U32.from_nat(CR.CR.nlen(lt)) : U32} =
+    Equal.trans(U32,
+      Arr.Arr.snd(Array<U32>, U32, Array.get(U32, m, 512)),
+      Arr.Arr.snd(Array<U32>, U32, Array.get(U32, aL, 512)),
+      U32.from_nat(CR.CR.nlen(lt)),
+      Equal.cong(Array<U32>, U32,
+        z => Arr.Arr.snd(Array<U32>, U32, Array.get(U32, z, 512)),
+        m, aL, e),
+      hreadL)
+  +hpass2 : {lt == DD.DD.passL(DC.DC.selN(idxs, ks), Nil{}) : +List<Nat>} =
+    Equal.trans(+List<Nat>, lt, DD.DD.passL(selN, Nil{}),
+      DD.DD.passL(DC.DC.selN(idxs, ks), Nil{}), hpass,
+      Equal.cong(+List<Nat>, +List<Nat>,
+        z => DD.DD.passL(z, Nil{}), selN, DC.DC.selN(idxs, ks), hselN))
+  Tuple{xs1, Tuple{lt,
+    (hread, (hpass2, ({==}, (hcount, (htouch, (hdist, ha))))))}}
+
+# The initial pass invariant: empty count/touched lists, cursor zero, `t = 0`,
+# `rem = k - 1`.  The four trivial components are definitional; only the
+# `k = 0 + (1 + rem)` equation is real.
+def R4.init_cinv(+d: Nat, -a: Array<U32>, +xs0: +List<U32>,
+    +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>, +rem: Nat,
+    +hk0: {k == Nat.add(0n, 1n+rem) : Nat},
+    hsL: CM.CM.Store(d, 0n, a, xs0),
+    hcount: CR.CR.Count(0n, 256n, xs0, Nil{}),
+    htouch: CR.CR.Touch(0n, xs0, Nil{}),
+    hset: CR.CR.Set(no, k, 0n, xs0, idxs)) ->
+  LP.LP.CInv(d, a, xs0, xs0, Nil{}, Nil{}, no, k, idxs, selN, 0n, rem, 0, 0):
+  invD = LP.LP.mk_invd(d, a, xs0, xs0, Nil{}, Nil{}, no, k, idxs, hsL,
+    hcount, htouch, {==}, {==}, hset)
+  (invD, ({==}, ({==}, ({==}, ({==}, hk0)))))
+
+# The count theorem for `DCount.dcount`.  The fuel and `rem` are written with
+# `U32.to_nat(kU)` so the run's start term is the unfolding of `dcount`; `hkU`
+# only rewrites the two side conditions of the initial invariant.
+def R4.dcount_spec(+d: Nat, a: Array<U32>, +xs0: +List<U32>,
+    +fb: U32, +oU: U32, +kU: U32, +pb: U32,
+    +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ks: +List<Nat>,
+    +hkU: {U32.to_nat(kU) == k : Nat},
+    +hkpos: {Nat.is_lt(0n, k) == True{} : Bool},
+    +ho: {oU == U32.from_nat(no) : U32},
+    +hno: {Nat.is_le(768n, no) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs0) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +h512: {Nat.is_le(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hk512: {Nat.is_lt(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hfit: {Nat.is_le(Nat.add(no, k), FT.FT.pow2(d)) == True{} : Bool},
+    +hd256: {Nat.is_lt(256n, CS.CS.len(xs0)) == True{} : Bool},
+    +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
+    +hselN: {selN == DC.DC.selN(idxs, ks) : +List<Nat>},
+    hs: CM.CM.Store(d, 0n, a, xs0),
+    hcount: CR.CR.Count(0n, 256n, xs0, Nil{}),
+    htouch: CR.CR.Touch(0n, xs0, Nil{}),
+    hset: CR.CR.Set(no, k, 0n, xs0, idxs),
+    htbl: DC.DC.TblOkU(fb, xs0, idxs, ks),
+    hclt: DC.DC.CodeLt(idxs, ks)) ->
+  Exists(+List<U32>, xs1 => Exists(+List<Nat>, lt =>
+    DC.DC.DCountSpecP(DCount.dcount(a, fb, oU, kU, pb),
+      CR.CR.nlen(lt), lt, ks, idxs, xs0, xs1))):
+  +ku : Nat = U32.to_nat(kU)
+  +remU : Nat = Nat.sub(ku, 1n)
+  +fuel : Nat = Nat.add(Nat.mul(ku, 4n), 512n)
+  +hk0 : {k == Nat.add(0n, 1n+remU) : Nat} =
+    Equal.trans(Nat, k, Nat.add(1n, Nat.sub(k, 1n)),
+      Nat.add(1n, remU),
+      Equal.sym(Nat, Nat.add(1n, Nat.sub(k, 1n)), k,
+        FIN.FN.succ_sub_one(k, hkpos)),
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z), Nat.sub(k, 1n), remU,
+        Equal.cong(Nat, Nat, z => Nat.sub(z, 1n), k, ku,
+          Equal.sym(Nat, ku, k, hkU))))
+  +hf0 : {Nat.is_le(R4.w0(Nat.sub(k, 1n)), Nat.add(Nat.mul(k, 4n), 512n))
+           == True{} : Bool} =
+    R4.w0_init(k, hkpos)
+  +eR : {Nat.add(Nat.mul(k, 4n), 512n)
+          == Nat.add(Nat.mul(ku, 4n), 512n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(z, 4n), 512n), k, ku,
+      Equal.sym(Nat, ku, k, hkU))
+  +hf1 : {Nat.is_le(R4.w0(Nat.sub(k, 1n)),
+             Nat.add(Nat.mul(ku, 4n), 512n)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(R4.w0(Nat.sub(k, 1n)),
+      Nat.add(Nat.mul(k, 4n), 512n), Nat.add(Nat.mul(ku, 4n), 512n), eR,
+      hf0)
+  +eL : {R4.w0(Nat.sub(k, 1n)) == R4.w0(remU) : Nat} =
+    Equal.cong(Nat, Nat, z => R4.w0(z), Nat.sub(k, 1n), remU,
+      Equal.cong(Nat, Nat, z => Nat.sub(z, 1n), k, ku,
+        Equal.sym(Nat, ku, k, hkU)))
+  +hf : {Nat.is_le(R4.w0(remU), fuel) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(fuel, R4.w0(Nat.sub(k, 1n)), R4.w0(remU), eL,
+      hf1)
+  R4.dup2(
+    Exists(+List<U32>, xs1 => Exists(+List<Nat>, lt =>
+      DC.DC.DCountSpecP(DCount.dcount(a, fb, oU, kU, pb),
+        CR.CR.nlen(lt), lt, ks, idxs, xs0, xs1))),
+    a,
+    x1 => x2 => +g1 => +g2 =>
+      +ga2 : {a == x2 : Array<U32>} =
+        Equal.trans(Array<U32>, a, x1, x2,
+          Equal.sym(Array<U32>, x1, a, g1),
+          Equal.sym(Array<U32>, x2, x1, g2))
+      +hx2 : CM.CM.Store(d, 0n, x2, xs0) =
+        CM.CM.store_transport(d, 0n, a, x2, xs0, ga2, hs)
+      cinv = R4.init_cinv(d, x2, xs0, no, k, idxs, selN, remU, hk0, hx2,
+        hcount, htouch, hset)
+      +ex1 : {x1 == a : Array<U32>} = g1
+      run = R4.run0(fuel, d, x1, x2, g2, xs0, xs0, Nil{}, Nil{}, oU, no, k,
+        idxs, selN, ks, 0n, remU, 0, 0, 0, fb, 0n, 0, hidxlen, hselN, ho,
+        hno, hd, hlen, hcap, h512, hk512, hfit, hd256, {==},
+        BD.BD.allLt_nil(243n), htbl, hclt, {==}, hk0, hf, cinv)
+      r = DCount.dcount(x1, fb, oU, kU, pb)
+      pout = R4.pout_spec(d, r, r, {==}, xs0, selN, ks, idxs, hd, hk512,
+        hselN, run)
+      +ec : {r == DCount.dcount(a, fb, oU, kU, pb) : Array<U32>} =
+        Equal.cong(Array<U32>, Array<U32>,
+          z => DCount.dcount(z, fb, oU, kU, pb), x1, a, ex1)
+      R4.spec_out_transport(d, r, DCount.dcount(a, fb, oU, kU, pb), ec, ks,
+        idxs, xs0, pout))
