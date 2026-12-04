@@ -105,3 +105,90 @@ def PK.fm_above(+k: Nat, +i: Nat, +rs: +List<U32>,
         CS.CS.nth(rs, i),
         CS.CS.nth_set_diff(PK.FM(p, rs), p, i, PK.word_val(rs, p), hne),
         PK.fm_above(p, i, rs, hle))
+
+
+# Boolean elimination: the two branches are ordinary functions of the branch
+# equation, so a recursive def can branch on a computed `Nat.is_eq` without
+# matching the computed value and without matching a lambda binder.
+def PK.bool_elim(b: Bool, P: Bool -> Type,
+    kt: {True{} == b : Bool} -> P(True{}),
+    kf: {False{} == b : Bool} -> P(False{})) -> P(b):
+  match b:
+    case True{}:
+      kt({==})
+    case False{}:
+      kf({==})
+
+# A cell before the packed prefix is the packed word of its four source codes.
+def PK.fm_below(+k: Nat, +i: Nat, +rs: +List<U32>,
+    +hlen: {Nat.is_le(k, CS.CS.len(rs)) == True{} : Bool},
+    +h: {Nat.is_lt(i, k) == True{} : Bool}) ->
+  {CS.CS.nth(PK.FM(k, rs), i) == PK.word_val(rs, i) : U32}:
+  match k:
+    case 0n:
+      Empty.absurd(
+        {CS.CS.nth(PK.FM(0n, rs), i) == PK.word_val(rs, i) : U32},
+        NatProof.Nat.not_lt_zero(i, h))
+    case 1n+p:
+      +hle : {Nat.is_le(i, p) == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt_succ(i, p, h)
+      +b : Bool = Nat.is_eq(i, p)
+      +hb : {b == Nat.is_eq(i, p) : Bool} = {==}
+      +hltp : {Nat.is_lt(p, CS.CS.len(rs)) == True{} : Bool} =
+        CN.core_nat_lt_of_le_succ(p, CS.CS.len(rs), hlen)
+      +hlen_p : {Nat.is_le(p, CS.CS.len(rs)) == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt(p, CS.CS.len(rs), hltp)
+      PK.bool_elim(b,
+        bb => {CS.CS.nth(PK.FM(1n+p, rs), i) == PK.word_val(rs, i) : U32},
+        et =>
+          +eit : {Nat.is_eq(i, p) == True{} : Bool} =
+            Equal.trans(Bool, Nat.is_eq(i, p), b, True{},
+              Equal.sym(Bool, b, Nat.is_eq(i, p), hb),
+              Equal.sym(Bool, True{}, b, et))
+          +eip : {i == p : Nat} =
+            NatProof.NatPrf.is_eq_true(i, p, eit)
+          +hltlen0 : {Nat.is_lt(p, CS.CS.len(rs)) == True{} : Bool} = hltp
+          +hltlen : {Nat.is_lt(p, CS.CS.len(PK.FM(p, rs))) == True{}
+                     : Bool} =
+            Equal.trans(Bool,
+              Nat.is_lt(p, CS.CS.len(PK.FM(p, rs))),
+              Nat.is_lt(p, CS.CS.len(rs)), True{},
+              Equal.cong(Nat, Bool, z => Nat.is_lt(p, z),
+                CS.CS.len(PK.FM(p, rs)), CS.CS.len(rs),
+                PK.fm_len(p, rs)),
+              hltlen0)
+          Equal.trans(U32,
+            CS.CS.nth(CS.CS.set(PK.FM(p, rs), p,
+              PK.word_val(rs, p)), i),
+            CS.CS.nth(CS.CS.set(PK.FM(p, rs), p,
+              PK.word_val(rs, p)), p),
+            PK.word_val(rs, i),
+            Equal.cong(Nat, U32,
+              z => CS.CS.nth(CS.CS.set(PK.FM(p, rs), p,
+                PK.word_val(rs, p)), z), i, p, eip),
+            Equal.trans(U32,
+              CS.CS.nth(CS.CS.set(PK.FM(p, rs), p,
+                PK.word_val(rs, p)), p),
+              PK.word_val(rs, p),
+              PK.word_val(rs, i),
+              CS.CS.nth_set_same(PK.FM(p, rs), p,
+                PK.word_val(rs, p), hltlen),
+              Equal.cong(Nat, U32, z => PK.word_val(rs, z),
+                p, i, Equal.sym(Nat, i, p, eip))))
+        ef =>
+          +hne : {Nat.is_eq(i, p) == False{} : Bool} =
+            Equal.trans(Bool, Nat.is_eq(i, p), b, False{},
+              Equal.sym(Bool, b, Nat.is_eq(i, p), hb),
+              Equal.sym(Bool, False{}, b, ef))
+          +hne2 : {Nat.is_eq(p, i) == False{} : Bool} =
+            CN.core_nat_eq_false_sym(i, p, hne)
+          +hlt : {Nat.is_lt(i, p) == True{} : Bool} =
+            BD.BD.lt_of_le_ne(i, p, hle, hne)
+          Equal.trans(U32,
+            CS.CS.nth(CS.CS.set(PK.FM(p, rs), p,
+              PK.word_val(rs, p)), i),
+            CS.CS.nth(PK.FM(p, rs), i),
+            PK.word_val(rs, i),
+            CS.CS.nth_set_diff(PK.FM(p, rs), p, i,
+              PK.word_val(rs, p), hne2),
+            PK.fm_below(p, i, rs, hlen_p, hlt)))
