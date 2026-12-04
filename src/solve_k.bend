@@ -9,8 +9,11 @@
 #
 # When `d = 0` (`k <= 1`), the sorted root queue runs directly on the existing
 # buffer from `b0`. When `d >= 1` (`k >= 2`), the sorted root queue is dealt
-# round-robin (`deal_even` / `deal_odd`) into `2^d <= k` balanced chunks, every
-# chunk starts from the shared valid bound `b0` with its own feedback-table
+# round-robin (`deal_even` / `deal_odd`) into `2^d <= k` balanced chunks,
+# *before* any fork: the chunk lists are stored in the leaves of a balanced tree.
+# The fork tree then only forks at its inner nodes and its leaves run
+# `chunk_best`, so no forked task does deal work before forking again. Every
+# leaf starts from the shared valid bound `b0` with its own feedback-table
 # buffer, and the chunk results are folded with `SolveRef.better`.
 #
 # The search is pure: `solve_k(guesses, candidates, k)` takes the chunk count
@@ -80,33 +83,79 @@ def deal_odd(+xs: +List<Greedy.RootGuess>) -> +List<Greedy.RootGuess>:
         case Con{y, rest}:
           y <> deal_odd(rest)
 
-# Split `rgs` round-robin `d` times and evaluate the leaves in parallel from
-# the seeded bound `b0`. An empty or one-word chunk stops splitting early.
+# The dealt chunk lists, in deal order: `ChunkLeaf` runs one chunk,
+# `ChunkNode` is a fork. `deal_tree` builds the whole tree before `par_tree`
+# forks, so a forked task only ever forks or runs `chunk_best`.
+type ChunkTree is Data:
+  ChunkLeaf{rgs: +List<Greedy.RootGuess>}
+  ChunkNode{l: ChunkTree, r: ChunkTree}
+
+# The state of `deal_tree`: either one chunk list still to deal `d` times, or
+# the two lists a split just produced.
+type ChunkDeal is Data:
+  DealChunk{d: Nat, rgs: +List<Greedy.RootGuess>}
+  DealSplit{d: Nat, left: +List<Greedy.RootGuess>,
+            right: +List<Greedy.RootGuess>}
+
+# Deal `rgs` `d` times into a tree of chunk lists. An empty or one-word chunk
+# stops splitting early. If `fuel` runs out the remaining lists become leaves
+# without further splitting: that costs parallelism but never correctness.
+# `fuel = 2*d + 1` always deals fully.
+def deal_tree(+fuel: Nat, st: ChunkDeal) -> ChunkTree:
+  match fuel:
+    case 0n:
+      match st:
+        case DealChunk{d, rgs}:
+          ChunkLeaf{rgs}
+        case DealSplit{d, left, right}:
+          ChunkNode{ChunkLeaf{left}, ChunkLeaf{right}}
+    case 1n+fp:
+      match st:
+        case DealChunk{d, rgs}:
+          match d:
+            case 0n:
+              ChunkLeaf{rgs}
+            case 1n+q:
+              match rgs:
+                case Nil{}:
+                  ChunkLeaf{rgs}
+                case Con{w, rest}:
+                  match rest:
+                    case Nil{}:
+                      ChunkLeaf{rgs}
+                    case Con{w2, rest2}:
+                      +rgs0 : +List<Greedy.RootGuess> = w <> (w2 <> rest2)
+                      deal_tree(fp,
+                        DealSplit{q, deal_even(rgs0), deal_odd(rgs0)})
+        case DealSplit{+d, left, right}:
+          ChunkNode{deal_tree(fp, DealChunk{d, left}),
+                    deal_tree(fp, DealChunk{d, right})}
+
+# Run the dealt tree: inner nodes only fork, leaves run one chunk each. Every
+# leaf builds its own table from `G` and `S`, as the sequential root does.
+def par_tree(t: ChunkTree, +fuel: Nat, +G: +List<+List<Nat>>,
+             +glist_G: SolveFast.GList,
+             +cs: +List<SolveFast.CWord>, +S: +List<+List<Nat>>, +n: Nat,
+             +nodup: Bool, +floor: Nat, +inf: Nat,
+             +b0: SolveRef.Best) -> +List<SolveRef.Best>:
+  match t:
+    case ChunkLeaf{rgs}:
+      chunk_best(fuel, rgs, glist_G, cs, n, nodup, floor, inf, b0,
+        SolveFast.mk_buf_tbl(nodup, G, S, n)) <> Nil{}
+    case ChunkNode{l, r}:
+      ra rb = par_tree(l, fuel, G, glist_G, cs, S, n, nodup, floor, inf, b0)
+              par_tree(r, fuel, G, glist_G, cs, S, n, nodup, floor, inf, b0)
+      List.append(&2, SolveRef.Best, ra, rb)
+
+# Deal all `2^d` chunk lists first, then run the fork tree over them. An empty
+# or one-word chunk stops splitting early.
 def par_chunks(+d: Nat, +rgs: +List<Greedy.RootGuess>,
                +fuel: Nat, +G: +List<+List<Nat>>, +glist_G: SolveFast.GList,
                +cs: +List<SolveFast.CWord>, +S: +List<+List<Nat>>, +n: Nat,
                +nodup: Bool, +floor: Nat, +inf: Nat,
                +b0: SolveRef.Best) -> +List<SolveRef.Best>:
-  match d:
-    case 0n:
-      chunk_best(fuel, rgs, glist_G, cs, n, nodup, floor, inf, b0,
-        SolveFast.mk_buf_tbl(nodup, G, S, n)) <> Nil{}
-    case 1n+p:
-      match rgs:
-        case Nil{}:
-          Nil{}
-        case Con{w, rest}:
-          match rest:
-            case Nil{}:
-              chunk_best(fuel, rgs, glist_G, cs, n, nodup, floor, inf, b0,
-                SolveFast.mk_buf_tbl(nodup, G, S, n)) <> Nil{}
-            case Con{w2, rest2}:
-              +left = deal_even(rgs)
-              +right = deal_odd(rgs)
-              ra rb = par_chunks(p, left, fuel, G, glist_G, cs, S, n,
-                nodup, floor, inf, b0) par_chunks(p, right, fuel, G, glist_G,
-                cs, S, n, nodup, floor, inf, b0)
-              List.append(&2, SolveRef.Best, ra, rb)
+  par_tree(deal_tree(Nat.add(1n, Nat.add(d, d)), DealChunk{d, rgs}),
+    fuel, G, glist_G, cs, S, n, nodup, floor, inf, b0)
 
 # Fold the chunk results with `SolveRef.better`.
 def fold_results(+rs: +List<SolveRef.Best>, best: SolveRef.Best) -> SolveRef.Best:

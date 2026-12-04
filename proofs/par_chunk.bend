@@ -1165,7 +1165,7 @@ def P.chunk_best_rgs(+p: Nat, +inf: Nat, +G: +List<+List<Nat>>,
     hjr2)
 
 # ---------------------------------------------------------------------------
-# Round-robin splitting (`deal_even` / `deal_odd`) and `par_chunks`
+# Round-robin splitting (`deal_even` / `deal_odd`) lemmas
 # ---------------------------------------------------------------------------
 
 def P.deal_even_ok(+has_buf: Bool, +G: +List<+List<Nat>>, +n_root: Nat,
@@ -1227,7 +1227,8 @@ def P.or_cons_mono(+w: +List<Nat>, +gx: +List<Nat>, +gy: +List<Nat>,
       P.or_true_r(Tree.member_word(w, gx <> ls), Tree.member_word(w, gy <> rs),
         FN.FN.member_cons_r(w, gy, rs, hor))
 
-def P.deal_mem(+w: +List<Nat>, +xs: +List<Greedy.RootGuess>,
+# A round-robin split spreads a member over the two halves.
+def P.deal_round_mem(+w: +List<Nat>, +xs: +List<Greedy.RootGuess>,
     +hm: {Tree.member_word(w, GR.GR.rgs_words(xs)) == True{} : Bool}) ->
   {Bool.or(Tree.member_word(w, GR.GR.rgs_words(SolveK.deal_even(xs))),
            Tree.member_word(w, GR.GR.rgs_words(SolveK.deal_odd(xs))))
@@ -1299,104 +1300,175 @@ def P.deal_mem(+w: +List<Nat>, +xs: +List<Greedy.RootGuess>,
                             GR.GR.rgs_words(SolveK.deal_odd(rest)),
                             Tree.member_word(w,
                               GR.GR.rgs_words(SolveK.deal_even(rest))),
-                            {==}, P.deal_mem(w, rest, hm3))))
+                            {==}, P.deal_round_mem(w, rest, hm3))))
 
-def P.par_chunks_ok(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
-    +inf: Nat, +G: +List<+List<Nat>>, +cs: +List<+List<Nat>>, +nd: Bool,
-    +b0: SolveRef.Best,
-    +en: {Groups.len_words(cs) == 1n+p : Nat},
-    +hz: {Nat.is_lt(0n, inf) == True{} : Bool},
-    +h1: {Nat.is_lt(1n, inf) == True{} : Bool},
-    +h3: {Nat.is_lt(3n, inf) == True{} : Bool},
-    +h6: {Nat.is_lt(6n, inf) == True{} : Bool},
-    +ai: {FO.FO.all_in_ref(cs, G) == True{} : Bool},
-    +hnd: {FN.FN.nodup_ok(nd, cs) == True{} : Bool},
-    +hrgs: {GR.GR.rgs_ok_b(FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)), G,
-              Groups.len_words(cs), rgs) == True{} : Bool},
-    +hb0: {GR.GR.elt_ok(inf, G, cs, b0) == True{} : Bool}) ->
-  {P.ok_list(inf, G, cs,
-     SolveK.par_chunks(d, rgs, 1n+p, G, SolveFast.glist_full(Groups.len_words(G),
-                                          SolveFast.glist_of_guesses(G, 0, 1)),
-       SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
-       cs, Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)),
-       inf, b0)) == True{} : Bool}:
-  match d:
+# ---------------------------------------------------------------------------
+# The dealt tree: every leaf keeps a valid root-guess list
+# ---------------------------------------------------------------------------
+
+def P.ChunkTreeOk(+G: +List<+List<Nat>>, +has_buf: Bool, +n: Nat,
+    t: SolveK.ChunkTree) -> Bool:
+  match t:
+    case SolveK.ChunkLeaf{rgs}:
+      GR.GR.rgs_ok_b(has_buf, G, n, rgs)
+    case SolveK.ChunkNode{l, r}:
+      Bool.and(P.ChunkTreeOk(G, has_buf, n, l),
+        P.ChunkTreeOk(G, has_buf, n, r))
+
+# `g` occurs in some leaf of the tree.
+def P.CMem(+g: +List<Nat>, t: SolveK.ChunkTree) -> Bool:
+  match t:
+    case SolveK.ChunkLeaf{rgs}:
+      Tree.member_word(g, GR.GR.rgs_words(rgs))
+    case SolveK.ChunkNode{l, r}:
+      Bool.or(P.CMem(g, l), P.CMem(g, r))
+
+# Every chunk list of a deal state is a valid root-guess list.
+def P.DealOk(+G: +List<+List<Nat>>, +has_buf: Bool, +n: Nat,
+    st: SolveK.ChunkDeal) -> Bool:
+  match st:
+    case SolveK.DealChunk{d, rgs}:
+      GR.GR.rgs_ok_b(has_buf, G, n, rgs)
+    case SolveK.DealSplit{d, left, right}:
+      Bool.and(GR.GR.rgs_ok_b(has_buf, G, n, left),
+        GR.GR.rgs_ok_b(has_buf, G, n, right))
+
+# `g` occurs in one of the deal state's chunk lists.
+def P.DealMem(st: SolveK.ChunkDeal, +g: +List<Nat>) -> Bool:
+  match st:
+    case SolveK.DealChunk{d, rgs}:
+      Tree.member_word(g, GR.GR.rgs_words(rgs))
+    case SolveK.DealSplit{d, left, right}:
+      Bool.or(Tree.member_word(g, GR.GR.rgs_words(left)),
+        Tree.member_word(g, GR.GR.rgs_words(right)))
+
+# The deal tree is always valid: the leaves hold valid root-guess lists,
+# whether or not the fuel dealt every level.
+def P.deal_tree_ok(+fuel: Nat, st: SolveK.ChunkDeal,
+    +G: +List<+List<Nat>>, +has_buf: Bool, +n: Nat,
+    +hst: {P.DealOk(G, has_buf, n, st) == True{} : Bool}) ->
+  {P.ChunkTreeOk(G, has_buf, n, SolveK.deal_tree(fuel, st)) == True{} : Bool}:
+  match fuel:
     case 0n:
-      +n : Nat = Groups.len_words(cs)
-      +hjr = P.chunk_best_rgs(p, inf, G, cs, nd, FH.FH.mk_buf_has(nd, G, cs, n),
-               rgs, b0, SolveFast.mk_buf_tbl(nd, G, cs, n), en, hz, h1, h3, h6,
-               ai, hnd, hrgs, hb0, FH.FH.mk_buf_tbl_ok(nd, G, cs, n, {==}))
-      +helt = P.elt_ok_of_job_res(1n+p, inf, G, GR.GR.rgs_words(rgs), cs,
-                SolveK.chunk_best(1n+p, rgs, SolveFast.glist_full(Groups.len_words(G),
-                                               SolveFast.glist_of_guesses(G, 0, 1)),
-                  SolveFast.build_cwords(cs, G, 0,
-                    U32.from_nat(Groups.len_words(G))),
-                  n, nd, SolveFast.init_floor(n), inf, b0,
-                  SolveFast.mk_buf_tbl(nd, G, cs, n)), hjr)
-      FO.FO.bool_and_intro(
-        GR.GR.elt_ok(inf, G, cs,
-          SolveK.chunk_best(1n+p, rgs, SolveFast.glist_full(Groups.len_words(G),
-                                         SolveFast.glist_of_guesses(G, 0, 1)),
-            SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
-            n, nd, SolveFast.init_floor(n), inf, b0,
-            SolveFast.mk_buf_tbl(nd, G, cs, n))),
-        True{}, helt, {==})
-    case 1n+dp:
-      match rgs:
-        case Nil{}:
-          {==}
-        case Con{+w, +rest}:
-          match rest:
-            case Nil{}:
-              +n : Nat = Groups.len_words(cs)
-              +hjr = P.chunk_best_rgs(p, inf, G, cs, nd,
-                       FH.FH.mk_buf_has(nd, G, cs, n), w <> Nil{}, b0,
-                       SolveFast.mk_buf_tbl(nd, G, cs, n), en, hz, h1, h3, h6,
-                       ai, hnd, hrgs, hb0,
-                       FH.FH.mk_buf_tbl_ok(nd, G, cs, n, {==}))
-              +helt = P.elt_ok_of_job_res(1n+p, inf, G,
-                        GR.GR.rgs_words(w <> Nil{}), cs,
-                        SolveK.chunk_best(1n+p, w <> Nil{},
-                          SolveFast.glist_full(Groups.len_words(G),
-                            SolveFast.glist_of_guesses(G, 0, 1)),
-                          SolveFast.build_cwords(cs, G, 0,
-                            U32.from_nat(Groups.len_words(G))),
-                          n, nd, SolveFast.init_floor(n), inf, b0,
-                          SolveFast.mk_buf_tbl(nd, G, cs, n)), hjr)
-              FO.FO.bool_and_intro(
-                GR.GR.elt_ok(inf, G, cs,
-                  SolveK.chunk_best(1n+p, w <> Nil{},
-                    SolveFast.glist_full(Groups.len_words(G),
-                      SolveFast.glist_of_guesses(G, 0, 1)),
-                    SolveFast.build_cwords(cs, G, 0,
-                      U32.from_nat(Groups.len_words(G))),
-                    n, nd, SolveFast.init_floor(n), inf, b0,
-                    SolveFast.mk_buf_tbl(nd, G, cs, n))),
-                True{}, helt, {==})
-            case Con{+w2, +rest2}:
-              +rgs0 : +List<Greedy.RootGuess> = w <> (w2 <> rest2)
-              +n : Nat = Groups.len_words(cs)
-              +hb = FH.FH.mk_buf_has(nd, G, cs, n)
-              P.ok_list_append(inf, G, cs,
-                SolveK.par_chunks(dp, SolveK.deal_even(rgs0), 1n+p, G,
-                  SolveFast.glist_full(Groups.len_words(G),
-                    SolveFast.glist_of_guesses(G, 0, 1)),
-                  SolveFast.build_cwords(cs, G, 0,
-                    U32.from_nat(Groups.len_words(G))),
-                  cs, n, nd, SolveFast.init_floor(n), inf, b0),
-                SolveK.par_chunks(dp, SolveK.deal_odd(rgs0), 1n+p, G,
-                  SolveFast.glist_full(Groups.len_words(G),
-                    SolveFast.glist_of_guesses(G, 0, 1)),
-                  SolveFast.build_cwords(cs, G, 0,
-                    U32.from_nat(Groups.len_words(G))),
-                  cs, n, nd, SolveFast.init_floor(n), inf, b0),
-                P.par_chunks_ok(dp, SolveK.deal_even(rgs0), p, inf, G, cs, nd,
-                  b0, en, hz, h1, h3, h6, ai, hnd,
-                  P.deal_even_ok(hb, G, n, rgs0, hrgs), hb0),
-                P.par_chunks_ok(dp, SolveK.deal_odd(rgs0), p, inf, G, cs, nd,
-                  b0, en, hz, h1, h3, h6, ai, hnd,
-                  P.deal_odd_ok(hb, G, n, rgs0, hrgs), hb0))
+      match st:
+        case SolveK.DealChunk{d, rgs}:
+          hst
+        case SolveK.DealSplit{d, +left, +right}:
+          +hl = Logic.Proof.and_true_l(
+                  GR.GR.rgs_ok_b(has_buf, G, n, left),
+                  GR.GR.rgs_ok_b(has_buf, G, n, right), hst)
+          +hr = Logic.Proof.and_true_r(
+                  GR.GR.rgs_ok_b(has_buf, G, n, left),
+                  GR.GR.rgs_ok_b(has_buf, G, n, right), hst)
+          FO.FO.bool_and_intro(
+            GR.GR.rgs_ok_b(has_buf, G, n, left),
+            GR.GR.rgs_ok_b(has_buf, G, n, right), hl, hr)
+    case 1n+fp:
+      match st:
+        case SolveK.DealChunk{d, rgs}:
+          match d:
+            case 0n:
+              hst
+            case 1n+q:
+              match rgs:
+                case Nil{}:
+                  hst
+                case Con{w, rest}:
+                  match rest:
+                    case Nil{}:
+                      hst
+                    case Con{w2, rest2}:
+                      +rgs0 : +List<Greedy.RootGuess> =
+                        w <> (w2 <> rest2)
+                      P.deal_tree_ok(fp,
+                        SolveK.DealSplit{q, SolveK.deal_even(rgs0),
+                          SolveK.deal_odd(rgs0)}, G, has_buf, n,
+                        FO.FO.bool_and_intro(
+                          GR.GR.rgs_ok_b(has_buf, G, n,
+                            SolveK.deal_even(rgs0)),
+                          GR.GR.rgs_ok_b(has_buf, G, n,
+                            SolveK.deal_odd(rgs0)),
+                          P.deal_even_ok(has_buf, G, n, rgs0, hst),
+                          P.deal_odd_ok(has_buf, G, n, rgs0, hst)))
+        case SolveK.DealSplit{+d, +left, +right}:
+          +hl = Logic.Proof.and_true_l(
+                  GR.GR.rgs_ok_b(has_buf, G, n, left),
+                  GR.GR.rgs_ok_b(has_buf, G, n, right), hst)
+          +hr = Logic.Proof.and_true_r(
+                  GR.GR.rgs_ok_b(has_buf, G, n, left),
+                  GR.GR.rgs_ok_b(has_buf, G, n, right), hst)
+          FO.FO.bool_and_intro(
+            P.ChunkTreeOk(G, has_buf, n,
+              SolveK.deal_tree(fp, SolveK.DealChunk{d, left})),
+            P.ChunkTreeOk(G, has_buf, n,
+              SolveK.deal_tree(fp, SolveK.DealChunk{d, right})),
+            P.deal_tree_ok(fp, SolveK.DealChunk{d, left}, G, has_buf, n, hl),
+            P.deal_tree_ok(fp, SolveK.DealChunk{d, right}, G, has_buf, n, hr))
 
+# `Bool.or` split for a computed first argument.
+def P.or_mem_split(-R: Type, b: Bool, c: Bool,
+    +hor: {Bool.or(b, c) == True{} : Bool},
+    kl: {b == True{} : Bool} -> R,
+    kr: {c == True{} : Bool} -> R) -> R:
+  match b:
+    case True{}:
+      kl({==})
+    case False{}:
+      kr(hor)
+
+# A guess in a deal state's chunk lists is in some leaf of its deal tree.
+def P.deal_mem(+fuel: Nat, st: SolveK.ChunkDeal, +g: +List<Nat>,
+    +hm: {P.DealMem(st, g) == True{} : Bool}) ->
+  {P.CMem(g, SolveK.deal_tree(fuel, st)) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      match st:
+        case SolveK.DealChunk{d, rgs}:
+          hm
+        case SolveK.DealSplit{d, +left, +right}:
+          hm
+    case 1n+fp:
+      match st:
+        case SolveK.DealChunk{d, rgs}:
+          match d:
+            case 0n:
+              hm
+            case 1n+q:
+              match rgs:
+                case Nil{}:
+                  hm
+                case Con{w, rest}:
+                  match rest:
+                    case Nil{}:
+                      hm
+                    case Con{w2, rest2}:
+                      +rgs0 : +List<Greedy.RootGuess> =
+                        w <> (w2 <> rest2)
+                      P.deal_mem(fp,
+                        SolveK.DealSplit{q, SolveK.deal_even(rgs0),
+                          SolveK.deal_odd(rgs0)}, g,
+                        P.deal_round_mem(g, rgs0, hm))
+        case SolveK.DealSplit{+d, +left, +right}:
+          P.or_mem_split(
+            {Bool.or(
+               P.CMem(g, SolveK.deal_tree(fp, SolveK.DealChunk{d, left})),
+               P.CMem(g, SolveK.deal_tree(fp, SolveK.DealChunk{d, right})))
+             == True{} : Bool},
+            Tree.member_word(g, GR.GR.rgs_words(left)),
+            Tree.member_word(g, GR.GR.rgs_words(right)),
+            hm,
+            +hl => P.or_true_l(
+              P.CMem(g, SolveK.deal_tree(fp, SolveK.DealChunk{d, left})),
+              P.CMem(g, SolveK.deal_tree(fp, SolveK.DealChunk{d, right})),
+              P.deal_mem(fp, SolveK.DealChunk{d, left}, g, hl)),
+            +hr => P.or_true_r(
+              P.CMem(g, SolveK.deal_tree(fp, SolveK.DealChunk{d, left})),
+              P.CMem(g, SolveK.deal_tree(fp, SolveK.DealChunk{d, right})),
+              P.deal_mem(fp, SolveK.DealChunk{d, right}, g, hr)))
+
+
+# Two chunk-result lists fold to at most `cand` when the fold of either side
+# (from the same accumulator) is at most `cand`.
 def P.par_chunks_cand_split(+ra: +List<SolveRef.Best>,
     +rb: +List<SolveRef.Best>, +acc: SolveRef.Best, +cand_cost: Nat,
     +m_even: Bool, +m_odd: Bool,
@@ -1444,6 +1516,242 @@ def P.par_chunks_cand_split(+ra: +List<SolveRef.Best>,
           P.fold_append(ra, rb, acc)),
         kr(hor))
 
+# ---------------------------------------------------------------------------
+# Running the dealt tree
+# ---------------------------------------------------------------------------
+
+def P.par_tree_ok(t: SolveK.ChunkTree, +p: Nat, +inf: Nat,
+    +G: +List<+List<Nat>>, +cs: +List<+List<Nat>>,
+    +cwS: +List<SolveFast.CWord>, +nd: Bool, +b0: SolveRef.Best,
+    +en: {Groups.len_words(cs) == 1n+p : Nat},
+    +ecw: {SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G)))
+           == cwS : +List<SolveFast.CWord>},
+    +hb0: {GR.GR.elt_ok(inf, G, cs, b0) == True{} : Bool},
+    +hz: {Nat.is_lt(0n, inf) == True{} : Bool},
+    +h1: {Nat.is_lt(1n, inf) == True{} : Bool},
+    +h3: {Nat.is_lt(3n, inf) == True{} : Bool},
+    +h6: {Nat.is_lt(6n, inf) == True{} : Bool},
+    +ai: {FO.FO.all_in_ref(cs, G) == True{} : Bool},
+    +hnd: {FN.FN.nodup_ok(nd, cs) == True{} : Bool},
+    +ht: {P.ChunkTreeOk(G, FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+             Groups.len_words(cs), t)
+           == True{} : Bool}) ->
+  {P.ok_list(inf, G, cs,
+     SolveK.par_tree(t, 1n+p, G,
+       SolveFast.glist_full(Groups.len_words(G),
+         SolveFast.glist_of_guesses(G, 0, 1)),
+       cwS, cs, Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)), inf, b0)) == True{} : Bool}:
+  match t:
+    case SolveK.ChunkLeaf{+rgs}:
+      +hbuf = FH.FH.mk_buf_tbl_ok(nd, G, cs, Groups.len_words(cs), {==})
+      +hjr0 = P.chunk_best_rgs(p, inf, G, cs, nd,
+                FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)), rgs, b0,
+                SolveFast.mk_buf_tbl(nd, G, cs, Groups.len_words(cs)), en, hz,
+                h1, h3, h6, ai, hnd, ht, hb0, hbuf)
+      +hjr : {P.job_res_gs_b(1n+p, inf, G, GR.GR.rgs_words(rgs), cs, inf,
+                SolveK.chunk_best(1n+p, rgs,
+                  SolveFast.glist_full(Groups.len_words(G),
+                    SolveFast.glist_of_guesses(G, 0, 1)),
+                  cwS, Groups.len_words(cs), nd,
+                  SolveFast.init_floor(Groups.len_words(cs)), inf, b0,
+                  SolveFast.mk_buf_tbl(nd, G, cs, Groups.len_words(cs))))
+              == True{} : Bool} =
+        %ecw : {P.job_res_gs_b(1n+p, inf, G, GR.GR.rgs_words(rgs), cs, inf,
+                  SolveK.chunk_best(1n+p, rgs,
+                    SolveFast.glist_full(Groups.len_words(G),
+                      SolveFast.glist_of_guesses(G, 0, 1)),
+                    _, Groups.len_words(cs), nd,
+                    SolveFast.init_floor(Groups.len_words(cs)), inf, b0,
+                    SolveFast.mk_buf_tbl(nd, G, cs, Groups.len_words(cs))))
+                == True{} : Bool}
+        hjr0
+      +helt = P.elt_ok_of_job_res(1n+p, inf, G, GR.GR.rgs_words(rgs), cs,
+                SolveK.chunk_best(1n+p, rgs,
+                  SolveFast.glist_full(Groups.len_words(G),
+                    SolveFast.glist_of_guesses(G, 0, 1)),
+                  cwS, Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)), inf, b0,
+                  SolveFast.mk_buf_tbl(nd, G, cs, Groups.len_words(cs))), hjr)
+      FO.FO.bool_and_intro(
+        GR.GR.elt_ok(inf, G, cs,
+          SolveK.chunk_best(1n+p, rgs,
+            SolveFast.glist_full(Groups.len_words(G),
+              SolveFast.glist_of_guesses(G, 0, 1)),
+            cwS, Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)), inf, b0,
+            SolveFast.mk_buf_tbl(nd, G, cs, Groups.len_words(cs)))),
+        True{}, helt, {==})
+    case SolveK.ChunkNode{+l, +r}:
+      +hl = Logic.Proof.and_true_l(
+              P.ChunkTreeOk(G, FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+                Groups.len_words(cs), l),
+              P.ChunkTreeOk(G, FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+                Groups.len_words(cs), r), ht)
+      +hr = Logic.Proof.and_true_r(
+              P.ChunkTreeOk(G, FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+                Groups.len_words(cs), l),
+              P.ChunkTreeOk(G, FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+                Groups.len_words(cs), r), ht)
+      P.ok_list_append(inf, G, cs,
+        SolveK.par_tree(l, 1n+p, G,
+          SolveFast.glist_full(Groups.len_words(G),
+            SolveFast.glist_of_guesses(G, 0, 1)),
+          cwS, cs, Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)), inf, b0),
+        SolveK.par_tree(r, 1n+p, G,
+          SolveFast.glist_full(Groups.len_words(G),
+            SolveFast.glist_of_guesses(G, 0, 1)),
+          cwS, cs, Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)), inf, b0),
+        P.par_tree_ok(l, p, inf, G, cs, cwS, nd, b0, en, ecw, hb0, hz, h1, h3,
+          h6, ai, hnd, hl),
+        P.par_tree_ok(r, p, inf, G, cs, cwS, nd, b0, en, ecw, hb0, hz, h1, h3,
+          h6, ai, hnd, hr))
+
+def P.par_tree_cand_le(t: SolveK.ChunkTree, +p: Nat, +inf: Nat,
+    +G: +List<+List<Nat>>, +cs: +List<+List<Nat>>,
+    +cwS: +List<SolveFast.CWord>, +nd: Bool, +b0: SolveRef.Best,
+    +acc: SolveRef.Best, +g: +List<Nat>,
+    +en: {Groups.len_words(cs) == 1n+p : Nat},
+    +ecw: {SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G)))
+           == cwS : +List<SolveFast.CWord>},
+    +hb0: {GR.GR.elt_ok(inf, G, cs, b0) == True{} : Bool},
+    +hz: {Nat.is_lt(0n, inf) == True{} : Bool},
+    +h1: {Nat.is_lt(1n, inf) == True{} : Bool},
+    +h3: {Nat.is_lt(3n, inf) == True{} : Bool},
+    +h6: {Nat.is_lt(6n, inf) == True{} : Bool},
+    +ai: {FO.FO.all_in_ref(cs, G) == True{} : Bool},
+    +hnd: {FN.FN.nodup_ok(nd, cs) == True{} : Bool},
+    +ht: {P.ChunkTreeOk(G, FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+             Groups.len_words(cs), t)
+           == True{} : Bool},
+    +hm: {P.CMem(g, t) == True{} : Bool},
+    +hus: {Groups.groups_smaller(cs, Groups.groups_build(g, cs, Nil{}))
+           == True{} : Bool}) ->
+  {Nat.is_le(
+     Eval.Eval.cost_of(
+       SolveK.fold_results(
+         SolveK.par_tree(t, 1n+p, G,
+           SolveFast.glist_full(Groups.len_words(G),
+             SolveFast.glist_of_guesses(G, 0, 1)),
+           cwS, cs, Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)), inf, b0),
+         acc)),
+     Fold.OQ.ks_cost(inf, cs,
+       Eval.Eval.items(p, G, cs, g, Groups.groups_build(g, cs, Nil{}),
+         Nil{}, 0n, inf))) == True{} : Bool}:
+  match t:
+    case SolveK.ChunkLeaf{+rgs}:
+      +hbuf = FH.FH.mk_buf_tbl_ok(nd, G, cs, Groups.len_words(cs), {==})
+      +r = SolveK.chunk_best(1n+p, rgs,
+             SolveFast.glist_full(Groups.len_words(G),
+               SolveFast.glist_of_guesses(G, 0, 1)),
+             cwS, Groups.len_words(cs), nd,
+             SolveFast.init_floor(Groups.len_words(cs)), inf, b0,
+             SolveFast.mk_buf_tbl(nd, G, cs, Groups.len_words(cs)))
+      +hjr0 = P.chunk_best_rgs(p, inf, G, cs, nd,
+                FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)), rgs, b0,
+                SolveFast.mk_buf_tbl(nd, G, cs, Groups.len_words(cs)), en, hz,
+                h1, h3, h6, ai, hnd, ht, hb0, hbuf)
+      +hjr : {P.job_res_gs_b(1n+p, inf, G, GR.GR.rgs_words(rgs), cs, inf,
+                r) == True{} : Bool} =
+        %ecw : {P.job_res_gs_b(1n+p, inf, G, GR.GR.rgs_words(rgs), cs, inf,
+                  SolveK.chunk_best(1n+p, rgs,
+                    SolveFast.glist_full(Groups.len_words(G),
+                      SolveFast.glist_of_guesses(G, 0, 1)),
+                    _, Groups.len_words(cs), nd,
+                    SolveFast.init_floor(Groups.len_words(cs)), inf, b0,
+                    SolveFast.mk_buf_tbl(nd, G, cs, Groups.len_words(cs))))
+                == True{} : Bool}
+        hjr0
+      +hle_gs = P.le_gs_of_job_res(1n+p, inf, G, GR.GR.rgs_words(rgs), cs,
+                  r, hjr)
+      +hle_c = NatProof.Nat.is_le_trans(
+                 Eval.Eval.cost_of(r),
+                 Eval.Eval.cost_of(Eval.Eval.guesses(1n+p, G, cs, inf,
+                   GR.GR.rgs_words(rgs), Eval.Eval.dummy_inf(inf))),
+                 Fold.OQ.ks_cost(inf, cs,
+                   Eval.Eval.items(p, G, cs, g,
+                     Groups.groups_build(g, cs, Nil{}), Nil{}, 0n, inf)),
+                 hle_gs,
+                 OQGuess.OQ.guesses_le_cand(p, G, cs, inf,
+                   GR.GR.rgs_words(rgs), g, Eval.Eval.dummy_inf(inf), hm, hus))
+      Fold.OQ.le_cong_l(
+        Eval.Eval.cost_of(SolveK.fold_results(r <> Nil{}, acc)),
+        Eval.Eval.cost_of(FC.FC.better_best(r, acc)),
+        Fold.OQ.ks_cost(inf, cs,
+          Eval.Eval.items(p, G, cs, g, Groups.groups_build(g, cs, Nil{}),
+            Nil{}, 0n, inf)),
+        Equal.cong(SolveRef.Best, Nat, Eval.Eval.cost_of,
+          SolveK.fold_results(r <> Nil{}, acc), FC.FC.better_best(r, acc),
+          P.fold_single(r, acc)),
+        NatProof.Nat.is_le_trans(Eval.Eval.cost_of(FC.FC.better_best(r, acc)),
+          Eval.Eval.cost_of(r),
+          Fold.OQ.ks_cost(inf, cs,
+            Eval.Eval.items(p, G, cs, g, Groups.groups_build(g, cs, Nil{}),
+              Nil{}, 0n, inf)),
+          FVal.FV.better_best_le_l(r, acc), hle_c))
+    case SolveK.ChunkNode{+l, +r}:
+      +hl = Logic.Proof.and_true_l(
+              P.ChunkTreeOk(G, FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+                Groups.len_words(cs), l),
+              P.ChunkTreeOk(G, FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+                Groups.len_words(cs), r), ht)
+      +hr = Logic.Proof.and_true_r(
+              P.ChunkTreeOk(G, FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+                Groups.len_words(cs), l),
+              P.ChunkTreeOk(G, FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+                Groups.len_words(cs), r), ht)
+      +ra = SolveK.par_tree(l, 1n+p, G,
+              SolveFast.glist_full(Groups.len_words(G),
+                SolveFast.glist_of_guesses(G, 0, 1)),
+              cwS, cs, Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)), inf, b0)
+      +rb = SolveK.par_tree(r, 1n+p, G,
+              SolveFast.glist_full(Groups.len_words(G),
+                SolveFast.glist_of_guesses(G, 0, 1)),
+              cwS, cs, Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)), inf, b0)
+      P.par_chunks_cand_split(ra, rb, acc,
+        Fold.OQ.ks_cost(inf, cs,
+          Eval.Eval.items(p, G, cs, g, Groups.groups_build(g, cs, Nil{}),
+            Nil{}, 0n, inf)),
+        P.CMem(g, l), P.CMem(g, r), hm,
+        +hml =>
+          P.par_tree_cand_le(l, p, inf, G, cs, cwS, nd, b0, acc, g, en,
+            ecw, hb0, hz, h1, h3, h6, ai, hnd, hl, hml, hus),
+        +hmr =>
+          P.par_tree_cand_le(r, p, inf, G, cs, cwS, nd, b0,
+            SolveK.fold_results(ra, acc), g, en, ecw, hb0, hz, h1, h3, h6, ai,
+            hnd, hr, hmr, hus))
+
+# ---------------------------------------------------------------------------
+# `par_chunks`: deal first, then run the fork tree
+# ---------------------------------------------------------------------------
+
+def P.par_chunks_ok(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
+    +inf: Nat, +G: +List<+List<Nat>>, +cs: +List<+List<Nat>>, +nd: Bool,
+    +b0: SolveRef.Best,
+    +en: {Groups.len_words(cs) == 1n+p : Nat},
+    +hz: {Nat.is_lt(0n, inf) == True{} : Bool},
+    +h1: {Nat.is_lt(1n, inf) == True{} : Bool},
+    +h3: {Nat.is_lt(3n, inf) == True{} : Bool},
+    +h6: {Nat.is_lt(6n, inf) == True{} : Bool},
+    +ai: {FO.FO.all_in_ref(cs, G) == True{} : Bool},
+    +hnd: {FN.FN.nodup_ok(nd, cs) == True{} : Bool},
+    +hrgs: {GR.GR.rgs_ok_b(FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+              G, Groups.len_words(cs), rgs) == True{} : Bool},
+    +hb0: {GR.GR.elt_ok(inf, G, cs, b0) == True{} : Bool}) ->
+  {P.ok_list(inf, G, cs,
+     SolveK.par_chunks(d, rgs, 1n+p, G,
+       SolveFast.glist_full(Groups.len_words(G),
+         SolveFast.glist_of_guesses(G, 0, 1)),
+       SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
+       cs, Groups.len_words(cs), nd, SolveFast.init_floor(Groups.len_words(cs)),
+       inf, b0)) == True{} : Bool}:
+  +n : Nat = Groups.len_words(cs)
+  P.par_tree_ok(
+    SolveK.deal_tree(Nat.add(1n, Nat.add(d, d)),
+      SolveK.DealChunk{d, rgs}),
+    p, inf, G, cs,
+    SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
+    nd, b0, en, {==}, hb0, hz, h1, h3, h6, ai, hnd,
+    P.deal_tree_ok(Nat.add(1n, Nat.add(d, d)),
+      SolveK.DealChunk{d, rgs}, G, FH.FH.mk_buf_has(nd, G, cs, n), n, hrgs))
+
 def P.par_chunks_cand_le(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
     +inf: Nat, +G: +List<+List<Nat>>, +cs: +List<+List<Nat>>, +nd: Bool,
     +b0: SolveRef.Best, +acc: SolveRef.Best, +g: +List<Nat>,
@@ -1454,8 +1762,8 @@ def P.par_chunks_cand_le(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
     +h6: {Nat.is_lt(6n, inf) == True{} : Bool},
     +ai: {FO.FO.all_in_ref(cs, G) == True{} : Bool},
     +hnd: {FN.FN.nodup_ok(nd, cs) == True{} : Bool},
-    +hrgs: {GR.GR.rgs_ok_b(FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)), G,
-              Groups.len_words(cs), rgs) == True{} : Bool},
+    +hrgs: {GR.GR.rgs_ok_b(FH.FH.mk_buf_has(nd, G, cs, Groups.len_words(cs)),
+              G, Groups.len_words(cs), rgs) == True{} : Bool},
     +hb0: {GR.GR.elt_ok(inf, G, cs, b0) == True{} : Bool},
     +hm: {Tree.member_word(g, GR.GR.rgs_words(rgs)) == True{} : Bool},
     +hus: {Groups.groups_smaller(cs, Groups.groups_build(g, cs, Nil{}))
@@ -1473,130 +1781,18 @@ def P.par_chunks_cand_le(+d: Nat, +rgs: +List<Greedy.RootGuess>, +p: Nat,
      Fold.OQ.ks_cost(inf, cs,
        Eval.Eval.items(p, G, cs, g, Groups.groups_build(g, cs, Nil{}),
          Nil{}, 0n, inf))) == True{} : Bool}:
-  match d:
-    case 0n:
-      +n : Nat = Groups.len_words(cs)
-      +r = SolveK.chunk_best(1n+p, rgs, SolveFast.glist_full(Groups.len_words(G),
-                                          SolveFast.glist_of_guesses(G, 0, 1)),
-             SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
-             n, nd, SolveFast.init_floor(n), inf, b0,
-             SolveFast.mk_buf_tbl(nd, G, cs, n))
-      +hjr = P.chunk_best_rgs(p, inf, G, cs, nd, FH.FH.mk_buf_has(nd, G, cs, n),
-               rgs, b0, SolveFast.mk_buf_tbl(nd, G, cs, n), en, hz, h1, h3, h6,
-               ai, hnd, hrgs, hb0, FH.FH.mk_buf_tbl_ok(nd, G, cs, n, {==}))
-      +hle_gs = P.le_gs_of_job_res(1n+p, inf, G, GR.GR.rgs_words(rgs), cs, r, hjr)
-      +hle_c = NatProof.Nat.is_le_trans(
-                 Eval.Eval.cost_of(r),
-                 Eval.Eval.cost_of(Eval.Eval.guesses(1n+p, G, cs, inf,
-                   GR.GR.rgs_words(rgs), Eval.Eval.dummy_inf(inf))),
-                 Fold.OQ.ks_cost(inf, cs,
-                   Eval.Eval.items(p, G, cs, g,
-                     Groups.groups_build(g, cs, Nil{}), Nil{}, 0n, inf)),
-                 hle_gs,
-                 OQGuess.OQ.guesses_le_cand(p, G, cs, inf, GR.GR.rgs_words(rgs),
-                   g, Eval.Eval.dummy_inf(inf), hm, hus))
-      Fold.OQ.le_cong_l(
-        Eval.Eval.cost_of(SolveK.fold_results(r <> Nil{}, acc)),
-        Eval.Eval.cost_of(FC.FC.better_best(r, acc)),
-        Fold.OQ.ks_cost(inf, cs,
-          Eval.Eval.items(p, G, cs, g, Groups.groups_build(g, cs, Nil{}),
-            Nil{}, 0n, inf)),
-        Equal.cong(SolveRef.Best, Nat, Eval.Eval.cost_of,
-          SolveK.fold_results(r <> Nil{}, acc), FC.FC.better_best(r, acc),
-          P.fold_single(r, acc)),
-        NatProof.Nat.is_le_trans(Eval.Eval.cost_of(FC.FC.better_best(r, acc)),
-          Eval.Eval.cost_of(r),
-          Fold.OQ.ks_cost(inf, cs,
-            Eval.Eval.items(p, G, cs, g, Groups.groups_build(g, cs, Nil{}),
-              Nil{}, 0n, inf)),
-          FVal.FV.better_best_le_l(r, acc), hle_c))
-    case 1n+dp:
-      match rgs:
-        case Nil{}:
-          Empty.absurd(
-            {Nat.is_le(Eval.Eval.cost_of(acc),
-               Fold.OQ.ks_cost(inf, cs,
-                 Eval.Eval.items(p, G, cs, g,
-                   Groups.groups_build(g, cs, Nil{}), Nil{}, 0n, inf)))
-             == True{} : Bool},
-            Logic.Proof.false_ne_true(hm))
-        case Con{+w, +rest}:
-          match rest:
-            case Nil{}:
-              +n : Nat = Groups.len_words(cs)
-              +r = SolveK.chunk_best(1n+p, w <> Nil{},
-                     SolveFast.glist_full(Groups.len_words(G),
-                       SolveFast.glist_of_guesses(G, 0, 1)),
-                     SolveFast.build_cwords(cs, G, 0,
-                       U32.from_nat(Groups.len_words(G))),
-                     n, nd, SolveFast.init_floor(n), inf, b0,
-                     SolveFast.mk_buf_tbl(nd, G, cs, n))
-              +hjr = P.chunk_best_rgs(p, inf, G, cs, nd,
-                       FH.FH.mk_buf_has(nd, G, cs, n), w <> Nil{}, b0,
-                       SolveFast.mk_buf_tbl(nd, G, cs, n), en, hz, h1, h3, h6,
-                       ai, hnd, hrgs, hb0,
-                       FH.FH.mk_buf_tbl_ok(nd, G, cs, n, {==}))
-              +hle_gs = P.le_gs_of_job_res(1n+p, inf, G,
-                          GR.GR.rgs_words(w <> Nil{}), cs, r, hjr)
-              +hle_c = NatProof.Nat.is_le_trans(
-                         Eval.Eval.cost_of(r),
-                         Eval.Eval.cost_of(Eval.Eval.guesses(1n+p, G, cs, inf,
-                           GR.GR.rgs_words(w <> Nil{}), Eval.Eval.dummy_inf(inf))),
-                         Fold.OQ.ks_cost(inf, cs,
-                           Eval.Eval.items(p, G, cs, g,
-                             Groups.groups_build(g, cs, Nil{}), Nil{}, 0n, inf)),
-                         hle_gs,
-                         OQGuess.OQ.guesses_le_cand(p, G, cs, inf,
-                           GR.GR.rgs_words(w <> Nil{}), g,
-                           Eval.Eval.dummy_inf(inf), hm, hus))
-              Fold.OQ.le_cong_l(
-                Eval.Eval.cost_of(SolveK.fold_results(r <> Nil{}, acc)),
-                Eval.Eval.cost_of(FC.FC.better_best(r, acc)),
-                Fold.OQ.ks_cost(inf, cs,
-                  Eval.Eval.items(p, G, cs, g,
-                    Groups.groups_build(g, cs, Nil{}), Nil{}, 0n, inf)),
-                Equal.cong(SolveRef.Best, Nat, Eval.Eval.cost_of,
-                  SolveK.fold_results(r <> Nil{}, acc),
-                  FC.FC.better_best(r, acc), P.fold_single(r, acc)),
-                NatProof.Nat.is_le_trans(
-                  Eval.Eval.cost_of(FC.FC.better_best(r, acc)),
-                  Eval.Eval.cost_of(r),
-                  Fold.OQ.ks_cost(inf, cs,
-                    Eval.Eval.items(p, G, cs, g,
-                      Groups.groups_build(g, cs, Nil{}), Nil{}, 0n, inf)),
-                  FVal.FV.better_best_le_l(r, acc), hle_c))
-            case Con{+w2, +rest2}:
-              +rgs0 : +List<Greedy.RootGuess> = w <> (w2 <> rest2)
-              +n : Nat = Groups.len_words(cs)
-              +hb = FH.FH.mk_buf_has(nd, G, cs, n)
-              +ra = SolveK.par_chunks(dp, SolveK.deal_even(rgs0), 1n+p, G,
-                      SolveFast.glist_full(Groups.len_words(G),
-                        SolveFast.glist_of_guesses(G, 0, 1)),
-                      SolveFast.build_cwords(cs, G, 0,
-                        U32.from_nat(Groups.len_words(G))),
-                      cs, n, nd, SolveFast.init_floor(n), inf, b0)
-              +rb = SolveK.par_chunks(dp, SolveK.deal_odd(rgs0), 1n+p, G,
-                      SolveFast.glist_full(Groups.len_words(G),
-                        SolveFast.glist_of_guesses(G, 0, 1)),
-                      SolveFast.build_cwords(cs, G, 0,
-                        U32.from_nat(Groups.len_words(G))),
-                      cs, n, nd, SolveFast.init_floor(n), inf, b0)
-              P.par_chunks_cand_split(ra, rb, acc,
-                Fold.OQ.ks_cost(inf, cs,
-                  Eval.Eval.items(p, G, cs, g,
-                    Groups.groups_build(g, cs, Nil{}), Nil{}, 0n, inf)),
-                Tree.member_word(g, GR.GR.rgs_words(SolveK.deal_even(rgs0))),
-                Tree.member_word(g, GR.GR.rgs_words(SolveK.deal_odd(rgs0))),
-                P.deal_mem(g, rgs0, hm),
-                +hme =>
-                  P.par_chunks_cand_le(dp, SolveK.deal_even(rgs0), p, inf, G,
-                    cs, nd, b0, acc, g, en, hz, h1, h3, h6, ai, hnd,
-                    P.deal_even_ok(hb, G, n, rgs0, hrgs), hb0, hme, hus),
-                +hmo =>
-                  P.par_chunks_cand_le(dp, SolveK.deal_odd(rgs0), p, inf, G,
-                    cs, nd, b0, SolveK.fold_results(ra, acc), g, en, hz, h1,
-                    h3, h6, ai, hnd, P.deal_odd_ok(hb, G, n, rgs0, hrgs),
-                    hb0, hmo, hus))
+  +n : Nat = Groups.len_words(cs)
+  P.par_tree_cand_le(
+    SolveK.deal_tree(Nat.add(1n, Nat.add(d, d)),
+      SolveK.DealChunk{d, rgs}),
+    p, inf, G, cs,
+    SolveFast.build_cwords(cs, G, 0, U32.from_nat(Groups.len_words(G))),
+    nd, b0, acc, g, en, {==}, hb0, hz, h1, h3, h6, ai, hnd,
+    P.deal_tree_ok(Nat.add(1n, Nat.add(d, d)),
+      SolveK.DealChunk{d, rgs}, G, FH.FH.mk_buf_has(nd, G, cs, n), n, hrgs),
+    P.deal_mem(Nat.add(1n, Nat.add(d, d)),
+      SolveK.DealChunk{d, rgs}, g, hm),
+    hus)
 
 # ---------------------------------------------------------------------------
 # Pointwise optimality: any bound <= every usable candidate in `G` beats `ref`

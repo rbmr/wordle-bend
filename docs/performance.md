@@ -29,9 +29,10 @@ seed a valid initial upper bound `b0`.
 - When `k <= 1` (`d = 0`), the sorted root queue runs directly on the root buffer starting from
   `b0`.
 - When `k >= 2` (`d >= 1`), the sorted root queue is dealt round-robin (`deal_even` / `deal_odd`)
-  into `2^d <= k` balanced chunks, every chunk starts from the shared seeded bound `b0` with its
-  own feedback-table buffer while child nodes still see the whole guess list, and the chunk results
-  are folded with `SolveRef.better`.
+  into a tree of `2^d <= k` balanced chunk lists before any fork; inner nodes of the tree only
+  fork, leaves run one chunk each from the shared seeded bound `b0` with its own feedback-table
+  buffer while child nodes still see the whole guess list, and the chunk results are folded with
+  `SolveRef.better`.
 
 Seeding `b0` before splitting gives every parallel chunk a tight initial upper bound immediately,
 and round-robin dealing balances low-bound and high-bound guesses across chunks. Both phases are
