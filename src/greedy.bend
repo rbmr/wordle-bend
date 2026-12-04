@@ -79,7 +79,7 @@ def gpick_loop(+gs: SolveFast.GList, +S: +List<SolveFast.CWord>, +n: Nat,
   match gs:
     case SolveFast.GEnd{}:
       st
-    case SolveFast.GThen{rest}:
+    case SolveFast.GThen{gn, rest}:
       match st:
         case GPickOk{seen, tbl, +gen, +has, +brow, +bg, +blb, hit}:
           +fl2 = Nat.add(n, n)
@@ -119,7 +119,7 @@ def greedy_expand(+gG: SolveFast.GList, +S: +List<SolveFast.CWord>, +n: Nat,
       SolveFast.GuessRes{Nil{}, SolveFast.NoBuf{}}
     case SolveFast.Buf5{seen, bkts, tbl, +gen, lbc}:
       +fl = SolveFast.init_floor(n)
-      +q = SolveFast.glist_of_cwords(S, SolveFast.GThen{gG})
+      +q = SolveFast.glist_of_cwords(S, SolveFast.GThen{0n, SolveFast.glist_inner(gG)})
       gpick_split(S, n, bkts, lbc,
         gpick_loop(q, S, n, fl, False{},
           GPickOk{seen, tbl, gen, False{}, 0, Nil{}, 0n, False{}}))

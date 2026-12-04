@@ -38,7 +38,8 @@ def FS.run_root_from(+fuel: Nat, +inf: Nat, +gG: SolveFast.GList,
     buf0: SolveFast.Buf5) -> SolveFast.StepRes:
   +n : Nat = Groups.len_words(SolveFast.cwords_words(S))
   +fl : Nat = SolveFast.init_floor(n)
-  SolveFast.step(fuel, gG, 0n, Nil{}, gG, S, n, nodup, fl, inf,
+  SolveFast.step(fuel, SolveFast.glist_inner(gG), 0n, Nil{}, gG, S, n, nodup,
+    fl, inf,
     Nil{}, Nil{}, 0n, best0, SolveFast.dummy_step_zero(), False{},
     SolveFast.is_floor_hit(nodup, fl, best0),
     SolveFast.GuessRes{Nil{}, buf0})
@@ -59,7 +60,7 @@ def FS.done_exit(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
   match gs:
     case SolveFast.GEnd{}:
       {==}
-    case SolveFast.GThen{grest}:
+    case SolveFast.GThen{_, grest}:
       {==}
     case SolveFast.GTry{row2, g2, grest}:
       {==}
@@ -77,7 +78,7 @@ def FS.gend_exit(+p: Nat, +gG: SolveFast.GList, +S: +List<SolveFast.CWord>,
 def FS.gthen_step(+p: Nat, +grest: SolveFast.GList, +gG: SolveFast.GList,
     +S: +List<SolveFast.CWord>, +n: Nat, +nodup: Bool, +floor: Nat, +inf: Nat,
     +best: SolveRef.Best, -gres: SolveFast.GuessRes) ->
-  {SolveFast.step(1n+p, SolveFast.GThen{grest}, 0n, Nil{}, gG, S, n, nodup,
+  {SolveFast.step(1n+p, SolveFast.GThen{0n, grest}, 0n, Nil{}, gG, S, n, nodup,
      floor, inf, Nil{}, Nil{}, 0n, best, SolveFast.dummy_step_zero(), False{},
      False{}, gres)
    == SolveFast.step(1n+p, grest, 0n, Nil{}, gG, S, n, nodup, Nat.add(n, n),
@@ -115,7 +116,7 @@ def FS.unpack_gres_succ(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
   match gs:
     case SolveFast.GEnd{}:
       {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       {==}
     case SolveFast.GTry{rh, gh, gt}:
       {==}
@@ -134,7 +135,7 @@ def FS.begin_succ(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
   match gs:
     case SolveFast.GEnd{}:
       {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       {==}
     case SolveFast.GTry{rh, gh, gt}:
       {==}
@@ -160,7 +161,7 @@ def FS.class_dead(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
   match gs:
     case SolveFast.GEnd{}:
       {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       {==}
     case SolveFast.GTry{rh, gh, gt}:
       {==}
@@ -195,7 +196,7 @@ def FS.class_live(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
   match gs:
     case SolveFast.GEnd{}:
       {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       {==}
     case SolveFast.GTry{rh, gh, gt}:
       {==}
@@ -218,7 +219,7 @@ def FS.add_dead(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
       match pbest:
         case SolveRef.Best{tree, cost}:
           {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       match pbest:
         case SolveRef.Best{tree, cost}:
           {==}
@@ -263,7 +264,7 @@ def FS.add_live_step(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
           match pbest:
             case SolveRef.Best{tree, cost}:
               {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       match pending:
         case SolveFast.StepRes{pbest, pbuf}:
           match pbest:
@@ -372,7 +373,7 @@ def FS.end_step(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
           {==}
         case False{}:
           {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       match skip:
         case True{}:
           {==}
@@ -400,7 +401,7 @@ def FS.one_dead(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
   match gs:
     case SolveFast.GEnd{}:
       {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       {==}
     case SolveFast.GTry{rh, gh, gt}:
       {==}
@@ -421,7 +422,7 @@ def FS.one_live(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
   match gs:
     case SolveFast.GEnd{}:
       {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       {==}
     case SolveFast.GTry{rh, gh, gt}:
       {==}
@@ -440,7 +441,7 @@ def FS.two_dead(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
   match gs:
     case SolveFast.GEnd{}:
       {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       {==}
     case SolveFast.GTry{rh, gh, gt}:
       {==}
@@ -461,7 +462,7 @@ def FS.two_live(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
   match gs:
     case SolveFast.GEnd{}:
       {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       {==}
     case SolveFast.GTry{rh, gh, gt}:
       {==}
@@ -480,7 +481,7 @@ def FS.done_dead(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
   match gs:
     case SolveFast.GEnd{}:
       {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       {==}
     case SolveFast.GTry{rh, gh, gt}:
       {==}
@@ -501,7 +502,7 @@ def FS.done_live(+p: Nat, +gs: SolveFast.GList, +gG: SolveFast.GList,
   match gs:
     case SolveFast.GEnd{}:
       {==}
-    case SolveFast.GThen{gt}:
+    case SolveFast.GThen{_, gt}:
       {==}
     case SolveFast.GTry{rh, gh, gt}:
       {==}
