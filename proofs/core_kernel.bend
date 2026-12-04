@@ -29,7 +29,9 @@ import ./core_finish.bend as FIN
 import ./core_store.bend as CM
 import ./core_affine.bend as AF
 import ./core_swapv.bend as X
+import ./core_write.bend as CW
 import ./core_bound.bend as BD
+import ./classbound_nat.bend as CB
 import ./core_arith.bend as CA
 import ./nat.bend as NatProof
 import ./logic.bend as Logic
@@ -544,7 +546,7 @@ def K.rows_above(+rest: Nat, +y: Nat, +j: Nat, +g0: Nat, +g1: Nat,
                     NatProof.Nat.is_lt_succ_of_le(0n, r,
                       NatProof.Nat.is_le_zero_l(r))),
                   hj))))
-        case Con{w, more}:
+        case Con{w, +more}:
           +v = RS.code_of(g0, g1, g2, g3, g4, w)
           +hnext0 : {Nat.is_le(Nat.add(y, 1n+r), j) == True{} : Bool} = hj
           +es : {Nat.add(y, 1n+r) == Nat.add(Nat.add(1n, y), r) : Nat} =
@@ -610,3 +612,288 @@ def K.rows_same_above(+n: Nat, +rest: Nat, +y: Nat, +lo: Nat, +g0: Nat,
       (K.rows_above(rest, y, lo, g0, g1, g2, g3, g4, C, rs, h),
         K.rows_same_above(np, rest, y, Nat.add(1n, lo), g0, g1, g2, g3, g4,
           C, rs, hnext))
+
+# ---------------------------------------------------------------------------
+# One copy of an array with two independent equalities to the original
+# ---------------------------------------------------------------------------
+
+def K.dup2p_node(-xs: Array<U32>, -ys: Array<U32>,
+    rx: &a1: Array<U32> -> {a1 == xs : Array<U32>} & {a1 == xs : Array<U32>},
+    ry: &b1: Array<U32> -> {b1 == ys : Array<U32>} & {b1 == ys : Array<U32>}) ->
+  &c: Array<U32> -> {c == ANode{xs, ys} : Array<U32>}
+    & {c == ANode{xs, ys} : Array<U32>}:
+  (x1, rx2) = rx
+  (ex1, ex2) = rx2
+  (y1, ry2) = ry
+  (ey1, ey2) = ry2
+  +e1 : {ANode{x1, y1} == ANode{xs, ys} : Array<U32>} =
+    Equal.trans(Array<U32>, ANode{x1, y1}, ANode{xs, y1}, ANode{xs, ys},
+      Equal.cong(Array<U32>, Array<U32>, l => ANode{l, y1}, x1, xs, ex1),
+      Equal.cong(Array<U32>, Array<U32>, r => ANode{xs, r}, y1, ys, ey1))
+  +e2 : {ANode{x1, y1} == ANode{xs, ys} : Array<U32>} =
+    Equal.trans(Array<U32>, ANode{x1, y1}, ANode{xs, y1}, ANode{xs, ys},
+      Equal.cong(Array<U32>, Array<U32>, l => ANode{l, y1}, x1, xs, ex2),
+      Equal.cong(Array<U32>, Array<U32>, r => ANode{xs, r}, y1, ys, ey2))
+  (ANode{x1, y1}, (e1, e2))
+
+# A copy with two independent proofs that it is the original.
+def K.dup2p(a: Array<U32>) ->
+  &c: Array<U32> -> {c == a : Array<U32>} & {c == a : Array<U32>}:
+  match a:
+    case ALeaf{+x}:
+      (ALeaf{x}, ({==}, {==}))
+    case ANode{xs, ys}:
+      K.dup2p_node(xs, ys, K.dup2p(xs), K.dup2p(ys))
+
+# `fst(Array.get(a, i)) == a`, with the array erased so the caller keeps its
+# live copy.
+def K.fst_fact(+d: Nat, -a: Array<U32>, +xs: +List<U32>, +k: Nat,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hs: CM.CM.Store(d, 0n, a, xs),
+    d2: &a1: Array<U32> -> &a2: Array<U32> ->
+        {a1 == a : Array<U32>} & {a2 == a1 : Array<U32>}) ->
+  {Arr.Arr.fst(Array<U32>, U32, Array.get(U32, a, U32.from_nat(k)))
+   == a : Array<U32>}:
+  (a1, r1) = d2
+  (a2, pe) = r1
+  (+e1, +e2) = pe
+  +hs1 = CM.CM.store_transport(d, 0n, a, a1, xs,
+    Equal.sym(Array<U32>, a1, a, e1), hs)
+  +hd1 = CM.CM.store_depth(d, 0n, a1, xs, hs1)
+  +hd2 = Arr.Arr.depth_transport(U32, d, a1, a2,
+            Equal.sym(Array<U32>, a2, a1, e2), hd1)
+  +efst = Arr.Arr.get_fst(U32, d, a2, U32.from_nat(k), hd2)
+  +e2a : {a2 == a : Array<U32>} =
+    Equal.trans(Array<U32>, a2, a1, a, e2, e1)
+  Equal.trans(Array<U32>,
+    Arr.Arr.fst(Array<U32>, U32, Array.get(U32, a, U32.from_nat(k))),
+    Arr.Arr.fst(Array<U32>, U32, Array.get(U32, a2, U32.from_nat(k))),
+    a,
+    Equal.cong(Array<U32>, Array<U32>,
+      x => Arr.Arr.fst(Array<U32>, U32, Array.get(U32, x, U32.from_nat(k))),
+      a, a2, Equal.sym(Array<U32>, a2, a, e2a)),
+    Equal.trans(Array<U32>,
+      Arr.Arr.fst(Array<U32>, U32, Array.get(U32, a2, U32.from_nat(k))),
+      a2, a, efst, e2a))
+
+# ---------------------------------------------------------------------------
+# The response fill, returning the written array and its model
+# ---------------------------------------------------------------------------
+#
+# `RP.fill_go_spec` concludes a `Store` over the machine term.  The packed fill
+# needs the written array as a live value, so this loop returns it together
+# with its model and the equation to the machine term.
+
+def K.fv_elim(+rest: Nat, +d: Nat, -a: Array<U32>, -aL: Array<U32>,
+    +rs: +List<U32>, +y: Nat, +v: U32, +more: +List<+List<Nat>>,
+    +g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    r: Exists(Array<U32>, b =>
+      CM.CM.Store(d, 0n, b, CS.CS.set(rs, y, v))
+      & {Array.set(U32, aL, U32.from_nat(y), v) == b : Array<U32>}),
+    cont: @b: Array<U32> -> CM.CM.Store(d, 0n, b, CS.CS.set(rs, y, v)) ->
+      {Array.set(U32, aL, U32.from_nat(y), v) == b : Array<U32>} ->
+      Exists(Array<U32>, b2 =>
+        CM.CM.Store(d, 0n, b2,
+          RP.RP.rows(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+            CS.CS.set(rs, y, v)))
+        & {b2 == RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4,
+              more, Array.set(U32, a, U32.from_nat(y), v)) : Array<U32>})) ->
+  Exists(Array<U32>, b2 =>
+    CM.CM.Store(d, 0n, b2,
+      RP.RP.rows(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+        CS.CS.set(rs, y, v)))
+    & {b2 == RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4,
+          more, Array.set(U32, a, U32.from_nat(y), v)) : Array<U32>}):
+  (b, p) = r
+  (hb, eq) = p
+  cont(b, hb, eq)
+
+# Rewrite the written-cell equality to the original array, with every array
+# erased so the caller keeps its live copies.
+def K.set_from(-a: Array<U32>, -aL: Array<U32>, -c: Array<U32>,
+    -b1: Array<U32>,
+    +e1: {c == aL : Array<U32>}, +ea: {aL == a : Array<U32>},
+    +i: Nat, +v: U32,
+    h: {Array.set(U32, c, U32.from_nat(i), v) == b1 : Array<U32>}) ->
+  {Array.set(U32, a, U32.from_nat(i), v) == b1 : Array<U32>}:
+  +eac : {a == c : Array<U32>} =
+    Equal.trans(Array<U32>, a, aL, c, Equal.sym(Array<U32>, aL, a, ea),
+      Equal.sym(Array<U32>, c, aL, e1))
+  +ec : {Array.set(U32, a, U32.from_nat(i), v)
+         == Array.set(U32, c, U32.from_nat(i), v) : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      z => Array.set(U32, z, U32.from_nat(i), v), a, c, eac)
+  Equal.trans(Array<U32>, Array.set(U32, a, U32.from_nat(i), v),
+    Array.set(U32, c, U32.from_nat(i), v), b1, ec, h)
+
+def K.fv_next(+rest: Nat, +d: Nat, -a: Array<U32>, -aL: Array<U32>,
+    -b1: Array<U32>,
+    +rs: +List<U32>, +y: Nat, +v: U32, +more: +List<+List<Nat>>,
+    +g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    +e1: {Array.set(U32, aL, U32.from_nat(y), v) == b1 : Array<U32>},
+    +ea: {aL == a : Array<U32>},
+    r2: Exists(Array<U32>, b2 =>
+      CM.CM.Store(d, 0n, b2,
+        RP.RP.rows(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+          CS.CS.set(rs, y, v)))
+      & {b2 == RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+            b1) : Array<U32>})) ->
+  Exists(Array<U32>, b2 =>
+    CM.CM.Store(d, 0n, b2,
+      RP.RP.rows(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+        CS.CS.set(rs, y, v)))
+    & {b2 == RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+          Array.set(U32, a, U32.from_nat(y), v)) : Array<U32>}):
+  (b2, p) = r2
+  (hb2, e2) = p
+  +ec : {Array.set(U32, a, U32.from_nat(y), v)
+         == Array.set(U32, aL, U32.from_nat(y), v) : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      z => Array.set(U32, z, U32.from_nat(y), v), a, aL,
+      Equal.sym(Array<U32>, aL, a, ea))
+  +e2b : {Array.set(U32, a, U32.from_nat(y), v) == b1 : Array<U32>} =
+    Equal.trans(Array<U32>, Array.set(U32, a, U32.from_nat(y), v),
+      Array.set(U32, aL, U32.from_nat(y), v), b1, ec, e1)
+  +econg : {RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+              Array.set(U32, a, U32.from_nat(y), v))
+            == RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+                 b1) : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      z => RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more, z),
+      Array.set(U32, a, U32.from_nat(y), v), b1, e2b)
+  +ef : {b2 == RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+             Array.set(U32, a, U32.from_nat(y), v)) : Array<U32>} =
+    Equal.trans(Array<U32>, b2,
+      RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more, b1),
+      RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+        Array.set(U32, a, U32.from_nat(y), v)),
+      e2, Equal.sym(Array<U32>,
+        RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more,
+          Array.set(U32, a, U32.from_nat(y), v)),
+        RS.fill_go(rest, Nat.add(1n, y), g0, g1, g2, g3, g4, more, b1),
+        econg))
+  Tuple{b2, (hb2, ef)}
+
+def K.fillv(+rest: Nat, +d: Nat, -a: Array<U32>, aL: Array<U32>,
+    +ea: {aL == a : Array<U32>},
+    +rs: +List<U32>, +y: Nat,
+    +g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    C: +List<+List<Nat>>,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hy: {Nat.is_le(Nat.add(y, rest), FT.FT.pow2(d)) == True{} : Bool},
+    +hlen: {Nat.is_le(FT.FT.pow2(d), CS.CS.len(rs)) == True{} : Bool},
+    hs: CM.CM.Store(d, 0n, aL, rs)) ->
+  Exists(Array<U32>, b =>
+    CM.CM.Store(d, 0n, b, RP.RP.rows(rest, y, g0, g1, g2, g3, g4, C, rs))
+    & {b == RS.fill_go(rest, y, g0, g1, g2, g3, g4, C, a) : Array<U32>}):
+  match rest:
+    case 0n:
+      Tuple{aL, (hs, ea)}
+    case 1n+r:
+      match C:
+        case Nil{}:
+          +hylt : {Nat.is_lt(y, FT.FT.pow2(d)) == True{} : Bool} =
+            NatProof.Nat.is_lt_le_trans(y, Nat.add(y, Nat.add(1n, r)),
+              FT.FT.pow2(d), CR.CR.lt_add_succ(y, r), hy)
+          +hnext = RP.RP.next_bound(d, y, r, hy)
+          K.fv_elim(r, d, a, aL, rs, y, 0, Nil{}, g0, g1, g2, g3, g4,
+            X.X.setv2n(d, aL, rs, y, 0, hd, hylt, hs, hlen),
+            b => hb => e =>
+              K.fv_next(r, d, a, aL, b, rs, y, 0, Nil{}, g0, g1, g2, g3, g4,
+                e, ea,
+                K.fillv(r, d, b, b, {==}, CS.CS.set(rs, y, 0),
+                  Nat.add(1n, y), g0, g1, g2, g3, g4, Nil{}, hd, hnext,
+                  RP.RP.hlen_set(FT.FT.pow2(d), rs, y, 0, hlen), hb)))
+        case Con{w, +more}:
+          +v = RS.code_of(g0, g1, g2, g3, g4, w)
+          +hylt : {Nat.is_lt(y, FT.FT.pow2(d)) == True{} : Bool} =
+            NatProof.Nat.is_lt_le_trans(y, Nat.add(y, Nat.add(1n, r)),
+              FT.FT.pow2(d), CR.CR.lt_add_succ(y, r), hy)
+          +hnext = RP.RP.next_bound(d, y, r, hy)
+          K.fv_elim(r, d, a, aL, rs, y, v, more, g0, g1, g2, g3, g4,
+            X.X.setv2n(d, aL, rs, y, v, hd, hylt, hs, hlen),
+            b => hb => e =>
+              K.fv_next(r, d, a, aL, b, rs, y, v, more, g0, g1, g2, g3, g4,
+                e, ea,
+                K.fillv(r, d, b, b, {==}, CS.CS.set(rs, y, v),
+                  Nat.add(1n, y), g0, g1, g2, g3, g4, more, hd, hnext,
+                  RP.RP.hlen_set(FT.FT.pow2(d), rs, y, v, hlen), hb)))
+
+# ---------------------------------------------------------------------------
+# The packed fill, returning the written array and its model
+# ---------------------------------------------------------------------------
+
+def K.dup3p_node(-xs: Array<U32>, -ys: Array<U32>,
+    rx: &a1: Array<U32> -> ({a1 == xs : Array<U32>} & {a1 == xs : Array<U32>})
+      & {a1 == xs : Array<U32>},
+    ry: &b1: Array<U32> -> ({b1 == ys : Array<U32>} & {b1 == ys : Array<U32>})
+      & {b1 == ys : Array<U32>}) ->
+  &c: Array<U32> -> (({c == ANode{xs, ys} : Array<U32>}
+      & {c == ANode{xs, ys} : Array<U32>}) & {c == ANode{xs, ys} : Array<U32>}):
+  (x1, rx2) = rx
+  ((ex1, ex2), ex3) = rx2
+  (y1, ry2) = ry
+  ((ey1, ey2), ey3) = ry2
+  +e1 : {ANode{x1, y1} == ANode{xs, ys} : Array<U32>} =
+    Equal.trans(Array<U32>, ANode{x1, y1}, ANode{xs, y1}, ANode{xs, ys},
+      Equal.cong(Array<U32>, Array<U32>, l => ANode{l, y1}, x1, xs, ex1),
+      Equal.cong(Array<U32>, Array<U32>, r => ANode{xs, r}, y1, ys, ey1))
+  +e2 : {ANode{x1, y1} == ANode{xs, ys} : Array<U32>} =
+    Equal.trans(Array<U32>, ANode{x1, y1}, ANode{xs, y1}, ANode{xs, ys},
+      Equal.cong(Array<U32>, Array<U32>, l => ANode{l, y1}, x1, xs, ex2),
+      Equal.cong(Array<U32>, Array<U32>, r => ANode{xs, r}, y1, ys, ey2))
+  +e3 : {ANode{x1, y1} == ANode{xs, ys} : Array<U32>} =
+    Equal.trans(Array<U32>, ANode{x1, y1}, ANode{xs, y1}, ANode{xs, ys},
+      Equal.cong(Array<U32>, Array<U32>, l => ANode{l, y1}, x1, xs, ex3),
+      Equal.cong(Array<U32>, Array<U32>, r => ANode{xs, r}, y1, ys, ey3))
+  (ANode{x1, y1}, ((e1, e2), e3))
+
+def K.dup3p(a: Array<U32>) ->
+  &c: Array<U32> -> (({c == a : Array<U32>} & {c == a : Array<U32>})
+    & {c == a : Array<U32>}):
+  match a:
+    case ALeaf{+x}:
+      (ALeaf{x}, (({==}, {==}), {==}))
+    case ANode{xs, ys}:
+      K.dup3p_node(xs, ys, K.dup3p(xs), K.dup3p(ys))
+
+def K.dp3(+d: Nat, -a: Array<U32>, -aL: Array<U32>,
+    +rs: +List<U32>, +tb: Nat, +words: Nat, +w: Nat, +v: U32,
+    dp: &c: Array<U32> -> (({c == aL : Array<U32>} & {c == aL : Array<U32>})
+      & {c == aL : Array<U32>}),
+    cont: @c: Array<U32> -> {c == aL : Array<U32>} -> {c == aL : Array<U32>} ->
+      {c == aL : Array<U32>} ->
+      Exists(Array<U32>, b =>
+        CM.CM.Store(d, 0n, b, PK.PK.FM(tb, words, rs))
+        & {b == Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0,
+              (a, v)) : Array<U32>})) ->
+  Exists(Array<U32>, b =>
+    CM.CM.Store(d, 0n, b, PK.PK.FM(tb, words, rs))
+    & {b == Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0,
+          (a, v)) : Array<U32>}):
+  (c, pe) = dp
+  ((e1, e2), e3) = pe
+  cont(c, e1, e2, e3)
+
+# `fst(get(a, i))` transported to a propositionally equal array.
+def K.fst_cong(-a1: Array<U32>, -a2: Array<U32>, +i: U32,
+    +e: {a1 == a2 : Array<U32>}, -v: Array<U32>,
+    h: {Arr.Arr.fst(Array<U32>, U32, Array.get(U32, a1, i)) == v
+        : Array<U32>}) ->
+  {Arr.Arr.fst(Array<U32>, U32, Array.get(U32, a2, i)) == v : Array<U32>}:
+  Equal.trans(Array<U32>,
+    Arr.Arr.fst(Array<U32>, U32, Array.get(U32, a2, i)),
+    Arr.Arr.fst(Array<U32>, U32, Array.get(U32, a1, i)), v,
+    Equal.cong(Array<U32>, Array<U32>,
+      z => Arr.Arr.fst(Array<U32>, U32, Array.get(U32, z, i)), a2, a1,
+      Equal.sym(Array<U32>, a1, a2, e)),
+    h)
+
+# The zero-fuel read pair returns its own array.
+def K.pack0(+rest: Nat, +k: Nat, +acc: U32, p: Array<U32> & U32) ->
+  {Fill.pack_go(0n, 1, rest, k, acc, p)
+   == Arr.Arr.fst(Array<U32>, U32, p) : Array<U32>}:
+  match p:
+    case (a, v):
+      {==}
+
