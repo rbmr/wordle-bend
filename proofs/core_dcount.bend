@@ -172,7 +172,10 @@ def DC.TblAt(+fb: U32, +xs: +List<U32>, +ci: Nat, +kn: Nat) -> Data:
            U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n))),
          U32.and(U32.add(fb, U32.from_nat(ci)), 3))
       == U32.from_nat(kn) : U32},
-     _ => {Nat.is_lt(kn, 256n) == True{} : Bool}>>
+     _ => +Sigma<{Nat.is_lt(kn, 256n) == True{} : Bool},
+       _ => {Nat.is_le(768n,
+              U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)))
+             == True{} : Bool}>>>
 
 def DC.TblOkU(+fb: U32, +xs: +List<U32>, +idxs: +List<Nat>,
     +ks: +List<Nat>) -> Data:
@@ -298,8 +301,22 @@ def DC.tbl_at_small(+fb: U32, +xs: +List<U32>, +ci: Nat, +kn: Nat,
     h: DC.TblAt(fb, xs, ci, kn)) ->
   {Nat.is_lt(kn, 256n) == True{} : Bool}:
   (_, r) = h
-  (_, hs) = r
+  (_, r2) = r
+  (hs, _) = r2
   hs
+
+# The packed word slot of a candidate lies in the table region (`>= 768`), not
+# in the scratch.  This is the side condition that lets the table predicate
+# survive the count machine's scratch writes (`DC.tbl_ok_agree`).
+def DC.tbl_at_above(+fb: U32, +xs: +List<U32>, +ci: Nat, +kn: Nat,
+    h: DC.TblAt(fb, xs, ci, kn)) ->
+  {Nat.is_le(768n,
+     U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n))) == True{}
+   : Bool}:
+  (_, r) = h
+  (_, r2) = r
+  (_, ha) = r2
+  ha
 
 # The distinct-count theorem in the form the loop proves directly.  The
 # touched list is the first-occurrence pass over the candidate codes
@@ -320,3 +337,78 @@ def DC.DCountSpecP(a1: Array<U32>, +t: Nat, +tl: +List<Nat>,
         & (CR.CR.Touch(0n, xs1, tl)
            & ({DD.DD.distinctB(tl) == True{} : Bool}
               & CR.CR.Agree(xs1, xs0)))))
+
+# `TblOkU` is a predicate on the packed-table cells, all of which lie at or
+# beyond 768.  It therefore survives any write below 768, i.e. any machine
+# scratch write: two ghost lists with the same `drop 768` tail satisfy it
+# together.  `hlen` is the length equality of the two lists (the array model
+# always has length `2^d`, so the writes preserve it).
+def DC.tbl_ok_agree(+fb: U32, +xs: +List<U32>, +xs1: +List<U32>,
+    +idxs: +List<Nat>, +ks: +List<Nat>,
+    +hlen: {CS.CS.len(xs1) == CS.CS.len(xs) : Nat},
+    +h: CR.CR.Agree(xs, xs1),
+    htbl: DC.TblOkU(fb, xs, idxs, ks)) -> DC.TblOkU(fb, xs1, idxs, ks):
+  match idxs:
+    case Nil{}:
+      Unit{}
+    case Con{ci, rest}:
+      (hat, ht) = htbl
+      (hbound, r1) = hat
+      (hbyte, r2) = r1
+      (hsmall, habove) = r2
+      +hab : {Nat.is_le(768n,
+          U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n))) == True{}
+          : Bool} = habove
+      +hbidx : {Nat.is_lt(U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)),
+                 CS.CS.len(xs1)) == True{} : Bool} =
+        Equal.trans(Bool,
+          Nat.is_lt(U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)),
+            CS.CS.len(xs1)),
+          Nat.is_lt(U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)),
+            CS.CS.len(xs)),
+          True{},
+          Equal.sym(Bool,
+            Nat.is_lt(U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)),
+              CS.CS.len(xs)),
+            Nat.is_lt(U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)),
+              CS.CS.len(xs1)),
+            Equal.cong(Nat, Bool,
+              z => Nat.is_lt(U32.to_nat(U32.shrn(
+                U32.add(fb, U32.from_nat(ci)), 2n)), z),
+              CS.CS.len(xs), CS.CS.len(xs1), Equal.sym(Nat, CS.CS.len(xs1),
+                CS.CS.len(xs), hlen))),
+          hbound)
+      +hnth : {CS.CS.nth(xs1,
+                  U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)))
+               == CS.CS.nth(xs,
+                  U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n)))
+               : U32} =
+        Equal.sym(U32,
+          CS.CS.nth(xs, U32.to_nat(U32.shrn(
+            U32.add(fb, U32.from_nat(ci)), 2n))),
+          CS.CS.nth(xs1, U32.to_nat(U32.shrn(
+            U32.add(fb, U32.from_nat(ci)), 2n))),
+          CR.CR.agree_nth(U32.to_nat(U32.shrn(
+              U32.add(fb, U32.from_nat(ci)), 2n)), xs, xs1, h, hab))
+      +hbyte2 : {Packed.byte(
+          CS.CS.nth(xs1,
+            U32.to_nat(U32.shrn(U32.add(fb, U32.from_nat(ci)), 2n))),
+          U32.and(U32.add(fb, U32.from_nat(ci)), 3))
+        == U32.from_nat(CR.CR.nnth(ks, ci)) : U32} =
+        Equal.trans(U32,
+          Packed.byte(CS.CS.nth(xs1, U32.to_nat(U32.shrn(
+            U32.add(fb, U32.from_nat(ci)), 2n))),
+            U32.and(U32.add(fb, U32.from_nat(ci)), 3)),
+          Packed.byte(CS.CS.nth(xs, U32.to_nat(U32.shrn(
+            U32.add(fb, U32.from_nat(ci)), 2n))),
+            U32.and(U32.add(fb, U32.from_nat(ci)), 3)),
+          U32.from_nat(CR.CR.nnth(ks, ci)),
+          Equal.cong(U32, U32,
+            z => Packed.byte(z, U32.and(U32.add(fb, U32.from_nat(ci)), 3)),
+            CS.CS.nth(xs1, U32.to_nat(U32.shrn(
+              U32.add(fb, U32.from_nat(ci)), 2n))),
+            CS.CS.nth(xs, U32.to_nat(U32.shrn(
+              U32.add(fb, U32.from_nat(ci)), 2n))), hnth),
+          hbyte)
+      ((hbidx, (hbyte2, (hsmall, hab))),
+        DC.tbl_ok_agree(fb, xs, xs1, rest, ks, hlen, h, ht))

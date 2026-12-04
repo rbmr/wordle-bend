@@ -17,6 +17,7 @@ import ./core_nat.bend as CN
 import ./core_arith.bend as CA
 import ./nat.bend as NatProof
 import ./logic.bend as Logic
+import ./fast_cutoff.bend as FC
 
 # `mem(x, xs)` over `Nat` codes.
 def CR.mem(+x: Nat, +xs: +List<Nat>) -> Bool:
@@ -1388,3 +1389,64 @@ def CR.ndrop_len_nil(+tl: +List<Nat>) ->
       {==}
     case Con{x, rest}:
       CR.ndrop_len_nil(rest)
+
+# ----------------------------------------------------- reading past a prefix ---
+#
+# A ghost-list index at or beyond 768 reads through `drop 768`, so `Agree`
+# (equality of the two dropped tails) decides every table cell at once.  This
+# is the lemma that lets the packed-table predicate survive the machine's
+# scratch writes without a per-cell array induction.
+
+def CR.nth_drop(+b: Nat, +d: Nat, +xs: +List<U32>) ->
+  {CS.CS.nth(xs, Nat.add(b, d)) == CS.CS.nth(CR.drop(b, xs), d) : U32}:
+  match b:
+    case 0n:
+      {==}
+    case 1n+bp:
+      match xs:
+        case Nil{}:
+          {==}
+        case Con{x, rest}:
+          CR.nth_drop(bp, d, rest)
+
+# Cells at or beyond 768 are equal in two arrays with the same dropped tail.
+def CR.agree_nth(+i: Nat, xs: +List<U32>, +xs0: +List<U32>,
+    +h: CR.Agree(xs, xs0),
+    +hi: {Nat.is_le(768n, i) == True{} : Bool}) ->
+  {CS.CS.nth(xs, i) == CS.CS.nth(xs0, i) : U32}:
+  +hd : {Nat.add(768n, Nat.sub(i, 768n)) == i : Nat} =
+    FC.FC.add_sub_of_le(i, 768n, hi)
+  +e1 : {CS.CS.nth(xs, i) == CS.CS.nth(xs, Nat.add(768n, Nat.sub(i, 768n)))
+         : U32} =
+    Equal.cong(Nat, U32, z => CS.CS.nth(xs, z), i,
+      Nat.add(768n, Nat.sub(i, 768n)), Equal.sym(Nat,
+        Nat.add(768n, Nat.sub(i, 768n)), i, hd))
+  +e2 : {CS.CS.nth(xs, Nat.add(768n, Nat.sub(i, 768n)))
+         == CS.CS.nth(CR.drop(768n, xs), Nat.sub(i, 768n)) : U32} =
+    CR.nth_drop(768n, Nat.sub(i, 768n), xs)
+  +e3 : {CS.CS.nth(CR.drop(768n, xs), Nat.sub(i, 768n))
+         == CS.CS.nth(CR.drop(768n, xs0), Nat.sub(i, 768n)) : U32} =
+    Equal.cong(+List<U32>, U32, z => CS.CS.nth(z, Nat.sub(i, 768n)),
+      CR.drop(768n, xs), CR.drop(768n, xs0), h)
+  +e4 : {CS.CS.nth(CR.drop(768n, xs0), Nat.sub(i, 768n))
+         == CS.CS.nth(xs0, Nat.add(768n, Nat.sub(i, 768n))) : U32} =
+    Equal.sym(U32, CS.CS.nth(xs0, Nat.add(768n, Nat.sub(i, 768n))),
+      CS.CS.nth(CR.drop(768n, xs0), Nat.sub(i, 768n)),
+      CR.nth_drop(768n, Nat.sub(i, 768n), xs0))
+  +e5 : {CS.CS.nth(xs0, Nat.add(768n, Nat.sub(i, 768n))) == CS.CS.nth(xs0, i)
+         : U32} =
+    Equal.cong(Nat, U32, z => CS.CS.nth(xs0, z),
+      Nat.add(768n, Nat.sub(i, 768n)), i, hd)
+  Equal.trans(U32, CS.CS.nth(xs, i),
+    CS.CS.nth(xs, Nat.add(768n, Nat.sub(i, 768n))),
+    CS.CS.nth(xs0, i), e1,
+    Equal.trans(U32, CS.CS.nth(xs, Nat.add(768n, Nat.sub(i, 768n))),
+      CS.CS.nth(CR.drop(768n, xs), Nat.sub(i, 768n)),
+      CS.CS.nth(xs0, i), e2,
+      Equal.trans(U32, CS.CS.nth(CR.drop(768n, xs), Nat.sub(i, 768n)),
+        CS.CS.nth(CR.drop(768n, xs0), Nat.sub(i, 768n)),
+        CS.CS.nth(xs0, i), e3,
+        Equal.trans(U32,
+          CS.CS.nth(CR.drop(768n, xs0), Nat.sub(i, 768n)),
+          CS.CS.nth(xs0, Nat.add(768n, Nat.sub(i, 768n))),
+          CS.CS.nth(xs0, i), e4, e5))))
