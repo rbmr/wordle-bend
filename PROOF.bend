@@ -77,6 +77,7 @@ import ./proofs/core_count.bend as CoreCount
 import ./proofs/core_bridge.bend as CoreBridge
 import ./proofs/core_fill.bend as CoreFill
 import ./proofs/core_pack.bend as CorePack
+import ./proofs/core_pack_tbl.bend as CorePackTbl
 
 def Bool.disc(b: Bool) -> Type:
   match b:
