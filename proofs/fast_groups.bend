@@ -82,10 +82,78 @@ def FG.word_eq_go_eq(+a: +List<Nat>, +b: +List<Nat>, same: Bool,
                 Feedback.word_eq(ah <> at, bh <> bt),
                 e1, e2)
 
+# `Bool.and(head, word_eq(at, bt))` is the `Feedback.word_eq` step for a cons.
+def FG.and_word_eq_tail(head: Bool, +at: +List<Nat>, +bt: +List<Nat>) ->
+  {Bool.and(head, Feedback.word_eq(at, bt))
+   == FG.word_step_rhs(at, bt, head) : Bool}:
+  match head:
+    case False{}:
+      Equal.sym(Bool,
+        Bool.and(Nat.is_eq(List.length(&2, Nat, at), List.length(&2, Nat, bt)),
+          False{}),
+        False{},
+        FG.and_false_r(
+          Nat.is_eq(List.length(&2, Nat, at), List.length(&2, Nat, bt))))
+    case True{}:
+      {==}
+
+# `word_eq_scan` agrees with `Feedback.word_eq`, carrying the lagging `same`.
+def FG.word_eq_scan_eq(+a: +List<Nat>, +b: +List<Nat>, same: Bool) ->
+  {SolveFast.word_eq_scan(a, b, same)
+   == Bool.and(same, Feedback.word_eq(a, b)) : Bool}:
+  match a:
+    case Nil{}:
+      match b:
+        case Nil{}:
+          match same:
+            case True{}:
+              {==}
+            case False{}:
+              {==}
+        case Con{+bh, +bt}:
+          match same:
+            case True{}:
+              {==}
+            case False{}:
+              {==}
+    case Con{+ah, +at}:
+      match b:
+        case Nil{}:
+          match same:
+            case True{}:
+              {==}
+            case False{}:
+              {==}
+        case Con{+bh, +bt}:
+          match same:
+            case False{}:
+              {==}
+            case True{}:
+              Equal.trans(Bool,
+                SolveFast.word_eq_scan(at, bt, Nat.is_eq(ah, bh)),
+                Bool.and(Nat.is_eq(ah, bh), Feedback.word_eq(at, bt)),
+                Feedback.word_eq(ah <> at, bh <> bt),
+                FG.word_eq_scan_eq(at, bt, Nat.is_eq(ah, bh)),
+                FG.and_word_eq_tail(Nat.is_eq(ah, bh), at, bt))
+
+def FG.word_eq_scan_true_eq(+a: +List<Nat>, +b: +List<Nat>) ->
+  {SolveFast.word_eq_scan(a, b, True{}) == Feedback.word_eq(a, b) : Bool}:
+  Equal.trans(Bool,
+    SolveFast.word_eq_scan(a, b, True{}),
+    Bool.and(True{}, Feedback.word_eq(a, b)),
+    Feedback.word_eq(a, b),
+    FG.word_eq_scan_eq(a, b, True{}),
+    {==})
+
 # `word_eq_fast` agrees with `Feedback.word_eq`.
 def FG.word_eq_fast_eq(+a: +List<Nat>, +b: +List<Nat>) ->
   {SolveFast.word_eq_fast(a, b) == Feedback.word_eq(a, b) : Bool}:
-  FG.word_eq_go_eq(a, b, Feedback.next_same(a, b), {==})
+  Equal.trans(Bool,
+    SolveFast.word_eq_fast(a, b),
+    Bool.and(True{}, Feedback.word_eq(a, b)),
+    Feedback.word_eq(a, b),
+    FG.word_eq_scan_eq(a, b, True{}),
+    {==})
 
 def FG.fb_step_rhs(+at: +List<Feedback.Color>, +bt: +List<Feedback.Color>,
     same: Bool) -> Bool:

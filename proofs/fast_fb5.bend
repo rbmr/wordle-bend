@@ -3603,8 +3603,19 @@ def FF5.code5_is_682_eq(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
         FG.FG.feedback_eq(gw, aw)))
   +e5 : {FF5.all_green(SolveFast.feedback_fast(gw, aw))
          == SolveFast.word_eq_fast(gw, aw) : Bool} =
-    FF5.fb_go_all_green_eq(gw, aw, SolveFast.non_green_fast(gw, aw),
-      Feedback.next_same(gw, aw), {==}, {==})
+    Equal.trans(Bool,
+      FF5.all_green(SolveFast.feedback_fast(gw, aw)),
+      SolveFast.word_eq_go(gw, aw, Feedback.next_same(gw, aw)),
+      SolveFast.word_eq_fast(gw, aw),
+      FF5.fb_go_all_green_eq(gw, aw, SolveFast.non_green_fast(gw, aw),
+        Feedback.next_same(gw, aw), {==}, {==}),
+      Equal.trans(Bool,
+        SolveFast.word_eq_go(gw, aw, Feedback.next_same(gw, aw)),
+        Feedback.word_eq(gw, aw),
+        SolveFast.word_eq_fast(gw, aw),
+        FG.FG.word_eq_go_eq(gw, aw, Feedback.next_same(gw, aw), {==}),
+        Equal.sym(Bool, SolveFast.word_eq_fast(gw, aw),
+          Feedback.word_eq(gw, aw), FG.FG.word_eq_fast_eq(gw, aw))))
   +e6 : {SolveFast.word_eq_fast(gw, aw) == Feedback.word_eq(gw, aw) : Bool} =
     FG.FG.word_eq_fast_eq(gw, aw)
   Equal.trans(Bool,

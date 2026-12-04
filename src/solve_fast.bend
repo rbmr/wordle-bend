@@ -103,8 +103,40 @@ def word_eq_go(+a: +List<Nat>, +b: +List<Nat>, same: Bool) -> Bool:
             case False{}:
               False{}
 
+# One-pass equality with a lagging `Bool`. `same` is the comparison of the
+# previous head pair. The scanner borrows both lists (the caller keeps them);
+# stopping at a mismatch is fine because the abandoned tail is not freed here.
+def word_eq_scan(+a: +List<Nat>, +b: +List<Nat>, same: Bool) -> Bool:
+  match a:
+    case Nil{}:
+      match b:
+        case Nil{}:
+          match same:
+            case True{}:
+              True{}
+            case False{}:
+              False{}
+        case Con{bh, bt}:
+          False{}
+    case Con{ah, at}:
+      match b:
+        case Nil{}:
+          False{}
+        case Con{bh, bt}:
+          match same:
+            case True{}:
+              word_eq_scan(at, bt, Nat.is_eq(ah, bh))
+            case False{}:
+              False{}
+
+# Return the scan result while handing the answer list to the runtime once.
+# This is the last use of `b`, so `word_eq_scan` borrows it instead of taking
+# it apart node by node; the drop here is a single sink.
+def word_eq_keep(r: Bool, +b: +List<Nat>) -> Bool:
+  r
+
 def word_eq_fast(+a: +List<Nat>, +b: +List<Nat>) -> Bool:
-  word_eq_go(a, b, Feedback.next_same(a, b))
+  word_eq_keep(word_eq_scan(a, b, True{}), b)
 
 # Linear membership, subset, and duplicate-free checks: tail-recursive loops
 # that stop at the first match / missing candidate / repeated candidate.
@@ -127,8 +159,53 @@ def member_word_go(+w: +List<Nat>, +gs: +List<+List<Nat>>,
         case False{}:
           member_word_go(w, t, next_word_hit(w, t))
 
+def member_word_scan(+w: +List<Nat>, +gs: +List<+List<Nat>>,
+                     hit: Bool) -> Bool:
+  match gs:
+    case Nil{}:
+      match hit:
+        case True{}:
+          True{}
+        case False{}:
+          False{}
+    case Con{h, t}:
+      match hit:
+        case True{}:
+          True{}
+        case False{}:
+          member_word_scan(w, t, word_eq_scan(w, h, True{}))
+
+def member_word_keep(r: Bool, +gs: +List<+List<Nat>>) -> Bool:
+  r
+
 def member_word_fast(+w: +List<Nat>, +gs: +List<+List<Nat>>) -> Bool:
-  member_word_go(w, gs, next_word_hit(w, gs))
+  member_word_keep(member_word_scan(w, gs, False{}), gs)
+
+# The same linear membership test over a candidate list, comparing each
+# `CWord`'s word directly. This avoids rebuilding the word list with
+# `cwords_words` on every call and keeps the candidate list borrowed.
+def member_cword_scan(+w: +List<Nat>, +cs: +List<CWord>, hit: Bool) -> Bool:
+  match cs:
+    case Nil{}:
+      match hit:
+        case True{}:
+          True{}
+        case False{}:
+          False{}
+    case Con{cw, t}:
+      match cw:
+        case CWord{ci, grow, cw_w}:
+          match hit:
+            case True{}:
+              True{}
+            case False{}:
+              member_cword_scan(w, t, word_eq_scan(w, cw_w, True{}))
+
+def member_cword_keep(r: Bool, +cs: +List<CWord>) -> Bool:
+  r
+
+def member_cword_fast(+w: +List<Nat>, +cs: +List<CWord>) -> Bool:
+  member_cword_keep(member_cword_scan(w, cs, False{}), cs)
 
 def next_in(+S: +List<+List<Nat>>, +G: +List<+List<Nat>>) -> Bool:
   match S:
@@ -2135,7 +2212,7 @@ def guess_items_nodup_buf(+row: U32, +g: +List<Nat>, +glist_G: GList,
       guess_body_buf(row, g, glist_G, S, n, best, skip_self, buf)
     case True{}:
       guess_items_mem_buf(row, g, glist_G, S, n, best, skip_self, buf,
-        member_word_fast(g, cwords_words(S)))
+        member_cword_fast(g, S))
 
 def guess_items_buf(+nodup: Bool, +row: U32, +g: +List<Nat>, +glist_G: GList,
                     +S: +List<CWord>, +n: Nat, +floor: Nat,

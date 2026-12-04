@@ -4296,9 +4296,21 @@ def FTight.guess_items_nodup_buf_spec(+rwsG: +List<FT.FT.RowWord>,
         floor, best, skip_self, buf, erwsG, hrwsG, esk, en, hnd_s, hrow, hS,
         hbuf)
     case True{}:
+      +ein : {SolveFast.member_cword_fast(g, S)
+              == SolveFast.member_word_fast(g, SolveFast.cwords_words(S))
+              : Bool} =
+        Equal.trans(Bool,
+          SolveFast.member_cword_fast(g, S),
+          Tree.member_word(g, SolveFast.cwords_words(S)),
+          SolveFast.member_word_fast(g, SolveFast.cwords_words(S)),
+          FO.FO.member_cword_fast_eq(g, S),
+          Equal.sym(Bool,
+            SolveFast.member_word_fast(g, SolveFast.cwords_words(S)),
+            Tree.member_word(g, SolveFast.cwords_words(S)),
+            FO.FO.member_word_fast_eq(g, SolveFast.cwords_words(S))))
       FTight.guess_items_mem_buf_spec(rwsG, G, C, n_root, has_buf, row, g, S, n,
         floor, best, skip_self, buf,
-        SolveFast.member_word_fast(g, SolveFast.cwords_words(S)), {==},
+        SolveFast.member_cword_fast(g, S), ein,
         Equal.sym(Bool, True{}, SolveFast.skippable(best, Nat.add(n, n)), e2n),
         erwsG, hrwsG, esk, en, hnd_s, hrow, hS, hbuf)
 
