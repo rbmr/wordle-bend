@@ -451,3 +451,85 @@ def R4.run4(+f: Nat, +crem: Nat, +d: Nat, -a: Array<U32>, aL: Array<U32>,
                   selN, ni, rem, Nat.add(1n, cj), U32.inc(cjU), t, i, fb, ou,
                   code, hd, hlenN, hcap, h512, hk512, hkeN, hd256N, hi512N,
                   hno, hf2, hall, inv)))
+
+# --------------------------------------------------- candidate-pass steps ---
+#
+# One non-last candidate consumes four fuel (`LP.cand_more`).  The step wrapper
+# only supplies the loop's terms; the eliminator below unpacks its `Exists`.
+def R4.run0_more(+f4: Nat, +d: Nat, -a: Array<U32>, aL: Array<U32>,
+    +eaL: {aL == a : Array<U32>},
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +oU: U32, +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ks: +List<Nat>, +ni: Nat, +rm: Nat, +t: U32, +i: U32, +v0: U32,
+    +c: Nat, +fb: U32, +crem: Nat, +cj: U32, +b: Bool,
+    +hcsel: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hcselK: {c == CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)) : Nat},
+    +hb: {b == CR.CR.mem(c, cl) : Bool},
+    +ho: {oU == U32.from_nat(no) : U32},
+    +hno: {Nat.is_le(768n, no) == True{} : Bool},
+    +hi: {i == U32.from_nat(ni) : U32},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +h512: {Nat.is_le(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hfit: {Nat.is_le(Nat.add(no, k), FT.FT.pow2(d)) == True{} : Bool},
+    +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
+    +hnsel: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool},
+    +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
+    htbl: DC.DC.TblOkU(fb, xs, idxs, ks),
+    hclt: DC.DC.CodeLt(idxs, ks),
+    hall: BD.BD.AllLt(tl, 243n),
+    h: LP.LP.CInv(d, aL, xs, xs0, cl, tl, no, k, idxs, selN, ni, 1n+rm, t,
+      i)) ->
+  Exists(Array<U32>, bOut =>
+    LP.LP.CInv(d, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, LP.LP.clnext(b, c, cl), LP.LP.tlnext(b, c, tl), no, k, idxs,
+      selN, Nat.add(1n, ni), rm,
+      U32.add(t, U32.sub(1, CS.CS.nth(xs,
+        CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))),
+      U32.inc(i))
+    & (BD.BD.AllLt(LP.LP.tlnext(b, c, tl), 243n)
+       & {DCount.dc_go(4n+f4, 0, i, 1n+rm, crem, cj, fb, oU, t, 0, (a, v0))
+          == DCount.dc_go(f4, 0, U32.inc(i), rm, crem, cj, fb, oU,
+               U32.add(t, U32.sub(1, CS.CS.nth(xs,
+                 CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))), 0,
+               (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))))
+          : Array<U32>})):
+  LP.LP.cand_more(f4, d, a, aL, eaL, xs, xs0, cl, tl, oU, no, k, idxs, selN,
+    ks, ni, rm, t, i, v0, c, fb, crem, cj, b, hcsel, hcselK, hb, ho, hno,
+    hi, hd, hlen, hcap, h512, hfit, hidxlen, hnsel, he, hd256, htbl, hclt,
+    hall, h)
+
+def R4.more_elim(+f4: Nat, +d: Nat, +xs0: +List<U32>, +xsN: +List<U32>,
+    +clN: +List<Nat>, +tlN: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +selN: +List<Nat>, +ni: Nat, +rm: Nat, +t: U32, +i: U32,
+    +crem: Nat, +cj: U32, +fb: U32, +oU: U32, +v0: U32,
+    -a: Array<U32>,
+    r: Exists(Array<U32>, bOut =>
+      LP.LP.CInv(d, bOut, xsN, xs0, clN, tlN, o, k, idxs, selN, ni, rm, t, i)
+      & (BD.BD.AllLt(tlN, 243n)
+         & {DCount.dc_go(4n+f4, 0, i, 1n+rm, crem, cj, fb, oU, t, 0,
+              (a, v0))
+            == DCount.dc_go(f4, 0, i, rm, crem, cj, fb, oU, t, 0,
+              (bOut, t)) : Array<U32>})),
+    cont: @bOut: Array<U32> ->
+      LP.LP.CInv(d, bOut, xsN, xs0, clN, tlN, o, k, idxs, selN, ni, rm, t, i) ->
+      BD.BD.AllLt(tlN, 243n) ->
+      {DCount.dc_go(4n+f4, 0, i, 1n+rm, crem, cj, fb, oU, t, 0,
+         (a, v0))
+       == DCount.dc_go(f4, 0, i, rm, crem, cj, fb, oU, t, 0,
+         (bOut, t)) : Array<U32>} ->
+      FIN.FN.POut(d,
+        DCount.dc_go(4n+f4, 0, i, 1n+rm, crem, cj, fb, oU, t, 0, (a, v0)),
+        xs0, selN)) ->
+  FIN.FN.POut(d,
+    DCount.dc_go(4n+f4, 0, i, 1n+rm, crem, cj, fb, oU, t, 0, (a, v0)),
+    xs0, selN):
+  (bOut, rest) = r
+  (inv, rest2) = rest
+  (hall2, eq) = rest2
+  cont(bOut, inv, hall2, eq)
+
