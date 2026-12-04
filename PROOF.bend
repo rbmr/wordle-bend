@@ -75,6 +75,7 @@ import ./proofs/core_finish.bend as CoreFinish
 import ./proofs/core_run4.bend as CoreRun4
 import ./proofs/core_count.bend as CoreCount
 import ./proofs/core_bridge.bend as CoreBridge
+import ./proofs/core_fill.bend as CoreFill
 
 def Bool.disc(b: Bool) -> Type:
   match b:
