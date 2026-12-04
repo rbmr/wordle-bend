@@ -43,17 +43,24 @@ def DC.fbnum(+c: Feedback.Color) -> Nat:
     case Feedback.Green{}:
       1n
 
+# Multiplication by three, written as a structural recursion.  This is the
+# same number as `Nat.mul(3,q)` but its successor form is literally `3 + ...`,
+# which is the form the base-3 digit lemmas in `core_count.bend` need (the
+# kernel does not reduce symbolic `Nat.mul`).
+def DC.times3(+q: Nat) -> Nat:
+  match q:
+    case 0n:
+      0n
+    case 1n+p:
+      Nat.add(3n, DC.times3(p))
+
 # Little-endian base-3 code of a feedback list, position 0 least significant.
-def DC.base3_go(+fb: +List<Feedback.Color>, +w: Nat) -> Nat:
+def DC.base3(+fb: +List<Feedback.Color>) -> Nat:
   match fb:
     case Nil{}:
       0n
     case Con{c, rest}:
-      Nat.add(Nat.mul(w, DC.fbnum(c)),
-        DC.base3_go(rest, Nat.mul(w, 3n)))
-
-def DC.base3(+fb: +List<Feedback.Color>) -> Nat:
-  DC.base3_go(fb, 1n)
+      Nat.add(DC.fbnum(c), DC.times3(DC.base3(rest)))
 
 # `Cells(a, i, n, xs)` says cells `i .. i+n-1` of `a` hold the ghost list `xs`.
 def DC.Cells(+i: Nat, +n: Nat, a: Array<U32>, +xs: +List<U32>) -> Type:
