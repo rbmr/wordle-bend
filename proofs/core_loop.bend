@@ -2176,7 +2176,6 @@ def LP.cand_final_last(+f: Nat, +d: Nat, -a: Array<U32>, -aL: Array<U32>,
     +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
     +hns: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
     +hnsel: {CR.CR.nlen(selN) == k : Nat},
-    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool},
     +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
     +hclt: CoreDC.DC.CodeLt(idxs, ks),
     +hcsel: {c == CR.CR.nnth(selN, ni) : Nat},
@@ -2244,11 +2243,6 @@ def LP.cand_final_last(+f: Nat, +d: Nat, -a: Array<U32>, -aL: Array<U32>,
           == True{} : Bool} =
     NatProof.Nat.is_lt_le_trans(Nat.add(256n, CR.CR.nlen(tl)), 512n,
       FT.FT.pow2(d), htle, h512)
-  +he1 : {Nat.is_lt(Nat.add(no, Nat.add(1n, ni)), FT.FT.pow2(d))
-           == True{} : Bool} =
-    NatProof.Nat.is_lt_le_trans(Nat.add(no, Nat.add(1n, ni)),
-      Nat.add(no, k), FT.FT.pow2(d),
-      BD.BD.is_lt_add_l(Nat.add(1n, ni), k, no, he), hfit)
   +hi2 : {U32.inc(i) == U32.from_nat(Nat.add(1n, ni)) : U32} =
     Equal.trans(U32, U32.inc(i), U32.inc(U32.from_nat(ni)),
       U32.from_nat(Nat.add(1n, ni)),
@@ -2391,7 +2385,6 @@ def LP.cand_last_d2(+f: Nat, +d: Nat, -a: Array<U32>, -aL: Array<U32>,
     +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
     +hns: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
     +hnlk: {CR.CR.nlen(selN) == k : Nat},
-    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool},
     +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
     htbl: CoreDC.DC.TblOkU(fb, xs, idxs, ks),
     hclt: CoreDC.DC.CodeLt(idxs, ks),
@@ -2415,7 +2408,7 @@ def LP.cand_last_d2(+f: Nat, +d: Nat, -a: Array<U32>, -aL: Array<U32>,
    (hcl, (hpass, (ht, (hiC, hkC))))) = h
   LP.cand_final_last(f, d, a, aL, rL, wL, cMark, cReg, cWrite, xs, xs0, cl, tl, o,
     no, k, idxs, selN, ks, ni, rm, t, i, v0, c, fb, crem, cj, b, hd, hlen,
-    hcap, h512, hfit, hidxlen, hns, hnlk, he, hd256, hclt, hcsel, hcselK, hb, ho,
+    hcap, h512, hfit, hidxlen, hns, hnlk, hd256, hclt, hcsel, hcselK, hb, ho,
     hno, hi, hall, eRL, eWL, eM1, eR12, eC12, eaL, hs, hcount, htouch, hdist,
     ha, hset, hcl, hpass, ht, hiC, hkC, htbl)
 
@@ -2442,7 +2435,6 @@ def LP.cand_last_d1(+f: Nat, +d: Nat, -a: Array<U32>, -aL: Array<U32>,
     +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
     +hns: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
     +hnlk: {CR.CR.nlen(selN) == k : Nat},
-    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool},
     +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
     htbl: CoreDC.DC.TblOkU(fb, xs, idxs, ks),
     hclt: CoreDC.DC.CodeLt(idxs, ks),
@@ -2462,7 +2454,7 @@ def LP.cand_last_d1(+f: Nat, +d: Nat, -a: Array<U32>, -aL: Array<U32>,
   (+eRL, +eWL) = p2
   LP.cand_last_d2(f, d, a, aL, rL, wL, eRL, eWL, eaL, CC.CC.dup4(U32, wL), xs, xs0, cl,
     tl, o, no, k, idxs, selN, ks, ni, rm, t, i, v0, c, fb, crem, cj, b, hcsel,
-    hcselK, hb, ho, hno, hi, hd, hlen, hcap, h512, hfit, hidxlen, hns, hnlk, he,
+    hcselK, hb, ho, hno, hi, hd, hlen, hcap, h512, hfit, hidxlen, hns, hnlk,
     hd256, htbl, hclt, hall, h)
 
 
@@ -2486,7 +2478,6 @@ def LP.cand_last(+f: Nat, +d: Nat, -a: Array<U32>, aL: Array<U32>,
     +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
     +hns: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
     +hnlk: {CR.CR.nlen(selN) == k : Nat},
-    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool},
     +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
     htbl: CoreDC.DC.TblOkU(fb, xs, idxs, ks),
     hclt: CoreDC.DC.CodeLt(idxs, ks),
@@ -2503,5 +2494,5 @@ def LP.cand_last(+f: Nat, +d: Nat, -a: Array<U32>, aL: Array<U32>,
         : Array<U32>}:
   LP.cand_last_d1(f, d, a, aL, eaL, Arr.Arr.dup(U32, aL), xs, xs0, cl, tl, o, no,
     k, idxs, selN, ks, ni, rm, t, i, v0, c, fb, crem, cj, b, hcsel, hcselK,
-    hb, ho, hno, hi, hd, hlen, hcap, h512, hfit, hidxlen, hns, hnlk, he, hd256,
+    hb, ho, hno, hi, hd, hlen, hcap, h512, hfit, hidxlen, hns, hnlk, hd256,
     htbl, hclt, hall, h)
