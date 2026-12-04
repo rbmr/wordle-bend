@@ -161,8 +161,7 @@ def FN.Final(+d: Nat, a: Array<U32>, +xs1: +List<U32>, +lt: +List<Nat>,
         & ({DD.DD.distinctB(lt) == True{} : Bool}
            & (CR.CR.Agree(xs1, xs0)
               & ({lt == DD.DD.passL(selN, Nil{}) : +List<Nat>}
-                 & {Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a, 512))
-                    == U32.from_nat(CR.CR.nlen(lt)) : U32})))))
+                 & CR.CR.Res(xs1, U32.from_nat(CR.CR.nlen(lt))))))))
 
 # The run's conclusion: the machine's own term satisfies `Final` for some final
 # ghost list and touched list.
@@ -181,21 +180,7 @@ def FN.final_transport(+d: Nat, -a1: Array<U32>, -a2: Array<U32>,
   (hs, (hc, (ht, (hd, (ha, (hp, hg)))))) = h
   +hs2 : CM.CM.Store(d, 0n, a2, xs1) =
     CM.CM.store_transport(d, 0n, a1, a2, xs1, e, hs)
-  +eg : {Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a1, 512))
-         == Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a2, 512)) : U32} =
-    Equal.cong(Array<U32> & U32, U32,
-      p => Arr.Arr.snd(Array<U32>, U32, p), Array.get(U32, a1, 512),
-      Array.get(U32, a2, 512),
-      Equal.cong(Array<U32>, Array<U32> & U32,
-        z => Array.get(U32, z, 512), a1, a2, e))
-  +hg2 : {Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a2, 512))
-          == U32.from_nat(CR.CR.nlen(lt)) : U32} =
-    Equal.trans(U32, Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a2, 512)),
-      Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a1, 512)),
-      U32.from_nat(CR.CR.nlen(lt)),
-      Equal.sym(U32, Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a1, 512)),
-        Arr.Arr.snd(Array<U32>, U32, Array.get(U32, a2, 512)), eg), hg)
-  (hs2, (hc, (ht, (hd, (ha, (hp, hg2))))))
+  (hs2, (hc, (ht, (hd, (ha, (hp, hg))))))
 
 # Transport the run's conclusion along a propositionally equal machine term.
 def FN.pout_transport(+d: Nat, -a1: Array<U32>, -a2: Array<U32>,
@@ -248,3 +233,103 @@ def FN.SInv(+ph: U32, +d: Nat, a: Array<U32>, +xs: +List<U32>,
     case _:
       Unit
 
+
+
+# ------------------------------------------------------- the phase-6 leaf ---
+#
+# At phase 6 the machine writes the result cell and returns.  The clear pass has
+# finished (`crem = 0`), so `nlen tl = cj` and the count list is
+# `ndrop(cj, tl) = Nil`.  `CMm.phase6` produces the model over
+# `Array.set(a, 512, t)` and the four region facts; `FN.pout_transport` moves
+# the conclusion to the machine's own term.  No array copy is needed: `a` is
+# used once as a term, and its occurrence in the goal type is free.
+
+# The phase-6 reduction, as a reusable equation.
+def FN.hdone_of(+f: Nat, +d: Nat, -a: Array<U32>, +i: U32, +rem: Nat,
+    +crem: Nat, +cj: U32, +fb: U32, +ou: U32, +t: U32, +code: U32,
+    +v: U32) ->
+  {DCount.dc_go(1n+f, 6, i, rem, crem, cj, fb, ou, t, code, (a, v))
+   == Array.set(U32, a, 512, t) : Array<U32>}:
+  CRun.CMm.phase6_done(f, i, rem, crem, cj, fb, ou, t, code, a, v)
+
+# The result of `CMm.phase6`, taken as a parameter so the product can be
+# destructured (a `match` cannot scrutinise a computed value).
+def FN.finish_go(+f: Nat, +d: Nat, -a: Array<U32>, +xs: +List<U32>,
+    +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat,
+    +idxs: +List<Nat>, +selN: +List<Nat>, +ni: Nat, +rem: Nat, +cj: Nat,
+    +cjU: U32, +t: U32, +i: U32, +crem: Nat, +fb: U32, +ou: U32,
+    +code: U32, +v: U32,
+    +hcl: {cl == Nil{} : +List<Nat>},
+    +hpass: {tl == DD.DD.passL(selN, Nil{}) : +List<Nat>},
+    +ht: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    +hdist: {DD.DD.distinctB(tl) == True{} : Bool},
+    +hdone: {DCount.dc_go(1n+f, 6, i, rem, crem, cjU, fb, ou, t, code, (a, v))
+             == Array.set(U32, a, 512, t) : Array<U32>},
+    r6: CM.CM.Store(d, 0n, Array.set(U32, a, 512, t),
+          CS.CS.set(xs, 512n, t))
+        & (CR.CR.Res(CS.CS.set(xs, 512n, t), t)
+           & (CR.CR.Count(0n, 256n, CS.CS.set(xs, 512n, t), cl)
+              & (CR.CR.Touch(0n, CS.CS.set(xs, 512n, t), tl)
+                 & CR.CR.Agree(CS.CS.set(xs, 512n, t), xs0))))) ->
+  FN.POut(d,
+    DCount.dc_go(1n+f, 6, i, rem, crem, cjU, fb, ou, t, code, (a, v)),
+    xs0, selN):
+  (hs2, (hres, (hcount2, (htouch2, ha2)))) = r6
+  hzero : CR.CR.Count(0n, 256n, CS.CS.set(xs, 512n, t), Nil{}) =
+    CR.CR.count_eq(256n, 0n, CS.CS.set(xs, 512n, t), cl, Nil{}, hcl, hcount2)
+  +hread : {CS.CS.nth(CS.CS.set(xs, 512n, t), 512n)
+            == U32.from_nat(CR.CR.nlen(tl)) : U32} =
+    Equal.trans(U32, CS.CS.nth(CS.CS.set(xs, 512n, t), 512n), t,
+      U32.from_nat(CR.CR.nlen(tl)), hres, ht)
+  hres2 : CR.CR.Res(CS.CS.set(xs, 512n, t), U32.from_nat(CR.CR.nlen(tl))) =
+    hread
+  FN.pout_transport(d, Array.set(U32, a, 512, t),
+    DCount.dc_go(1n+f, 6, i, rem, crem, cjU, fb, ou, t, code, (a, v)),
+    Equal.sym(Array<U32>,
+      DCount.dc_go(1n+f, 6, i, rem, crem, cjU, fb, ou, t, code, (a, v)),
+      Array.set(U32, a, 512, t), hdone),
+    xs0, selN,
+    Tuple{CS.CS.set(xs, 512n, t), Tuple{tl,
+      (hs2, (hzero, (htouch2, (hdist, (ha2, (hpass, hres2))))))}})
+
+def FN.finish(+f: Nat, +d: Nat, a: Array<U32>, +xs: +List<U32>,
+    +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat,
+    +idxs: +List<Nat>, +selN: +List<Nat>, +ni: Nat, +rem: Nat, +cj: Nat,
+    +cjU: U32, +t: U32, +i: U32, +crem: Nat, +fb: U32, +ou: U32,
+    +code: U32, +v: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk512: {Nat.is_lt(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+            : Bool},
+    +hi512: {Nat.is_lt(512n, CS.CS.len(xs)) == True{} : Bool},
+    hall: BD.BD.AllLt(tl, 243n),
+    h: FN.SInv(6, d, a, xs, xs0, cl, tl, o, k, idxs, selN, ni, rem, 0n, cj,
+         cjU, t, i)) ->
+  FN.POut(d,
+    DCount.dc_go(1n+f, 6, i, rem, crem, cjU, fb, ou, t, code, (a, v)),
+    xs0, selN):
+  (((hs, (hcount, (htouch, (hdist, (ha, hset))))),
+    (hq, (hpass, (ht, hlenF)))), hcjU) = h
+  +hdist2 : {DD.DD.distinctB(tl) == True{} : Bool} = hdist
+  +hcz : {CR.CR.nlen(tl) == Nat.add(cj, 0n) : Nat} = hlenF
+  +heq : {CR.CR.nlen(tl) == cj : Nat} =
+    Equal.trans(Nat, CR.CR.nlen(tl), Nat.add(cj, 0n), cj, hcz,
+      NatProof.NatPrf.add_zero(cj))
+  +ecj : {cj == CR.CR.nlen(tl) : Nat} =
+    Equal.sym(Nat, CR.CR.nlen(tl), cj, heq)
+  +endrop : {CR.CR.ndrop(cj, tl) == CR.CR.ndrop(CR.CR.nlen(tl), tl)
+             : +List<Nat>} =
+    Equal.cong(Nat, +List<Nat>, z => CR.CR.ndrop(z, tl), cj,
+      CR.CR.nlen(tl), ecj)
+  +hnil : {CR.CR.ndrop(cj, tl) == Nil{} : +List<Nat>} =
+    Equal.trans(+List<Nat>, CR.CR.ndrop(cj, tl),
+      CR.CR.ndrop(CR.CR.nlen(tl), tl), Nil{}, endrop, CR.CR.ndrop_len_nil(tl))
+  +hcl : {cl == Nil{} : +List<Nat>} =
+    Equal.trans(+List<Nat>, cl, CR.CR.ndrop(cj, tl), Nil{}, hq, hnil)
+  +htle : {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), 512n) == True{} : Bool} =
+    BD.BD.touch_512(tl, hall, hdist2)
+  r6 = CMm.CMm.phase6(d, a, xs, xs0, t, cl, tl, hd, hk512, hlen, hs, hcount,
+      htouch, htle, hi512, ha)
+  FN.finish_go(f, d, a, xs, xs0, cl, tl, o, k, idxs, selN, ni, rem, cj, cjU,
+    t, i, crem, fb, ou, code, v, hcl, hpass, ht, hdist2,
+    FN.hdone_of(f, d, a, i, rem, crem, cjU, fb, ou, t, code, v), r6)
