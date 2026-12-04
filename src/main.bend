@@ -321,9 +321,20 @@ def solve_lists(
     case Con{+g, +gt}:
       with_guesses(Con{g, gt}, candidates, candidates_path, chunks)
 
-# The chunk count is the number of threads the runtime was started with, so the
-# root split follows the machine the solver runs on. One thread means the
-# sequential root.
+# More chunks than threads keeps every worker busy: with one chunk per thread
+# the runtime can run two chunks back to back on the same worker while another
+# worker sits idle. One thread keeps the sequential root; otherwise each thread
+# gets two chunks, so the root split follows the machine.
+def chunk_count_of(+n: Nat) -> Nat:
+  match n:
+    case 1n:
+      1n
+    case m:
+      Nat.mul(2n, m)
+
+def chunk_count(+threads: U32) -> Nat:
+  chunk_count_of(U32.to_nat(threads))
+
 def solve_files(+guesses_path: String, +candidates_path: String) -> IO(Unit):
   do IO<Unit>:
     threads : U32 <- IO.thread_count()
@@ -332,7 +343,7 @@ def solve_files(+guesses_path: String, +candidates_path: String) -> IO(Unit):
     guesses : +List<+List<Nat>> = words_of_text(guesses_text)
     candidates : +List<+List<Nat>> = words_of_text(candidates_text)
     solve_lists(guesses, candidates, guesses_path, candidates_path,
-      U32.to_nat(threads))
+      chunk_count(threads))
 
 def required_candidates(guesses: String, candidates: Maybe<&2, String>) -> IO(Unit):
   match candidates:
