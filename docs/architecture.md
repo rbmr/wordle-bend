@@ -95,8 +95,9 @@ directly on that root buffer from `b0`. When `k >= 2` (`d >= 1`), it deals `rgs`
 (`deal_even` / `deal_odd`) into `2^d <= k` balanced chunks so every chunk sees the same mix of
 low-bound and high-bound guesses, evaluates each chunk in parallel from the shared seeded bound `b0`
 with its own scratch buffer while every child node still sees the whole guess list, and folds the
-chunk results with `SolveRef.better`. The chunk count follows the number of threads the runtime was
-started with (`IO.thread_count`), so the split follows the machine; see [cli.md](cli.md).
+chunk results with `SolveRef.better`. The chunk count is twice the number of threads the runtime was
+started with (`IO.thread_count`), so the split follows the machine and every worker gets several
+chunks; one thread keeps a single chunk. See [cli.md](cli.md).
 
 ### `src/solve.bend`
 
