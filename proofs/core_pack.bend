@@ -739,3 +739,32 @@ def PK.word_block(+fl: Nat, +rm: Nat, +d: Nat, -a: Array<U32>,
   PK.word_d1(fl, rm, d, a, wL, eWa, rs, tb, j, w, v, hw, hd, hlenL, hv,
     hge0, hge1, hge2, hge3, h1, h2, h3, hW, hk4, hsW, hslenL,
     OldCells.CC.dup4(U32, wL))
+
+# The fill's termination step: at phase 0 with rest 0 and fuel 1 the machine
+# reads the next source cell (which is past the table) and returns the pair's
+# array, i.e. the already written table.  The read value is irrelevant, so the
+# caller supplies any pair equality for it.
+def PK.done0(+k: Nat, +acc: U32, -a: Array<U32>, +v: U32, +val: U32,
+    pre: {Array.get(U32, a, U32.from_nat(Nat.add(Nat.mul(4n, k), 1n)))
+          == (a, val) : Array<U32> & U32}) ->
+  {Fill.pack_go(1n, 0, 0n, k, acc, (a, v)) == a : Array<U32>}:
+  +e0 : {Fill.pack_go(1n, 0, 0n, k, acc, (a, v))
+         == Fill.pack_go(0n, 1, 0n, k, v,
+              Array.get(U32, a, U32.from_nat(Nat.add(Nat.mul(4n, k), 1n))))
+         : Array<U32>} =
+    PK.step0(0n, 0n, k, acc, a, v)
+  +e1 : {Fill.pack_go(0n, 1, 0n, k, v,
+             Array.get(U32, a, U32.from_nat(Nat.add(Nat.mul(4n, k), 1n))))
+         == Fill.pack_go(0n, 1, 0n, k, v, (a, val)) : Array<U32>} =
+    Equal.cong(Array<U32> & U32, Array<U32>,
+      p => Fill.pack_go(0n, 1, 0n, k, v, p),
+      Array.get(U32, a, U32.from_nat(Nat.add(Nat.mul(4n, k), 1n))),
+      (a, val), pre)
+  Equal.trans(Array<U32>,
+    Fill.pack_go(1n, 0, 0n, k, acc, (a, v)),
+    Fill.pack_go(0n, 1, 0n, k, v,
+      Array.get(U32, a, U32.from_nat(Nat.add(Nat.mul(4n, k), 1n)))),
+    a, e0, Equal.trans(Array<U32>,
+      Fill.pack_go(0n, 1, 0n, k, v,
+        Array.get(U32, a, U32.from_nat(Nat.add(Nat.mul(4n, k), 1n)))),
+      Fill.pack_go(0n, 1, 0n, k, v, (a, val)), a, e1, {==}))
