@@ -1090,3 +1090,694 @@ def LP.writes2(+d: Nat, aW: Array<U32>, +xs: +List<U32>, +c: Nat,
        : Array<U32>}):
   LP.writes2_split(d, aW, xs, c, code, t, tl, hcode, hd, hk2, hlen,
     XS.X.setv2n(d, aW, xs, c, 1, hd, hkc, hs, hlen))
+
+# ---------------------------------------- the candidate block's bookkeeping ---
+
+# The `AllLt` side condition after a phase-3 step.
+def LP.allLt_next(+b: Bool, +c: Nat, +tl: +List<Nat>,
+    hall: BD.BD.AllLt(tl, 243n),
+    +hc: {Nat.is_lt(c, 243n) == True{} : Bool}) ->
+  BD.BD.AllLt(LP.tlnext(b, c, tl), 243n):
+  match b:
+    case True{}:
+      hall
+    case False{}:
+      BD.BD.allLt_snoc(c, tl, 243n, hall, hc)
+
+# Move an `InvD` along a propositionally equal array.  Only the `Store`
+# component depends on the array; the region predicates are about the ghost
+# list.
+def LP.invd_move(+d: Nat, -a1: Array<U32>, -a2: Array<U32>,
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +e: {a1 == a2 : Array<U32>},
+    h: CMm.CMm.InvD(d, a1, xs, xs0, cl, tl, o, k, idxs)) ->
+  CMm.CMm.InvD(d, a2, xs, xs0, cl, tl, o, k, idxs):
+  (hs, (hc, (hto, (hdis, (ha, hset))))) = h
+  +hs2 : CMem.CM.Store(d, 0n, a2, xs) =
+    CMem.CM.store_transport(d, 0n, a1, a2, xs, e, hs)
+  LP.mk_invd(d, a2, xs, xs0, cl, tl, o, k, idxs, hs2, hc, hto, hdis, ha, hset)
+
+# The pack of one candidate block.  It receives the two write results
+# (`writes2` and `phase3_any`) as parameters, duplicates the candidate range
+# proof, and produces the next live array, the next loop invariant and the
+# machine equality.  The two copies of the array (`bR` for the next read,
+# `bOut` for the returned value) come from one `Arr.dup`.
+def LP.cand_pack2(+f: Nat, +d: Nat, -a: Array<U32>, -b2: Array<U32>,
+    dpB: &bR: Array<U32> -> &bOut: Array<U32> ->
+        ({bR == b2 : Array<U32>} & {bOut == bR : Array<U32>}),
+    -cWrite: Array<U32>, +eCW: {cWrite == a : Array<U32>},
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: U32, +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ni: Nat, +rm: Nat, +t: U32, +i: U32, +v0: U32, +v: U32, +c: Nat,
+    +fb: U32, +crem: Nat, +cj: U32, +b: Bool, +code: U32,
+    +hcsel: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hb: {b == CR.CR.mem(c, cl) : Bool},
+    +hiC: {i == U32.from_nat(ni) : U32},
+    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool},
+    +he1: {Nat.is_lt(Nat.add(no, Nat.add(1n, ni)), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
+    +hlen: {CS.CS.len(xs) == FT.FT.pow2(d) : Nat},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +ho: {o == U32.from_nat(no) : U32},
+    +hnsel: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +hkC: {k == Nat.add(ni, 1n+Nat.add(1n, rm)) : Nat},
+    +hcl: {cl == tl : +List<Nat>},
+    +hpass: {tl == DD.DD.passL(DD.DD.take(ni, selN), Nil{}) : +List<Nat>},
+    +ht: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    +hv: {v == Bool.to_u32(CR.CR.mem(c, cl)) : U32},
+    +hcode: {code == U32.from_nat(c) : U32},
+    +hread: {DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0))
+              == DCount.dc_go(1n+f, 3, i, 1n+rm, crem, cj, fb, o, t, code,
+                   (a, v)) : Array<U32>},
+    hallout: BD.BD.AllLt(LP.tlnext(b, c, tl), 243n),
+    dpSet: &hsetA: CR.CR.Set(no, k, 0n,
+        CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+          U32.from_nat(c)), idxs) ->
+      &hsetB: CR.CR.Set(no, k, 0n,
+        CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+          U32.from_nat(c)), idxs) -> Unit,
+    +storeB2: CMem.CM.Store(d, 0n, b2,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c))),
+    +eAset: {Array.set(U32, Array.set(U32, cWrite, U32.from_nat(c), 1),
+               U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code) == b2
+             : Array<U32>},
+    hc3: CR.CR.Count(0n, 256n,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), LP.clnext(b, c, cl)),
+    hto3: CR.CR.Touch(0n,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), LP.tlnext(b, c, tl)),
+    +hdis3: {DD.DD.distinctB(LP.tlnext(b, c, tl)) == True{} : Bool},
+    ha3: CR.CR.Agree(
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), xs0)) ->
+  Exists(Array<U32>, bOut =>
+    LP.CInv(d, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), no, k, idxs, selN,
+      Nat.add(1n, ni), rm, U32.add(t, U32.sub(1, v)), U32.inc(i))
+    & (BD.BD.AllLt(LP.tlnext(b, c, tl), 243n)
+       & {DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0))
+          == DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+               U32.add(t, U32.sub(1, v)), 0,
+               (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))))
+          : Array<U32>})):
+  (bR, pr) = dpB
+  (bOut, px) = pr
+  (+eR, +eO) = px
+  (hsetA, ps) = dpSet
+  (hsetB, _) = ps
+  +eBO : {b2 == bOut : Array<U32>} =
+    Equal.sym(Array<U32>, bOut, b2,
+      Equal.trans(Array<U32>, bOut, bR, b2, eO, eR))
+  +hsBR : CMem.CM.Store(d, 0n, bR,
+            CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+              U32.from_nat(c))) =
+    CMem.CM.store_transport(d, 0n, b2, bR,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), Equal.sym(Array<U32>, bR, b2, eR), storeB2)
+  +hsBO : CMem.CM.Store(d, 0n, bOut,
+            CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+              U32.from_nat(c))) =
+    CMem.CM.store_transport(d, 0n, b2, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), eBO, storeB2)
+  hInv : CMm.CMm.InvD(d, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), no, k, idxs) =
+    LP.mk_invd(d, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), no, k, idxs,
+      hsBO, hc3, hto3, hdis3, ha3, hsetA)
+  hcinv : LP.CInv(d, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), no, k, idxs, selN,
+      Nat.add(1n, ni), rm, U32.add(t, U32.sub(1, v)), U32.inc(i)) =
+    LP.next_any(d, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, c, cl, tl, no, k, idxs, selN, ni, rm, t, i, v, b, hb, hcsel, hnsel,
+      hcl, hpass, ht, hiC, hkC, hv, hInv)
+  hpair : {Array.get(U32, bR, U32.add(o, U32.inc(i)))
+            == (bR, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))))
+            : Array<U32> & U32} =
+    LP.read_next(d, bR,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), o, no, i, ni, k, idxs, hd, he1, ho, hiC, hsBR,
+      hsetB, he)
+  +eIn1 : {Array.set(U32, a, code, 1)
+           == Array.set(U32, cWrite, code, 1) : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>, z => Array.set(U32, z, code, 1),
+      a, cWrite, Equal.sym(Array<U32>, cWrite, a, eCW))
+  +eIn2 : {Array.set(U32, cWrite, code, 1)
+           == Array.set(U32, cWrite, U32.from_nat(c), 1) : Array<U32>} =
+    Equal.cong(U32, Array<U32>, z => Array.set(U32, cWrite, z, 1),
+      code, U32.from_nat(c), hcode)
+  +eInner : {Array.set(U32, a, code, 1)
+             == Array.set(U32, cWrite, U32.from_nat(c), 1) : Array<U32>} =
+    Equal.trans(Array<U32>, Array.set(U32, a, code, 1),
+      Array.set(U32, cWrite, code, 1),
+      Array.set(U32, cWrite, U32.from_nat(c), 1), eIn1, eIn2)
+  +eIdx1 : {U32.add(256, t) == U32.add(256, U32.from_nat(CR.CR.nlen(tl)))
+            : U32} =
+    Equal.cong(U32, U32, z => U32.add(256, z), t,
+      U32.from_nat(CR.CR.nlen(tl)), ht)
+  +eIdx : {U32.add(256, t)
+           == U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))) : U32} =
+    Equal.trans(U32, U32.add(256, t),
+      U32.add(256, U32.from_nat(CR.CR.nlen(tl))),
+      U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), eIdx1,
+      FT.FT.u32_add_from_nat(256n, CR.CR.nlen(tl)))
+  +eA1 : {Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code)
+          == Array.set(U32, Array.set(U32, cWrite, U32.from_nat(c), 1),
+               U32.add(256, t), code) : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      z => Array.set(U32, z, U32.add(256, t), code),
+      Array.set(U32, a, code, 1),
+      Array.set(U32, cWrite, U32.from_nat(c), 1), eInner)
+  +eA2 : {Array.set(U32, Array.set(U32, cWrite, U32.from_nat(c), 1),
+             U32.add(256, t), code)
+          == Array.set(U32, Array.set(U32, cWrite, U32.from_nat(c), 1),
+               U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code)
+          : Array<U32>} =
+    Equal.cong(U32, Array<U32>,
+      z => Array.set(U32, Array.set(U32, cWrite, U32.from_nat(c), 1), z, code),
+      U32.add(256, t), U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), eIdx)
+  +eA4Aset : {Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code)
+              == Array.set(U32, Array.set(U32, cWrite, U32.from_nat(c), 1),
+                   U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code)
+              : Array<U32>} =
+    Equal.trans(Array<U32>,
+      Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+      Array.set(U32, Array.set(U32, cWrite, U32.from_nat(c), 1),
+        U32.add(256, t), code),
+      Array.set(U32, Array.set(U32, cWrite, U32.from_nat(c), 1),
+        U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code),
+      eA1, eA2)
+  +eA4b2 : {Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code)
+            == b2 : Array<U32>} =
+    Equal.trans(Array<U32>,
+      Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+      Array.set(U32, Array.set(U32, cWrite, U32.from_nat(c), 1),
+        U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code),
+      b2, eA4Aset, eAset)
+  +eA4bR : {Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code)
+            == bR : Array<U32>} =
+    Equal.trans(Array<U32>,
+      Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+      b2, bR, eA4b2, Equal.sym(Array<U32>, bR, b2, eR))
+  +eLpair : {Array.get(U32,
+               Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t),
+                 code), U32.add(o, U32.inc(i)))
+             == Array.get(U32, bR, U32.add(o, U32.inc(i)))
+             : Array<U32> & U32} =
+    Equal.cong(Array<U32>, Array<U32> & U32,
+      z => Array.get(U32, z, U32.add(o, U32.inc(i))),
+      Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+      bR, eA4bR)
+  +eRHS : {(bR, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))))
+           == (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))))
+           : Array<U32> & U32} =
+    Equal.cong(Array<U32>, Array<U32> & U32,
+      z => (z, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))),
+      bR, bOut, Equal.sym(Array<U32>, bOut, bR, eO))
+  +ePair : {Array.get(U32,
+               Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t),
+                 code), U32.add(o, U32.inc(i)))
+            == (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))))
+            : Array<U32> & U32} =
+    Equal.trans(Array<U32> & U32,
+      Array.get(U32,
+        Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+        U32.add(o, U32.inc(i))),
+      Array.get(U32, bR, U32.add(o, U32.inc(i))),
+      (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))),
+      eLpair, Equal.trans(Array<U32> & U32,
+        Array.get(U32, bR, U32.add(o, U32.inc(i))),
+        (bR, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))),
+        (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))), hpair, eRHS))
+  +h3 : {DCount.dc_go(1n+f, 3, i, 1n+rm, crem, cj, fb, o, t, code, (a, v))
+         == DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+              U32.add(t, U32.sub(1, v)), 0,
+              Array.get(U32,
+                Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t),
+                  code), U32.add(o, U32.inc(i)))) : Array<U32>} =
+    CRun.CMm.phase3_more(f, i, rm, crem, cj, fb, o, t, code, a, v)
+  +hmachine : {DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0))
+               == DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+                    U32.add(t, U32.sub(1, v)), 0,
+                    (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))))
+               : Array<U32>} =
+    Equal.trans(Array<U32>,
+      DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0)),
+      DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+        U32.add(t, U32.sub(1, v)), 0,
+        Array.get(U32,
+          Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+          U32.add(o, U32.inc(i)))),
+      DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+        U32.add(t, U32.sub(1, v)), 0,
+        (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni))))),
+      Equal.trans(Array<U32>,
+        DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0)),
+        DCount.dc_go(1n+f, 3, i, 1n+rm, crem, cj, fb, o, t, code, (a, v)),
+        DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+          U32.add(t, U32.sub(1, v)), 0,
+          Array.get(U32,
+            Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+            U32.add(o, U32.inc(i)))),
+        hread, h3),
+      Equal.cong(Array<U32> & U32, Array<U32>,
+        p => DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+          U32.add(t, U32.sub(1, v)), 0, p),
+        Array.get(U32,
+          Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+          U32.add(o, U32.inc(i))),
+        (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))), ePair))
+  Tuple{bOut, (hcinv, (hallout, hmachine))}
+
+# Destructure the two write results and dispatch to the pack.
+def LP.cand_pack(+f: Nat, +d: Nat, -a: Array<U32>, -a3: Array<U32>,
+    -cWrite: Array<U32>, +eWr: {cWrite == a : Array<U32>},
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: U32, +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ni: Nat, +rm: Nat, +t: U32, +i: U32, +v0: U32, +v: U32, +c: Nat,
+    +fb: U32, +crem: Nat, +cj: U32, +b: Bool, +code: U32,
+    +hcsel: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hb: {b == CR.CR.mem(c, cl) : Bool},
+    +hiC: {i == U32.from_nat(ni) : U32},
+    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool},
+    +he1: {Nat.is_lt(Nat.add(no, Nat.add(1n, ni)), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
+    +hlen: {CS.CS.len(xs) == FT.FT.pow2(d) : Nat},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +ho: {o == U32.from_nat(no) : U32},
+    +hnsel: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +hkC: {k == Nat.add(ni, 1n+Nat.add(1n, rm)) : Nat},
+    +hcl: {cl == tl : +List<Nat>},
+    +hpass: {tl == DD.DD.passL(DD.DD.take(ni, selN), Nil{}) : +List<Nat>},
+    +ht: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    +hv: {v == Bool.to_u32(CR.CR.mem(c, cl)) : U32},
+    +hcode: {code == U32.from_nat(c) : U32},
+    +hread: {DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0))
+              == DCount.dc_go(1n+f, 3, i, 1n+rm, crem, cj, fb, o, t, code,
+                   (a, v)) : Array<U32>},
+    hall: BD.BD.AllLt(tl, 243n),
+    +hc243: {Nat.is_lt(c, 243n) == True{} : Bool},
+    r3: CMm.CMm.InvD(d,
+          Array.set(U32, Array.set(U32, a3, code, 1), U32.add(256, t), code),
+          CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+            U32.from_nat(c)),
+          xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), no, k, idxs),
+    rw: Exists(Array<U32>, z =>
+          CMem.CM.Store(d, 0n, z,
+            CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+              U32.from_nat(c)))
+          & {Array.set(U32, Array.set(U32, cWrite, U32.from_nat(c), 1),
+               U32.from_nat(Nat.add(256n, CR.CR.nlen(tl))), code) == z
+             : Array<U32>})) ->
+  Exists(Array<U32>, bOut =>
+    LP.CInv(d, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), no, k, idxs, selN,
+      Nat.add(1n, ni), rm, U32.add(t, U32.sub(1, v)), U32.inc(i))
+    & (BD.BD.AllLt(LP.tlnext(b, c, tl), 243n)
+       & {DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0))
+          == DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+               U32.add(t, U32.sub(1, v)), 0,
+               (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))))
+          : Array<U32>})):
+  (hs3, (hc3, (hto3, (hdis3, (ha3, hset3))))) = r3
+  (b2, rw2) = rw
+  (storeB2, eAset) = rw2
+  +hallout : BD.BD.AllLt(LP.tlnext(b, c, tl), 243n) =
+    LP.allLt_next(b, c, tl, hall, hc243)
+  dpSet = LP.ddup(CR.CR.Set(no, k, 0n,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)), idxs), hset3)
+  LP.cand_pack2(f, d, a, b2, Arr.Arr.dup(U32, b2), cWrite, eWr, xs, xs0, cl,
+    tl, o, no, k, idxs, selN, ni, rm, t, i, v0, v, c, fb, crem, cj, b, code,
+    hcsel, hb, hiC, he, he1, hd256, hlen, hd, ho, hnsel, hkC, hcl, hpass, ht,
+    hv, hcode, hread, hallout, dpSet, storeB2, eAset, hc3, hto3, hdis3, ha3)
+
+# The candidate block.  Three small layers thread the affine array copies
+# (`Arr.dup` of the live copy, then `CC.dup4` of the write copy) because a match
+# cannot scrutinise a computed value; the last layer holds the four writes and
+# the ghost bookkeeping.
+def LP.cand_final(+f: Nat, +d: Nat, -a: Array<U32>, -aL: Array<U32>,
+    rL: Array<U32>, -wL: Array<U32>, cMark: Array<U32>, cReg: Array<U32>,
+    cWrite: Array<U32>,
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: U32, +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ks: +List<Nat>, +ni: Nat, +rm: Nat, +t: U32, +i: U32, +v0: U32,
+    +c: Nat, +fb: U32, +crem: Nat, +cj: U32, +b: Bool,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +h512: {Nat.is_le(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hfit: {Nat.is_le(Nat.add(no, k), FT.FT.pow2(d)) == True{} : Bool},
+    +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
+    +hnsel: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool},
+    +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
+    +hclt: CoreDC.DC.CodeLt(idxs, ks),
+    +hcsel: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hcselK: {c == CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)) : Nat},
+    +hb: {b == CR.CR.mem(c, cl) : Bool},
+    +ho: {o == U32.from_nat(no) : U32},
+    +hno: {Nat.is_le(768n, no) == True{} : Bool},
+    +hi: {i == U32.from_nat(ni) : U32},
+    +hall: BD.BD.AllLt(tl, 243n),
+    +eRL: {rL == aL : Array<U32>}, +eWL: {wL == rL : Array<U32>},
+    +eM1: {cMark == wL : Array<U32>}, +eR12: {cReg == cMark : Array<U32>},
+    +eC12: {cWrite == cReg : Array<U32>}, +eaL: {aL == a : Array<U32>},
+    +hs: CMem.CM.Store(d, 0n, aL, xs),
+    +hcount: CR.CR.Count(0n, 256n, xs, cl),
+    +htouch: CR.CR.Touch(0n, xs, tl),
+    +hdist: {DD.DD.distinctB(tl) == True{} : Bool},
+    +ha: CR.CR.Agree(xs, xs0),
+    +hset: CR.CR.Set(no, k, 0n, xs, idxs),
+    +hcl: {cl == tl : +List<Nat>},
+    +hpass: {tl == DD.DD.passL(DD.DD.take(ni, selN), Nil{}) : +List<Nat>},
+    +ht: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    +hiC: {i == U32.from_nat(ni) : U32},
+    +hkC: {k == Nat.add(ni, 1n+Nat.add(1n, rm)) : Nat},
+    +htbl: CoreDC.DC.TblOkU(fb, xs, idxs, ks)) ->
+  Exists(Array<U32>, bOut =>
+    LP.CInv(d, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), no, k, idxs, selN,
+      Nat.add(1n, ni), rm, U32.add(t, U32.sub(1, CS.CS.nth(xs,
+        CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))),
+      U32.inc(i))
+    & (BD.BD.AllLt(LP.tlnext(b, c, tl), 243n)
+       & {DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0))
+          == DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+               U32.add(t, U32.sub(1, CS.CS.nth(xs,
+                 CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))), 0,
+               (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))))
+          : Array<U32>})):
+  +hnk : {Nat.is_lt(ni, k) == True{} : Bool} =
+    CR.CR.lt_rewrite_r(ni, Nat.add(ni, 1n+Nat.add(1n, rm)), k,
+      Equal.sym(Nat, k, Nat.add(ni, 1n+Nat.add(1n, rm)), hkC),
+      CR.CR.lt_add_succ(ni, 1n+rm))
+  +hnidx : {Nat.is_lt(ni, CR.CR.nlen(idxs)) == True{} : Bool} =
+    CR.CR.lt_rewrite_r(ni, k, CR.CR.nlen(idxs),
+      Equal.sym(Nat, CR.CR.nlen(idxs), k, hidxlen), hnk)
+  +hkn : {Nat.is_lt(CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), 256n)
+          == True{} : Bool} =
+    CoreDC.DC.tbl_at_small(fb, xs, CR.CR.nnth(idxs, ni),
+      CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)),
+      CoreDC.DC.tbl_get(fb, xs, idxs, ks, ni, htbl, hnidx))
+  +hc256 : {Nat.is_lt(c, 256n) == True{} : Bool} =
+    CR.CR.is_lt_rewrite(CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), c, 256n,
+      Equal.sym(Nat, c, CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), hcselK), hkn)
+  +h243 : {Nat.is_lt(CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), 243n)
+           == True{} : Bool} =
+    CoreDC.DC.code_lt_get(idxs, ks, ni, hclt, hnidx)
+  +hc243 : {Nat.is_lt(c, 243n) == True{} : Bool} =
+    CR.CR.is_lt_rewrite(CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), c, 243n,
+      Equal.sym(Nat, c, CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), hcselK), h243)
+  +hkc : {Nat.is_lt(c, FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(c, 256n, FT.FT.pow2(d), hc256, hcap)
+  +htle : {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), 512n) == True{} : Bool} =
+    BD.BD.touch_512(tl, hall, hdist)
+  +hk2 : {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), FT.FT.pow2(d))
+          == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(256n, CR.CR.nlen(tl)), 512n,
+      FT.FT.pow2(d), htle, h512)
+  +he1 : {Nat.is_lt(Nat.add(no, Nat.add(1n, ni)), FT.FT.pow2(d))
+           == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(no, Nat.add(1n, ni)),
+      Nat.add(no, k), FT.FT.pow2(d),
+      BD.BD.is_lt_add_l(Nat.add(1n, ni), k, no, he), hfit)
+  +hi2 : {U32.inc(i) == U32.from_nat(Nat.add(1n, ni)) : U32} =
+    Equal.trans(U32, U32.inc(i), U32.inc(U32.from_nat(ni)),
+      U32.from_nat(Nat.add(1n, ni)),
+      Equal.cong(U32, U32, z => U32.inc(z), i, U32.from_nat(ni), hi),
+      CA.CA.u32_inc_from_nat(ni))
+  +eRLa : {rL == a : Array<U32>} = Equal.trans(Array<U32>, rL, aL, a, eRL, eaL)
+  +eWa : {wL == a : Array<U32>} =
+    Equal.trans(Array<U32>, wL, aL, a, Equal.trans(Array<U32>, wL, rL, aL,
+      eWL, eRL), eaL)
+  +eCa : {cMark == a : Array<U32>} =
+    Equal.trans(Array<U32>, cMark, wL, a, eM1, eWa)
+  +eWr : {cWrite == a : Array<U32>} =
+    Equal.trans(Array<U32>, cWrite, cReg, a, eC12,
+      Equal.trans(Array<U32>, cReg, cMark, a, eR12, eCa))
+  +hlenle : {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+             : Bool} =
+    Equal.trans(Bool,
+      Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)),
+      Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), FT.FT.pow2(d)), True{},
+      Equal.cong(Nat, Bool,
+        z => Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), z),
+        CS.CS.len(xs), FT.FT.pow2(d), hlen),
+      NatProof.Nat.is_le_refl(Nat.add(0n, FT.FT.pow2(d))))
+  +hsA : CMem.CM.Store(d, 0n, a, xs) =
+    CMem.CM.store_transport(d, 0n, aL, a, xs, eaL, hs)
+  +hsW : CMem.CM.Store(d, 0n, wL, xs) =
+    CMem.CM.store_transport(d, 0n, aL, wL, xs,
+      Equal.sym(Array<U32>, wL, aL, Equal.trans(Array<U32>, wL, rL, aL,
+        eWL, eRL)), hs)
+  +hsMark : CMem.CM.Store(d, 0n, cMark, xs) =
+    CMem.CM.store_transport(d, 0n, aL, cMark, xs,
+      Equal.sym(Array<U32>, cMark, aL, Equal.trans(Array<U32>, cMark, wL, aL,
+        eM1, Equal.trans(Array<U32>, wL, rL, aL, eWL, eRL))), hs)
+  +hsCW : CMem.CM.Store(d, 0n, cWrite, xs) =
+    CMem.CM.store_transport(d, 0n, aL, cWrite, xs,
+      Equal.sym(Array<U32>, cWrite, aL,
+        Equal.trans(Array<U32>, cWrite, a, aL, eWr,
+          Equal.sym(Array<U32>, aL, a, eaL))), hs)
+  +hsReg : CMem.CM.Store(d, 0n, cReg, xs) =
+    CMem.CM.store_transport(d, 0n, aL, cReg, xs,
+      Equal.sym(Array<U32>, cReg, aL, Equal.trans(Array<U32>, cReg, cMark, aL,
+        eR12, Equal.trans(Array<U32>, cMark, wL, aL, eM1,
+          Equal.trans(Array<U32>, wL, rL, aL, eWL, eRL)))), hs)
+  hthin : CMm.CMm.InvD(d, cReg, xs, xs0, cl, tl, no, k, idxs) =
+    LP.mk_invd(d, cReg, xs, xs0, cl, tl, no, k, idxs, hsReg, hcount, htouch,
+      hdist, ha, hset)
+  +code : U32 = Packed.byte(
+    CS.CS.nth(xs, U32.to_nat(U32.shrn(
+      U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 2n))),
+    U32.and(U32.add(fb, U32.from_nat(CR.CR.nnth(idxs, ni))), 3))
+  +vv : U32 = CS.CS.nth(xs, CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)))
+  +hread : {DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0))
+             == DCount.dc_go(1n+f, 3, i, 1n+rm, crem, cj, fb, o, t, code,
+                  (a, vv)) : Array<U32>} =
+    LP.cand_reads(1n+f, a, rL, eRLa, CC.CC.dup4(U32, rL), xs, o, no, i, ni, k,
+      idxs, ks, fb, d, 1n+rm, crem, cj, t, 0, v0, cl, ho, hi, hd, hlen, hcap,
+      hfit, hnk, hidxlen, hsA, hset, htbl, hcount)
+  +hcode : {code == U32.from_nat(c) : U32} =
+    Equal.trans(U32, code,
+      U32.from_nat(CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))),
+      U32.from_nat(c),
+      CoreDC.DC.tbl_at_byte(fb, xs, CR.CR.nnth(idxs, ni),
+        CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)),
+        CoreDC.DC.tbl_get(fb, xs, idxs, ks, ni, htbl, hnidx)),
+      Equal.cong(Nat, U32, U32.from_nat,
+        CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), c,
+        Equal.sym(Nat, c, CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), hcselK)))
+  +eadd0 : {Nat.add(c, 0n) == c : Nat} = NatProof.NatPrf.add_zero(c)
+  +hg0 : {CS.CS.nth(xs, Nat.add(c, 0n))
+          == Bool.to_u32(CR.CR.mem(Nat.add(c, 0n), cl)) : U32} =
+    CR.CR.count_get(256n, c, 0n, xs, cl, hcount, hc256)
+  +hgL : {CS.CS.nth(xs, c) == CS.CS.nth(xs, Nat.add(c, 0n)) : U32} =
+    Equal.cong(Nat, U32, z => CS.CS.nth(xs, z), c, Nat.add(c, 0n),
+      Equal.sym(Nat, Nat.add(c, 0n), c, eadd0))
+  +hgR : {Bool.to_u32(CR.CR.mem(Nat.add(c, 0n), cl))
+          == Bool.to_u32(CR.CR.mem(c, cl)) : U32} =
+    Equal.cong(Nat, U32, z => Bool.to_u32(CR.CR.mem(z, cl)),
+      Nat.add(c, 0n), c, eadd0)
+  +hv : {vv == Bool.to_u32(CR.CR.mem(c, cl)) : U32} =
+    Equal.trans(U32, vv, CS.CS.nth(xs, c),
+      Bool.to_u32(CR.CR.mem(c, cl)),
+      Equal.cong(Nat, U32, z => CS.CS.nth(xs, z),
+        CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), c,
+        Equal.sym(Nat, c, CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)), hcselK)),
+      Equal.trans(U32, CS.CS.nth(xs, c), CS.CS.nth(xs, Nat.add(c, 0n)),
+        Bool.to_u32(CR.CR.mem(c, cl)), hgL,
+        Equal.trans(U32, CS.CS.nth(xs, Nat.add(c, 0n)),
+          Bool.to_u32(CR.CR.mem(Nat.add(c, 0n), cl)),
+          Bool.to_u32(CR.CR.mem(c, cl)), hg0, hgR)))
+  r1 : CMem.CM.Store(d, 0n, Array.set(U32, cMark, code, 1),
+          CS.CS.set(xs, c, 1))
+       & (CR.CR.Count(0n, 256n, CS.CS.set(xs, c, 1), c <> cl)
+          & (CR.CR.Touch(0n, CS.CS.set(xs, c, 1), tl)
+             & CR.CR.Agree(CS.CS.set(xs, c, 1), xs0))) =
+    CMm.CMm.mark_code(d, cMark, xs, xs0, c, code, cl, tl, hcode, hd, hkc,
+      hlenle, hsMark, hcount, htouch, ha, hc256, hd256)
+  r1b = LP.mark_bridge(d, cMark, cReg, xs, xs0, c, code, cl, tl,
+    Equal.sym(Array<U32>, cReg, cMark, eR12), r1)
+  r3 = LP.phase3_any(d, cReg, xs, xs0, c, code, t, cl, tl, no, k, idxs, b, hb,
+    hcl, hcode, ht, hc256, hkc, hd256, htle, hno, hd, hk2, hlenle, r1b, hthin)
+  rw = LP.writes2(d, cWrite, xs, c, code, t, tl, hcode, hd, hkc, hk2, hlenle,
+    hsCW)
+  LP.cand_pack(f, d, a, cReg, cWrite, eWr, xs, xs0, cl, tl, o, no, k, idxs,
+    selN, ni, rm, t, i, v0, vv, c, fb, crem, cj, b, code, hcsel, hb, hiC, he,
+    he1, hd256, hlen, hd, ho, hnsel, hkC, hcl, hpass, ht, hv, hcode, hread,
+    hall, hc243, r3, rw)
+
+def LP.cand_d2(+f: Nat, +d: Nat, -a: Array<U32>, -aL: Array<U32>,
+    rL: Array<U32>, -wL: Array<U32>,
+    +eRL: {rL == aL : Array<U32>}, +eWL: {wL == rL : Array<U32>},
+    +eaL: {aL == a : Array<U32>},
+    dpW: &cMark: Array<U32> -> &cReg: Array<U32> -> &cWrite: Array<U32> ->
+        &cSpare: Array<U32> ->
+        ({cMark == wL : Array<U32>} & {cReg == cMark : Array<U32>})
+        & ({cWrite == cReg : Array<U32>} & {cSpare == cWrite : Array<U32>}),
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: U32, +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ks: +List<Nat>, +ni: Nat, +rm: Nat, +t: U32, +i: U32, +v0: U32,
+    +c: Nat, +fb: U32, +crem: Nat, +cj: U32, +b: Bool,
+    +hcsel: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hcselK: {c == CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)) : Nat},
+    +hb: {b == CR.CR.mem(c, cl) : Bool},
+    +ho: {o == U32.from_nat(no) : U32},
+    +hno: {Nat.is_le(768n, no) == True{} : Bool},
+    +hi: {i == U32.from_nat(ni) : U32},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +h512: {Nat.is_le(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hfit: {Nat.is_le(Nat.add(no, k), FT.FT.pow2(d)) == True{} : Bool},
+    +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
+    +hnsel: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool},
+    +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
+    htbl: CoreDC.DC.TblOkU(fb, xs, idxs, ks),
+    hclt: CoreDC.DC.CodeLt(idxs, ks),
+    hall: BD.BD.AllLt(tl, 243n),
+    h: LP.CInv(d, aL, xs, xs0, cl, tl, no, k, idxs, selN, ni, 1n+rm, t, i)) ->
+  Exists(Array<U32>, bOut =>
+    LP.CInv(d, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), no, k, idxs, selN,
+      Nat.add(1n, ni), rm, U32.add(t, U32.sub(1, CS.CS.nth(xs,
+        CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))),
+      U32.inc(i))
+    & (BD.BD.AllLt(LP.tlnext(b, c, tl), 243n)
+       & {DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0))
+          == DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+               U32.add(t, U32.sub(1, CS.CS.nth(xs,
+                 CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))), 0,
+               (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))))
+          : Array<U32>})):
+  (cMark, q1) = dpW
+  (cReg, q2) = q1
+  (cWrite, q3) = q2
+  (cSpare, q4) = q3
+  ((eM1, eR12), (eC12, eS12)) = q4
+  ((hs, (hcount, (htouch, (hdist, (ha, hset))))),
+   (hcl, (hpass, (ht, (hiC, hkC))))) = h
+  LP.cand_final(f, d, a, aL, rL, wL, cMark, cReg, cWrite, xs, xs0, cl, tl, o,
+    no, k, idxs, selN, ks, ni, rm, t, i, v0, c, fb, crem, cj, b, hd, hlen,
+    hcap, h512, hfit, hidxlen, hnsel, he, hd256, hclt, hcsel, hcselK, hb, ho,
+    hno, hi, hall, eRL, eWL, eM1, eR12, eC12, eaL, hs, hcount, htouch, hdist,
+    ha, hset, hcl, hpass, ht, hiC, hkC, htbl)
+
+def LP.cand_d1(+f: Nat, +d: Nat, -a: Array<U32>, -aL: Array<U32>,
+    +eaL: {aL == a : Array<U32>},
+    dpA: &rL: Array<U32> -> &wL: Array<U32> ->
+        ({rL == aL : Array<U32>} & {wL == rL : Array<U32>}),
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: U32, +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ks: +List<Nat>, +ni: Nat, +rm: Nat, +t: U32, +i: U32, +v0: U32,
+    +c: Nat, +fb: U32, +crem: Nat, +cj: U32, +b: Bool,
+    +hcsel: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hcselK: {c == CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)) : Nat},
+    +hb: {b == CR.CR.mem(c, cl) : Bool},
+    +ho: {o == U32.from_nat(no) : U32},
+    +hno: {Nat.is_le(768n, no) == True{} : Bool},
+    +hi: {i == U32.from_nat(ni) : U32},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +h512: {Nat.is_le(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hfit: {Nat.is_le(Nat.add(no, k), FT.FT.pow2(d)) == True{} : Bool},
+    +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
+    +hnsel: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool},
+    +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
+    htbl: CoreDC.DC.TblOkU(fb, xs, idxs, ks),
+    hclt: CoreDC.DC.CodeLt(idxs, ks),
+    hall: BD.BD.AllLt(tl, 243n),
+    h: LP.CInv(d, aL, xs, xs0, cl, tl, no, k, idxs, selN, ni, 1n+rm, t, i)) ->
+  Exists(Array<U32>, bOut =>
+    LP.CInv(d, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), no, k, idxs, selN,
+      Nat.add(1n, ni), rm, U32.add(t, U32.sub(1, CS.CS.nth(xs,
+        CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))),
+      U32.inc(i))
+    & (BD.BD.AllLt(LP.tlnext(b, c, tl), 243n)
+       & {DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0))
+          == DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+               U32.add(t, U32.sub(1, CS.CS.nth(xs,
+                 CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))), 0,
+               (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))))
+          : Array<U32>})):
+  (rL, p1) = dpA
+  (wL, p2) = p1
+  (+eRL, +eWL) = p2
+  LP.cand_d2(f, d, a, aL, rL, wL, eRL, eWL, eaL, CC.CC.dup4(U32, wL), xs, xs0, cl,
+    tl, o, no, k, idxs, selN, ks, ni, rm, t, i, v0, c, fb, crem, cj, b, hcsel,
+    hcselK, hb, ho, hno, hi, hd, hlen, hcap, h512, hfit, hidxlen, hnsel, he,
+    hd256, htbl, hclt, hall, h)
+
+def LP.cand_more(+f: Nat, +d: Nat, -a: Array<U32>, aL: Array<U32>,
+    +eaL: {aL == a : Array<U32>},
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: U32, +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ks: +List<Nat>, +ni: Nat, +rm: Nat, +t: U32, +i: U32, +v0: U32,
+    +c: Nat, +fb: U32, +crem: Nat, +cj: U32, +b: Bool,
+    +hcsel: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hcselK: {c == CR.CR.nnth(ks, CR.CR.nnth(idxs, ni)) : Nat},
+    +hb: {b == CR.CR.mem(c, cl) : Bool},
+    +ho: {o == U32.from_nat(no) : U32},
+    +hno: {Nat.is_le(768n, no) == True{} : Bool},
+    +hi: {i == U32.from_nat(ni) : U32},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +h512: {Nat.is_le(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hfit: {Nat.is_le(Nat.add(no, k), FT.FT.pow2(d)) == True{} : Bool},
+    +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
+    +hnsel: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +he: {Nat.is_lt(Nat.add(1n, ni), k) == True{} : Bool},
+    +hd256: {Nat.is_lt(256n, CS.CS.len(xs)) == True{} : Bool},
+    htbl: CoreDC.DC.TblOkU(fb, xs, idxs, ks),
+    hclt: CoreDC.DC.CodeLt(idxs, ks),
+    hall: BD.BD.AllLt(tl, 243n),
+    h: LP.CInv(d, aL, xs, xs0, cl, tl, no, k, idxs, selN, ni, 1n+rm, t, i)) ->
+  Exists(Array<U32>, bOut =>
+    LP.CInv(d, bOut,
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, LP.clnext(b, c, cl), LP.tlnext(b, c, tl), no, k, idxs, selN,
+      Nat.add(1n, ni), rm, U32.add(t, U32.sub(1, CS.CS.nth(xs,
+        CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))),
+      U32.inc(i))
+    & (BD.BD.AllLt(LP.tlnext(b, c, tl), 243n)
+       & {DCount.dc_go(4n+f, 0, i, 1n+rm, crem, cj, fb, o, t, 0, (a, v0))
+          == DCount.dc_go(f, 0, U32.inc(i), rm, crem, cj, fb, o,
+               U32.add(t, U32.sub(1, CS.CS.nth(xs,
+                 CR.CR.nnth(ks, CR.CR.nnth(idxs, ni))))), 0,
+               (bOut, U32.from_nat(CR.CR.nnth(idxs, Nat.add(1n, ni)))))
+          : Array<U32>})):
+  LP.cand_d1(f, d, a, aL, eaL, Arr.Arr.dup(U32, aL), xs, xs0, cl, tl, o, no,
+    k, idxs, selN, ks, ni, rm, t, i, v0, c, fb, crem, cj, b, hcsel, hcselK,
+    hb, ho, hno, hi, hd, hlen, hcap, h512, hfit, hidxlen, hnsel, he, hd256,
+    htbl, hclt, hall, h)
