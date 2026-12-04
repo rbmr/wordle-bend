@@ -14,6 +14,7 @@ import ./core_swapv.bend as X
 import ./array.bend as Arr
 import ./fast_tbl.bend as FT
 import ./core_bound.bend as BD
+import ./classbound_nat.bend as CB
 import ./nat.bend as NatProof
 import ./core_fill.bend as FL
 import ./core_dcount.bend as DC
@@ -263,6 +264,32 @@ def PK.fm_below(+tb: Nat, +k: Nat, +i: Nat, +rs: +List<U32>,
               Nat.add(tb, i), PK.word_val(rs, Nat.add(tb, p)), hne3),
             PK.fm_below(tb, p, i, rs, hlen_p, hlt)))
 
+# `4w` is at least `w`, so `w < 4w + 1` and `w <= 4w`.  These are the two
+# bounds the word block's read and write indices need; `4w` is the reduced
+# `Nat.add(w, Nat.add(w, Nat.add(w, Nat.add(w, 0n))))`.
+def PK.lt4(+w: Nat) ->
+  {Nat.is_lt(w, Nat.add(Nat.mul(4n, w), 1n)) == True{} : Bool}:
+  +h : {Nat.is_lt(w, Nat.add(1n, Nat.mul(4n, w))) == True{} : Bool} =
+    NatProof.Nat.is_lt_succ_of_le(w, Nat.mul(4n, w),
+      CB.CB.is_le_add_self_r(w, Nat.add(w, Nat.add(w, Nat.add(w, 0n)))))
+  CB.CB.lt_eq_r(w, Nat.add(1n, Nat.mul(4n, w)),
+    Nat.add(Nat.mul(4n, w), 1n),
+    Equal.sym(Nat, Nat.add(Nat.mul(4n, w), 1n),
+      Nat.add(1n, Nat.mul(4n, w)),
+      NatProof.NatPrf.add_comm(Nat.mul(4n, w), 1n)), h)
+
+def PK.le4(+w: Nat) -> {Nat.is_le(w, Nat.mul(4n, w)) == True{} : Bool}:
+  CB.CB.is_le_add_self_r(w, Nat.add(w, Nat.add(w, Nat.add(w, 0n))))
+
+# `a < a + 4`.
+def PK.lt_self_add4(+a: Nat) ->
+  {Nat.is_lt(a, Nat.add(a, 4n)) == True{} : Bool}:
+  +h04 : {Nat.is_lt(0n, 4n) == True{} : Bool} = {==}
+  +h : {Nat.is_lt(Nat.add(a, 0n), Nat.add(a, 4n)) == True{} : Bool} =
+    BD.BD.is_lt_add_l(0n, 4n, a, h04)
+  CB.CB.lt_eq_l(Nat.add(a, 4n), Nat.add(a, 0n), a,
+    NatProof.NatPrf.add_zero(a), h)
+
 # ---------------------------------------------------------------------------
 # The word block: one packed word per five machine steps.
 #
@@ -490,27 +517,14 @@ def PK.word_d2(+fl: Nat, +rm: Nat, +d: Nat, -a: Array<U32>,
     k1: Array<U32>, k2: Array<U32>, k3: Array<U32>, k4: Array<U32>,
     +e1: {k1 == aL : Array<U32>}, +e2: {k2 == k1 : Array<U32>},
     +e3: {k3 == k2 : Array<U32>}, +e4: {k4 == k3 : Array<U32>},
-    +rs: +List<U32>, +tb: Nat, +j: Nat, +w: Nat, +v: U32,
+    +rs: +List<U32>, +tb: Nat, +words: Nat, +j: Nat, +w: Nat, +v: U32,
     +hw: {w == Nat.add(tb, j) : Nat},
     +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
     +hlenL: {CS.CS.len(PK.FM(tb, j, rs)) == FT.FT.pow2(d) : Nat},
     +hv: {v == CS.CS.nth(PK.FM(tb, j, rs), Nat.mul(4n, w)) : U32},
-    +hge0: {Nat.is_le(Nat.add(tb, j), Nat.mul(4n, w)) == True{} : Bool},
-    +hge1: {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 1n))
-            == True{} : Bool},
-    +hge2: {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 2n))
-            == True{} : Bool},
-    +hge3: {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 3n))
-            == True{} : Bool},
-    +h1: {Nat.is_lt(Nat.add(Nat.mul(4n, w), 1n), FT.FT.pow2(d))
-          == True{} : Bool},
-    +h2: {Nat.is_lt(Nat.add(Nat.mul(4n, w), 2n), FT.FT.pow2(d))
-          == True{} : Bool},
-    +h3: {Nat.is_lt(Nat.add(Nat.mul(4n, w), 3n), FT.FT.pow2(d))
-          == True{} : Bool},
-    +hW: {Nat.is_lt(w, FT.FT.pow2(d)) == True{} : Bool},
-    +hk4: {Nat.is_lt(Nat.mul(4n, Nat.add(1n, w)), FT.FT.pow2(d))
-           == True{} : Bool},
+    +hjw: {Nat.is_lt(w, Nat.add(tb, words)) == True{} : Bool},
+    +hcap: {Nat.is_lt(Nat.add(Nat.mul(4n, Nat.add(tb, words)), 4n),
+              FT.FT.pow2(d)) == True{} : Bool},
     hsL: CM.CM.Store(d, 0n, aL, PK.FM(tb, j, rs)),
     +hslenL: {Nat.is_le(FT.FT.pow2(d), CS.CS.len(PK.FM(tb, j, rs)))
               == True{} : Bool}) ->
@@ -521,6 +535,75 @@ def PK.word_d2(+fl: Nat, +rm: Nat, +d: Nat, -a: Array<U32>,
             (bOut, CS.CS.nth(PK.FM(tb, 1n+j, rs),
               Nat.mul(4n, Nat.add(1n, w)))))
        : Array<U32>}):
+  +W : Nat = Nat.add(tb, words)
+  +h4Wlt4 : {Nat.is_lt(Nat.mul(4n, W), Nat.add(Nat.mul(4n, W), 4n))
+             == True{} : Bool} = PK.lt_self_add4(Nat.mul(4n, W))
+  +h4Wlt : {Nat.is_lt(Nat.mul(4n, W), FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.mul(4n, W), Nat.add(Nat.mul(4n, W), 4n),
+      FT.FT.pow2(d), h4Wlt4,
+      NatProof.Nat.is_le_of_lt(Nat.add(Nat.mul(4n, W), 4n), FT.FT.pow2(d),
+        hcap))
+  +h4wle : {Nat.is_le(Nat.mul(4n, w), Nat.mul(4n, W)) == True{} : Bool} =
+    CB.CB.is_le_mul_r(w, W, 4n, NatProof.Nat.is_le_of_lt(w, W, hjw))
+  +h4w4le : {Nat.is_le(Nat.add(Nat.mul(4n, w), 4n),
+                        Nat.add(Nat.mul(4n, W), 4n)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_r(Nat.mul(4n, w), Nat.mul(4n, W), 4n, h4wle)
+  +h4w4le2 : {Nat.is_le(Nat.add(Nat.mul(4n, w), 4n),
+                         FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(Nat.mul(4n, w), 4n),
+      Nat.add(Nat.mul(4n, W), 4n), FT.FT.pow2(d), h4w4le,
+      NatProof.Nat.is_le_of_lt(Nat.add(Nat.mul(4n, W), 4n), FT.FT.pow2(d),
+        hcap))
+  +h1 : {Nat.is_lt(Nat.add(Nat.mul(4n, w), 1n), FT.FT.pow2(d))
+         == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(Nat.mul(4n, w), 1n),
+      Nat.add(Nat.mul(4n, w), 4n), FT.FT.pow2(d),
+      BD.BD.is_lt_add_l(1n, 4n, Nat.mul(4n, w), {==}), h4w4le2)
+  +h2 : {Nat.is_lt(Nat.add(Nat.mul(4n, w), 2n), FT.FT.pow2(d))
+         == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(Nat.mul(4n, w), 2n),
+      Nat.add(Nat.mul(4n, w), 4n), FT.FT.pow2(d),
+      BD.BD.is_lt_add_l(2n, 4n, Nat.mul(4n, w), {==}), h4w4le2)
+  +h3 : {Nat.is_lt(Nat.add(Nat.mul(4n, w), 3n), FT.FT.pow2(d))
+         == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(Nat.mul(4n, w), 3n),
+      Nat.add(Nat.mul(4n, w), 4n), FT.FT.pow2(d),
+      BD.BD.is_lt_add_l(3n, 4n, Nat.mul(4n, w), {==}), h4w4le2)
+  +hW : {Nat.is_lt(w, FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(w, Nat.add(Nat.mul(4n, w), 1n), FT.FT.pow2(d),
+      PK.lt4(w),
+      NatProof.Nat.is_le_of_lt(Nat.add(Nat.mul(4n, w), 1n), FT.FT.pow2(d),
+        h1))
+  +hsucc : {Nat.is_le(Nat.add(1n, w), W) == True{} : Bool} =
+    FT.FT.nat_le_succ_of_lt(w, W, hjw)
+  +hk4a : {Nat.is_le(Nat.mul(4n, Nat.add(1n, w)), Nat.mul(4n, W))
+           == True{} : Bool} =
+    CB.CB.is_le_mul_r(Nat.add(1n, w), W, 4n, hsucc)
+  +hk4 : {Nat.is_lt(Nat.mul(4n, Nat.add(1n, w)), FT.FT.pow2(d))
+          == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(Nat.mul(4n, Nat.add(1n, w)), Nat.mul(4n, W),
+      FT.FT.pow2(d), hk4a, h4Wlt)
+  +hle4 : {Nat.is_le(w, Nat.mul(4n, w)) == True{} : Bool} = PK.le4(w)
+  +hge0 : {Nat.is_le(Nat.add(tb, j), Nat.mul(4n, w)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.mul(4n, w), w, Nat.add(tb, j), hw, hle4)
+  +hge1 : {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 1n))
+           == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(Nat.mul(4n, w), 1n), w, Nat.add(tb, j), hw,
+      NatProof.Nat.is_le_trans(w, Nat.mul(4n, w),
+        Nat.add(Nat.mul(4n, w), 1n), hle4,
+        CB.CB.is_le_add_self_r(Nat.mul(4n, w), 1n)))
+  +hge2 : {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 2n))
+           == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(Nat.mul(4n, w), 2n), w, Nat.add(tb, j), hw,
+      NatProof.Nat.is_le_trans(w, Nat.mul(4n, w),
+        Nat.add(Nat.mul(4n, w), 2n), hle4,
+        CB.CB.is_le_add_self_r(Nat.mul(4n, w), 2n)))
+  +hge3 : {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 3n))
+           == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(Nat.mul(4n, w), 3n), w, Nat.add(tb, j), hw,
+      NatProof.Nat.is_le_trans(w, Nat.mul(4n, w),
+        Nat.add(Nat.mul(4n, w), 3n), hle4,
+        CB.CB.is_le_add_self_r(Nat.mul(4n, w), 3n)))
   +ec1 : {k1 == a : Array<U32>} =
     Equal.trans(Array<U32>, k1, aL, a, e1, eaL)
   +ec2 : {k2 == a : Array<U32>} =
@@ -647,27 +730,14 @@ def PK.word_d2(+fl: Nat, +rm: Nat, +d: Nat, -a: Array<U32>,
 
 def PK.word_d1(+fl: Nat, +rm: Nat, +d: Nat, -a: Array<U32>,
     -aL: Array<U32>, +eaL: {aL == a : Array<U32>},
-    +rs: +List<U32>, +tb: Nat, +j: Nat, +w: Nat, +v: U32,
+    +rs: +List<U32>, +tb: Nat, +words: Nat, +j: Nat, +w: Nat, +v: U32,
     +hw: {w == Nat.add(tb, j) : Nat},
     +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
     +hlenL: {CS.CS.len(PK.FM(tb, j, rs)) == FT.FT.pow2(d) : Nat},
     +hv: {v == CS.CS.nth(PK.FM(tb, j, rs), Nat.mul(4n, w)) : U32},
-    +hge0: {Nat.is_le(Nat.add(tb, j), Nat.mul(4n, w)) == True{} : Bool},
-    +hge1: {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 1n))
-            == True{} : Bool},
-    +hge2: {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 2n))
-            == True{} : Bool},
-    +hge3: {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 3n))
-            == True{} : Bool},
-    +h1: {Nat.is_lt(Nat.add(Nat.mul(4n, w), 1n), FT.FT.pow2(d))
-          == True{} : Bool},
-    +h2: {Nat.is_lt(Nat.add(Nat.mul(4n, w), 2n), FT.FT.pow2(d))
-          == True{} : Bool},
-    +h3: {Nat.is_lt(Nat.add(Nat.mul(4n, w), 3n), FT.FT.pow2(d))
-          == True{} : Bool},
-    +hW: {Nat.is_lt(w, FT.FT.pow2(d)) == True{} : Bool},
-    +hk4: {Nat.is_lt(Nat.mul(4n, Nat.add(1n, w)), FT.FT.pow2(d))
-           == True{} : Bool},
+    +hjw: {Nat.is_lt(w, Nat.add(tb, words)) == True{} : Bool},
+    +hcap: {Nat.is_lt(Nat.add(Nat.mul(4n, Nat.add(tb, words)), 4n),
+              FT.FT.pow2(d)) == True{} : Bool},
     hsL: CM.CM.Store(d, 0n, aL, PK.FM(tb, j, rs)),
     +hslenL: {Nat.is_le(FT.FT.pow2(d), CS.CS.len(PK.FM(tb, j, rs)))
               == True{} : Bool},
@@ -688,32 +758,18 @@ def PK.word_d1(+fl: Nat, +rm: Nat, +d: Nat, -a: Array<U32>,
   (k4, px) = r3
   ((e1, e2), (e3, e4)) = px
   PK.word_d2(fl, rm, d, a, aL, eaL, k1, k2, k3, k4, e1, e2, e3, e4,
-    rs, tb, j, w, v, hw, hd, hlenL, hv, hge0, hge1, hge2, hge3, h1, h2, h3,
-    hW, hk4, hsL, hslenL)
+    rs, tb, words, j, w, v, hw, hd, hlenL, hv, hjw, hcap, hsL, hslenL)
 
 def PK.word_block(+fl: Nat, +rm: Nat, +d: Nat, -a: Array<U32>,
-    aL: Array<U32>, +eaL: {aL == a : Array<U32>},
-    +rs: +List<U32>, +tb: Nat, +j: Nat, +w: Nat, +v: U32,
+    -aL: Array<U32>, +eaL: {aL == a : Array<U32>},
+    +rs: +List<U32>, +tb: Nat, +words: Nat, +j: Nat, +w: Nat, +v: U32,
     +hw: {w == Nat.add(tb, j) : Nat},
     +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
     +hlenL: {CS.CS.len(PK.FM(tb, j, rs)) == FT.FT.pow2(d) : Nat},
     +hv: {v == CS.CS.nth(PK.FM(tb, j, rs), Nat.mul(4n, w)) : U32},
-    +hge0: {Nat.is_le(Nat.add(tb, j), Nat.mul(4n, w)) == True{} : Bool},
-    +hge1: {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 1n))
-            == True{} : Bool},
-    +hge2: {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 2n))
-            == True{} : Bool},
-    +hge3: {Nat.is_le(Nat.add(tb, j), Nat.add(Nat.mul(4n, w), 3n))
-            == True{} : Bool},
-    +h1: {Nat.is_lt(Nat.add(Nat.mul(4n, w), 1n), FT.FT.pow2(d))
-          == True{} : Bool},
-    +h2: {Nat.is_lt(Nat.add(Nat.mul(4n, w), 2n), FT.FT.pow2(d))
-          == True{} : Bool},
-    +h3: {Nat.is_lt(Nat.add(Nat.mul(4n, w), 3n), FT.FT.pow2(d))
-          == True{} : Bool},
-    +hW: {Nat.is_lt(w, FT.FT.pow2(d)) == True{} : Bool},
-    +hk4: {Nat.is_lt(Nat.mul(4n, Nat.add(1n, w)), FT.FT.pow2(d))
-           == True{} : Bool},
+    +hjw: {Nat.is_lt(w, Nat.add(tb, words)) == True{} : Bool},
+    +hcap: {Nat.is_lt(Nat.add(Nat.mul(4n, Nat.add(tb, words)), 4n),
+              FT.FT.pow2(d)) == True{} : Bool},
     hsL: CM.CM.Store(d, 0n, aL, PK.FM(tb, j, rs)),
     +hslenL: {Nat.is_le(FT.FT.pow2(d), CS.CS.len(PK.FM(tb, j, rs)))
               == True{} : Bool},
@@ -736,9 +792,8 @@ def PK.word_block(+fl: Nat, +rm: Nat, +d: Nat, -a: Array<U32>,
   +hsW : CM.CM.Store(d, 0n, wL, PK.FM(tb, j, rs)) =
     CM.CM.store_transport(d, 0n, aL, wL, PK.FM(tb, j, rs),
       Equal.sym(Array<U32>, wL, aL, eWLa), hsL)
-  PK.word_d1(fl, rm, d, a, wL, eWa, rs, tb, j, w, v, hw, hd, hlenL, hv,
-    hge0, hge1, hge2, hge3, h1, h2, h3, hW, hk4, hsW, hslenL,
-    OldCells.CC.dup4(U32, wL))
+  PK.word_d1(fl, rm, d, a, wL, eWa, rs, tb, words, j, w, v, hw, hd, hlenL,
+    hv, hjw, hcap, hsW, hslenL, OldCells.CC.dup4(U32, wL))
 
 # The fill's termination step: at phase 0 with rest 0 and fuel 1 the machine
 # reads the next source cell (which is past the table) and returns the pair's
@@ -768,3 +823,282 @@ def PK.done0(+k: Nat, +acc: U32, -a: Array<U32>, +v: U32, +val: U32,
       Fill.pack_go(0n, 1, 0n, k, v,
         Array.get(U32, a, U32.from_nat(Nat.add(Nat.mul(4n, k), 1n)))),
       Fill.pack_go(0n, 1, 0n, k, v, (a, val)), a, e1, {==}))
+# ---------------------------------------------------------------------------
+# The fill loop: `pack_loop` packs `rest` words starting at absolute word `j`.
+#
+# State: the machine is in phase 0 with `rest` words left, current absolute
+# word `w = tb + j`, and `v` the already-read first source cell of `w`.  The
+# live array `aL` carries the model `FM(tb, j, rs)`.
+def PK.lenL(+d: Nat, +tb: Nat, +j: Nat, +rs: +List<U32>,
+    +hlenR: {CS.CS.len(rs) == FT.FT.pow2(d) : Nat}) ->
+  {CS.CS.len(PK.FM(tb, j, rs)) == FT.FT.pow2(d) : Nat}:
+  Equal.trans(Nat, CS.CS.len(PK.FM(tb, j, rs)), CS.CS.len(rs),
+    FT.FT.pow2(d), PK.fm_len(tb, j, rs), hlenR)
+
+def PK.pow2leL(+d: Nat, +tb: Nat, +j: Nat, +rs: +List<U32>,
+    +hlenL: {CS.CS.len(PK.FM(tb, j, rs)) == FT.FT.pow2(d) : Nat}) ->
+  {Nat.is_le(FT.FT.pow2(d), CS.CS.len(PK.FM(tb, j, rs))) == True{} : Bool}:
+  NatProof.Nat.is_le_eq_r(FT.FT.pow2(d), FT.FT.pow2(d),
+    CS.CS.len(PK.FM(tb, j, rs)), Equal.sym(Nat, CS.CS.len(PK.FM(tb, j, rs)),
+      FT.FT.pow2(d), hlenL),
+    NatProof.Nat.is_le_refl(FT.FT.pow2(d)))
+
+# A `Store` over an array term moves along a propositional equality of the two
+# terms (both are erased arguments here, so the equality is used once).
+def PK.pstore_transport(+d: Nat, +words: Nat, +tb: Nat, +rs: +List<U32>,
+    -a1: Array<U32>, -a2: Array<U32>, +e: {a1 == a2 : Array<U32>},
+    +hs: CM.CM.Store(d, 0n, a1, PK.FM(tb, words, rs))) ->
+  CM.CM.Store(d, 0n, a2, PK.FM(tb, words, rs)):
+  CM.CM.store_transport(d, 0n, a1, a2, PK.FM(tb, words, rs), e, hs)
+
+# The rest = 0 case: the machine reads one more source cell (past the table)
+# and returns the array of the read pair.  The read consumes `aL`, but the
+# array then appears only in the result *type*, and types do not consume.
+def PK.pack_zero(+d: Nat, -a: Array<U32>, aL: Array<U32>,
+    +eaL: {aL == a : Array<U32>},
+    +rs: +List<U32>, +tb: Nat, +words: Nat,
+    +j: Nat, +w: Nat, +v: U32,
+    +hw: {w == Nat.add(tb, j) : Nat},
+    +hj0: {j == words : Nat},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlenR: {CS.CS.len(rs) == FT.FT.pow2(d) : Nat},
+    +hs: CM.CM.Store(d, 0n, aL, PK.FM(tb, j, rs)),
+    +hcap: {Nat.is_lt(Nat.add(Nat.mul(4n, Nat.add(tb, words)), 4n),
+              FT.FT.pow2(d)) == True{} : Bool}) ->
+  CM.CM.Store(d, 0n,
+    Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, (a, v)),
+    PK.FM(tb, words, rs)):
+  +hwW : {w == Nat.add(tb, words) : Nat} =
+    Equal.trans(Nat, w, Nat.add(tb, j), Nat.add(tb, words), hw,
+      Equal.cong(Nat, Nat, z => Nat.add(tb, z), j, words, hj0))
+  +hcapW : {Nat.add(Nat.mul(4n, Nat.add(tb, words)), 4n)
+            == Nat.add(Nat.mul(4n, w), 4n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(4n, z), 4n),
+      Nat.add(tb, words), w, Equal.sym(Nat, w, Nat.add(tb, words), hwW))
+  +hcapw : {Nat.is_lt(Nat.add(Nat.mul(4n, w), 4n), FT.FT.pow2(d))
+            == True{} : Bool} =
+    CB.CB.lt_eq_l(FT.FT.pow2(d), Nat.add(Nat.mul(4n, Nat.add(tb, words)), 4n),
+      Nat.add(Nat.mul(4n, w), 4n), hcapW, hcap)
+  +hread : {Nat.is_lt(Nat.add(Nat.mul(4n, w), 1n), FT.FT.pow2(d))
+            == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(Nat.mul(4n, w), 1n),
+      Nat.add(Nat.mul(4n, w), 4n), FT.FT.pow2(d),
+      BD.BD.is_lt_add_l(1n, 4n, Nat.mul(4n, w), {==}),
+      NatProof.Nat.is_le_of_lt(Nat.add(Nat.mul(4n, w), 4n), FT.FT.pow2(d),
+        hcapw))
+  +hraw = AF.AF.read_pair(d, 0n, aL, PK.FM(tb, j, rs),
+    Nat.add(Nat.mul(4n, w), 1n), hd, hread, hs,
+    OldCells.CC.dup4(U32, aL))
+  +edone : {Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, (aL, v))
+             == aL : Array<U32>} =
+    PK.done0(w, 0, aL, v,
+      CS.CS.nth(PK.FM(tb, j, rs), Nat.add(Nat.mul(4n, w), 1n)), hraw)
+  +epair : {(aL, v) == (a, v) : Array<U32> & U32} =
+    Equal.cong(Array<U32>, Array<U32> & U32, z => (z, v), aL, a, eaL)
+  +econg : {Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, (aL, v))
+            == Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, (a, v))
+            : Array<U32>} =
+    Equal.cong(Array<U32> & U32, Array<U32>,
+      p => Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, p),
+      (aL, v), (a, v), epair)
+  +hs1 : CM.CM.Store(d, 0n,
+      Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, (aL, v)),
+      PK.FM(tb, j, rs)) =
+    CM.CM.store_transport(d, 0n, aL,
+      Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, (aL, v)),
+      PK.FM(tb, j, rs), Equal.sym(Array<U32>,
+        Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, (aL, v)),
+        aL, edone), hs)
+  +hs2 : CM.CM.Store(d, 0n,
+      Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, (a, v)),
+      PK.FM(tb, j, rs)) =
+    CM.CM.store_transport(d, 0n,
+      Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, (aL, v)),
+      Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, (a, v)),
+      PK.FM(tb, j, rs), econg, hs1)
+  +hFM : {PK.FM(tb, j, rs) == PK.FM(tb, words, rs) : +List<U32>} =
+    Equal.cong(Nat, +List<U32>, z => PK.FM(tb, z, rs), j, words, hj0)
+  CW.CW.store_ghost(d, 0n,
+    Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0, (a, v)),
+    PK.FM(tb, j, rs), PK.FM(tb, words, rs), hFM, hs2)
+
+# Eliminate one word block's `Exists` and hand its array, model and the block
+# equality to a continuation that makes the recursive call.  The fuel rewrite
+# is a `Nat` equality, so no array appears in it.
+def PK.block_elim(+fl: Nat, +rm: Nat, +d: Nat, -a: Array<U32>, +words: Nat,
+    +tb: Nat, +j: Nat, +w: Nat, +v: U32, +rs: +List<U32>,
+    +efuel: {Nat.add(Nat.mul(1n+rm, 5n), 1n) == Nat.add(5n, fl) : Nat},
+    r: Exists(Array<U32>, bOut =>
+      CM.CM.Store(d, 0n, bOut, PK.FM(tb, 1n+j, rs))
+      & {Fill.pack_go(Nat.add(5n, fl), 0, 1n+rm, w, 0, (a, v))
+         == Fill.pack_go(fl, 0, rm, Nat.add(1n, w), 0,
+              (bOut, CS.CS.nth(PK.FM(tb, 1n+j, rs),
+                Nat.mul(4n, Nat.add(1n, w)))))
+         : Array<U32>}),
+    cont: @bOut: Array<U32> ->
+      CM.CM.Store(d, 0n, bOut, PK.FM(tb, 1n+j, rs)) ->
+      {Fill.pack_go(Nat.add(Nat.mul(1n+rm, 5n), 1n), 0, 1n+rm, w, 0, (a, v))
+       == Fill.pack_go(fl, 0, rm, Nat.add(1n, w), 0,
+            (bOut, CS.CS.nth(PK.FM(tb, 1n+j, rs),
+              Nat.mul(4n, Nat.add(1n, w)))))
+       : Array<U32>} ->
+      CM.CM.Store(d, 0n,
+        Fill.pack_go(Nat.add(Nat.mul(1n+rm, 5n), 1n), 0, 1n+rm, w, 0, (a, v)),
+        PK.FM(tb, words, rs))) ->
+  CM.CM.Store(d, 0n,
+    Fill.pack_go(Nat.add(Nat.mul(1n+rm, 5n), 1n), 0, 1n+rm, w, 0, (a, v)),
+    PK.FM(tb, words, rs)):
+  (bOut, rest) = r
+  (st, eb) = rest
+  +eA : {Fill.pack_go(Nat.add(Nat.mul(1n+rm, 5n), 1n), 0, 1n+rm, w, 0, (a, v))
+         == Fill.pack_go(Nat.add(5n, fl), 0, 1n+rm, w, 0, (a, v))
+         : Array<U32>} =
+    Equal.cong(Nat, Array<U32>,
+      f => Fill.pack_go(f, 0, 1n+rm, w, 0, (a, v)),
+      Nat.add(Nat.mul(1n+rm, 5n), 1n), Nat.add(5n, fl), efuel)
+  cont(bOut, st,
+    Equal.trans(Array<U32>,
+      Fill.pack_go(Nat.add(Nat.mul(1n+rm, 5n), 1n), 0, 1n+rm, w, 0, (a, v)),
+      Fill.pack_go(Nat.add(5n, fl), 0, 1n+rm, w, 0, (a, v)),
+      Fill.pack_go(fl, 0, rm, Nat.add(1n, w), 0,
+        (bOut, CS.CS.nth(PK.FM(tb, 1n+j, rs),
+          Nat.mul(4n, Nat.add(1n, w))))),
+      eA, eb))
+
+# The fill loop itself, by induction on the number of words left.
+def PK.pack_loop(+rest: Nat, +d: Nat, -a: Array<U32>, aL: Array<U32>,
+    +eaL: {aL == a : Array<U32>},
+    +rs: +List<U32>, +tb: Nat, +words: Nat,
+    +j: Nat, +w: Nat, +v: U32,
+    +hw: {w == Nat.add(tb, j) : Nat},
+    +hjrest: {Nat.add(j, rest) == words : Nat},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlenR: {CS.CS.len(rs) == FT.FT.pow2(d) : Nat},
+    +hs: CM.CM.Store(d, 0n, aL, PK.FM(tb, j, rs)),
+    +hcap: {Nat.is_lt(Nat.add(Nat.mul(4n, Nat.add(tb, words)), 4n),
+              FT.FT.pow2(d)) == True{} : Bool},
+    +hv: {v == CS.CS.nth(PK.FM(tb, j, rs), Nat.mul(4n, w)) : U32}) ->
+  CM.CM.Store(d, 0n,
+    Fill.pack_go(Nat.add(Nat.mul(rest, 5n), 1n), 0, rest, w, 0, (a, v)),
+    PK.FM(tb, words, rs)):
+  match rest:
+    case 0n:
+      +hj0 : {j == words : Nat} =
+        Equal.trans(Nat, j, Nat.add(j, 0n), words,
+          Equal.sym(Nat, Nat.add(j, 0n), j, NatProof.NatPrf.add_zero(j)),
+          hjrest)
+      PK.pack_zero(d, a, aL, eaL, rs, tb, words, j, w, v, hw, hj0, hd, hlenR,
+        hs, hcap)
+    case 1n+rm:
+      +hjw0 : {Nat.is_lt(j, words) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(j, Nat.add(j, 1n), words,
+          CB.CB.lt_add_one(j),
+          NatProof.Nat.is_le_eq_r(Nat.add(j, 1n), Nat.add(j, 1n+rm), words,
+            hjrest,
+            NatProof.Nat.is_le_add_l(1n, Nat.add(1n, rm), j,
+              FT.FT.nat_le_add_l(1n, rm))))
+      +hjw : {Nat.is_lt(Nat.add(tb, j), Nat.add(tb, words)) == True{}
+              : Bool} =
+        BD.BD.is_lt_add_l(j, words, tb, hjw0)
+      +hjwW : {Nat.is_lt(w, Nat.add(tb, words)) == True{} : Bool} =
+        CB.CB.lt_eq_l(Nat.add(tb, words), Nat.add(tb, j), w, Equal.sym(Nat, w,
+          Nat.add(tb, j), hw), hjw)
+      +hlenL : {CS.CS.len(PK.FM(tb, j, rs)) == FT.FT.pow2(d) : Nat} =
+        PK.lenL(d, tb, j, rs, hlenR)
+      +hslenL : {Nat.is_le(FT.FT.pow2(d), CS.CS.len(PK.FM(tb, j, rs)))
+                 == True{} : Bool} =
+        PK.pow2leL(d, tb, j, rs, hlenL)
+      +efuel : {Nat.add(Nat.mul(1n+rm, 5n), 1n)
+                 == Nat.add(5n, Nat.add(Nat.mul(rm, 5n), 1n)) : Nat} =
+        Equal.sym(Nat, Nat.add(5n, Nat.add(Nat.mul(rm, 5n), 1n)),
+          Nat.add(Nat.add(5n, Nat.mul(rm, 5n)), 1n),
+          NatProof.NatPrf.add_assoc(5n, Nat.mul(rm, 5n), 1n))
+      PK.block_elim(Nat.add(Nat.mul(rm, 5n), 1n), rm, d, a, words, tb, j, w, v,
+        rs, efuel,
+        PK.word_block(Nat.add(Nat.mul(rm, 5n), 1n), rm, d, a, aL, eaL, rs, tb,
+          words, j, w, v, hw, hd, hlenL, hv, hjwW, hcap, hs, hslenL,
+          Arr.Arr.dup(U32, aL)),
+        bOut => storeB => e3 =>
+          PK.pstore_transport(d, words, tb, rs,
+            Fill.pack_go(Nat.add(Nat.mul(rm, 5n), 1n), 0, rm, Nat.add(1n, w), 0,
+              (bOut, CS.CS.nth(PK.FM(tb, 1n+j, rs),
+                Nat.mul(4n, Nat.add(1n, w))))),
+            Fill.pack_go(Nat.add(Nat.mul(1n+rm, 5n), 1n), 0, 1n+rm, w, 0,
+              (a, v)),
+            Equal.sym(Array<U32>,
+              Fill.pack_go(Nat.add(Nat.mul(1n+rm, 5n), 1n), 0, 1n+rm, w, 0,
+                (a, v)),
+              Fill.pack_go(Nat.add(Nat.mul(rm, 5n), 1n), 0, rm, Nat.add(1n, w),
+                0, (bOut, CS.CS.nth(PK.FM(tb, 1n+j, rs),
+                  Nat.mul(4n, Nat.add(1n, w))))), e3),
+            PK.pack_loop(rm, d, bOut, bOut, {==}, rs, tb, words, Nat.add(1n, j),
+              Nat.add(1n, w), CS.CS.nth(PK.FM(tb, 1n+j, rs),
+                Nat.mul(4n, Nat.add(1n, w))),
+              Equal.trans(Nat, Nat.add(1n, w), Nat.add(1n, Nat.add(tb, j)),
+                Nat.add(tb, Nat.add(1n, j)),
+                Equal.cong(Nat, Nat, z => Nat.add(1n, z), w,
+                  Nat.add(tb, j), hw),
+                Equal.sym(Nat, Nat.add(tb, Nat.add(1n, j)),
+                  Nat.add(1n, Nat.add(tb, j)),
+                  NatProof.NatPrf.add_succ(tb, j))),
+              Equal.trans(Nat, Nat.add(Nat.add(1n, j), rm),
+                Nat.add(1n, Nat.add(j, rm)), words, {==},
+                Equal.trans(Nat, Nat.add(1n, Nat.add(j, rm)),
+                  Nat.add(j, Nat.add(1n, rm)), words,
+                  Equal.sym(Nat, Nat.add(j, Nat.add(1n, rm)),
+                    Nat.add(1n, Nat.add(j, rm)),
+                    NatProof.NatPrf.add_succ(j, rm)),
+                  hjrest)),
+              hd, hlenR, storeB, hcap, {==})))
+
+# The entry point: the fill's first read gives the pair the loop starts from.
+# `Fill.pack(a, tb, words)` is `pack_go(words*5+1, 0, words, tb, 0,
+# Array.get(a, 4*tb))`; the `pre` hypothesis names that read pair.
+def PK.pack_spec(+d: Nat, -a: Array<U32>, aL: Array<U32>,
+    +eaL: {aL == a : Array<U32>},
+    +rs: +List<U32>, +tb: Nat, +words: Nat, +v0: U32,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlenR: {CS.CS.len(rs) == FT.FT.pow2(d) : Nat},
+    +hs: CM.CM.Store(d, 0n, aL, rs),
+    +hcap: {Nat.is_lt(Nat.add(Nat.mul(4n, Nat.add(tb, words)), 4n),
+              FT.FT.pow2(d)) == True{} : Bool},
+    +hv: {v0 == CS.CS.nth(rs, Nat.mul(4n, tb)) : U32},
+    pre: {Array.get(U32, a, U32.from_nat(Nat.mul(4n, tb))) == (aL, v0)
+          : Array<U32> & U32}) ->
+  CM.CM.Store(d, 0n, Fill.pack(a, tb, words), PK.FM(tb, words, rs)):
+  +hs0 : CM.CM.Store(d, 0n, aL, PK.FM(tb, 0n, rs)) = hs
+  +hloop : CM.CM.Store(d, 0n,
+      Fill.pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0, (a, v0)),
+      PK.FM(tb, words, rs)) =
+    PK.pack_loop(words, d, a, aL, eaL, rs, tb, words, 0n, tb, v0,
+      Equal.sym(Nat, Nat.add(tb, 0n), tb, NatProof.NatPrf.add_zero(tb)),
+      {==}, hd, hlenR, hs0, hcap, hv)
+  +epair : {(a, v0) == (aL, v0) : Array<U32> & U32} =
+    Equal.cong(Array<U32>, Array<U32> & U32, z => (z, v0), a, aL,
+      Equal.sym(Array<U32>, aL, a, eaL))
+  +econg : {Fill.pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0,
+              (a, v0))
+            == Fill.pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0,
+                 (aL, v0)) : Array<U32>} =
+    Equal.cong(Array<U32> & U32, Array<U32>,
+      p => Fill.pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0, p),
+      (a, v0), (aL, v0), epair)
+  +h1 : CM.CM.Store(d, 0n,
+      Fill.pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0, (aL, v0)),
+      PK.FM(tb, words, rs)) =
+    CM.CM.store_transport(d, 0n,
+      Fill.pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0, (a, v0)),
+      Fill.pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0, (aL, v0)),
+      PK.FM(tb, words, rs), econg, hloop)
+  +eP : {Fill.pack(a, tb, words)
+         == Fill.pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0,
+              (aL, v0)) : Array<U32>} =
+    Equal.cong(Array<U32> & U32, Array<U32>,
+      p => Fill.pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0, p),
+      Array.get(U32, a, U32.from_nat(Nat.mul(4n, tb))), (aL, v0), pre)
+  CM.CM.store_transport(d, 0n,
+    Fill.pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0, (aL, v0)),
+    Fill.pack(a, tb, words), PK.FM(tb, words, rs),
+    Equal.sym(Array<U32>, Fill.pack(a, tb, words),
+      Fill.pack_go(Nat.add(Nat.mul(words, 5n), 1n), 0, words, tb, 0, (aL, v0)),
+      eP), h1)
