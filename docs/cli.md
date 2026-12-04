@@ -25,11 +25,11 @@ bend src/main.bend -- --guesses words/guesses.txt --candidates words/candidates.
 before the solver begins. A built binary skips that, so use it for benchmarks and repeated runs.
 
 The solver splits the root of the search into `2^d <= k` segments evaluated in parallel, where `k`
-is the chunk count: one chunk when the runtime has one thread, and twice the thread count otherwise.
-A native binary takes `./wordle-bend --guesses <file> --candidates <file> +RTS --threads N`, and one
-thread means the sequential root. The extra chunks give every worker several pieces, so a worker
-does not wait behind one long chunk. The split does not change the printed tree, and the JSON on
-stdout is the same for every thread count.
+is the chunk count: one chunk per runtime thread, so one chunk in the sequential case too. A native
+binary takes `./wordle-bend --guesses <file> --candidates <file> +RTS --threads N`, and one thread
+means the sequential root. The chunk lists are all dealt before the first fork, so the workers only
+fork and then run a chunk each. The split does not change the printed tree, and the JSON on stdout
+is the same for every thread count.
 
 ## Usage
 
