@@ -578,3 +578,484 @@ def FL.row3(+b0: Bool, +b1: Bool, +b2: Bool, +b3: Bool,
   +p33 : {FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32} =
     Equal.trans(U32, FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z), e33, Equal.trans(U32, FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z), c33, et33))
   (p30, (p31, (p32, p33)))
+# ------------------------------------------------------ byte field facts ---
+
+# For a code below 256, the byte at position `j` of the field shifted to
+
+# position `i` is the code itself when `i = j`, and zero otherwise.  Each
+
+# proof decomposes the code into its eight bits and a zero high part, so
+
+# the shifts are a closed computation on constructor form.
+
+def FL.field00(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 0n), 0n), 255) == c : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 0n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 0n)), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 0n)), {==})
+                                      +et : {FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, x), z0, t8, Equal.sym(Word(24n), t8, z0, ew))
+                                      Equal.trans(U32, FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8), e, Equal.trans(U32, FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8), cc, et))
+
+def FL.field01(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 0n), 8n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 8n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 8n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 8n)), {==})
+                                      Equal.trans(U32, FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field02(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 0n), 16n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 16n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 16n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 16n)), {==})
+                                      Equal.trans(U32, FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field03(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 0n), 24n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 24n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 24n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 24n)), {==})
+                                      Equal.trans(U32, FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field10(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 8n), 0n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 0n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 0n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 0n)), {==})
+                                      Equal.trans(U32, FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field11(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 8n), 8n), 255) == c : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 8n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 8n)), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 8n)), {==})
+                                      +et : {FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, x), z0, t8, Equal.sym(Word(24n), t8, z0, ew))
+                                      Equal.trans(U32, FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8), e, Equal.trans(U32, FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8), cc, et))
+
+def FL.field12(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 8n), 16n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 16n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 16n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 16n)), {==})
+                                      Equal.trans(U32, FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field13(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 8n), 24n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 24n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 24n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 24n)), {==})
+                                      Equal.trans(U32, FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field20(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 16n), 0n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 0n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 0n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 0n)), {==})
+                                      Equal.trans(U32, FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field21(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 16n), 8n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 8n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 8n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 8n)), {==})
+                                      Equal.trans(U32, FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field22(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 16n), 16n), 255) == c : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 16n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 16n)), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 16n)), {==})
+                                      +et : {FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, x), z0, t8, Equal.sym(Word(24n), t8, z0, ew))
+                                      Equal.trans(U32, FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8), e, Equal.trans(U32, FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8), cc, et))
+
+def FL.field23(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 16n), 24n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 24n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 24n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 24n)), {==})
+                                      Equal.trans(U32, FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field30(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 24n), 0n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 0n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 0n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 0n)), {==})
+                                      Equal.trans(U32, FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field31(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 24n), 8n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 8n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 8n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 8n)), {==})
+                                      Equal.trans(U32, FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field32(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 24n), 16n), 255) == 0 : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 16n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 16n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 16n)), {==})
+                                      Equal.trans(U32, FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e, cc)
+
+def FL.field33(+c: U32, +h: {Arr.Arr.u32_zero_from(8n, c) == True{} : Bool}) ->
+  {U32.and(U32.shrn(U32.shln(c, 24n), 24n), 255) == c : U32}:
+  match c:
+    case U32{w}:
+      match w:
+        case WCon{b0, t1}:
+          match t1:
+            case WCon{b1, t2}:
+              match t2:
+                case WCon{b2, t3}:
+                  match t3:
+                    case WCon{b3, t4}:
+                      match t4:
+                        case WCon{b4, t5}:
+                          match t5:
+                            case WCon{b5, t6}:
+                              match t6:
+                                case WCon{b6, t7}:
+                                  match t7:
+                                    case WCon{b7, t8}:
+                                      +hz : {Arr.Arr.word_zero_from(0n, 24n, t8) == True{} : Bool} = h
+                                      +ew : {t8 == Word.zero(24n) : Word(24n)} = Arr.Arr.word_eq_zero(24n, t8, hz)
+                                      +z0 : Word(24n) = Word.zero(24n)
+                                      +e : {FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, t8) == FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, x), t8, z0, ew)
+                                      +cc : {FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+                                        Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 24n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 24n)), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 24n)), {==})
+                                      +et : {FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8) : U32} =
+                                        Equal.cong(Word(24n), U32, x => FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, x), z0, t8, Equal.sym(Word(24n), t8, z0, ew))
+                                      Equal.trans(U32, FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, t8), FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8), e, Equal.trans(U32, FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, t8), cc, et))
