@@ -165,8 +165,7 @@ def PC.mem_eq_l(+x: Nat, +y: Nat, +xs: +List<Nat>, +h: {x == y : Nat}) ->
 # ------------------------------------------------------- removing one code ---
 
 # The non-recursive step of `without`: keep `y` unless it is the removed code.
-def PC.without_cons(b: Bool, +x: Nat, +y: Nat, +ir: +List<Nat>,
-    +hb: {b == Nat.is_eq(x, y) : Bool}) -> +List<Nat>:
+def PC.without_cons(b: Bool, +x: Nat, +y: Nat, +ir: +List<Nat>) -> +List<Nat>:
   match b:
     case True{}:
       ir
@@ -183,19 +182,19 @@ def PC.without(+x: Nat, +xs: +List<Nat>) -> +List<Nat>:
     case Con{y, rest}:
       +ir = PC.without(x, rest)
       +b = Nat.is_eq(x, y)
-      PC.without_cons(b, x, y, ir, {==})
+      PC.without_cons(b, x, y, ir)
 
 def PC.mem_without_self_go(b: Bool, +x: Nat, +y: Nat, +rest: +List<Nat>,
     +hb: {b == Nat.is_eq(x, y) : Bool},
     +ih: {CR.CR.mem(x, PC.without(x, rest)) == False{} : Bool}) ->
-  {CR.CR.mem(x, PC.without_cons(b, x, y, PC.without(x, rest), hb)) == False{} : Bool}:
+  {CR.CR.mem(x, PC.without_cons(b, x, y, PC.without(x, rest))) == False{} : Bool}:
   match b:
     case True{}:
       ih
     case False{}:
       +hne : {Nat.is_eq(x, y) == False{} : Bool} =
         Equal.sym(Bool, False{}, Nat.is_eq(x, y), hb)
-      Equal.trans(Bool, CR.CR.mem(x, PC.without_cons(False{}, x, y, PC.without(x, rest), hb)),
+      Equal.trans(Bool, CR.CR.mem(x, PC.without_cons(False{}, x, y, PC.without(x, rest))),
         CR.CR.mem(x, PC.without(x, rest)), False{},
         PC.mem_cons_false(x, y, PC.without(x, rest), hne),
         ih)
@@ -214,7 +213,7 @@ def PC.mem_without_ne_go(b: Bool, +z: Nat, +x: Nat, +y: Nat,
     +rest: +List<Nat>, +hb: {b == Nat.is_eq(x, y) : Bool},
     +hzx: {Nat.is_eq(z, x) == False{} : Bool},
     +ih: {CR.CR.mem(z, PC.without(x, rest)) == CR.CR.mem(z, rest) : Bool}) ->
-  {CR.CR.mem(z, PC.without_cons(b, x, y, PC.without(x, rest), hb))
+  {CR.CR.mem(z, PC.without_cons(b, x, y, PC.without(x, rest)))
    == CR.CR.mem(z, y <> rest) : Bool}:
   match b:
     case True{}:
@@ -286,7 +285,7 @@ def PC.len_dedup_without_go(b: Bool, +x: Nat, +y: Nat, +rest: +List<Nat>,
                 U32.to_nat(Bool.to_u32(CR.CR.mem(x, rest)))) : Nat}) ->
   {CR.CR.nlen(CNL.CNL.dedup(y <> rest))
    == Nat.add(
-        CR.CR.nlen(CNL.CNL.dedup(PC.without_cons(b, x, y, PC.without(x, rest), hb))),
+        CR.CR.nlen(CNL.CNL.dedup(PC.without_cons(b, x, y, PC.without(x, rest)))),
         U32.to_nat(Bool.to_u32(CR.CR.mem(x, y <> rest)))) : Nat}:
   match b:
     case True{}:
@@ -663,13 +662,13 @@ def PC.diff_nil(+xs: +List<Nat>) ->
 
 # `without(z, z <> Q) = without(z, Q)`: the head is the removed code.
 def PC.without_cons_true(b: Bool, +x: Nat, +y: Nat, +ir: +List<Nat>,
-    +hb: {b == Nat.is_eq(x, y) : Bool}, +h: {b == True{} : Bool}) ->
-  {PC.without_cons(b, x, y, ir, hb) == ir : +List<Nat>}:
+    +h: {b == True{} : Bool}) ->
+  {PC.without_cons(b, x, y, ir) == ir : +List<Nat>}:
   match b:
     case True{}:
       {==}
     case False{}:
-      Empty.absurd({PC.without_cons(False{}, x, y, ir, hb) == ir : +List<Nat>},
+      Empty.absurd({PC.without_cons(False{}, x, y, ir) == ir : +List<Nat>},
         Logic.Proof.false_ne_true(h))
 
 def PC.without_head(+z: Nat, +q: +List<Nat>) ->
@@ -677,7 +676,7 @@ def PC.without_head(+z: Nat, +q: +List<Nat>) ->
   +ir = PC.without(z, q)
   +b = Nat.is_eq(z, z)
   +hbt : {b == True{} : Bool} = NatProof.NatPrf.is_eq_refl(z)
-  PC.without_cons_true(b, z, z, ir, {==}, hbt)
+  PC.without_cons_true(b, z, z, ir, hbt)
 
 # The `m1 = False` half of the head case of `diff` commuting with `without`.
 # `e` is the test `is_eq(x,z)` and `hm2e : m2 == e`.
@@ -725,18 +724,16 @@ def PC.diff_head_false(m2: Bool, e: Bool, +x: Nat, +z: Nat, +q: +List<Nat>,
       +eL : {PC.diff_cons(m2, x, PC.without(z, q))
              == x <> PC.without(z, q) : +List<Nat>} =
         PC.diff_cons_false(m2, x, PC.without(z, q), hm2f)
-      +hbf : {False{} == Nat.is_eq(z, x) : Bool} =
-        Equal.sym(Bool, Nat.is_eq(z, x), False{}, hzxf)
       +eR0 : {PC.without(z, x <> q)
-              == PC.without_cons(Nat.is_eq(z, x), z, x, PC.without(z, q),
-                   {==}) : +List<Nat>} = {==}
-      +eR1 : {PC.without_cons(Nat.is_eq(z, x), z, x, PC.without(z, q), {==})
-              == PC.without_cons(False{}, z, x, PC.without(z, q), hbf)
+              == PC.without_cons(Nat.is_eq(z, x), z, x, PC.without(z, q))
+              : +List<Nat>} = {==}
+      +eR1 : {PC.without_cons(Nat.is_eq(z, x), z, x, PC.without(z, q))
+              == PC.without_cons(False{}, z, x, PC.without(z, q))
               : +List<Nat>} =
         Equal.cong(Bool, +List<Nat>,
-          bb => PC.without_cons(bb, z, x, PC.without(z, q), hbf),
+          bb => PC.without_cons(bb, z, x, PC.without(z, q)),
           Nat.is_eq(z, x), False{}, hzxf)
-      +eR2 : {PC.without_cons(False{}, z, x, PC.without(z, q), hbf)
+      +eR2 : {PC.without_cons(False{}, z, x, PC.without(z, q))
               == x <> PC.without(z, q) : +List<Nat>} = {==}
       +eR : {PC.without(z, PC.diff_cons(False{}, x, q))
              == x <> PC.without(z, q) : +List<Nat>} =
@@ -746,11 +743,11 @@ def PC.diff_head_false(m2: Bool, e: Bool, +x: Nat, +z: Nat, +q: +List<Nat>,
             PC.diff_cons(False{}, x, q), x <> q,
             PC.diff_cons_false(False{}, x, q, {==})),
           Equal.trans(+List<Nat>, PC.without(z, x <> q),
-            PC.without_cons(Nat.is_eq(z, x), z, x, PC.without(z, q), {==}),
+            PC.without_cons(Nat.is_eq(z, x), z, x, PC.without(z, q)),
             x <> PC.without(z, q), eR0,
             Equal.trans(+List<Nat>,
-              PC.without_cons(Nat.is_eq(z, x), z, x, PC.without(z, q), {==}),
-              PC.without_cons(False{}, z, x, PC.without(z, q), {==}),
+              PC.without_cons(Nat.is_eq(z, x), z, x, PC.without(z, q)),
+              PC.without_cons(False{}, z, x, PC.without(z, q)),
               x <> PC.without(z, q), eR1, eR2)))
       Equal.trans(+List<Nat>, PC.diff_cons(m2, x, PC.without(z, q)),
         x <> PC.without(z, q), PC.without(z, PC.diff_cons(False{}, x, q)),
