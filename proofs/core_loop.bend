@@ -1118,6 +1118,366 @@ def LP.invd_move(+d: Nat, -a1: Array<U32>, -a2: Array<U32>,
     CMem.CM.store_transport(d, 0n, a1, a2, xs, e, hs)
   LP.mk_invd(d, a2, xs, xs0, cl, tl, o, k, idxs, hs2, hc, hto, hdis, ha, hset)
 
+# ------------------------------------------ the last candidate step ---
+#
+# The base case `rem = 0`: the same four phases, but phase 3 takes the machine's
+# `phase3_last` branch and the block ends in the clear pass (`FInv`) with
+# `cj = 0` and `crem = to_nat(t2)`.  The ghost list facts are the same as
+# `next_new` / `next_dup`; only the end of the candidate prefix needs the
+# `take(k, selN) = selN` rewrite.
+
+def LP.take_end(+selN: +List<Nat>, +ni: Nat, +k: Nat,
+    +hkE: {Nat.add(1n, ni) == k : Nat},
+    +hnsel: {CR.CR.nlen(selN) == k : Nat}) ->
+  {DD.DD.take(Nat.add(1n, ni), selN) == selN : +List<Nat>}:
+  +hsel : {CR.CR.nlen(selN) == Nat.add(1n, ni) : Nat} =
+    Equal.trans(Nat, CR.CR.nlen(selN), k, Nat.add(1n, ni), hnsel,
+      Equal.sym(Nat, Nat.add(1n, ni), k, hkE))
+  Equal.trans(+List<Nat>, DD.DD.take(Nat.add(1n, ni), selN),
+    DD.DD.take(CR.CR.nlen(selN), selN), selN,
+    Equal.cong(Nat, +List<Nat>, z => DD.DD.take(z, selN),
+      Nat.add(1n, ni), CR.CR.nlen(selN),
+      Equal.sym(Nat, CR.CR.nlen(selN), Nat.add(1n, ni), hsel)),
+    DD.DD.take_nlen(selN))
+
+# Assemble the clear-pass invariant from an `InvD`, its ghost list equations and
+# the code-space bound.  `t` is the candidate count `nlen tl`; the round trip
+# `to_nat(from_nat(nlen tl)) = nlen tl` needs the pigeonhole bound.
+def LP.finv_pack(+d: Nat, -a: Array<U32>, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +selN: +List<Nat>, +t: U32,
+    +hall: BD.BD.AllLt(tl, 243n),
+    +hdist: {DD.DD.distinctB(tl) == True{} : Bool},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hnd: {cl == CR.CR.ndrop(0n, tl) : +List<Nat>},
+    +hpass: {tl == DD.DD.passL(selN, Nil{}) : +List<Nat>},
+    +ht: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    h: CMm.CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
+  LP.FInv(d, a, xs, xs0, cl, tl, o, k, idxs, selN, 0n, U32.to_nat(t), t):
+  +hnle : {Nat.is_le(CR.CR.nlen(tl), 243n) == True{} : Bool} =
+    BD.BD.nlen_le(243n, tl, hall, hdist)
+  +h243 : {Nat.is_lt(243n, FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(243n, 256n, FT.FT.pow2(d), {==}, hcap)
+  +hbnd : {Nat.is_lt(CR.CR.nlen(tl), FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(CR.CR.nlen(tl), 243n, FT.FT.pow2(d), hnle, h243)
+  +htn : {U32.to_nat(t) == CR.CR.nlen(tl) : Nat} =
+    Equal.trans(Nat, U32.to_nat(t),
+      U32.to_nat(U32.from_nat(CR.CR.nlen(tl))), CR.CR.nlen(tl),
+      Equal.cong(U32, Nat, U32.to_nat, t, U32.from_nat(CR.CR.nlen(tl)), ht),
+      FT.FT.u32_to_nat_from_nat(d, CR.CR.nlen(tl), hd, hbnd))
+  +hz : {Nat.add(0n, U32.to_nat(t)) == U32.to_nat(t) : Nat} = {==}
+  +hcrem : {CR.CR.nlen(tl) == Nat.add(0n, U32.to_nat(t)) : Nat} =
+    Equal.trans(Nat, CR.CR.nlen(tl), U32.to_nat(t),
+      Nat.add(0n, U32.to_nat(t)), Equal.sym(Nat, U32.to_nat(t),
+        CR.CR.nlen(tl), htn), Equal.sym(Nat, Nat.add(0n, U32.to_nat(t)),
+        U32.to_nat(t), hz))
+  (h, (hnd, (hpass, (ht, hcrem))))
+
+def LP.finv_move(+d: Nat, -a1: Array<U32>, -a2: Array<U32>,
+    +xs: +List<U32>, +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>,
+    +o: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +cj: Nat, +crem: Nat, +t: U32,
+    +e: {a1 == a2 : Array<U32>},
+    h: LP.FInv(d, a1, xs, xs0, cl, tl, o, k, idxs, selN, cj, crem, t)) ->
+  LP.FInv(d, a2, xs, xs0, cl, tl, o, k, idxs, selN, cj, crem, t):
+  (hinv, rest) = h
+  (LP.invd_move(d, a1, a2, xs, xs0, cl, tl, o, k, idxs, e, hinv), rest)
+
+def LP.finv_shift(+d: Nat, -a: Array<U32>, -a0: Array<U32>,
+    +ea: {a == a0 : Array<U32>}, +xs: +List<U32>, +xs0: +List<U32>,
+    +cl: +List<Nat>, +tl: +List<Nat>, +xt: +List<Nat>, +o: Nat, +k: Nat, +idxs: +List<Nat>,
+    +selN: +List<Nat>, +c: Nat, +code: U32, +t: U32, +t2: U32,
+    h: LP.FInv(d,
+      Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(xt)),
+        U32.from_nat(c)),
+      xs0, cl, tl, o, k, idxs, selN, 0n, U32.to_nat(t2), t2)) ->
+  LP.FInv(d,
+    Array.set(U32, Array.set(U32, a0, code, 1), U32.add(256, t), code),
+    CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(xt)),
+      U32.from_nat(c)),
+    xs0, cl, tl, o, k, idxs, selN, 0n, U32.to_nat(t2), t2):
+  +eIn : {Array.set(U32, a, code, 1) == Array.set(U32, a0, code, 1) : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>, z => Array.set(U32, z, code, 1), a, a0, ea)
+  +eA : {Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code)
+         == Array.set(U32, Array.set(U32, a0, code, 1), U32.add(256, t), code)
+         : Array<U32>} =
+    Equal.cong(Array<U32>, Array<U32>,
+      z => Array.set(U32, z, U32.add(256, t), code),
+      Array.set(U32, a, code, 1), Array.set(U32, a0, code, 1), eIn)
+  LP.finv_move(d,
+    Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+    Array.set(U32, Array.set(U32, a0, code, 1), U32.add(256, t), code),
+    CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(xt)),
+      U32.from_nat(c)),
+    xs0, cl, tl, o, k, idxs, selN, 0n, U32.to_nat(t2), t2, eA, h)
+
+def LP.last_new(+d: Nat, -a: Array<U32>, -a0: Array<U32>,
+    +ea: {a == a0 : Array<U32>}, +xs: +List<U32>, +xs0: +List<U32>,
+    +c: Nat, +code: U32, +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat,
+    +idxs: +List<Nat>, +selN: +List<Nat>, +ni: Nat,
+    +t: U32, +i: U32, +v: U32,
+    +hc: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hn: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +hcl: {cl == tl : +List<Nat>},
+    +hpass: {tl == DD.DD.passL(DD.DD.take(ni, selN), Nil{}) : +List<Nat>},
+    +ht: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    +hni: {i == U32.from_nat(ni) : U32},
+    +hk: {k == Nat.add(ni, 1n) : Nat},
+    +hnsel: {CR.CR.nlen(selN) == k : Nat},
+    +hm: {CR.CR.mem(c, cl) == False{} : Bool},
+    +hv: {v == Bool.to_u32(CR.CR.mem(c, cl)) : U32},
+    +hall: BD.BD.AllLt(tl, 243n),
+    +hdist: {DD.DD.distinctB(tl) == True{} : Bool},
+    +hc243: {Nat.is_lt(c, 243n) == True{} : Bool},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    h: CMm.CMm.InvD(d,
+         Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+         CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+           U32.from_nat(c)),
+         xs0, CR.CR.snoc(c, cl), CR.CR.snoc(c, tl), o, k, idxs)) ->
+  LP.FInv(d,
+    Array.set(U32, Array.set(U32, a0, code, 1), U32.add(256, t), code),
+    CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+      U32.from_nat(c)),
+    xs0, CR.CR.snoc(c, cl), CR.CR.snoc(c, tl), o, k, idxs, selN, 0n,
+    U32.to_nat(U32.add(t, U32.sub(1, v))), U32.add(t, U32.sub(1, v))):
+  +emm : {CR.CR.mem(c, cl) == CR.CR.mem(c, tl) : Bool} =
+    Equal.cong(+List<Nat>, Bool, z => CR.CR.mem(c, z), cl, tl, hcl)
+  +hmtl : {CR.CR.mem(c, tl) == False{} : Bool} =
+    Equal.trans(Bool, CR.CR.mem(c, tl), CR.CR.mem(c, cl), False{},
+      Equal.sym(Bool, CR.CR.mem(c, cl), CR.CR.mem(c, tl), emm), hm)
+  +ecl : {CR.CR.snoc(c, cl) == CR.CR.snoc(c, tl) : +List<Nat>} =
+    Equal.cong(+List<Nat>, +List<Nat>, z => CR.CR.snoc(c, z), cl, tl, hcl)
+  +etake : {DD.DD.add(c, tl)
+            == DD.DD.passL(DD.DD.take(Nat.add(1n, ni), selN), Nil{})
+            : +List<Nat>} = CP.LP.take_pass(c, ni, selN, tl, hc, hpass, hn)
+  +esnoc : {DD.DD.add(c, tl) == CR.CR.snoc(c, tl) : +List<Nat>} =
+    DD.DD.add_false(c, tl, hmtl)
+  +epass0 : {CR.CR.snoc(c, tl)
+             == DD.DD.passL(DD.DD.take(Nat.add(1n, ni), selN), Nil{})
+             : +List<Nat>} =
+    Equal.trans(+List<Nat>, CR.CR.snoc(c, tl), DD.DD.add(c, tl),
+      DD.DD.passL(DD.DD.take(Nat.add(1n, ni), selN), Nil{}),
+      Equal.sym(+List<Nat>, DD.DD.add(c, tl), CR.CR.snoc(c, tl), esnoc), etake)
+  +hcomm : {Nat.add(ni, 1n) == Nat.add(1n, ni) : Nat} =
+    NatProof.NatPrf.add_comm(ni, 1n)
+  +hkE : {Nat.add(1n, ni) == k : Nat} =
+    Equal.trans(Nat, Nat.add(1n, ni), Nat.add(ni, 1n), k,
+      Equal.sym(Nat, Nat.add(ni, 1n), Nat.add(1n, ni), hcomm),
+      Equal.sym(Nat, k, Nat.add(ni, 1n), hk))
+  +htake : {DD.DD.take(Nat.add(1n, ni), selN) == selN : +List<Nat>} =
+    LP.take_end(selN, ni, k, hkE, hnsel)
+  +epass : {CR.CR.snoc(c, tl) == DD.DD.passL(selN, Nil{}) : +List<Nat>} =
+    Equal.trans(+List<Nat>, CR.CR.snoc(c, tl),
+      DD.DD.passL(DD.DD.take(Nat.add(1n, ni), selN), Nil{}),
+      DD.DD.passL(selN, Nil{}), epass0,
+      Equal.cong(+List<Nat>, +List<Nat>, z => DD.DD.passL(z, Nil{}),
+        DD.DD.take(Nat.add(1n, ni), selN), selN, htake))
+  +et : {U32.add(t, U32.sub(1, v))
+         == U32.from_nat(CR.CR.nlen(CR.CR.snoc(c, cl))) : U32} =
+    CP.LP.t_new(c, cl, t, v, hm, hv,
+      Equal.trans(U32, t, U32.from_nat(CR.CR.nlen(tl)),
+        U32.from_nat(CR.CR.nlen(cl)), ht,
+        Equal.cong(Nat, U32, U32.from_nat, CR.CR.nlen(tl),
+          CR.CR.nlen(cl),
+          Equal.cong(+List<Nat>, Nat, z => CR.CR.nlen(z), tl, cl,
+            Equal.sym(+List<Nat>, cl, tl, hcl)))))
+  +eln : {CR.CR.nlen(CR.CR.snoc(c, cl)) == CR.CR.nlen(CR.CR.snoc(c, tl)) : Nat} =
+    Equal.cong(+List<Nat>, Nat, z => CR.CR.nlen(z), CR.CR.snoc(c, cl),
+      CR.CR.snoc(c, tl), ecl)
+  +et2 : {U32.add(t, U32.sub(1, v))
+          == U32.from_nat(CR.CR.nlen(CR.CR.snoc(c, tl))) : U32} =
+    Equal.trans(U32, U32.add(t, U32.sub(1, v)),
+      U32.from_nat(CR.CR.nlen(CR.CR.snoc(c, cl))),
+      U32.from_nat(CR.CR.nlen(CR.CR.snoc(c, tl))), et,
+      Equal.cong(Nat, U32, U32.from_nat, CR.CR.nlen(CR.CR.snoc(c, cl)),
+        CR.CR.nlen(CR.CR.snoc(c, tl)), eln))
+  +hall2 : BD.BD.AllLt(CR.CR.snoc(c, tl), 243n) =
+    BD.BD.allLt_snoc(c, tl, 243n, hall, hc243)
+  +hdist2 : {DD.DD.distinctB(CR.CR.snoc(c, tl)) == True{} : Bool} =
+    DD.DD.distinctB_snoc(c, tl, hdist, hmtl)
+  +hnd : {CR.CR.snoc(c, cl) == CR.CR.ndrop(0n, CR.CR.snoc(c, tl)) : +List<Nat>} =
+    Equal.trans(+List<Nat>, CR.CR.snoc(c, cl), CR.CR.snoc(c, tl),
+      CR.CR.ndrop(0n, CR.CR.snoc(c, tl)), ecl,
+      Equal.sym(+List<Nat>, CR.CR.ndrop(0n, CR.CR.snoc(c, tl)),
+        CR.CR.snoc(c, tl), CR.CR.ndrop_zero(CR.CR.snoc(c, tl))))
+  LP.finv_shift(d, a, a0, ea, xs, xs0, CR.CR.snoc(c, cl), CR.CR.snoc(c, tl), tl, o, k,
+    idxs, selN, c, code, t, U32.add(t, U32.sub(1, v)),
+    LP.finv_pack(d,
+      Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, CR.CR.snoc(c, cl), CR.CR.snoc(c, tl), o, k,
+      idxs, selN, U32.add(t, U32.sub(1, v)), hall2, hdist2, hcap, hd, hnd,
+      epass, et2, h))
+
+def LP.last_dup(+d: Nat, -a: Array<U32>, -a0: Array<U32>,
+    +ea: {a == a0 : Array<U32>}, +xs: +List<U32>, +xs0: +List<U32>,
+    +c: Nat, +code: U32, +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat,
+    +idxs: +List<Nat>, +selN: +List<Nat>, +ni: Nat,
+    +t: U32, +i: U32, +v: U32,
+    +hc: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hn: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +hcl: {cl == tl : +List<Nat>},
+    +hpass: {tl == DD.DD.passL(DD.DD.take(ni, selN), Nil{}) : +List<Nat>},
+    +ht: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    +hni: {i == U32.from_nat(ni) : U32},
+    +hk: {k == Nat.add(ni, 1n) : Nat},
+    +hnsel: {CR.CR.nlen(selN) == k : Nat},
+    +hm: {CR.CR.mem(c, cl) == True{} : Bool},
+    +hv: {v == Bool.to_u32(CR.CR.mem(c, cl)) : U32},
+    +hall: BD.BD.AllLt(tl, 243n),
+    +hdist: {DD.DD.distinctB(tl) == True{} : Bool},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    h: CMm.CMm.InvD(d,
+         Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+         CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+           U32.from_nat(c)),
+         xs0, cl, tl, o, k, idxs)) ->
+  LP.FInv(d,
+    Array.set(U32, Array.set(U32, a0, code, 1), U32.add(256, t), code),
+    CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+      U32.from_nat(c)),
+    xs0, cl, tl, o, k, idxs, selN, 0n,
+    U32.to_nat(U32.add(t, U32.sub(1, v))), U32.add(t, U32.sub(1, v))):
+  +et : {U32.add(t, U32.sub(1, v))
+         == U32.from_nat(CR.CR.nlen(cl)) : U32} =
+    CP.LP.t_dup(c, cl, t, v, hm, hv,
+      Equal.trans(U32, t, U32.from_nat(CR.CR.nlen(tl)),
+        U32.from_nat(CR.CR.nlen(cl)), ht,
+        Equal.cong(Nat, U32, U32.from_nat, CR.CR.nlen(tl),
+          CR.CR.nlen(cl),
+          Equal.cong(+List<Nat>, Nat, z => CR.CR.nlen(z), tl, cl,
+            Equal.sym(+List<Nat>, cl, tl, hcl)))))
+  +eln : {CR.CR.nlen(cl) == CR.CR.nlen(tl) : Nat} =
+    Equal.cong(+List<Nat>, Nat, z => CR.CR.nlen(z), cl, tl, hcl)
+  +et2 : {U32.add(t, U32.sub(1, v))
+          == U32.from_nat(CR.CR.nlen(tl)) : U32} =
+    Equal.trans(U32, U32.add(t, U32.sub(1, v)),
+      U32.from_nat(CR.CR.nlen(cl)), U32.from_nat(CR.CR.nlen(tl)), et,
+      Equal.cong(Nat, U32, U32.from_nat, CR.CR.nlen(cl),
+        CR.CR.nlen(tl), eln))
+  +emm : {CR.CR.mem(c, cl) == CR.CR.mem(c, tl) : Bool} =
+    Equal.cong(+List<Nat>, Bool, z => CR.CR.mem(c, z), cl, tl, hcl)
+  +hmtl : {CR.CR.mem(c, tl) == True{} : Bool} =
+    Equal.trans(Bool, CR.CR.mem(c, tl), CR.CR.mem(c, cl), True{},
+      Equal.sym(Bool, CR.CR.mem(c, cl), CR.CR.mem(c, tl), emm), hm)
+  +etake : {DD.DD.add(c, tl)
+            == DD.DD.passL(DD.DD.take(Nat.add(1n, ni), selN), Nil{})
+            : +List<Nat>} = CP.LP.take_pass(c, ni, selN, tl, hc, hpass, hn)
+  +eadd : {DD.DD.add(c, tl) == tl : +List<Nat>} =
+    DD.DD.add_true(c, tl, hmtl)
+  +epass0 : {tl == DD.DD.passL(DD.DD.take(Nat.add(1n, ni), selN), Nil{})
+             : +List<Nat>} =
+    Equal.sym(+List<Nat>,
+      DD.DD.passL(DD.DD.take(Nat.add(1n, ni), selN), Nil{}), tl,
+      Equal.trans(+List<Nat>,
+        DD.DD.passL(DD.DD.take(Nat.add(1n, ni), selN), Nil{}),
+        DD.DD.add(c, tl), tl,
+        Equal.sym(+List<Nat>, DD.DD.add(c, tl),
+          DD.DD.passL(DD.DD.take(Nat.add(1n, ni), selN), Nil{}), etake),
+        eadd))
+  +hcomm : {Nat.add(ni, 1n) == Nat.add(1n, ni) : Nat} =
+    NatProof.NatPrf.add_comm(ni, 1n)
+  +hkE : {Nat.add(1n, ni) == k : Nat} =
+    Equal.trans(Nat, Nat.add(1n, ni), Nat.add(ni, 1n), k,
+      Equal.sym(Nat, Nat.add(ni, 1n), Nat.add(1n, ni), hcomm),
+      Equal.sym(Nat, k, Nat.add(ni, 1n), hk))
+  +htake : {DD.DD.take(Nat.add(1n, ni), selN) == selN : +List<Nat>} =
+    LP.take_end(selN, ni, k, hkE, hnsel)
+  +epass : {tl == DD.DD.passL(selN, Nil{}) : +List<Nat>} =
+    Equal.trans(+List<Nat>, tl,
+      DD.DD.passL(DD.DD.take(Nat.add(1n, ni), selN), Nil{}),
+      DD.DD.passL(selN, Nil{}), epass0,
+      Equal.cong(+List<Nat>, +List<Nat>, z => DD.DD.passL(z, Nil{}),
+        DD.DD.take(Nat.add(1n, ni), selN), selN, htake))
+  +hnd : {cl == CR.CR.ndrop(0n, tl) : +List<Nat>} =
+    Equal.trans(+List<Nat>, cl, tl, CR.CR.ndrop(0n, tl), hcl,
+      Equal.sym(+List<Nat>, CR.CR.ndrop(0n, tl), tl, CR.CR.ndrop_zero(tl)))
+  LP.finv_shift(d, a, a0, ea, xs, xs0, cl, tl, tl, o, k, idxs, selN, c, code, t,
+    U32.add(t, U32.sub(1, v)),
+    LP.finv_pack(d,
+      Array.set(U32, Array.set(U32, a, code, 1), U32.add(256, t), code),
+      CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+        U32.from_nat(c)),
+      xs0, cl, tl, o, k, idxs, selN,
+      U32.add(t, U32.sub(1, v)), hall, hdist, hcap, hd, hnd, epass, et2, h))
+
+# The clear-pass invariant, selected by the machine's first-occurrence flag.
+# A `Type`-valued match reduces in the expected type of a branch, which the
+# list selectors cannot do when the dependent invariant is the whole goal.
+def LP.finv_branch(+b: Bool, +d: Nat, a: Array<U32>, +xs: +List<U32>,
+    +xs0: +List<U32>, +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat,
+    +idxs: +List<Nat>, +selN: +List<Nat>, +c: Nat, +t: U32) -> Type:
+  match b:
+    case True{}:
+      LP.FInv(d, a, xs, xs0, cl, tl, o, k, idxs, selN, 0n, U32.to_nat(t), t)
+    case False{}:
+      LP.FInv(d, a, xs, xs0, CR.CR.snoc(c, cl), CR.CR.snoc(c, tl), o, k,
+        idxs, selN, 0n, U32.to_nat(t), t)
+
+def LP.last_any(+d: Nat, a: Array<U32>, -a0: Array<U32>,
+    +ea: {a == a0 : Array<U32>}, +xs: +List<U32>, +xs0: +List<U32>,
+    +c: Nat, +code: U32, +cl: +List<Nat>, +tl: +List<Nat>, +o: Nat, +k: Nat,
+    +idxs: +List<Nat>, +selN: +List<Nat>, +ni: Nat, +t: U32, +i: U32,
+    +v: U32, +b: Bool,
+    +hb: {b == CR.CR.mem(c, cl) : Bool},
+    +hc: {c == CR.CR.nnth(selN, ni) : Nat},
+    +hn: {Nat.is_lt(ni, CR.CR.nlen(selN)) == True{} : Bool},
+    +hcl: {cl == tl : +List<Nat>},
+    +hpass: {tl == DD.DD.passL(DD.DD.take(ni, selN), Nil{}) : +List<Nat>},
+    +ht: {t == U32.from_nat(CR.CR.nlen(tl)) : U32},
+    +hni: {i == U32.from_nat(ni) : U32},
+    +hk: {k == Nat.add(ni, 1n) : Nat},
+    +hnsel: {CR.CR.nlen(selN) == k : Nat},
+    +hv: {v == Bool.to_u32(CR.CR.mem(c, cl)) : U32},
+    +hall: BD.BD.AllLt(tl, 243n),
+    +hdist: {DD.DD.distinctB(tl) == True{} : Bool},
+    +hc243: {Nat.is_lt(c, 243n) == True{} : Bool},
+    +hcode: {code == U32.from_nat(c) : U32},
+    +hc256: {Nat.is_lt(c, 256n) == True{} : Bool},
+    +hkc: {Nat.is_lt(c, FT.FT.pow2(d)) == True{} : Bool},
+    +hend: {Nat.is_lt(Nat.add(0n, 256n), CS.CS.len(xs)) == True{} : Bool},
+    +htle: {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), 512n) == True{} : Bool},
+    +ho: {Nat.is_le(768n, o) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hk2: {Nat.is_lt(Nat.add(256n, CR.CR.nlen(tl)), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hlen: {Nat.is_le(Nat.add(0n, FT.FT.pow2(d)), CS.CS.len(xs)) == True{}
+            : Bool},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    r1: CMem.CM.Store(d, 0n, Array.set(U32, a, code, 1), CS.CS.set(xs, c, 1))
+        & (CR.CR.Count(0n, 256n, CS.CS.set(xs, c, 1), c <> cl)
+           & (CR.CR.Touch(0n, CS.CS.set(xs, c, 1), tl)
+              & CR.CR.Agree(CS.CS.set(xs, c, 1), xs0))),
+    h: CMm.CMm.InvD(d, a, xs, xs0, cl, tl, o, k, idxs)) ->
+  LP.finv_branch(b, d,
+    Array.set(U32, Array.set(U32, a0, code, 1), U32.add(256, t), code),
+    CS.CS.set(CS.CS.set(xs, c, 1), Nat.add(256n, CR.CR.nlen(tl)),
+      U32.from_nat(c)),
+    xs0, cl, tl, o, k, idxs, selN, c, U32.add(t, U32.sub(1, v))):
+  match b:
+    case True{}:
+      LP.last_dup(d, a, a0, ea, xs, xs0, c, code, cl, tl, o, k, idxs, selN, ni, t,
+        i, v, hc, hn, hcl, hpass, ht, hni, hk, hnsel,
+        Equal.sym(Bool, True{}, CR.CR.mem(c, cl), hb), hv, hall, hdist, hcap,
+        hd,
+        LP.phase3_dup(d, a, xs, xs0, c, code, t, cl, tl, o, k, idxs,
+          Equal.sym(Bool, True{}, CR.CR.mem(c, cl), hb), hcode, ht, hc256, hkc,
+          hend, htle, ho, hd, hk2, hlen, r1, h))
+    case False{}:
+      LP.last_new(d, a, a0, ea, xs, xs0, c, code, cl, tl, o, k, idxs, selN, ni, t,
+        i, v, hc, hn, hcl, hpass, ht, hni, hk, hnsel,
+        Equal.sym(Bool, False{}, CR.CR.mem(c, cl), hb), hv, hall, hdist, hc243,
+        hcap, hd,
+        LP.phase3_new(d, a, xs, xs0, c, code, t, cl, tl, o, k, idxs,
+          Equal.sym(Bool, False{}, CR.CR.mem(c, cl), hb), hcl, hcode, ht, hc256,
+          hkc, hend, htle, ho, hd, hk2, hlen, r1, h))
+
 # The pack of one candidate block.  It receives the two write results
 # (`writes2` and `phase3_any`) as parameters, duplicates the candidate range
 # proof, and produces the next live array, the next loop invariant and the
