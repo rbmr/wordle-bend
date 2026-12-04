@@ -80,6 +80,7 @@ import ./proofs/core_pack.bend as CorePack
 import ./proofs/core_pack_tbl.bend as CorePackTbl
 import ./proofs/core_index.bend as CoreIndex
 import ./proofs/core_resp.bend as CoreResp
+import ./proofs/core_kernel.bend as CoreKernel
 
 def Bool.disc(b: Bool) -> Type:
   match b:
