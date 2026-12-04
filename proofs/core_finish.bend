@@ -333,3 +333,50 @@ def FN.finish(+f: Nat, +d: Nat, a: Array<U32>, +xs: +List<U32>,
   FN.finish_go(f, d, a, xs, xs0, cl, tl, o, k, idxs, selN, ni, rem, cj, cjU,
     t, i, crem, fb, ou, code, v, hcl, hpass, ht, hdist2,
     FN.hdone_of(f, d, a, i, rem, crem, cjU, fb, ou, t, code, v), r6)
+
+# ------------------------------------------------------------------ helpers ---
+#
+# The clear-pass induction needs three small arithmetic facts: the measure is at
+# least two, `w4 243` is the phase-3 jump bound, and the cursor's successor
+# index is the pre-increment index plus the remaining count.
+
+def FN.w4_ge2(+crem: Nat) ->
+  {Nat.is_le(2n, FN.w4(crem)) == True{} : Bool}:
+  match crem:
+    case 0n:
+      NatProof.Nat.is_le_refl(2n)
+    case 1n+cr:
+      +hs : {Nat.is_le(2n, Nat.add(FN.w4(cr), 2n)) == True{} : Bool} =
+        NatProof.Nat.is_le_add_self_l(FN.w4(cr), 2n)
+      NatProof.Nat.is_le_eq_r(2n, Nat.add(FN.w4(cr), 2n),
+        Nat.add(2n, FN.w4(cr)), NatProof.NatPrf.add_comm(FN.w4(cr), 2n), hs)
+
+def FN.w4_243() -> {FN.w4(243n) == 488n : Nat}:
+  {==}
+
+def FN.add_shift(+a: Nat, +b: Nat) ->
+  {Nat.add(a, 1n+b) == Nat.add(1n+a, b) : Nat}:
+  +e1 : {Nat.add(1n+a, b) == 1n+Nat.add(a, b) : Nat} = {==}
+  +e2 : {Nat.add(a, 1n+b) == 1n+Nat.add(a, b) : Nat} =
+    NatProof.NatPrf.add_succ(a, b)
+  Equal.trans(Nat, Nat.add(a, 1n+b), 1n+Nat.add(a, b), Nat.add(1n+a, b),
+    e2, Equal.sym(Nat, Nat.add(1n+a, b), 1n+Nat.add(a, b), e1))
+
+def FN.sub_zero(a: Nat) -> {Nat.sub(a, 0n) == a : Nat}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+ap:
+      {==}
+
+def FN.succ_sub_one(+k: Nat,
+    +h: {Nat.is_lt(0n, k) == True{} : Bool}) ->
+  {Nat.add(1n, Nat.sub(k, 1n)) == k : Nat}:
+  match k:
+    case 0n:
+      Empty.absurd(
+        {Nat.add(1n, Nat.sub(0n, 1n)) == 0n : Nat},
+        Logic.Proof.false_ne_true(h))
+    case 1n+kp:
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z), Nat.sub(kp, 0n), kp,
+        FN.sub_zero(kp))

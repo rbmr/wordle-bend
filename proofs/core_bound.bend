@@ -539,3 +539,22 @@ def BD.is_lt_add_l(a: Nat, b: Nat, +c: Nat,
       h
     case 1n+cp:
       BD.is_lt_add_l(a, b, cp, h)
+
+# The element at a position of an `AllLt` list is below the bound.  The
+# clear-pass cursor reaches `nnth(tl, cj)` this way, so the write index's
+# code-space bound is not a side condition.
+def BD.allLt_nnth(+tl: +List<Nat>, +b: Nat, +d: Nat, h: BD.AllLt(tl, b),
+    +hd: {Nat.is_lt(d, CR.CR.nlen(tl)) == True{} : Bool}) ->
+  {Nat.is_lt(CR.CR.nnth(tl, d), b) == True{} : Bool}:
+  match tl:
+    case Nil{}:
+      Empty.absurd(
+        {Nat.is_lt(CR.CR.nnth(Nil{}, d), b) == True{} : Bool},
+        NatProof.Nat.not_lt_zero(d, hd))
+    case Con{c, rest}:
+      match d:
+        case 0n:
+          BD.allLt_head(c, rest, b, h)
+        case 1n+dp:
+          +ht : BD.AllLt(rest, b) = BD.allLt_tail(c, rest, b, h)
+          BD.allLt_nnth(rest, b, dp, ht, hd)
