@@ -897,3 +897,87 @@ def K.pack0(+rest: Nat, +k: Nat, +acc: U32, p: Array<U32> & U32) ->
     case (a, v):
       {==}
 
+
+# Two copies, each with two independent equalities to the original.
+def K.dup4p_node(-xs: Array<U32>, -ys: Array<U32>,
+    rx: &xc: Array<U32> -> &xd: Array<U32> ->
+      ((({xc == xs : Array<U32>} & {xc == xs : Array<U32>})
+        & {xc == xs : Array<U32>})
+       & (({xd == xs : Array<U32>} & {xd == xs : Array<U32>})
+        & {xd == xs : Array<U32>})),
+    ry: &yc: Array<U32> -> &yd: Array<U32> ->
+      ((({yc == ys : Array<U32>} & {yc == ys : Array<U32>})
+        & {yc == ys : Array<U32>})
+       & (({yd == ys : Array<U32>} & {yd == ys : Array<U32>})
+        & {yd == ys : Array<U32>}))) ->
+  &c: Array<U32> -> &d: Array<U32> ->
+    ((({c == ANode{xs, ys} : Array<U32>} & {c == ANode{xs, ys} : Array<U32>})
+      & {c == ANode{xs, ys} : Array<U32>})
+     & (({d == ANode{xs, ys} : Array<U32>} & {d == ANode{xs, ys} : Array<U32>})
+      & {d == ANode{xs, ys} : Array<U32>})):
+  (xc, r1) = rx
+  (xd, r2) = r1
+  (((xc1, xc2), xc3), ((xd1, xd2), xd3)) = r2
+  (yc, s1) = ry
+  (yd, s2) = s1
+  (((yc1, yc2), yc3), ((yd1, yd2), yd3)) = s2
+  +c1 : {ANode{xc, yc} == ANode{xs, ys} : Array<U32>} =
+    Equal.trans(Array<U32>, ANode{xc, yc}, ANode{xs, yc}, ANode{xs, ys},
+      Equal.cong(Array<U32>, Array<U32>, l => ANode{l, yc}, xc, xs, xc1),
+      Equal.cong(Array<U32>, Array<U32>, r => ANode{xs, r}, yc, ys, yc1))
+  +c2 : {ANode{xc, yc} == ANode{xs, ys} : Array<U32>} =
+    Equal.trans(Array<U32>, ANode{xc, yc}, ANode{xs, yc}, ANode{xs, ys},
+      Equal.cong(Array<U32>, Array<U32>, l => ANode{l, yc}, xc, xs, xc2),
+      Equal.cong(Array<U32>, Array<U32>, r => ANode{xs, r}, yc, ys, yc2))
+  +c3 : {ANode{xc, yc} == ANode{xs, ys} : Array<U32>} =
+    Equal.trans(Array<U32>, ANode{xc, yc}, ANode{xs, yc}, ANode{xs, ys},
+      Equal.cong(Array<U32>, Array<U32>, l => ANode{l, yc}, xc, xs, xc3),
+      Equal.cong(Array<U32>, Array<U32>, r => ANode{xs, r}, yc, ys, yc3))
+  +d1 : {ANode{xd, yd} == ANode{xs, ys} : Array<U32>} =
+    Equal.trans(Array<U32>, ANode{xd, yd}, ANode{xs, yd}, ANode{xs, ys},
+      Equal.cong(Array<U32>, Array<U32>, l => ANode{l, yd}, xd, xs, xd1),
+      Equal.cong(Array<U32>, Array<U32>, r => ANode{xs, r}, yd, ys, yd1))
+  +d2 : {ANode{xd, yd} == ANode{xs, ys} : Array<U32>} =
+    Equal.trans(Array<U32>, ANode{xd, yd}, ANode{xs, yd}, ANode{xs, ys},
+      Equal.cong(Array<U32>, Array<U32>, l => ANode{l, yd}, xd, xs, xd2),
+      Equal.cong(Array<U32>, Array<U32>, r => ANode{xs, r}, yd, ys, yd2))
+  +d3 : {ANode{xd, yd} == ANode{xs, ys} : Array<U32>} =
+    Equal.trans(Array<U32>, ANode{xd, yd}, ANode{xs, yd}, ANode{xs, ys},
+      Equal.cong(Array<U32>, Array<U32>, l => ANode{l, yd}, xd, xs, xd3),
+      Equal.cong(Array<U32>, Array<U32>, r => ANode{xs, r}, yd, ys, yd3))
+  (ANode{xc, yc}, (ANode{xd, yd}, (((c1, c2), c3), ((d1, d2), d3))))
+
+def K.dup4p(a: Array<U32>) ->
+  &c: Array<U32> -> &d: Array<U32> ->
+    ((({c == a : Array<U32>} & {c == a : Array<U32>}) & {c == a : Array<U32>})
+     & (({d == a : Array<U32>} & {d == a : Array<U32>}) & {d == a : Array<U32>})):
+  match a:
+    case ALeaf{+x}:
+      (ALeaf{x}, (ALeaf{x}, ((({==}, {==}), {==}), (({==}, {==}), {==}))))
+    case ANode{xs, ys}:
+      K.dup4p_node(xs, ys, K.dup4p(xs), K.dup4p(ys))
+def K.dp4(+d: Nat, -a: Array<U32>, -aL: Array<U32>,
+    +rs: +List<U32>, +tb: Nat, +words: Nat, +w: Nat, +v: U32,
+    dp: &c: Array<U32> -> &dd: Array<U32> ->
+      ((({c == aL : Array<U32>} & {c == aL : Array<U32>})
+        & {c == aL : Array<U32>})
+       & (({dd == aL : Array<U32>} & {dd == aL : Array<U32>})
+        & {dd == aL : Array<U32>})),
+    cont: @c: Array<U32> -> @dd: Array<U32> ->
+      {c == aL : Array<U32>} -> {c == aL : Array<U32>} ->
+      {c == aL : Array<U32>} ->
+      {dd == aL : Array<U32>} -> {dd == aL : Array<U32>} ->
+      {dd == aL : Array<U32>} ->
+      Exists(Array<U32>, b =>
+        CM.CM.Store(d, 0n, b, PK.PK.FM(tb, words, rs))
+        & {b == Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0,
+              (a, v)) : Array<U32>})) ->
+  Exists(Array<U32>, b =>
+    CM.CM.Store(d, 0n, b, PK.PK.FM(tb, words, rs))
+    & {b == Fill.pack_go(Nat.add(Nat.mul(0n, 5n), 1n), 0, 0n, w, 0,
+          (a, v)) : Array<U32>}):
+  (c, r1) = dp
+  (dd, pe) = r1
+  (((ec1, ec2), ec3), ((ed1, ed2), ed3)) = pe
+  cont(c, dd, ec1, ec2, ec3, ed1, ed2, ed3)
+
