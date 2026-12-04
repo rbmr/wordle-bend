@@ -372,3 +372,209 @@ def FL.shrn_or(+a: U32, +b: U32, n: Nat) ->
       Equal.trans(U32, U32.shr(U32.shrn(U32.or(a, b), p)),
         U32.shr(U32.or(U32.shrn(a, p), U32.shrn(b, p))),
         U32.or(U32.shr(U32.shrn(a, p)), U32.shr(U32.shrn(b, p))), e1, e2)
+# ------------------------------------------------ bitwise AND commutation -----
+
+# `Bool.and` commutes, so `Word.and` and `U32.and` do too.  The byte select
+# masks a word with `255`; commuting the mask to the left makes every high-bit
+# `and` reduce (`and(False, b) = False`) and every low-bit `and` keep the bit
+# (`and(True, b) = b`), which is what turns the field extraction into a closed
+# computation.
+def FL.bool_and_comm(a: Bool, b: Bool) ->
+  {Bool.and(a, b) == Bool.and(b, a) : Bool}:
+  match a b:
+    case False{} False{}: {==}
+    case False{} True{}: {==}
+    case True{} False{}: {==}
+    case True{} True{}: {==}
+
+def FL.word_and_comm(+m: Nat, +a: Word(m), +b: Word(m)) ->
+  {Word.and(m, a, b) == Word.and(m, b, a) : Word(m)}:
+  match m:
+    case 0n:
+      {==}
+    case 1n+p:
+      match a b:
+        case WCon{ab, at} WCon{bb, bt}:
+          +ih : {Word.and(p, at, bt) == Word.and(p, bt, at) : Word(p)} =
+            FL.word_and_comm(p, at, bt)
+          Equal.trans(Word(1n+p),
+            WCon{Bool.and(ab, bb), Word.and(p, at, bt)},
+            WCon{Bool.and(bb, ab), Word.and(p, at, bt)},
+            WCon{Bool.and(bb, ab), Word.and(p, bt, at)},
+            Equal.cong(Bool, Word(1n+p),
+              x => WCon{x, Word.and(p, at, bt)},
+              Bool.and(ab, bb), Bool.and(bb, ab), FL.bool_and_comm(ab, bb)),
+            Equal.cong(Word(p), Word(1n+p),
+              x => WCon{Bool.and(bb, ab), x},
+              Word.and(p, at, bt), Word.and(p, bt, at), ih))
+
+def FL.u32_and_comm(+u: U32) ->
+  {U32.and(u, 255) == U32.and(255, u) : U32}:
+  match u:
+    case U32{w}:
+      Equal.cong(Word(32n), U32, x => U32{x},
+        Word.and(32n, w, Arr.Arr.mask_word(8n, 32n)),
+        Word.and(32n, Arr.Arr.mask_word(8n, 32n), w),
+        FL.word_and_comm(32n, w, Arr.Arr.mask_word(8n, 32n)))
+
+# ---------------------------------------------------------- four byte rows ---
+
+# `FL.r i j` is `and(shrn(shln(c, 8i), 8j), 255)` with `c` decomposed into
+
+# its eight low bits and a zero high part; the row lemmas collect the four
+
+# byte positions of one source byte.  They are the field facts of `pack4`.
+
+def FL.w32(+b0: Bool, +b1: Bool, +b2: Bool, +b3: Bool,
+           +b4: Bool, +b5: Bool, +b6: Bool, +b7: Bool,
+           +z: Word(24n)) -> U32:
+  U32{WCon{b0, WCon{b1, WCon{b2, WCon{b3, WCon{b4, WCon{b5, WCon{b6, WCon{b7, z}}}}}}}}}
+
+def FL.r(+i: Nat, +j: Nat, +b0: Bool, +b1: Bool, +b2: Bool, +b3: Bool,
+         +b4: Bool, +b5: Bool, +b6: Bool, +b7: Bool, +z: Word(24n)) -> U32:
+  U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z),
+    Nat.mul(8n, i)), Nat.mul(8n, j)), 255)
+
+def FL.row0(+b0: Bool, +b1: Bool, +b2: Bool, +b3: Bool,
+              +b4: Bool, +b5: Bool, +b6: Bool, +b7: Bool,
+              +z: Word(24n), +ez: {z == Word.zero(24n) : Word(24n)}) ->
+{FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32}
+  & ({FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32})
+  & ({FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32})
+  & ({FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32}):
+  +z0 : Word(24n) = Word.zero(24n)
+  +e00 : {FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c00 : {FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 0n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 0n)), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 0n)), {==})
+  +et00 : {FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, x), z0, z, Equal.sym(Word(24n), z, z0, ez))
+  +p00 : {FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32} =
+    Equal.trans(U32, FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z), e00, Equal.trans(U32, FL.r(0n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z), c00, et00))
+  +e01 : {FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c01 : {FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 8n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 8n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 8n)), {==})
+  +p01 : {FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(0n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e01, c01)
+  +e02 : {FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c02 : {FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 16n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 16n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 16n)), {==})
+  +p02 : {FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(0n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e02, c02)
+  +e03 : {FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c03 : {FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 24n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 24n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 0n), 24n)), {==})
+  +p03 : {FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(0n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e03, c03)
+  (p00, (p01, (p02, p03)))
+
+def FL.row1(+b0: Bool, +b1: Bool, +b2: Bool, +b3: Bool,
+              +b4: Bool, +b5: Bool, +b6: Bool, +b7: Bool,
+              +z: Word(24n), +ez: {z == Word.zero(24n) : Word(24n)}) ->
+{FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32}
+  & ({FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32})
+  & ({FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32})
+  & ({FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32}):
+  +z0 : Word(24n) = Word.zero(24n)
+  +e10 : {FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c10 : {FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 0n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 0n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 0n)), {==})
+  +p10 : {FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(1n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e10, c10)
+  +e11 : {FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c11 : {FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 8n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 8n)), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 8n)), {==})
+  +et11 : {FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, x), z0, z, Equal.sym(Word(24n), z, z0, ez))
+  +p11 : {FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32} =
+    Equal.trans(U32, FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z), e11, Equal.trans(U32, FL.r(1n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z), c11, et11))
+  +e12 : {FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c12 : {FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 16n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 16n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 16n)), {==})
+  +p12 : {FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(1n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e12, c12)
+  +e13 : {FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c13 : {FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 24n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 24n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 8n), 24n)), {==})
+  +p13 : {FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(1n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e13, c13)
+  (p10, (p11, (p12, p13)))
+
+def FL.row2(+b0: Bool, +b1: Bool, +b2: Bool, +b3: Bool,
+              +b4: Bool, +b5: Bool, +b6: Bool, +b7: Bool,
+              +z: Word(24n), +ez: {z == Word.zero(24n) : Word(24n)}) ->
+{FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32}
+  & ({FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32})
+  & ({FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32})
+  & ({FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32}):
+  +z0 : Word(24n) = Word.zero(24n)
+  +e20 : {FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c20 : {FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 0n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 0n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 0n)), {==})
+  +p20 : {FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(2n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e20, c20)
+  +e21 : {FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c21 : {FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 8n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 8n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 8n)), {==})
+  +p21 : {FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(2n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e21, c21)
+  +e22 : {FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c22 : {FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 16n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 16n)), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 16n)), {==})
+  +et22 : {FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, x), z0, z, Equal.sym(Word(24n), z, z0, ez))
+  +p22 : {FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32} =
+    Equal.trans(U32, FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z), e22, Equal.trans(U32, FL.r(2n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z), c22, et22))
+  +e23 : {FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c23 : {FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 24n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 24n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 16n), 24n)), {==})
+  +p23 : {FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(2n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e23, c23)
+  (p20, (p21, (p22, p23)))
+
+def FL.row3(+b0: Bool, +b1: Bool, +b2: Bool, +b3: Bool,
+              +b4: Bool, +b5: Bool, +b6: Bool, +b7: Bool,
+              +z: Word(24n), +ez: {z == Word.zero(24n) : Word(24n)}) ->
+{FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32}
+  & ({FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32})
+  & ({FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32})
+  & ({FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32}):
+  +z0 : Word(24n) = Word.zero(24n)
+  +e30 : {FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c30 : {FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 0n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 0n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 0n)), {==})
+  +p30 : {FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(3n, 0n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e30, c30)
+  +e31 : {FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c31 : {FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 8n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 8n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 8n)), {==})
+  +p31 : {FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(3n, 1n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e31, c31)
+  +e32 : {FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c32 : {FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == 0 : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 16n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 16n)), 0, FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 16n)), {==})
+  +p32 : {FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z) == 0 : U32} =
+    Equal.trans(U32, FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(3n, 2n, b0, b1, b2, b3, b4, b5, b6, b7, z0), 0, e32, c32)
+  +e33 : {FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, x), z, z0, ez)
+  +c33 : {FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) : U32} =
+    Equal.trans(U32, U32.and(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 24n), 255), U32.and(255, U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 24n)), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.u32_and_comm(U32.shrn(U32.shln(FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), 24n), 24n)), {==})
+  +et33 : {FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32} =
+    Equal.cong(Word(24n), U32, x => FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, x), z0, z, Equal.sym(Word(24n), z, z0, ez))
+  +p33 : {FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z) == FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z) : U32} =
+    Equal.trans(U32, FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z), FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z), e33, Equal.trans(U32, FL.r(3n, 3n, b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z0), FL.w32(b0, b1, b2, b3, b4, b5, b6, b7, z), c33, et33))
+  (p30, (p31, (p32, p33)))
