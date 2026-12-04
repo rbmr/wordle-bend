@@ -16,6 +16,7 @@ import ./array.bend as Arr
 import ./fast_groups.bend as FG
 import ./fast_lb2.bend as LB2
 import ./fast_hist5.bend as FH
+import ./cover_list.bend as CoverList
 
 # ---------------------------------------------------------------------------
 # Lifting the leaf fact through reads and writes
@@ -890,7 +891,13 @@ def FLbc.word_eq_go_sound(+a: +List<Nat>, +b: +List<Nat>, +same: Bool,
 def FLbc.word_eq_fast_sound(+a: +List<Nat>, +b: +List<Nat>,
     +h: {SolveFast.word_eq_fast(a, b) == True{} : Bool}) ->
   {a == b : +List<Nat>}:
-  FLbc.word_eq_go_sound(a, b, Feedback.next_same(a, b), {==}, h)
+  +e : {Feedback.word_eq(a, b) == True{} : Bool} =
+    Equal.trans(Bool, Feedback.word_eq(a, b), SolveFast.word_eq_fast(a, b),
+      True{},
+      Equal.sym(Bool, SolveFast.word_eq_fast(a, b), Feedback.word_eq(a, b),
+        FG.FG.word_eq_fast_eq(a, b)),
+      h)
+  CoverList.Cover.word_eq_true(a, b, e)
 
 def FLbc.cword_same_words(a: SolveFast.CWord, b: SolveFast.CWord,
     +h: {SolveFast.cword_same(a, b) == True{} : Bool}) ->
