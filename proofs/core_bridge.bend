@@ -8,6 +8,7 @@
 # below is at the code level, and injectivity says the code count is the
 # feedback count.
 import Base
+import ./core_list.bend as CS
 import ./core_dcount.bend as DCD
 import ./core_count.bend as CC
 import ./core_distinct.bend as DD
@@ -17,6 +18,11 @@ import ./core_nat.bend as CN
 import ./nat.bend as NatProof
 import ./logic.bend as Logic
 import ./array.bend as Arr
+import ./core_store.bend as CM
+import ./fast_tbl.bend as FT
+import ./core_run4.bend as R4
+import ../src/core/dcount.bend as DCount
+import ../src/core/packed.bend as Packed
 import ../src/feedback.bend as Feedback
 
 # The feedback codes of the candidate set, in set order.
@@ -101,3 +107,87 @@ def DC.feedback_count(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +g: Nat,
       CR.CR.nlen(CNL.CNL.dedup(DCD.DC.selN(idxs, ks))),
       CR.CR.nlen(CNL.CNL.dedup(DC.selFb(G, C, g, idxs))),
       hpass, hdedup))
+
+# ---------------------------------------------------------------------------
+# The kernel theorem in solver form
+# ---------------------------------------------------------------------------
+#
+# Given the guess list `G`, candidate list `C`, a candidate-index range holding
+# `idxs`, a correctly filled packed table (`TblOkU`) and the code list `ks`
+# (`NatCodesFromFeedback`), the certified count machine returns a result cell
+# `from_nat(nlen lt)` where `nlen lt` is the number of distinct
+# `Feedback.feedback(G[g], C[ci])` values over the range, and leaves the count
+# cells cleared and the table/candidate range unchanged.
+#
+# The table predicate is still an explicit hypothesis here; the fill proof is
+# the next slice (`proofs/core_fill.bend`).  Nothing about it is assumed
+# silently: `DC.feedback_count` consumes `NatCodesFromFeedback` and the count
+# machine consumes `TblOkU`/`CodeLt`.
+
+def FB.dcount_feedback_go(-a: Array<U32>, +fb: U32, +oU: U32, +kU: U32, +pb: U32,
+    +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +g: Nat, +idxs: +List<Nat>, +ks: +List<Nat>,
+    +selN: +List<Nat>, +xs0: +List<U32>,
+    hcf: DCD.DC.NatCodesFromFeedback(G, C, g, idxs, ks),
+    r: Exists(+List<U32>, xs1 => Exists(+List<Nat>, lt =>
+      DCD.DC.DCountSpecP(DCount.dcount(a, fb, oU, kU, pb),
+        CR.CR.nlen(lt), lt, ks, idxs, xs0, xs1)))) ->
+  Exists(+List<U32>, xs1 => Exists(+List<Nat>, lt =>
+    {Arr.Arr.snd(Array<U32>, U32, Array.get(U32,
+       DCount.dcount(a, fb, oU, kU, pb), 512))
+     == U32.from_nat(CR.CR.nlen(lt)) : U32}
+    & ({CR.CR.nlen(lt)
+        == CR.CR.nlen(CNL.CNL.dedup(DC.selFb(G, C, g, idxs))) : Nat}
+       & (CR.CR.Count(0n, 256n, xs1, Nil{})
+          & (CR.CR.Touch(0n, xs1, lt)
+             & ({DD.DD.distinctB(lt) == True{} : Bool}
+                & CR.CR.Agree(xs1, xs0))))))):
+  (+xs1, (+lt, hspec)) = r
+  (hread, (hpass, (hcnt, (hcount1, (htouch1, (hdist1, hagree1)))))) = hspec
+  +hfb : {CR.CR.nlen(lt)
+          == CR.CR.nlen(CNL.CNL.dedup(DC.selFb(G, C, g, idxs))) : Nat} =
+    DC.feedback_count(G, C, g, idxs, ks, lt, hcf, hpass)
+  Tuple{xs1, Tuple{lt,
+    (hread, (hfb, (hcount1, (htouch1, (hdist1, hagree1)))))}}
+
+def FB.dcount_feedback_spec(+d: Nat, a: Array<U32>, +xs0: +List<U32>,
+    +fb: U32, +oU: U32, +kU: U32, +pb: U32,
+    +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +g: Nat,
+    +no: Nat, +k: Nat, +idxs: +List<Nat>, +selN: +List<Nat>,
+    +ks: +List<Nat>,
+    +hkU: {U32.to_nat(kU) == k : Nat},
+    +hkpos: {Nat.is_lt(0n, k) == True{} : Bool},
+    +ho: {oU == U32.from_nat(no) : U32},
+    +hno: {Nat.is_le(768n, no) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlen: {CS.CS.len(xs0) == FT.FT.pow2(d) : Nat},
+    +hcap: {Nat.is_le(256n, FT.FT.pow2(d)) == True{} : Bool},
+    +h512: {Nat.is_le(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hk512: {Nat.is_lt(512n, FT.FT.pow2(d)) == True{} : Bool},
+    +hfit: {Nat.is_le(Nat.add(no, k), FT.FT.pow2(d)) == True{} : Bool},
+    +hd256: {Nat.is_lt(256n, CS.CS.len(xs0)) == True{} : Bool},
+    +hidxlen: {CR.CR.nlen(idxs) == k : Nat},
+    +hselN: {selN == DCD.DC.selN(idxs, ks) : +List<Nat>},
+    hs: CM.CM.Store(d, 0n, a, xs0),
+    hcount: CR.CR.Count(0n, 256n, xs0, Nil{}),
+    htouch: CR.CR.Touch(0n, xs0, Nil{}),
+    hset: CR.CR.Set(no, k, 0n, xs0, idxs),
+    htbl: DCD.DC.TblOkU(fb, xs0, idxs, ks),
+    hclt: DCD.DC.CodeLt(idxs, ks),
+    hcf: DCD.DC.NatCodesFromFeedback(G, C, g, idxs, ks)) ->
+  Exists(+List<U32>, xs1 => Exists(+List<Nat>, lt =>
+    {Arr.Arr.snd(Array<U32>, U32, Array.get(U32,
+       DCount.dcount(a, fb, oU, kU, pb), 512))
+     == U32.from_nat(CR.CR.nlen(lt)) : U32}
+    & ({CR.CR.nlen(lt)
+        == CR.CR.nlen(CNL.CNL.dedup(DC.selFb(G, C, g, idxs))) : Nat}
+       & (CR.CR.Count(0n, 256n, xs1, Nil{})
+          & (CR.CR.Touch(0n, xs1, lt)
+             & ({DD.DD.distinctB(lt) == True{} : Bool}
+                & CR.CR.Agree(xs1, xs0))))))):
+  FB.dcount_feedback_go(a, fb, oU, kU, pb, G, C, g, idxs, ks, selN, xs0,
+    hcf,
+    R4.R4.dcount_spec(d, a, xs0, fb, oU, kU, pb,
+      no, k, idxs, selN, ks, hkU, hkpos, ho, hno, hd, hlen, hcap, h512,
+      hk512, hfit, hd256, hidxlen, hselN, hs, hcount, htouch, hset, htbl,
+      hclt))
