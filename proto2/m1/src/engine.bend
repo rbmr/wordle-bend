@@ -599,9 +599,12 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
           (a2, _) = p
           stk2 : List<Fr> = Con{Sf{ss, n, beta, pmk, dep, best, lb, lmk, v1k,
                                    v2k, mv, nt, ti, mode, 173}, stk}
-          # Rust passes the state's local_max_k (the largest bucket seen in
-          # phase 1/2) to min_guess, which uses that row of the capacity table.
-          step(f, c, gg, 1, 300, ss, n, beta, lmk, dep, best, lb, lmk, v1k, v2k, mv,
+          # Rust passes the state's parent_max_k (an upper bound on this set's
+          # branching factor) to min_guess, not local_max_k: during the phase-1
+          # tuple walk local_max_k has only seen candidate guesses and can be
+          # below the true branching factor, which would make the capacity
+          # bounds too high (an unsound prune).
+          step(f, c, gg, 1, 300, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, 0, 0, 0, 0, best, gen, ret, nst, ngs, nht, npr,
                stk2, Array.get(U32, a2, 0))
         case 173:

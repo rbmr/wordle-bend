@@ -41,9 +41,13 @@ def cap_fill(+maxk: U32, +c: U32, +gg: U32, a: Array<U32>) -> Array<U32>:
 #
 # Count cells are stamped: cell = (gen << 10) | count, with the gen taken from
 # the global quick counter so a stale cell reads as 0 without a reset pass.
+# Only the low 22 bits of the gen survive the shift, so the counter must stay
+# below 2^22: when it gets close, the whole 256-cell region is cleared once and
+# the counter restarts at 0. Without that clear the stamps wrap and a count cell
+# from a much older call reads as fresh (wrong quick values at large N).
 #
-# Phase 6: v = the quick gen counter (start).  3: v = set[sb+i] for a new guess.
-# Phase 4: v = its guess index.
+# Phase 6: v = the quick gen counter (start); 7: wrap clear and restart.
+# 3: v = set[sb+i] for a new guess.  4: v = its guess index.
 # Phase 0: v = set[sb+m].  1: v = its feedback.  2: v = its count cell.
 # Phase 5: stop.
 def qcount(+cell: U32, +genb: U32) -> U32:
@@ -56,6 +60,20 @@ def qresult(+a0: U32, +a1: U32, +n: U32) -> U32:
   +val = A.sel(a0, U32.sub(U32.mul(2, n), 1), U32.mul(2, n))
   U32.add(U32.mul(2, val), U32.max(a0, a1))
 
+# Largest safe next-gen value: 2^22 minus the largest `n` a quick call can have
+# (15), so every stamp written before the clear has gen < 2^22.
+def qgen_limit() -> U32:
+  4194288
+
+# Clear the 256 quick count cells (off_qcnt) after a wrap.
+def qclr(+fuel: Nat, +i: U32, +c: U32, +gg: U32, a: Array<U32>) -> Array<U32>:
+  match fuel:
+    case 0n:
+      a
+    case 1n+p:
+      a[U32.add(G.off_qcnt(c, gg), i)] <- 0
+      qclr(p, U32.inc(i), c, gg, a)
+
 def quick(+fuel: Nat, +ph: U32, +i: U32, +m: U32, +si: U32, +coll: U32,
           +a0: U32, +a1: U32, +genb: U32, +row: U32, +sb: U32, +n: U32,
           +c: U32, +gg: U32, +out: U32, r: Array<U32> & U32) -> Array<U32>:
@@ -67,11 +85,20 @@ def quick(+fuel: Nat, +ph: U32, +i: U32, +m: U32, +si: U32, +coll: U32,
       match ph:
         case 6:
           # pick a fresh gen for this call: n consecutive rows from one counter.
+          # When the counter approaches 2^22, clear the region and restart so a
+          # wrapped stamp can never match a stale cell.
           (a2, +x) = r
+          +wrap = A.ge01(x, qgen_limit())
           +g0 = U32.inc(x)
           a3 = Array.set(U32, a2, S.quickgencell(c, gg), U32.add(x, n))
-          quick(p, 3, 0, 0, 0, 0, 0, 0, g0, 0, sb, n, c, gg, out,
-                Array.get(U32, a3, U32.add(sb, 0)))
+          quick(p, A.sel(wrap, 7, 3), 0, 0, 0, 0, 0, 0, g0, 0, sb, n, c, gg, out,
+                Array.get(U32, a3, A.sel(wrap, 0, U32.add(sb, 0))))
+        case 7:
+          (a2, _) = r
+          a3 = qclr(256n, 0, c, gg, a2)
+          a4 = Array.set(U32, a3, S.quickgencell(c, gg), 0)
+          quick(p, 6, 0, 0, 0, 0, 0, 0, 0, 0, sb, n, c, gg, out,
+                Array.get(U32, a4, S.quickgencell(c, gg)))
         case 3:
           (a2, +x) = r
           quick(p, 4, i, 0, x, 0, a0, a1, genb, row, sb, n, c, gg, out,

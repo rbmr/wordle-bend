@@ -298,7 +298,7 @@ def bg(+fuel: Nat, +ph: U32, +o: U32, +k: U32, +cv: U32, +pmk: U32,
                                                       U32.to_nat(ch),
                                                       U32.to_nat(pmk)))
           +used0 = U32.max(bcb, cv)
-          +ck0 = U32.max(U32.min(U32.min(ch, k), pmk), 2)
+          +ck0 = U32.max(U32.min(U32.min(ku, k), pmk), 2)
           bg(f, 9, o, k, cv, pmk, dep, c, gg, ku, target, kc, used0, ck0,
              Array.get(U32, a2, 0))
         case 9:
