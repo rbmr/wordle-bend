@@ -623,10 +623,15 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
           +btr = A.lt01(ret, best)
           +best2 = A.sel(btr, ret, best)
           +stop = U32.and(btr, A.ge01(lb, ret))
-          +base = A.sel(stop, A.sel(A.eq01(U32.and(mode, 3), 1), 50, 70), 170)
-          step(f, c, gg, 0, A.sel(btr, 174, base), ss, n, beta, pmk, dep, best2,
+          +cont = A.sel(stop, A.sel(A.eq01(U32.and(mode, 3), 1), 50, 70), 170)
+          # Rebuild searches (mode bit 6) also record an exact guess that ties
+          # the best value, so a node whose optimum was found by the phase-1
+          # lower bound still leaves an optimal guess as its hint.
+          +eqr = U32.and(U32.and(U32.shrn(mode, 6n), 1), A.eq01(ret, best))
+          +rec = U32.max(btr, eqr)
+          step(f, c, gg, 0, A.sel(rec, 174, cont), ss, n, beta, pmk, dep, best2,
                lb, lmk, v1k, v2k, U32.min(mv, ret), nt,
-               U32.add(ti, U32.sub(1, stop)), mode, g, cost, bcur, t, base,
+               U32.add(ti, U32.sub(1, stop)), mode, g, cost, bcur, t, cont,
                cut, gen, ret, nst, ngs, nht, npr, stk,
                Array.get(U32, a2, 0))
         case 174:
