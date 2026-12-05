@@ -198,8 +198,11 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
         case 0:
           (a2, _) = p
           +isbase = U32.sub(1, A.ge01(n, 3))
+          # Mode bit 7 (rebuild top state): skip the transposition probe for
+          # this state's own set, its children still use the table normally.
+          +skp = U32.and(U32.shrn(mode, 7n), 1)
           a3 = Array.set(U32, a2, G.hintcell(dep, c, gg), 4294967295)
-          step(f, c, gg, A.sel(isbase, 0, 0), A.sel(isbase, 120, 90), ss, n, beta, pmk,
+          step(f, c, gg, A.sel(isbase, 0, 0), A.sel(isbase, 120, A.sel(skp, 89, 90)), ss, n, beta, pmk,
                dep, best, lb, lmk, v1k, v2k, mv, nt, ti, mode, g, cost, bcur, t,
                lbk, cut, gen,
                A.sel(isbase, U32.div(U32.mul(n, U32.inc(n)), 2), ret), nst, ngs,
@@ -330,7 +333,7 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
                nht, npr, stk, Array.get(U32, a2, 0))
         case 40:
           (a2, _) = p
-          a3 = P.p1_scan(a2, ss, n, best, pmk, dep, gen, c, gg)
+          a3 = P.p1_scan(a2, ss, n, best, pmk, dep, gen, c, gg, mode)
           step(f, c, gg, 0, 41, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs,
                nht, npr, stk, Array.get(U32, a3, rb(c, gg)))
@@ -399,7 +402,7 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
                Array.get(U32, a2, 0))
         case 51:
           (a2, _) = p
-          a3 = P.p2_scan(a2, ss, n, best, pmk, dep, gen, c, gg)
+          a3 = P.p2_scan(a2, ss, n, best, pmk, dep, gen, c, gg, mode)
           step(f, c, gg, 0, 52, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs,
                nht, npr, stk, Array.get(U32, a3, rb(c, gg)))

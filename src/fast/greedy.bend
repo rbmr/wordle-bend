@@ -49,7 +49,7 @@ def gtou(+dep: U32, +c: U32, +gg: U32) -> U32:
 def rescell(+c: U32, +gg: U32) -> U32:
   U32.add(G.off_qgen(c, gg), 617)
 
-# Root guess chosen by the greedy scan; kept for the tree rebuild's hint.
+# Root guess chosen by the greedy scan (depth 0 result cell).
 def rootgcell(+c: U32, +gg: U32) -> U32:
   U32.add(G.off_qgen(c, gg), 748)
 

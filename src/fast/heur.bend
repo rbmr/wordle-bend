@@ -65,6 +65,12 @@ def qresult(+a0: U32, +a1: U32, +n: U32) -> U32:
 def qgen_limit() -> U32:
   4194288
 
+# The guess the quick eval used, so a rebuild can split on it (the quick value
+# carries no tuple guess otherwise). 4294967295 when the quick value was not
+# exact. Sits right after the packed quick result cell.
+def qguesscell(+c: U32, +gg: U32) -> U32:
+  U32.add(G.off_qgen(c, gg), 605)
+
 # Clear the 256 quick count cells (off_qcnt) after a wrap.
 def qclr(+fuel: Nat, +i: U32, +c: U32, +gg: U32, a: Array<U32>) -> Array<U32>:
   match fuel:
@@ -76,11 +82,13 @@ def qclr(+fuel: Nat, +i: U32, +c: U32, +gg: U32, a: Array<U32>) -> Array<U32>:
 
 def quick(+fuel: Nat, +ph: U32, +i: U32, +m: U32, +si: U32, +coll: U32,
           +a0: U32, +a1: U32, +genb: U32, +row: U32, +sb: U32, +n: U32,
-          +c: U32, +gg: U32, +out: U32, r: Array<U32> & U32) -> Array<U32>:
+          +c: U32, +gg: U32, +out: U32, +qg: U32,
+          r: Array<U32> & U32) -> Array<U32>:
   match fuel:
     case 0n:
       (a2, _) = r
-      Array.set(U32, a2, out, qresult(a0, a1, n))
+      a3 = Array.set(U32, a2, out, qresult(a0, a1, n))
+      Array.set(U32, a3, qguesscell(c, gg), qg)
     case 1n+p:
       match ph:
         case 6:
@@ -92,26 +100,26 @@ def quick(+fuel: Nat, +ph: U32, +i: U32, +m: U32, +si: U32, +coll: U32,
           +g0 = U32.inc(x)
           a3 = Array.set(U32, a2, S.quickgencell(c, gg), U32.add(x, n))
           quick(p, A.sel(wrap, 7, 3), 0, 0, 0, 0, 0, 0, g0, 0, sb, n, c, gg, out,
-                Array.get(U32, a3, A.sel(wrap, 0, U32.add(sb, 0))))
+                4294967295, Array.get(U32, a3, A.sel(wrap, 0, U32.add(sb, 0))))
         case 7:
           (a2, _) = r
           a3 = qclr(256n, 0, c, gg, a2)
           a4 = Array.set(U32, a3, S.quickgencell(c, gg), 0)
-          quick(p, 6, 0, 0, 0, 0, 0, 0, 0, 0, sb, n, c, gg, out,
+          quick(p, 6, 0, 0, 0, 0, 0, 0, 0, 0, sb, n, c, gg, out, 4294967295,
                 Array.get(U32, a4, S.quickgencell(c, gg)))
         case 3:
           (a2, +x) = r
-          quick(p, 4, i, 0, x, 0, a0, a1, genb, row, sb, n, c, gg, out,
+          quick(p, 4, i, 0, x, 0, a0, a1, genb, row, sb, n, c, gg, out, qg,
                 Array.get(U32, a2, U32.add(G.off_c2g(c, gg), x)))
         case 4:
           (a2, +x) = r
           quick(p, 0, i, 0, 0, 0, a0, a1, genb, U32.mul(x, c), sb, n, c, gg, out,
-                Array.get(U32, a2, U32.add(sb, 0)))
+                qg, Array.get(U32, a2, U32.add(sb, 0)))
         case 0:
           (a2, +x) = r
           +fi = U32.add(row, x)
           quick(p, 1, i, m, U32.and(fi, 3), coll, a0, a1, genb, row,
-                sb, n, c, gg, out, Array.get(U32, a2, U32.shrn(fi, 2n)))
+                sb, n, c, gg, out, qg, Array.get(U32, a2, U32.shrn(fi, 2n)))
         case 1:
           # `si` carries the byte position here, `coll` must not be touched:
           # it is the running collision count of the current guess.
@@ -121,7 +129,7 @@ def quick(+fuel: Nat, +ph: U32, +i: U32, +m: U32, +si: U32, +coll: U32,
           +t2 = U32.add(t1, U32.mul(U32.and(si, 1),
                                     U32.sub(U32.shrn(t1, 8n), t1)))
           +x2 = U32.and(t2, 255)
-          quick(p, 2, i, m, x2, coll, a0, a1, genb, row, sb, n, c, gg, out,
+          quick(p, 2, i, m, x2, coll, a0, a1, genb, row, sb, n, c, gg, out, qg,
                 Array.get(U32, a2, U32.add(G.off_qcnt(c, gg), x2)))
 
         case 2:
@@ -138,15 +146,24 @@ def quick(+fuel: Nat, +ph: U32, +i: U32, +m: U32, +si: U32, +coll: U32,
                                                    A.eq01(coll2, 1))))
           +i2 = U32.add(i, gend)
           +stop = U32.mul(gend, U32.max(a0b, A.eq01(i2, n)))
+          # Record the guess that establishes the quick value. All responses
+          # distinct (a0) beats one pair (a1); each transition happens once, so
+          # only a strictly better guess replaces the recorded one.
+          +rec0 = U32.mul(gend, U32.mul(U32.sub(1, a0), A.eq01(coll2, 0)))
+          +rec1 = U32.mul(gend, U32.mul(U32.sub(1, a0),
+                          U32.mul(A.eq01(coll2, 1), U32.sub(1, a1))))
+          +rec = U32.max(rec0, rec1)
+          +qg2 = A.sel(rec, U32.div(row, c), qg)
           +nxt = A.sel(stop, 0, A.sel(gend, U32.add(sb, i2),
                                       U32.add(sb, m2)))
           quick(p, A.sel(stop, 5, A.sel(gend, 3, 0)), i2,
                 A.sel(gend, 0, m2), si, A.sel(gend, 0, coll2), a0b, a1b,
-                U32.add(genb, gend), row, sb, n, c, gg, out,
+                U32.add(genb, gend), row, sb, n, c, gg, out, qg2,
                 Array.get(U32, a3, nxt))
         case _:
           (a2, _) = r
-          Array.set(U32, a2, out, qresult(a0, a1, n))
+          a3 = Array.set(U32, a2, out, qresult(a0, a1, n))
+          Array.set(U32, a3, qguesscell(c, gg), qg)
 
 # ------------------------------------------------------------- test helpers ---
 def fill_set(+fuel: Nat, +i: U32, +n: U32, +k: U32, +base: U32,
@@ -163,7 +180,7 @@ def fill_set(+fuel: Nat, +i: U32, +n: U32, +k: U32, +base: U32,
 def quick_at(a: Array<U32>, +sb: U32, +n: U32, +c: U32, +gg: U32,
              +out: U32) -> Array<U32>:
   +fuel = Nat.add(Nat.mul(U32.to_nat(n), Nat.mul(U32.to_nat(n), 8n)), 68n)
-  quick(fuel, 6, 0, 0, 0, 0, 0, 0, 0, 0, sb, n, c, gg, out,
+  quick(fuel, 6, 0, 0, 0, 0, 0, 0, 0, 0, sb, n, c, gg, out, 4294967295,
         Array.get(U32, a, S.quickgencell(c, gg)))
 
 def run_quick(a: Array<U32>, +k: U32, +n: U32, +c: U32, +gg: U32) -> Array<U32>:

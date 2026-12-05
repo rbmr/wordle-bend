@@ -235,16 +235,19 @@ def p1_go(+fuel: Nat, +ph: U32, +ci: U32, +best: U32, +lmk: U32, +v1: U32,
           +stop0 = U32.mul(take1, A.eq01(dup, 0))
           +stop1 = A.ge01(mkn1(best1, lmk, n), U32.inc(n))
           +stop = U32.max(U32.max(stop0, stop1), A.ge01(U32.inc(ci), n))
+          +plb1 = A.sel(take1, g, plb)
           p1_go(f, A.sel(stop, 15, 1), U32.inc(ci), best1, lmk, v1b, mv1, nt, ngsb,
                 npr, gen, ss, n, pmk, dep, c, gg, cand, g, dup, t, h3, ab,
-                lb, exp, plb, pex, pg,
+                lb, exp, plb1, pex, pg,
                 Array.get(U32, a2, A.sel(stop, 0, U32.add(ss, U32.inc(ci)))))
         case 10:
           # generic: lb from stats; accept when exp == n + 2*dup, else tuple.
           (a2, _) = p
           +take = A.lt01(lb, best)
           +v1b = A.sel(U32.mul(take, A.ge01(U32.inc(t), v1)), U32.inc(t), v1)
-          +cheap = U32.mul(take, A.eq01(exp, U32.add(n, U32.mul(2, dup))))
+          +cheap = U32.mul(take, U32.mul(U32.sub(1, pex),
+                                         A.eq01(exp, U32.add(
+                                                  n, U32.mul(2, dup)))))
           +ngsb = U32.add(ngs, cheap)
           +best1 = A.sel(cheap, lb, best)
           +mv1 = U32.min(mv, lb)
@@ -260,9 +263,10 @@ def p1_go(+fuel: Nat, +ph: U32, +ci: U32, +best: U32, +lmk: U32, +v1: U32,
           a5 = Array.set(U32, a4, U32.inc(U32.inc(slot)), g)
           +stop = U32.max(A.ge01(mkn1(best1, lmk, n), U32.inc(n)),
                           A.ge01(U32.inc(ci), n))
+          +plb1 = A.sel(cheap, g, plb)
           p1_go(f, A.sel(stop, 15, 1), U32.inc(ci), best1, lmk, v1b, mv2, ntb, ngsb,
                 npr, gen, ss, n, pmk, dep, c, gg, cand, g, dup, t, h3, ab,
-                lb, exp, plb, pex, pg,
+                lb, exp, plb1, pex, pg,
                 Array.get(U32, a5, A.sel(stop, 0, U32.add(ss, U32.inc(ci)))))
         case 12:
           # early-out: min_lb >= best and min_val_found <= min_lb.
@@ -289,7 +293,8 @@ def p1_go(+fuel: Nat, +ph: U32, +ci: U32, +best: U32, +lmk: U32, +v1: U32,
           a7 = Array.set(U32, a6, qc(c, gg, 704), nt)
           a8 = Array.set(U32, a7, qc(c, gg, 705), ngs)
           a9 = Array.set(U32, a8, qc(c, gg, 706), npr)
-          Array.set(U32, a9, qc(c, gg, 707), gen)
+          a10 = Array.set(U32, a9, qc(c, gg, 707), gen)
+          Array.set(U32, a10, G.hintcell(dep, c, gg), plb)
 
         case _:
           (a2, _) = p
@@ -300,13 +305,21 @@ def p1_go(+fuel: Nat, +ph: U32, +ci: U32, +best: U32, +lmk: U32, +v1: U32,
           a7 = Array.set(U32, a6, qc(c, gg, 704), nt)
           a8 = Array.set(U32, a7, qc(c, gg, 705), ngs)
           a9 = Array.set(U32, a8, qc(c, gg, 706), npr)
-          Array.set(U32, a9, qc(c, gg, 707), gen)
+          a10 = Array.set(U32, a9, qc(c, gg, 707), gen)
+          Array.set(U32, a10, G.hintcell(dep, c, gg), plb)
 
 def p1_scan(a: Array<U32>, +ss: U32, +n: U32, +beta: U32, +pmk: U32,
-            +dep: U32, +gen: U32, +c: U32, +gg: U32) -> Array<U32>:
+            +dep: U32, +gen: U32, +c: U32, +gg: U32, +mode: U32) ->
+            Array<U32>:
   +fuel = Nat.add(Nat.mul(U32.to_nat(n), 256n), 4096n)
+  # `plb` carries the guess that produced the current best for the rebuild
+  # (both scans already thread it as unused scratch), 4294967295 for none.
+  # `pex` is 1 for a tree-capture search: the generic exact cheap bound is off
+  # so the guess that reaches best is always evaluated and recorded.
+  +nch = U32.and(U32.shrn(mode, 8n), 1)
   p1_go(fuel, 0, 0, beta, 0, 0, 4294967295, 0, 0, 0, gen, ss, n, pmk, dep, c,
-        gg, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Array.get(U32, a, ss))
+        gg, 0, 0, 0, 0, 0, 0, 0, 0, 4294967295, nch, 0,
+        Array.get(U32, a, ss))
 
 # -------------------------------------------------------------- phase 2 ------
 #
@@ -446,7 +459,9 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
           +lmk2 = A.sel(proceed, U32.max(lmk, t), lmk)
           +take = U32.and(proceed, A.lt01(lb, best))
           +v2b = A.sel(U32.mul(take, A.ge01(t, v2)), t, v2)
-          +cheap = U32.mul(take, A.eq01(v, U32.add(n, U32.mul(2, dup))))
+          +cheap = U32.mul(take, U32.mul(U32.sub(1, pex),
+                                         A.eq01(v, U32.add(
+                                                  n, U32.mul(2, dup)))))
           +ngsb = U32.add(ngs, cheap)
           +best1 = A.sel(cheap, lb, best)
           +app = U32.sub(take, cheap)
@@ -464,9 +479,10 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
           a4 = Array.set(U32, a3, U32.inc(slot), v)
           a5 = Array.set(U32, a4, U32.inc(U32.inc(slot)), g)
           +next = A.sel(twoone, 40, A.sel(stop, 44, 30))
+          +plb1 = A.sel(cheap, g, plb)
           p2_go(f, next, ci, g2, best1, lmk2, v2b, mv1, ntb, ngsb,
                 npr, gen, cm, mu, ss, n, pmk, dep, c, gg, cand, m, dup, t, h3,
-                ab, lb, v, plb, pex, pg, Array.get(U32, a5, idx))
+                ab, lb, v, plb1, pex, pg, Array.get(U32, a5, idx))
         case 42:
           # !has_size_ge_3: lb = 2n + dup; a dup of 0 and lb < best breaks.
           (a2, _) = p
@@ -479,9 +495,10 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
           +mvA = U32.min(mv, lbA)
           +stop = U32.max(U32.mul(takeA, A.eq01(dup, 0)),
                           A.ge01(mkn2(bestA, lmk2, n), U32.inc(n)))
+          +plb1 = A.sel(takeA, g, plb)
           p2_go(f, A.sel(stop, 44, 40), ci, g, bestA, lmk2, v2b, mvA, nt, ngsb,
                 npr, gen, cm, mu, ss, n, pmk, dep, c, gg, cand, m, dup, t, h3,
-                ab, lb, exp, plb, pex, pg, Array.get(U32, a2, 0))
+                ab, lb, exp, plb1, pex, pg, Array.get(U32, a2, 0))
         case 43:
           # has a size-3 bucket and the cheap min_lb test holds; lmk counts.
           (a2, _) = p
@@ -509,7 +526,8 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
           a7 = Array.set(U32, a6, qc(c, gg, 704), nt)
           a8 = Array.set(U32, a7, qc(c, gg, 705), ngs)
           a9 = Array.set(U32, a8, qc(c, gg, 706), npr)
-          Array.set(U32, a9, qc(c, gg, 707), gen)
+          a10 = Array.set(U32, a9, qc(c, gg, 707), gen)
+          Array.set(U32, a10, G.hintcell(dep, c, gg), plb)
 
         case _:
           (a2, _) = p
@@ -520,11 +538,23 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
           a7 = Array.set(U32, a6, qc(c, gg, 704), nt)
           a8 = Array.set(U32, a7, qc(c, gg, 705), ngs)
           a9 = Array.set(U32, a8, qc(c, gg, 706), npr)
-          Array.set(U32, a9, qc(c, gg, 707), gen)
+          a10 = Array.set(U32, a9, qc(c, gg, 707), gen)
+          Array.set(U32, a10, G.hintcell(dep, c, gg), plb)
+
+def p2_start(+fuel: Nat, p: Array<U32> & U32, +ss: U32, +n: U32, +beta: U32,
+             +pmk: U32, +dep: U32, +gen: U32, +c: U32, +gg: U32,
+             +nch: U32) -> Array<U32>:
+  (a2, +h) = p
+  # `plb` starts from the hint phase 1 recorded, so a phase-2 scan that finds
+  # nothing keeps that guess.
+  p2_go(fuel, 19, 0, 0, beta, 0, 0, 4294967295, 0, 0, 0, gen, 0, 0, ss, n,
+        pmk, dep, c, gg, 0, 0, 0, 0, 0, 0, 0, 0, h, nch, 0,
+        Array.get(U32, a2, S.markgencell(c, gg)))
 
 def p2_scan(a: Array<U32>, +ss: U32, +n: U32, +beta: U32, +pmk: U32,
-            +dep: U32, +gen: U32, +c: U32, +gg: U32) -> Array<U32>:
+            +dep: U32, +gen: U32, +c: U32, +gg: U32, +mode: U32) ->
+            Array<U32>:
   +fuel = Nat.add(Nat.mul(U32.to_nat(gg), 128n), 4096n)
-  p2_go(fuel, 19, 0, 0, beta, 0, 0, 4294967295, 0, 0, 0, gen, 0, 0, ss, n,
-        pmk, dep, c, gg, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        Array.get(U32, a, S.markgencell(c, gg)))
+  +nch = U32.and(U32.shrn(mode, 8n), 1)
+  p2_start(fuel, Array.get(U32, a, G.hintcell(dep, c, gg)), ss, n, beta, pmk,
+           dep, gen, c, gg, nch)
