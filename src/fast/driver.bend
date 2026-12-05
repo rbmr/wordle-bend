@@ -318,7 +318,7 @@ def after_max(p: Array<U32> & U32, +c: U32, +gg: U32, +beta0: U32,
                                H.cap_fill(U32.max(mx, 2), c, gg, a))
     a2h : Array<U32> = S.hset(a2, sb, c, E.hsh1(0, c, gg), E.hsh2(0, c, gg),
                               c, gg)
-    a3 : Array<U32> = R.greedy(a2h, c, gg)
+    a3 : Array<U32> = R.greedy(a2h, c, gg, c)
     a4 : Array<U32> <- after_greedy(Array.get(U32, a3, R.rescell(c, gg)), c,
                                     gg, mx, beta2, par)
     IO.pure(Array<U32>, a4)

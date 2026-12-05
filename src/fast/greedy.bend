@@ -49,6 +49,13 @@ def gtou(+dep: U32, +c: U32, +gg: U32) -> U32:
 def rescell(+c: U32, +gg: U32) -> U32:
   U32.add(G.off_qgen(c, gg), 617)
 
+# Root guess chosen by the greedy scan; kept for the tree rebuild's hint.
+def rootgcell(+c: U32, +gg: U32) -> U32:
+  U32.add(G.off_qgen(c, gg), 748)
+
+def scrgcell(+c: U32, +gg: U32) -> U32:
+  U32.add(G.off_qgen(c, gg), 749)
+
 # The feedback response of guess `g` for candidate `v`: fb[g*c + v].
 def fbat(+g: U32, +v: U32, +c: U32) -> U32:
   U32.add(U32.mul(g, c), v)
@@ -130,9 +137,12 @@ def gr(+fuel: Nat, +c: U32, +gg: U32, +ph: U32, +dep: U32, +ss: U32,
         case 8:
           (a2, _) = p
           +ok = U32.mul(A.ge01(ne, 2), A.lt01(exp, best))
+          +bg2 = A.sel(ok, g, bg)
+          +hcell = A.sel(A.eq01(dep, 0), rootgcell(c, gg), scrgcell(c, gg))
+          a3 = Array.set(U32, a2, hcell, bg2)
           gr(f, c, gg, 9, dep, ss, n, g, 0, A.sel(ok, exp, best),
-             A.sel(ok, g, bg), exp, ne, tc, r, cost, off, ret, stk,
-             Array.get(U32, a2, gtou(dep, c, gg)))
+             bg2, exp, ne, tc, r, cost, off, ret, stk,
+             Array.get(U32, a3, gtou(dep, c, gg)))
         case 9:
           (a2, +v) = p
           a3 = Array.set(U32, a2, U32.add(gcnt(dep, c, gg), v), 0)
@@ -274,7 +284,7 @@ def gr(+fuel: Nat, +c: U32, +gg: U32, +ph: U32, +dep: U32, +ss: U32,
           a2
 
 # Copy the root set into the greedy arena's depth 0.
-def gcp(+fuel: Nat, +i: U32, +c: U32, +gg: U32,
+def gcp(+fuel: Nat, +i: U32, +n: U32, +c: U32, +gg: U32,
         p: Array<U32> & U32) -> Array<U32>:
   match fuel:
     case 0n:
@@ -284,17 +294,17 @@ def gcp(+fuel: Nat, +i: U32, +c: U32, +gg: U32,
       (a2, +v) = p
       a3 = Array.set(U32, a2, U32.add(gset(0, c, gg), i), v)
       +i2 = U32.inc(i)
-      +more = A.lt01(i2, c)
-      gcp(f, i2, c, gg,
+      +more = A.lt01(i2, n)
+      gcp(f, i2, n, c, gg,
           Array.get(U32, a3, U32.add(S.set_at(0, c, gg),
                                      A.sel(more, i2, 0))))
 
 # Rust's greedy_solve over the depth-0 set (candidate ids in set[0]).
-def greedy(a: Array<U32>, +c: U32, +gg: U32) -> Array<U32>:
+def greedy(a: Array<U32>, +c: U32, +gg: U32, +n: U32) -> Array<U32>:
   a0 = Array.set(U32, a, rescell(c, gg), 4294967295)
-  a1 = gcp(U32.to_nat(c), 0, c, gg,
+  a1 = gcp(U32.to_nat(n), 0, n, c, gg,
            Array.get(U32, a0, S.set_at(0, c, gg)))
-  +fuel = Nat.add(Nat.mul(Nat.mul(U32.to_nat(gg), U32.to_nat(c)),
+  +fuel = Nat.add(Nat.mul(Nat.mul(U32.to_nat(gg), U32.to_nat(n)),
                           Nat.mul(U32.to_nat(U32.add(c, 8)), 64n)), 1024n)
-  gr(fuel, c, gg, 0, 0, gset(0, c, gg), c, 0, 0, 2147483647, 0, 0, 0, 0, 0,
+  gr(fuel, c, gg, 0, 0, gset(0, c, gg), n, 0, 0, 2147483647, 0, 0, 0, 0, 0,
      0, 0, 0, Nil{}, Array.get(U32, a1, 0))
