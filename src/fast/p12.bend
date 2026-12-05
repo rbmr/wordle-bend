@@ -304,7 +304,7 @@ def p1_go(+fuel: Nat, +ph: U32, +ci: U32, +best: U32, +lmk: U32, +v1: U32,
 
 def p1_scan(a: Array<U32>, +ss: U32, +n: U32, +beta: U32, +pmk: U32,
             +dep: U32, +gen: U32, +c: U32, +gg: U32) -> Array<U32>:
-  +fuel = Nat.add(Nat.mul(U32.to_nat(n), 64n), 64n)
+  +fuel = Nat.add(Nat.mul(U32.to_nat(n), 256n), 4096n)
   p1_go(fuel, 0, 0, beta, 0, 0, 4294967295, 0, 0, 0, gen, ss, n, pmk, dep, c,
         gg, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Array.get(U32, a, ss))
 
@@ -524,7 +524,7 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
 
 def p2_scan(a: Array<U32>, +ss: U32, +n: U32, +beta: U32, +pmk: U32,
             +dep: U32, +gen: U32, +c: U32, +gg: U32) -> Array<U32>:
-  +fuel = Nat.add(Nat.mul(U32.to_nat(gg), 64n), 68n)
+  +fuel = Nat.add(Nat.mul(U32.to_nat(gg), 128n), 4096n)
   p2_go(fuel, 19, 0, 0, beta, 0, 0, 4294967295, 0, 0, 0, gen, 0, 0, ss, n,
         pmk, dep, c, gg, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         Array.get(U32, a, S.markgencell(c, gg)))
