@@ -151,13 +151,13 @@ def km_go(+fuel: Nat, +ph: U32, +g: U32, +o: U32, +k: U32, +mx: U32,
                 Array.get(U32, a2, U32.add(G.off_gpack(c, gg), g)))
         case 20:
           (a2, +v) = p
-          +q = U32.add(U32.mul(U32.and(cl, 3), 32), U32.and(v, 31))
+          +q = U32.add(U32.mul(U32.and(cl, 3), 32), U32.and(U32.shrn(v, 20n), 31))
           km_go(f, 21, g, o, k, mx, eff, dep, c, gg, act, cl, v, 1,
                 Array.get(U32, a2, P.mcell(c, gg, 0, q)))
         case 21:
           (a2, +v) = p
           +q = U32.add(U32.mul(U32.and(U32.shrn(cl, 2n), 3), 32),
-                       U32.and(U32.shrn(pk, 5n), 31))
+                       U32.and(U32.shrn(pk, 15n), 31))
           km_go(f, 22, g, o, k, mx, eff, dep, c, gg, act, cl, pk, U32.mul(pr, v),
                 Array.get(U32, a2, P.mcell(c, gg, 1, q)))
         case 22:
@@ -169,13 +169,13 @@ def km_go(+fuel: Nat, +ph: U32, +g: U32, +o: U32, +k: U32, +mx: U32,
         case 23:
           (a2, +v) = p
           +q = U32.add(U32.mul(U32.and(U32.shrn(cl, 6n), 3), 32),
-                       U32.and(U32.shrn(pk, 15n), 31))
+                       U32.and(U32.shrn(pk, 5n), 31))
           km_go(f, 24, g, o, k, mx, eff, dep, c, gg, act, cl, pk, U32.mul(pr, v),
                 Array.get(U32, a2, P.mcell(c, gg, 3, q)))
         case 24:
           (a2, +v) = p
           +q = U32.add(U32.mul(U32.and(U32.shrn(cl, 8n), 3), 32),
-                       U32.and(U32.shrn(pk, 20n), 31))
+                       U32.and(pk, 31))
           km_go(f, 8, g, o, k, mx, eff, dep, c, gg, act, cl, pk, U32.mul(pr, v),
                 Array.get(U32, a2, P.mcell(c, gg, 4, q)))
         case 8:
