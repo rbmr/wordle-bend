@@ -114,6 +114,9 @@ def runlane(+lane: U32, +c: U32, +gg: U32, +ss: U32, +beta: U32,
 def rescell(+i: U32, +c: U32, +gg: U32) -> U32:
   U32.add(U32.add(G.off_qgen(c, gg), 609), i)
 
+# End-of-run diagnostics for the witness arena (see ttw.bend): cell 747 counts
+# arena wraps and cell 614 is the last cursor. Both are free to read here.
+
 # Probe counters, written by phase 178 into cells the workers never touch.
 def basecell(+i: U32, +c: U32, +gg: U32) -> U32:
   U32.add(U32.add(G.off_qgen(c, gg), 738), i)
@@ -299,6 +302,8 @@ def after_greedy(p: Array<U32> & U32, +c: U32, +gg: U32, +mx: U32,
     a5 : Array<U32> <- prn(Array.get(U32, a4b, U32.add(cm, 611)), "guesses")
     a6 : Array<U32> <- prn(Array.get(U32, a5, U32.add(cm, 612)), "hits")
     a7 : Array<U32> <- prn(Array.get(U32, a6, U32.add(cm, 613)), "pruned")
+    a8 : Array<U32> <- prn(Array.get(U32, a7, U32.add(cm, 747)), "wwrap")
+    a9 : Array<U32> <- prn(Array.get(U32, a8, U32.add(cm, 614)), "wcur")
     IO.pure(Unit, Unit{})
 
 def after_max(p: Array<U32> & U32, +c: U32, +gg: U32, +beta0: U32,

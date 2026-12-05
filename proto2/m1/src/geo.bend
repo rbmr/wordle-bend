@@ -4,6 +4,7 @@
 # offsets are pure functions of the candidate count `c` and the guess count `g`
 # (see G.bend). Every offset is the previous region's offset plus its size.
 import Base
+import ./arith.bend as A
 
 # CAPROWS is a fixed upper bound on the root branching factor; a larger root
 # branching factor than this is reported and the run stops.
@@ -16,8 +17,15 @@ def depths() -> U32:
 def entn() -> U32:
   1024
 
-def ttb() -> U32:
-  1048576
+def ttb(+c: U32) -> U32:
+  # Rust sizes its cache by input: 2^16 buckets up to 32 candidates, 2^20 up
+  # to 1024, and 64 M above. A bucket here is two four-cell slots (key pair,
+  # packed value, witness word), so mirror that policy with 2^20 up to 1024
+  # candidates and 2^23 above: small inputs keep the old table (and the old
+  # allocation cost) while a large search gets eight times the slots instead of
+  # thrashing at 2^20. Above 1024 candidates the whole array stays near 0.5 GB,
+  # well under the 1.5 GB per-copy limit.
+  A.sel(A.ge01(c, 1025), 8388608, 1048576)
 
 # ---------------------------------------------------------------- layout ----
 def off_z1(+c: U32, +g: U32) -> U32:
@@ -69,11 +77,11 @@ def off_tt(+c: U32, +g: U32) -> U32:
 
 # Each slot is four cells: key word 1, key word 2, the packed value (value,
 # exact bit, set size) and the witness offset of the set it was computed from.
-def tt_size() -> U32:
-  U32.mul(8, ttb())
+def tt_size(+c: U32) -> U32:
+  U32.mul(8, ttb(c))
 
 def off_sets(+c: U32, +g: U32) -> U32:
-  U32.add(off_tt(c, g), tt_size())
+  U32.add(off_tt(c, g), tt_size(c))
 
 def off_cnt(+c: U32, +g: U32) -> U32:
   U32.add(off_sets(c, g), U32.mul(depths(), c))
@@ -160,7 +168,11 @@ def greedy_size(+c: U32) -> U32:
   U32.mul(256, greedy_depth_slot(c))
 
 # Append-only witness arena for the transposition table (see ttw.bend): every
-# cached entry names a copy of its set, and a hit must compare against it.
+# cached entry names a copy of its set, and a hit must compare against it. When
+# the arena fills, the table is cleared and the arena starts over, so the size
+# only controls how often that happens. It stays at 8 Mi cells: at 500
+# candidates the whole array (33.5 M cells) just fits in 2^25, and any larger
+# arena would double the allocation for every lane copy.
 def wit_size() -> U32:
   8388608
 

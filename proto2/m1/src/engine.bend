@@ -44,8 +44,8 @@ def hsh1(+dep: U32, +c: U32, +gg: U32) -> U32:
 def hsh2(+dep: U32, +c: U32, +gg: U32) -> U32:
   U32.add(U32.add(G.off_cmk(c, gg), U32.mul(dep, 1024)), 1)
 
-def ttmask() -> U32:
-  U32.sub(G.ttb(), 1)
+def ttmask(+c: U32) -> U32:
+  U32.sub(G.ttb(c), 1)
 
 def cell_val(+c: U32, +gg: U32) -> U32:
   U32.add(G.off_qgen(c, gg), 609)
@@ -206,7 +206,7 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
         case 92:
           (a2, +h2) = p
           +base = U32.add(G.off_tt(c, gg),
-                          U32.mul(U32.and(bcur, ttmask()), 8))
+                          U32.mul(U32.and(bcur, ttmask(c)), 8))
           step(f, c, gg, 0, 93, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, base, bcur, h2, lbk, cut, gen, ret, nst, ngs,
                nht, npr, stk, Array.get(U32, a2, U32.add(base, 4)))
@@ -643,7 +643,7 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
         case 102:
           (a2, +h2) = p
           +base = U32.add(G.off_tt(c, gg),
-                          U32.mul(U32.and(bcur, ttmask()), 8))
+                          U32.mul(U32.and(bcur, ttmask(c)), 8))
           step(f, c, gg, 0, 103, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, base, bcur, h2, lbk, cut, gen, ret, nst,
                ngs, nht, npr, stk, Array.get(U32, a2, U32.add(base, 4)))
