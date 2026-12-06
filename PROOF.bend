@@ -55,6 +55,7 @@ import ./proofs/par_chunk.bend as ParChunk
 import ./proofs/fast_check.bend as FastCheck
 import ./proofs/fast_glue.bend as FastGlue
 import ./proofs/fast_u32.bend as FastU32
+import ./proofs/fast_mul.bend as FastMul
 import ./proofs/fast_arith.bend as FastArith
 import ./proofs/fast_view.bend as FastView
 import ./proofs/fast_ep.bend as FastEP
