@@ -200,6 +200,14 @@ def go_search(+gtext: String, +ctext: String, +c: U32, +gg: U32,
     a1 : Array<U32> = build_all(c, gg, gtext, ctext, a)
     D.run(c, gg, U32.mul(c, U32.inc(c)), a1, par)
 
+def wsel(+isw: U32, +m2: U32, +c: U32, +gg: U32, +gtext: String,
+        +ctext: String) -> IO(Unit):
+  match isw:
+    case 1:
+      go_search(gtext, ctext, c, gg, U32.inc(U32.sub(m2, 71000)))
+    case _:
+      run(m2, c, gg, gtext, ctext)
+
 def go5(+gtext: String, +ctext: String, +c: U32, +gg: U32,
         m: Maybe<&2, U32>) -> IO(Unit):
   match m:
@@ -208,9 +216,11 @@ def go5(+gtext: String, +ctext: String, +c: U32, +gg: U32,
     case Some{+m2}:
       match m2:
         case 70000:
-          go_search(gtext, ctext, c, gg, 1)
+          go_search(gtext, ctext, c, gg, 9)
         case _:
-          run(m2, c, gg, gtext, ctext)
+          # 71000 + W: parallel root with a witness prefix of W tuples (W < 64).
+          +isw = U32.and(A.ge01(m2, 71000), A.lt01(m2, 71064))
+          wsel(isw, m2, c, gg, gtext, ctext)
 
 def go4(+gtext: String, +ctext: String, +c: U32, +gg: U32,
         +mode: String) -> IO(Unit):

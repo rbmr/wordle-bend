@@ -66,7 +66,7 @@ def kc_go(+fuel: Nat, +ph: U32, +i: U32, +o: U32, +k: U32, +mx: U32,
         case 4:
           # The guess index is the value read at phase 1, not the set element.
           (a2, +v) = p
-          a3 = P.dcount(a2, v, o, k, c, gg)
+          a3 = P.dcount(a2, v, o, k, c, gg, mx)
           kc_go(f, 3, i, o, k, mx, eff, dep, c, gg, v,
                 Array.get(U32, a3, P.dnres(c, gg)))
         case 3:
@@ -122,20 +122,50 @@ def km_go(+fuel: Nat, +ph: U32, +g: U32, +o: U32, +k: U32, +mx: U32,
         case 89:
           (a2, +v) = p
           km_go(f, 90, g, o, k, mx, eff, dep, c, gg, v, 0, 0, 0,
-                Array.get(U32, a2, 0))
+                Array.get(U32, a2, G.aeff(U32.inc(dep), c, gg)))
         case 90:
           # The active mask arrived at 89; the pair here is only a warm-up read
           # of cell 0 (every phase must consume one read and issue the next).
-          (a2, _) = p
-          km_go(f, 0, g, o, k, mx, eff, dep, c, gg, act, cl, pk, pr,
+          # p holds the effective active row for this state's children; from
+          # here on `dep` carries that row index.
+          (a2, +row) = p
+          km_go(f, 0, g, o, k, mx, eff, row, c, gg, act, cl, pk, pr,
                 Array.get(U32, a2, 0))
         case 0:
           (a2, _) = p
           +over = A.ge01(g, gg)
           +stop = U32.max(over, A.ge01(mx, eff))
-          +idx = A.sel(stop, 0, U32.add(G.off_gmask(c, gg), g))
-          km_go(f, A.sel(stop, 4, 1), g, o, k, mx, eff, dep, c, gg, act, cl, pk,
-                pr, Array.get(U32, a2, idx))
+          +idx = A.sel(stop, 0, G.abcell(dep, g, c, gg))
+          km_go(f, A.sel(stop, 4, 91), g, o, k, mx, eff, dep, c, gg, act, cl,
+                pk, pr, Array.get(U32, a2, idx))
+        case 91:
+          # p holds the active-row word of the parent state (row dep+1).
+          (a2, +aw) = p
+          km_go(f, 92, g, o, k, mx, eff, dep, c, gg, act, cl, aw, pr,
+                Array.get(U32, a2, G.amcell(g, c, gg)))
+        case 92:
+          # An inactive guess cannot raise k_max_seq: it either does not split
+          # (one response) or has the same column as an active representative.
+          # Jump to the next active guess: w2 = the word's bits at or above g;
+          # none -> the next word; else its lowest bit through the De Bruijn
+          # table (phase 93).
+          (a2, +m) = p
+          +w2 = U32.and(pk, U32.sub(0, m))
+          +none = A.eq01(w2, 0)
+          +b = U32.and(w2, U32.sub(0, w2))
+          +h = U32.shrn(U32.mul(b, 125613361), 27n)
+          +gn = U32.inc(U32.or(g, 31))
+          km_go(f, A.sel(none, 0, 93), A.sel(none, gn, g), o, k, mx, eff, dep,
+                c, gg, act, cl, pk, pr,
+                Array.get(U32, a2, A.sel(none, 0, G.adbcell(h, c, gg))))
+        case 93:
+          # p holds the bit index of the next active guess in this word.
+          (a2, +v) = p
+          +g2 = U32.add(U32.and(g, 4294967264), v)
+          +over = A.ge01(g2, gg)
+          +idx = A.sel(over, 0, U32.add(G.off_gmask(c, gg), g2))
+          km_go(f, A.sel(over, 4, 1), g2, o, k, mx, eff, dep, c, gg, act, cl,
+                pk, pr, Array.get(U32, a2, idx))
         case 1:
           # Filter 1: too many guess letters outside the active letter mask.
           (a2, +gm) = p
@@ -194,7 +224,7 @@ def km_go(+fuel: Nat, +ph: U32, +g: U32, +o: U32, +k: U32, +mx: U32,
                 Array.get(U32, a2, idx))
         case 2:
           (a2, _) = p
-          a3 = P.dcount(a2, g, o, k, c, gg)
+          a3 = P.dcount(a2, g, o, k, c, gg, mx)
           km_go(f, 3, g, o, k, mx, eff, dep, c, gg, act, cl, pk, pr,
                 Array.get(U32, a3, P.dnres(c, gg)))
         case 3:

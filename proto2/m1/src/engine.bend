@@ -31,6 +31,7 @@ import ./kup.bend as K
 import ./p12.bend as P
 import ./buck.bend as Be
 import ./ttw.bend as W
+import ./act.bend as X
 
 def noskip() -> U32:
   4294967295
@@ -132,6 +133,7 @@ def pr_npr(+c: U32, +gg: U32) -> U32:
 # after the phase-2 sort, so a nested node can never stop there.
 def pr_flag(+c: U32, +gg: U32) -> U32:
   qcell(c, gg, 742)
+
 
 # p1/p2 tuple buffer bases for this depth.
 def p1base(+dep: U32, +c: U32, +gg: U32) -> U32:
@@ -356,23 +358,40 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
                Array.get(U32, a2, qcell(c, gg, 706)))
         case 47:
           (a2, +v) = p
+          a3 = X.mark(a2, dep, c, gg)
           step(f, c, gg, 0, 48, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs,
-               nht, U32.add(npr, v), stk, Array.get(U32, a2, rg(c, gg)))
+               nht, U32.add(npr, v), stk, Array.get(U32, a3, rg(c, gg)))
         case 48:
           (a2, +v) = p
           +walk = U32.and(A.gt01b(best, lb), A.ge01(nt, 1))
-          step(f, c, gg, 0, A.sel(walk, 49, 50), ss, n, beta, pmk, dep, best, lb, lmk,
-               v1k, v2k, mv, nt, 0, 1, g, cost, bcur, t, lbk, cut, v, ret,
-               nst, ngs, nht, npr, stk, Array.get(U32, a2, 0))
+          +root = A.eq01(dep, 0)
+          step(f, c, gg, 0, A.sel(root, 187, A.sel(walk, 49, 50)), ss, n, beta, pmk,
+               dep, best, lb, lmk, v1k, v2k, mv, nt, 0, 1, g, cost, bcur, t, lbk,
+               cut, v, ret, nst, ngs, nht, npr, stk,
+               Array.get(U32, a2, A.sel(root, pr_flag(c, gg), 0)))
+        case 187:
+          # Root merge (Rust's solve_parallel_depth2 orders every root guess by
+          # its bound): the probe's root copies its phase-1 tuples to the front
+          # of the phase-2 list and skips the phase-1 walk; phase 2 appends its
+          # own tuples, and the sort and the stage-2 lanes take all of them.
+          # mode 9 = phase-1 mode (low bits 1) with the merge mark (bit 3).
+          (a2, +v) = p
+          +rm = A.eq01(v, 1)
+          +walk = U32.and(A.gt01b(best, lb), A.ge01(nt, 1))
+          a3 = P.cpt(a2, p1base(dep, c, gg), p2base(dep, c, gg),
+                     U32.mul(U32.mul(rm, nt), 3))
+          step(f, c, gg, 0, A.sel(rm, 50, A.sel(walk, 49, 50)), ss, n, beta,
+               pmk, dep, best, lb, lmk, v1k, v2k, mv, nt, 0, A.sel(rm, 9, 1), g,
+               cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht, npr, stk,
+               Array.get(U32, a3, 0))
         case 49:
           (a2, _) = p
           +b0 = p1base(dep, c, gg)
           a3 = P.sort3(a2, b0, nt)
-          +idx = U32.add(b0, 0)
           step(f, c, gg, 0, 170, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, 0, 1, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht,
-               npr, stk, Array.get(U32, a3, idx))
+               npr, stk, Array.get(U32, a3, b0))
         case 50:
           (a2, _) = p
           +p2min = U32.from_nat(B.phase2_capacity_bound(U32.to_nat(n),
@@ -383,12 +402,13 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
           +enough = A.ge01(n, P.mkn2(best, lmk, n))
           +next = A.sel(run, A.sel(enough, 51, 62), 70)
           step(f, c, gg, 0, next, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k,
-               A.sel(run, mv, U32.min(mv, p2min)), A.sel(run, 0, nt), 0, 2, g,
+               A.sel(run, mv, U32.min(mv, p2min)), A.sel(run, A.sel(U32.and(U32.shrn(mode, 3n), 1), nt, 0), nt), 0, 2, g,
                cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht, npr, stk,
                Array.get(U32, a2, 0))
         case 51:
           (a2, _) = p
-          a3 = P.p2_scan(a2, ss, n, best, pmk, dep, gen, c, gg)
+          a2b = X.compute(a2, ss, n, dep, c, gg)
+          a3 = P.p2_scan(a2b, ss, n, best, pmk, dep, gen, c, gg, nt)
           step(f, c, gg, 0, 52, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs,
                nht, npr, stk, Array.get(U32, a3, rb(c, gg)))
@@ -574,15 +594,16 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
           # index is congruent to the lane. A sequential state keeps mode = 1/2,
           # so every tuple is evaluated.
           (a2, +v) = p
-          +lane = U32.shrn(mode, 3n)
+          +lane = U32.and(U32.shrn(mode, 3n), 31)
+          +wp = U32.shrn(mode, 8n)
           +par = U32.and(U32.shrn(mode, 2n), 1)
           # Witness lane (0) takes the first eight tuples, which are the most
           # promising by (lb, exp); the other three lanes take everything else
           # round-robin. The witness bound is what the lanes' pass-1 fast abort
           # needs, so it must be the optimum: an eight-tuple prefix finds it,
           # a 1/16 stride does not (measured: 1472 vs 1467 -> 2x the visits).
-          +w0 = A.lt01(ti, 8)
-          +r4 = U32.and(U32.sub(ti, U32.min(ti, 8)), 3)
+          +w0 = A.lt01(ti, wp)
+          +r4 = U32.and(U32.sub(ti, U32.min(ti, wp)), 3)
           +tail = U32.mul(U32.sub(1, w0), A.eq01(r4, U32.sub(lane, 1)))
           +lanepick = A.sel(A.eq01(lane, 0), w0, tail)
           +hit = U32.max(U32.sub(1, par), lanepick)

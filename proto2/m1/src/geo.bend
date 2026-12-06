@@ -170,17 +170,82 @@ def greedy_size(+c: U32) -> U32:
 # Append-only witness arena for the transposition table (see ttw.bend): every
 # cached entry names a copy of its set, and a hit must compare against it. When
 # the arena fills, the table is cleared and the arena starts over, so the size
-# only controls how often that happens. It stays at 8 Mi cells: at 500
-# candidates the whole array (33.5 M cells) just fits in 2^25, and any larger
-# arena would double the allocation for every lane copy.
+# only controls how often that happens. It is 8 Mi - 256 Ki cells: at 500
+# candidates the whole array (33.4 M cells with the active-guess regions) then
+# fits in 2^25, and anything larger doubles the allocation for every lane copy.
 def wit_size() -> U32:
-  8388608
+  8126464
 
 def off_wit(+c: U32, +g: U32) -> U32:
   U32.add(off_greedy(c, g), greedy_size(c))
 
-def total_size(+c: U32, +g: U32) -> U32:
+# --------------------------------------------------- active guesses ----------
+#
+# One bitset per depth row over all guesses (bit g of row d). Row 0 is the
+# parent of the root, all guesses; the state at depth d reads row d and writes
+# its own active set to row d+1, and the guess nodes it enters read row d+1 for
+# their k_max_seq scan. The extra row keeps every set depth usable.
+def act_words(+g: U32) -> U32:
+  U32.add(U32.shrn(g, 5n), A.nz(U32.and(g, 31)))
+
+def act_rows() -> U32:
+  U32.add(depths(), 1)
+
+def act_size(+c: U32, +g: U32) -> U32:
+  U32.mul(act_rows(), act_words(g))
+
+def off_act(+c: U32, +g: U32) -> U32:
   U32.add(off_wit(c, g), wit_size())
+
+def act_at(+d: U32, +c: U32, +g: U32) -> U32:
+  U32.add(off_act(c, g), U32.mul(d, act_words(g)))
+
+# Scratch for computing one active set: 32 bit masks, an open-addressing table
+# of 2-cell slots (column hash, representative+1) with `ah_slots` = the next
+# power of two at least 2*g, and the list of slot indices to clear afterwards.
+def ah_slots(+g: U32) -> U32:
+  U32.shln(1, Nat.add(U32.log2(U32.sub(U32.mul(2, g), 1)), 1n))
+
+def ah_size(+g: U32) -> U32:
+  U32.add(32, U32.add(U32.mul(2, ah_slots(g)), g))
+
+def off_ah(+c: U32, +g: U32) -> U32:
+  U32.add(off_act(c, g), act_size(c, g))
+
+def ah_tab(+c: U32, +g: U32) -> U32:
+  U32.add(off_ah(c, g), 32)
+
+def ah_lst(+c: U32, +g: U32) -> U32:
+  U32.add(ah_tab(c, g), U32.mul(2, ah_slots(g)))
+
+# Cell of row d holding the word with guess g0's bit, and the cell of the
+# 32-entry bit-mask table (index g0 & 31).
+def abcell(+d: U32, +g0: U32, +c: U32, +g: U32) -> U32:
+  U32.add(act_at(d, c, g), U32.shrn(g0, 5n))
+
+def amcell(+g0: U32, +c: U32, +g: U32) -> U32:
+  U32.add(off_ah(c, g), U32.and(g0, 31))
+
+# Effective active row per depth: aeff(d) holds the row index whose bitset is
+# valid for the state at depth d-1's children (its own row d when it computed
+# one, else the nearest ancestor's row). A superset's active set is sound for
+# every subset, so a reader may always use an ancestor row.
+def off_aeff(+c: U32, +g: U32) -> U32:
+  U32.add(off_ah(c, g), ah_size(g))
+
+def aeff(+d: U32, +c: U32, +g: U32) -> U32:
+  U32.add(off_aeff(c, g), d)
+
+# De Bruijn table for the lowest set bit of an active-row word: cell
+# (b * 0x077CB531) >> 27 of the 32 holds log2(b) for b = 1 << i.
+def off_adb(+c: U32, +g: U32) -> U32:
+  U32.add(off_aeff(c, g), act_rows())
+
+def adbcell(+h: U32, +c: U32, +g: U32) -> U32:
+  U32.add(off_adb(c, g), h)
+
+def total_size(+c: U32, +g: U32) -> U32:
+  U32.add(off_adb(c, g), 32)
 
 # ------------------------------------------------------------- small ops ----
 

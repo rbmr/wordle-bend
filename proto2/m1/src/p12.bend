@@ -183,6 +183,9 @@ def p1_go(+fuel: Nat, +ph: U32, +ci: U32, +best: U32, +lmk: U32, +v1: U32,
                 dep, c, gg, v, g, dup, t, h3, ab, lb, exp, plb, pex, pg,
                 Array.get(U32, a2, idx))
         case 2:
+          # p holds c2g[set[ci]], the candidate's guess index. No active-row
+          # test: a candidate of the set is never inactive in the parent row
+          # (its column holds the all-green response only at itself).
           (a2, +v) = p
           a3 = S.cnt(v, ss, n, ci, dep, c, gg, a2)
           p1_go(f, 3, ci, best, lmk, v1, mv, nt, ngs, npr, gen, ss, n, pmk,
@@ -371,9 +374,47 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
           +midx = U32.add(G.off_sset(c, gg), U32.mul(dep, gg))
           a3 = Array.set(U32, a2, qc(c, gg, 708), cm)
           a4 = Array.set(U32, a3, qc(c, gg, 709), mu)
-          p2_go(f, 30, 0, 0, best, lmk, v2, mv, nt, ngs, npr, gen, cm, mu, ss,
+          p2_go(f, 28, 0, 0, best, lmk, v2, mv, nt, ngs, npr, gen, cm, mu, ss,
                 n, pmk, dep, c, gg, cand, m, dup, t, h3, ab, lb, exp, plb, pex,
                 pg, Array.get(U32, a4, midx))
+        case 28:
+          # New head: test this guess in the state's own active row (row dep+1)
+          # before the mark/mask work. p is not used (the caller's read).
+          (a2, _) = p
+          +over = A.ge01(g, gg)
+          +idxr = A.sel(over, 0, G.abcell(U32.inc(dep), g, c, gg))
+          p2_go(f, A.sel(over, 44, 29), ci, g, best, lmk, v2, mv, nt, ngs, npr,
+                gen, cm, mu, ss, n, pmk, dep, c, gg, cand, m, dup, t, h3, ab,
+                lb, exp, plb, pex, pg, Array.get(U32, a2, idxr))
+        case 29:
+          # p holds the active word; carry it in `cand`, read the mask.
+          (a2, +aw) = p
+          p2_go(f, 39, ci, g, best, lmk, v2, mv, nt, ngs, npr, gen, cm, mu,
+                ss, n, pmk, dep, c, gg, aw, m, dup, t, h3, ab, lb, exp, plb,
+                pex, pg, Array.get(U32, a2, G.amcell(g, c, gg)))
+        case 39:
+          # Jump to the next active guess at or above g: none in this word ->
+          # the next word (28); else its lowest bit via the De Bruijn table (41).
+          (a2, +m) = p
+          +w2 = U32.and(cand, U32.sub(0, m))
+          +none = A.eq01(w2, 0)
+          +b = U32.and(w2, U32.sub(0, w2))
+          +h = U32.shrn(U32.mul(b, 125613361), 27n)
+          +gn = U32.inc(U32.or(g, 31))
+          p2_go(f, A.sel(none, 28, 41), ci, A.sel(none, gn, g), best, lmk, v2,
+                mv, nt, ngs, npr, gen, cm, mu, ss, n, pmk, dep, c, gg, cand, m,
+                dup, t, h3, ab, lb, exp, plb, pex, pg,
+                Array.get(U32, a2, A.sel(none, 0, G.adbcell(h, c, gg))))
+        case 41:
+          # p holds the bit index of the next active guess; read its mark.
+          (a2, +v) = p
+          +g2 = U32.add(U32.and(g, 4294967264), v)
+          +over = A.ge01(g2, gg)
+          +sbase = U32.add(G.off_sset(c, gg), U32.mul(dep, gg))
+          p2_go(f, A.sel(over, 44, 30), ci, g2, best, lmk, v2, mv, nt, ngs,
+                npr, gen, cm, mu, ss, n, pmk, dep, c, gg, cand, m, dup, t, h3,
+                ab, lb, exp, plb, pex, pg,
+                Array.get(U32, a2, A.sel(over, 0, U32.add(sbase, g2))))
         case 30:
           # p holds mark[g].
           (a2, +v) = p
@@ -383,7 +424,7 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
           +sbase = U32.add(G.off_sset(c, gg), U32.mul(dep, gg))
           +idx = A.sel(same, U32.add(sbase, g2),
                        U32.add(G.off_gmask(c, gg), g))
-          p2_go(f, A.sel(done, 44, A.sel(same, 30, 31)), ci, g2, best, lmk, v2, mv,
+          p2_go(f, A.sel(done, 44, A.sel(same, 28, 31)), ci, g2, best, lmk, v2, mv,
                 nt, ngs, npr, gen, cm, mu, ss, n, pmk, dep, c, gg, cand, m, dup,
                 t, h3, ab, lb, exp, plb, pex, pg, Array.get(U32, a2, idx))
         case 31:
@@ -397,7 +438,7 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
           +g2 = A.sel(skipf, U32.inc(g), g)
           +sbase = U32.add(G.off_sset(c, gg), U32.mul(dep, gg))
           +idx = A.sel(skipf, U32.add(sbase, g2), 0)
-          p2_go(f, A.sel(skipf, 30, 32), ci, g2, best, lmk, v2, mv, nt, ngs, npr,
+          p2_go(f, A.sel(skipf, 28, 32), ci, g2, best, lmk, v2, mv, nt, ngs, npr,
                 gen, cm, mu, ss, n, pmk, dep, c, gg, cand, m, dup, t, h3, ab,
                 lb, exp, plb, pex, pg, Array.get(U32, a2, idx))
         case 32:
@@ -463,7 +504,7 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
           a3 = Array.set(U32, a2, slot, lb)
           a4 = Array.set(U32, a3, U32.inc(slot), v)
           a5 = Array.set(U32, a4, U32.inc(U32.inc(slot)), g)
-          +next = A.sel(twoone, 40, A.sel(stop, 44, 30))
+          +next = A.sel(twoone, 40, A.sel(stop, 44, 28))
           p2_go(f, next, ci, g2, best1, lmk2, v2b, mv1, ntb, ngsb,
                 npr, gen, cm, mu, ss, n, pmk, dep, c, gg, cand, m, dup, t, h3,
                 ab, lb, v, plb, pex, pg, Array.get(U32, a5, idx))
@@ -491,15 +532,13 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
                 gen, cm, mu, ss, n, pmk, dep, c, gg, cand, m, dup, t, h3, ab,
                 lb, exp, plb, pex, pg, Array.get(U32, a2, 0))
         case 40:
-          # advance to g+1 (p is unused here; read its mark next round).
+          # Advance to g+1; the new head (28) tests its active bit.
           (a2, _) = p
           +g2 = U32.inc(g)
-          +sbase = U32.add(G.off_sset(c, gg), U32.mul(dep, gg))
           +done2 = A.ge01(g2, gg)
-          +idx = A.sel(done2, 0, U32.add(sbase, g2))
-          p2_go(f, A.sel(done2, 44, 30), ci, g2, best, lmk, v2, mv, nt, ngs, npr,
+          p2_go(f, A.sel(done2, 44, 28), ci, g2, best, lmk, v2, mv, nt, ngs, npr,
                 gen, cm, mu, ss, n, pmk, dep, c, gg, cand, m, dup, t, h3, ab,
-                lb, exp, plb, pex, pg, Array.get(U32, a2, idx))
+                lb, exp, plb, pex, pg, Array.get(U32, a2, 0))
         case 44:
           (a2, _) = p
           a3 = Array.set(U32, a2, qc(c, gg, 700), best)
@@ -522,9 +561,31 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
           a9 = Array.set(U32, a8, qc(c, gg, 706), npr)
           Array.set(U32, a9, qc(c, gg, 707), gen)
 
+# Copy m cells from src to dst (the root merge copies the phase-1 tuples to
+# the front of the phase-2 list).
+def cpt_go(+fuel: Nat, +i: U32, +m: U32, +src: U32, +dst: U32,
+           p: Array<U32> & U32) -> Array<U32>:
+  match fuel:
+    case 0n:
+      (a2, _) = p
+      a2
+    case 1n+f:
+      (a2, +v) = p
+      a3 = Array.set(U32, a2, U32.add(dst, i), v)
+      +i2 = U32.inc(i)
+      +done = A.ge01(i2, m)
+      cpt_go(f, i2, m, src, dst,
+             Array.get(U32, a3, A.sel(done, 0, U32.add(src, i2))))
+
+# Exactly m steps (fuel = m), so nothing is written past dst + m - 1.
+def cpt(a: Array<U32>, +src: U32, +dst: U32, +m: U32) -> Array<U32>:
+  cpt_go(U32.to_nat(m), 0, m, src, dst, Array.get(U32, a, src))
+
+# nt0: tuples already at the front of the list (the root merge's phase-1
+# tuples); the scan appends after them.
 def p2_scan(a: Array<U32>, +ss: U32, +n: U32, +beta: U32, +pmk: U32,
-            +dep: U32, +gen: U32, +c: U32, +gg: U32) -> Array<U32>:
+            +dep: U32, +gen: U32, +c: U32, +gg: U32, +nt0: U32) -> Array<U32>:
   +fuel = Nat.add(Nat.mul(U32.to_nat(gg), 64n), 68n)
-  p2_go(fuel, 19, 0, 0, beta, 0, 0, 4294967295, 0, 0, 0, gen, 0, 0, ss, n,
+  p2_go(fuel, 19, 0, 0, beta, 0, 0, 4294967295, nt0, 0, 0, gen, 0, 0, ss, n,
         pmk, dep, c, gg, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         Array.get(U32, a, S.markgencell(c, gg)))
