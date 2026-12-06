@@ -102,9 +102,13 @@ def wcp_go(+fuel: Nat, +ph: U32, +i: U32, +src: U32, +dst: U32, +n: U32,
 def wcopy(a: Array<U32>, +src: U32, +n: U32, +hint: U32, +c: U32,
           +gg: U32) -> Array<U32>:
   # Two passes at most (a full arena restarts the copy once at cursor 0).
+  # The result starts at 0 (no witness: lookups ignore the slot), so only a
+  # finished copy can name a run; a copy cut short by fuel cannot leave an
+  # earlier run's offset behind.
   +fuel = Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n)
+  a0 = Array.set(U32, a, wrescell(c, gg), 0)
   wcp_go(fuel, 0, 0, src, 0, n, 0, hint, c, gg,
-         Array.get(U32, a, wcurcell(c, gg)))
+         Array.get(U32, a0, wcurcell(c, gg)))
 
 # ------------------------------------------------------- compare n cells ------
 #
