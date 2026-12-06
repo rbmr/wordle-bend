@@ -7,14 +7,18 @@
 #
 # This module turns the boolean check into facts a proof can use:
 #
-# * one bound lemma per distinct offset and size expression of the layout, each
-#   reading its position from `layout_ok` through the `GL.skip_k` chain; the
-#   `GL.small_k` names keep the types short for the checker.
+# * the representation of "every item is below 2^30" is one lemma per distinct
+#   offset and size expression of the layout, named after the region
+#   (`GL.off_tt_lt`, `GL.cap_size_lt`, ...). Each reads its position from
+#   `layout_ok` through the `GL.skip_k` chain, and the `GL.small_k` names keep
+#   the types short for the checker. Duplicated expressions (`c` is a size of
+#   several regions) share one lemma.
 # * `GL.add_nat` lifts a bound to `U32.add`: a region offset plus its size is
 #   Nat addition, so every next offset is the running sum of the sizes.
-# * `GL.Links`/`GL.links_last` are the monotone-chain argument: consecutive
-#   offsets are nondecreasing, and `GL.links_last` chains that to any later
-#   offset, which gives the order corollaries.
+# * `GL.Links`/`GL.links_last` are the generic monotone-chain lemma: a start
+#   below consecutive offsets is below the last one. The concrete corollaries
+#   below restate that order as a running Nat sum, which keeps the checker away
+#   from normalizing a large first argument.
 # * `GL.ne_idx` and `GL.in_region` supply what `EV.vget_vset_diff` needs for
 #   disjoint cells: different indexes are unequal, and a cell inside a region
 #   is the offset plus the index and stays below offset plus size.
@@ -4182,3 +4186,130 @@ def GL.order_qgen_prof(+c: U32, +g: U32,
             U32.to_nat(G.off_prof(c, g))) == True{} : Bool}:
   GL.le_of_acc(Nat.add(U32.to_nat(G.off_qgen(c, g)), U32.to_nat(768)), 0n, U32.to_nat(G.off_prof(c, g)),
     GL.acc_zero(U32.to_nat(G.off_prof(c, g)), Nat.add(U32.to_nat(G.off_qgen(c, g)), U32.to_nat(768)), GL.off_qgen_nat(c, g, h)))
+# ---------------------------------------------------------------------------
+# Disjoint cells
+# ---------------------------------------------------------------------------
+
+# A strict order forbids equality.
+def GL.is_eq_false_of_lt(a: Nat, b: Nat,
+    h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_eq(a, b) == False{} : Bool}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.is_eq(0n, 0n) == False{} : Bool},
+        NatProof.Nat.not_lt_self(0n, h))
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_eq(1n+ap, 0n) == False{} : Bool},
+        NatProof.Nat.not_lt_zero(1n+ap, h))
+    case 1n+ap 1n+bp:
+      GL.is_eq_false_of_lt(ap, bp, h)
+
+# The same for a strict order in the other direction.
+def GL.is_eq_false_of_gt(a: Nat, b: Nat,
+    h: {Nat.is_lt(b, a) == True{} : Bool}) ->
+  {Nat.is_eq(a, b) == False{} : Bool}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.is_eq(0n, 0n) == False{} : Bool},
+        NatProof.Nat.not_lt_self(0n, h))
+    case 0n 1n+bp:
+      Empty.absurd({Nat.is_eq(0n, 1n+bp) == False{} : Bool},
+        NatProof.Nat.not_lt_zero(1n+bp, h))
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      GL.is_eq_false_of_gt(ap, bp, h)
+
+# Cells with Nat indexes in increasing order are different cells. This is the
+# hypothesis `EV.vget_vset_diff` needs.
+def GL.ne_idx(+i: U32, +j: U32,
+    h: {Nat.is_lt(U32.to_nat(i), U32.to_nat(j)) == True{} : Bool}) ->
+  {U32.is_eq(i, j) == False{} : Bool}:
+  +he : {Nat.is_eq(U32.to_nat(i), U32.to_nat(j)) == False{} : Bool} =
+    GL.is_eq_false_of_lt(U32.to_nat(i), U32.to_nat(j), h)
+  Equal.trans(Bool, U32.is_eq(i, j),
+    Nat.is_eq(U32.to_nat(i), U32.to_nat(j)), False{},
+    FU.FU.u32_is_eq_nat(i, j), he)
+
+# The symmetric form.
+def GL.ne_idx_sym(+i: U32, +j: U32,
+    h: {Nat.is_lt(U32.to_nat(j), U32.to_nat(i)) == True{} : Bool}) ->
+  {U32.is_eq(i, j) == False{} : Bool}:
+  +he : {Nat.is_eq(U32.to_nat(i), U32.to_nat(j)) == False{} : Bool} =
+    GL.is_eq_false_of_gt(U32.to_nat(i), U32.to_nat(j), h)
+  Equal.trans(Bool, U32.is_eq(i, j),
+    Nat.is_eq(U32.to_nat(i), U32.to_nat(j)), False{},
+    FU.FU.u32_is_eq_nat(i, j), he)
+
+# Read one boolean fact twice by matching the boolean.
+def GL.with2(-T: Type, b: Bool, h: {b == True{} : Bool},
+    k: {b == True{} : Bool} -> {b == True{} : Bool} -> T) -> T:
+  match b:
+    case True{}:
+      k({==}, {==})
+    case False{}:
+      Empty.absurd(T, Logic.Proof.false_ne_true(h))
+
+# A cell inside a region: the index adds to the offset without wrap, and the
+# sum stays below offset plus the region size. The index bound is used twice
+# (once for the add, once for the upper bound).
+def GL.in_region_go(+off: U32, +size: U32, +k: U32,
+    hoff: {U32.is_lt(off, 1073741824) == True{} : Bool},
+    hsize: {U32.is_lt(size, 1073741824) == True{} : Bool},
+    hk: {U32.is_lt(k, size) == True{} : Bool},
+    hk2: {U32.is_lt(k, size) == True{} : Bool}) ->
+  {U32.to_nat(U32.add(off, k))
+   == Nat.add(U32.to_nat(off), U32.to_nat(k)) : Nat}
+  & {Nat.is_lt(U32.to_nat(U32.add(off, k)),
+       Nat.add(U32.to_nat(off), U32.to_nat(size))) == True{} : Bool}:
+  +hk30 : {U32.is_lt(k, 1073741824) == True{} : Bool} =
+    GL.lt_lt_trans(k, size, 1073741824, hk, hsize)
+  +hadd : {U32.to_nat(U32.add(off, k))
+           == Nat.add(U32.to_nat(off), U32.to_nat(k)) : Nat} =
+    GL.add_nat(off, k, hoff, hk30)
+  +hk_nat : {Nat.is_lt(U32.to_nat(k), U32.to_nat(size)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(k), U32.to_nat(size)),
+      U32.is_lt(k, size), True{},
+      Equal.sym(Bool, U32.is_lt(k, size),
+        Nat.is_lt(U32.to_nat(k), U32.to_nat(size)), FU.FU.u32_is_lt_nat(k, size)),
+      hk2)
+  +hup : {Nat.is_lt(Nat.add(U32.to_nat(off), U32.to_nat(k)),
+            Nat.add(U32.to_nat(off), U32.to_nat(size))) == True{} : Bool} =
+    FT.FT.nat_lt_add_l(U32.to_nat(k), U32.to_nat(size), U32.to_nat(off), hk_nat)
+  (hadd,
+   Equal.trans(Bool,
+     Nat.is_lt(U32.to_nat(U32.add(off, k)),
+       Nat.add(U32.to_nat(off), U32.to_nat(size))),
+     Nat.is_lt(Nat.add(U32.to_nat(off), U32.to_nat(k)),
+       Nat.add(U32.to_nat(off), U32.to_nat(size))),
+     True{},
+     Equal.sym(Bool,
+       Nat.is_lt(Nat.add(U32.to_nat(off), U32.to_nat(k)),
+         Nat.add(U32.to_nat(off), U32.to_nat(size))),
+       Nat.is_lt(U32.to_nat(U32.add(off, k)),
+         Nat.add(U32.to_nat(off), U32.to_nat(size))),
+       Equal.cong(Nat, Bool,
+         z => Nat.is_lt(z, Nat.add(U32.to_nat(off), U32.to_nat(size))),
+         Nat.add(U32.to_nat(off), U32.to_nat(k)),
+         U32.to_nat(U32.add(off, k)), Equal.sym(Nat,
+           U32.to_nat(U32.add(off, k)),
+           Nat.add(U32.to_nat(off), U32.to_nat(k)), hadd))),
+     hup))
+
+def GL.in_region(+off: U32, +size: U32, +k: U32,
+    hoff: {U32.is_lt(off, 1073741824) == True{} : Bool},
+    hsize: {U32.is_lt(size, 1073741824) == True{} : Bool},
+    hk: {U32.is_lt(k, size) == True{} : Bool}) ->
+  {U32.to_nat(U32.add(off, k))
+   == Nat.add(U32.to_nat(off), U32.to_nat(k)) : Nat}
+  & {Nat.is_lt(U32.to_nat(U32.add(off, k)),
+       Nat.add(U32.to_nat(off), U32.to_nat(size))) == True{} : Bool}:
+  GL.with2(
+    {U32.to_nat(U32.add(off, k))
+     == Nat.add(U32.to_nat(off), U32.to_nat(k)) : Nat}
+    & {Nat.is_lt(U32.to_nat(U32.add(off, k)),
+         Nat.add(U32.to_nat(off), U32.to_nat(size))) == True{} : Bool},
+    U32.is_lt(k, size), hk,
+    hk1 => hk2 => GL.in_region_go(off, size, k, hoff, hsize, hk1, hk2))
