@@ -544,8 +544,6 @@ def cpt(a: Array<U32>, +src: U32, +dst: U32, +m: U32) -> Array<U32>:
 
 # nt0: tuples already at the front of the list (the root merge's phase-1
 # tuples); the scan appends after them.
-# nt0: tuples already at the front of the list (the root merge's phase-1
-# tuples); the scan appends after them.
 def p2_scan(a: Array<U32>, +ss: U32, +n: U32, +beta: U32, +pmk: U32,
             +dep: U32, +gen: U32, +c: U32, +gg: U32, +nt0: U32) -> Array<U32>:
   +fuel = Nat.add(Nat.mul(U32.to_nat(gg), 64n), 68n)
