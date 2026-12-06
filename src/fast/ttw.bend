@@ -56,7 +56,7 @@ def wcp_go(+fuel: Nat, +ph: U32, +i: U32, +src: U32, +dst: U32, +n: U32,
         case 0:
           (a2, +v) = r
           # One extra cell after the n set ids holds the best-guess hint.
-          +room = U32.sub(1, A.ge01(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size())))
+          +room = U32.sub(1, A.ge01(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))))
           +d = A.sel(room, U32.add(G.off_wit(c, gg), v), 0)
           wcp_go(f, A.sel(room, 1, 2), 0, src, d, n, v, hint, c, gg,
                  Array.get(U32, a2, A.sel(room, src, 0)))

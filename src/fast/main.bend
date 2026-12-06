@@ -164,9 +164,39 @@ def guard_cards(cok: Bool, gok: Bool, dups: Bool, member: Bool) -> U32:
     case False{}:
       2
 
+# Packed-word versions of the two guards (same answers, see check.bend):
+# every candidate in G, and no candidate twice (a word that does not pack
+# sends the duplicate test back to the word lists).
+def all_in_f(+C: +List<+List<Nat>>, +G: +List<+List<Nat>>,
+             +PG: +List<U32>) -> Bool:
+  match C:
+    case Nil{}:
+      True{}
+    case Con{+h, +rest}:
+      Bool.and(Check.member_fast(h, G, PG), all_in_f(rest, G, PG))
+
+def has_dup_u(+ps: +List<U32>) -> Bool:
+  match ps:
+    case Nil{}:
+      False{}
+    case Con{+h, +t}:
+      Bool.or(Check.member_u(h, t), has_dup_u(t))
+
+def hd2(m: Bool, +C: +List<+List<Nat>>, +PC: +List<U32>) -> Bool:
+  match m:
+    case True{}:
+      has_dup(C)
+    case False{}:
+      has_dup_u(PC)
+
+def has_dup_f(+C: +List<+List<Nat>>, +PC: +List<U32>) -> Bool:
+  hd2(Check.member_u(4294967295, PC), C, PC)
+
 def guard_reason(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>) -> U32:
   guard_cards(Nat.is_le(len_words(C), 4096n),
-              Nat.is_le(len_words(G), 65535n), has_dup(C), all_in(C, G))
+              Nat.is_le(len_words(G), 65535n),
+              has_dup_f(C, Check.pack_words(C)),
+              all_in_f(C, G, Check.pack_words(G)))
 
 # ----------------------------------------------------------------- options ---
 

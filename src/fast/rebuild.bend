@@ -37,6 +37,7 @@ import ./heur.bend as H
 import ./arith.bend as A
 import ../feedback.bend as F
 import ../tree.bend as Tree
+import ../solve_k.bend as SolveK
 
 # ------------------------------------------------------------------ words ----
 
@@ -392,6 +393,10 @@ def gcounter(+c: U32, +gg: U32) -> U32:
 def hcounter(+c: U32, +gg: U32) -> U32:
   U32.add(G.off_qgen(c, gg), 751)
 
+# Nodes the proven solver built (a search or a cached guess failed there).
+def kcounter(+c: U32, +gg: U32) -> U32:
+  U32.add(G.off_qgen(c, gg), 753)
+
 # Searches on sets of 16+ candidates (the expensive ones).
 def bcounter(+c: U32, +gg: U32) -> U32:
   U32.add(G.off_qgen(c, gg), 752)
@@ -410,15 +415,22 @@ def add_read(p: Array<U32> & U32, +cell: U32, +x: U32) -> Array<U32>:
 def add_to(a: Array<U32>, +cell: U32, +x: U32) -> Array<U32>:
   add_read(Array.get(U32, a, cell), cell, x)
 
-def count_e(p: Array<U32> & U32, +v1: U32, +v2: U32, +v3: U32) -> String:
-  (a, +v4) = p
+def count_f(p: Array<U32> & U32, +v1: U32, +v2: U32, +v3: U32,
+            +v4: U32) -> String:
+  (a, +v5) = p
   "rebuild searches " ++ U32.show(v1) ++ " guesses " ++ U32.show(v2) ++
-    " cached " ++ U32.show(v3) ++ " bigsearch " ++ U32.show(v4)
+    " cached " ++ U32.show(v3) ++ " bigsearch " ++ U32.show(v4) ++
+    " kfall " ++ U32.show(v5)
+
+def count_e(p: Array<U32> & U32, +v1: U32, +v2: U32, +v3: U32, +c: U32,
+            +gg: U32) -> String:
+  (a, +v4) = p
+  count_f(Array.get(U32, a, kcounter(c, gg)), v1, v2, v3, v4)
 
 def count_d(p: Array<U32> & U32, +v1: U32, +v2: U32, +c: U32,
             +gg: U32) -> String:
   (a, +v3) = p
-  count_e(Array.get(U32, a, bcounter(c, gg)), v1, v2, v3)
+  count_e(Array.get(U32, a, bcounter(c, gg)), v1, v2, v3, c, gg)
 
 def count_c(p: Array<U32> & U32, +v1: U32, +c: U32, +gg: U32) -> String:
   (a, +v2) = p
@@ -466,6 +478,14 @@ def frame_ok(t: Tree.Tree, w: RF) -> RS:
     case RbWait{+fb, +guess, rest, built}:
       ch : Tree.Child = Tree.Child{fb, t}
       SSplit{guess, rest, ch <> built}
+
+# A node whose search gave no usable guess is solved by the proven solver,
+# so one bad node does not discard the whole tree. The subtree it returns is
+# valid and optimal for the node's set, so the finished tree still passes the
+# run-time check when the node's value was exact.
+def kfall(+n: U32, +ids: +List<U32>, +G: +List<+List<Nat>>,
+          +C: +List<+List<Nat>>) -> RS:
+  SDone{SolveK.solve_k(G, words_of_ids(Nat.add(U32.to_nat(n), 1n), ids, C), 1n)}
 
 # A usable cached guess goes straight to the split; otherwise one search.
 def sth_next(useh: U32, +ids: +List<U32>, +n: U32, +g: U32, +beta: U32) -> RS:
@@ -565,8 +585,9 @@ def rb_step(+fuel: Nat, st: RS, stk: List<RF>, +c: U32, +gg: U32,
           match again:
             case 0:
               (a, _) = p
-              rb_step(f, SDone{None{}}, stk, c, gg, pmk, G, C,
-                      Array.get(U32, a, 0))
+              a1 = bump(a, kcounter(c, gg))
+              rb_step(f, kfall(n, ids, G, C), stk, c, gg, pmk, G, C,
+                      Array.get(U32, a1, 0))
             case _:
               (a, _) = p
               rb_step(f, SSearch{ids, n, loose}, stk, c, gg, pmk, G, C,
@@ -581,8 +602,9 @@ def rb_step(+fuel: Nat, st: RS, stk: List<RF>, +c: U32, +gg: U32,
           match okg:
             case 0:
               (a, _) = p
-              rb_step(f, SDone{None{}}, stk, c, gg, pmk, G, C,
-                      Array.get(U32, a, 0))
+              a1 = bump(a, kcounter(c, gg))
+              rb_step(f, kfall(n, ids, G, C), stk, c, gg, pmk, G, C,
+                      Array.get(U32, a1, 0))
             case _:
               (a, _) = p
               +wf = Nat.add(U32.to_nat(n), 1n)
@@ -594,8 +616,9 @@ def rb_step(+fuel: Nat, st: RS, stk: List<RF>, +c: U32, +gg: U32,
           match lgb:
             case 0:
               (a, _) = p
-              rb_step(f, SDone{None{}}, stk, c, gg, pmk, G, C,
-                      Array.get(U32, a, 0))
+              a1 = bump(a, kcounter(c, gg))
+              rb_step(f, kfall(n, ids, G, C), stk, c, gg, pmk, G, C,
+                      Array.get(U32, a1, 0))
             case _:
               (a, _) = p
               a1 = bump(a, gcounter(c, gg))
@@ -666,7 +689,8 @@ def rebuild(a: Array<U32>, +c: U32, +gg: U32, +pmk: U32, +b: U32,
   a2 = Array.set(U32, a1, vcounter(c, gg), 0)
   a3a = Array.set(U32, a2, gcounter(c, gg), 0)
   a3b = Array.set(U32, a3a, hcounter(c, gg), 0)
-  a3 = Array.set(U32, a3b, bcounter(c, gg), 0)
+  a3c = Array.set(U32, a3b, bcounter(c, gg), 0)
+  a3 = Array.set(U32, a3c, kcounter(c, gg), 0)
   rb_step(Nat.add(Nat.mul(U32.to_nat(c), 1000000n), 10000000n),
           SNode{root_ids_list(c), c, b}, Nil{}, c, gg, pmk, G, C,
           Array.get(U32, a3, 0))

@@ -23,9 +23,11 @@ def ttb(+c: U32) -> U32:
   # packed value, witness word), so mirror that policy with 2^20 up to 1024
   # candidates and 2^23 above: small inputs keep the old table (and the old
   # allocation cost) while a large search gets eight times the slots instead of
-  # thrashing at 2^20. Above 1024 candidates the whole array stays near 0.5 GB,
-  # well under the 1.5 GB per-copy limit.
-  A.sel(A.ge01(c, 1025), 8388608, 1048576)
+  # thrashing at 2^20. Above 1024 candidates 2^22 buckets (8 M slots) are
+  # enough for the few million entries one lane stores; the cells saved go to
+  # the witness arena (wit_size), so the arena does not wrap: a wrap clears the
+  # table and with it the cached best guesses the tree assembly follows.
+  A.sel(A.ge01(c, 1025), 4194304, 1048576)
 
 # ---------------------------------------------------------------- layout ----
 def off_z1(+c: U32, +g: U32) -> U32:
@@ -179,14 +181,17 @@ def greedy_size(+c: U32) -> U32:
 # only controls how often that happens. It stays at 8 Mi cells: at 500
 # candidates the whole array (33.5 M cells) just fits in 2^25, and any larger
 # arena would double the allocation for every lane copy.
-def wit_size() -> U32:
-  8388608
+# 8 Mi cells up to 1024 candidates (at 500 the whole array then just fits in
+# 2^25 cells); 48 Mi above, which keeps the full list (2340 candidates) below
+# 2^27 cells per lane copy with the 2^22-bucket table.
+def wit_size(+c: U32) -> U32:
+  A.sel(A.ge01(c, 1025), 50331648, 8388608)
 
 def off_wit(+c: U32, +g: U32) -> U32:
   U32.add(off_greedy(c, g), greedy_size(c))
 
 def total_size(+c: U32, +g: U32) -> U32:
-  U32.add(off_wit(c, g), wit_size())
+  U32.add(off_wit(c, g), wit_size(c))
 
 # ------------------------------------------------------------- small ops ----
 
