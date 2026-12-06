@@ -145,12 +145,14 @@ They are what a pruning rule needs to discard a guess or a class before searchin
 | `par_fold.bend` | Folding the per-guess results is the reference guess fold, the parallel split produces the same result list as the sequential one, and `SolvePar.solve` returns exactly `SolveRef.solve`'s tree. `PROOF.bend` states the last step as `Par.solve_eq`. |
 | `par_chunk.bend` | The seeded, presorted, chunked root of `src/solve_k.bend`. A chunk job specification whose third conjunct bounds a result by the reference fold over the chunk's own guesses; `P.chunk_best_rgs` lifting `P.chunk_direct` to any valid `RootGuess` list and valid initial bound `b0`; round-robin splitting (`P.deal_even_ok`, `P.deal_odd_ok`, `P.deal_mem`); `P.par_chunks_ok` and `P.par_chunks_cand_le` proving every chunk result is valid and that folding the chunks beats every usable guess in `rgs`; pointwise optimality (`P.guesses_fixed_of_rgs_bound`, `P.guesses_fixed_of_par_chunks`, `P.fixed_le_evals`) proving that both the direct `d = 0` root path and the chunked `d >= 1` path cost at most the reference solver over `G`; and `P.solve_k_valid` / `P.solve_k_optimal` chaining `GR.root_prepare_spec` into `OQStrong.F2.optimal_and_finite` for every chunk count `k`, used by the laws at `k = 1`. |
 
-### Fast path run-time check
+### Fast path
 
 | File | What it proves |
 | --- | --- |
 | `fast_check.bend` | Soundness of `src/fast/check.bend`, the test the fast path applies to its assembled tree before returning it. The element-wise `nat_eq` and `col_eq` equal `Feedback.word_eq` and `Feedback.feedback_eq`; the stopping scan `member_fast` equals `Tree.member_word`; the input guards `all_in_f` and `has_dup_f` equal `FO.all_in_ref` and `Bool.not(FN.no_dup_ref)`; the lazy depth walk `depth_f` equals `Tree.depth` whenever it returns a depth (its fuel only turns a depth into `None`); and `FC.ok_sound`: `Check.ok(t, G, S, v) == True` gives `Tree.Valid(t, G, S)` and `Tree.cost(t, S) <= v`. A tree that fails the check is replaced by the proven solver's answer. |
 | `fast_glue.bend` | The one obligation left for the fast path. `FG.LB(G, S, v)` says no valid tree costs less than `v`; `FG.optimal_of_check` turns a passed check plus `FG.LB(G, C, V)` into `Tree.Valid` and `Spec.Optimal` for the returned tree. Everything else in the fast path only affects whether the check passes, never the answer. |
+| `fast_u32.bend` | `U32.cmp(a, b)` is `Nat.cmp` of `U32.to_nat a` and `U32.to_nat b` (`FU.u32_cmp_nat`), with the `is_lt`, `is_le`, `is_gt`, `is_ge` and `is_eq` corollaries, so U32 comparisons in the search can be argued with Nat lemmas. |
+| `fast_arith.bend` | The branchless 0/1 predicates of `src/fast/arith.bend` equal their Bool references: `eq01`, `ne01` and `nz` for all inputs, `lt01`, `ge01` and `gt01b` for operands below 2^31, and `sel(b01(c), x, y)` picks `x` or `y`. |
 
 ## How the gate works
 

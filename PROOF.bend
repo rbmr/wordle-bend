@@ -54,6 +54,8 @@ import ./src/solve_k.bend as SolveK
 import ./proofs/par_chunk.bend as ParChunk
 import ./proofs/fast_check.bend as FastCheck
 import ./proofs/fast_glue.bend as FastGlue
+import ./proofs/fast_u32.bend as FastU32
+import ./proofs/fast_arith.bend as FastArith
 
 def Bool.disc(b: Bool) -> Type:
   match b:
