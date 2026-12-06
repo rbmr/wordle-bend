@@ -8,82 +8,6 @@ import Base
 import ../tree.bend as Tree
 import ../feedback.bend as F
 
-# ---------------------------------------------------------- packed words ---
-#
-# A word of exactly five letters with codes 64..127 (the parser stores the
-# character codes, A..Z = 65..90) packs into one U32, 6 bits per letter (30
-# bits); 4294967295 marks every other word. Two packs that are equal and not
-# the marker come from equal words, so membership in a word list can be
-# tested on the packed list; a word that does not pack is tested as a list.
-# Same answers as Tree.member_word, without allocating per comparison.
-def b2n(b: Bool) -> U32:
-  match b:
-    case True{}:
-      1
-    case False{}:
-      0
-
-def pk5(+w: +List<Nat>, +k: U32, +acc: U32) -> U32:
-  match w:
-    case Nil{}:
-      +ok = b2n(U32.is_eq(k, 5))
-      U32.add(4294967295, U32.mul(ok, U32.sub(acc, 4294967295)))
-    case Con{+h, +t}:
-      +ok = U32.mul(U32.mul(b2n(Nat.is_le(64n, h)), b2n(Nat.is_lt(h, 128n))),
-                    b2n(U32.is_lt(k, 5)))
-      +r = pk5(t, U32.inc(k),
-               U32.add(U32.mul(acc, 64), U32.sub(U32.from_nat(h), 64)))
-      U32.add(4294967295, U32.mul(ok, U32.sub(r, 4294967295)))
-
-def pack_word(+w: +List<Nat>) -> U32:
-  pk5(w, 0, 0)
-
-def pack_words(+ws: +List<+List<Nat>>) -> +List<U32>:
-  match ws:
-    case Nil{}:
-      Nil{}
-    case Con{+h, +t}:
-      pack_word(h) <> pack_words(t)
-
-def member_u(+x: U32, +ps: +List<U32>) -> Bool:
-  match ps:
-    case Nil{}:
-      False{}
-    case Con{+h, +t}:
-      Bool.or(U32.is_eq(x, h), member_u(x, t))
-
-def mf2(+x: U32, +w: +List<Nat>, +G: +List<+List<Nat>>,
-        +PG: +List<U32>) -> Bool:
-  match x:
-    case 4294967295:
-      Tree.member_word(w, G)
-    case _:
-      member_u(x, PG)
-
-# member_word(w, G) when PG = pack_words(G).
-def member_fast(+w: +List<Nat>, +G: +List<+List<Nat>>,
-                +PG: +List<U32>) -> Bool:
-  mf2(pack_word(w), w, G, PG)
-
-def kids_in_f(kids: +List<Tree.Child>, +G: +List<+List<Nat>>,
-              +PG: +List<U32>) -> Bool:
-  match kids:
-    case Nil{}:
-      True{}
-    case Con{ch, rest}:
-      match ch:
-        case Tree.Child{fb, c}:
-          match c:
-            case Tree.Node{g, ckids}:
-              Bool.and(
-                Bool.and(member_fast(g, G, PG), kids_in_f(ckids, G, PG)),
-                kids_in_f(rest, G, PG))
-
-def tree_in_f(t: Tree.Tree, +G: +List<+List<Nat>>, +PG: +List<U32>) -> Bool:
-  match t:
-    case Tree.Node{g, kids}:
-      Bool.and(member_fast(g, G, PG), kids_in_f(kids, G, PG))
-
 # Element-wise list equality (same answers as F.feedback_eq and F.word_eq,
 # which build a zipped list and both lengths on every call).
 def col_eq(+a: +List<F.Color>, +b: +List<F.Color>) -> Bool:
@@ -115,6 +39,55 @@ def nat_eq(+a: +List<Nat>, +b: +List<Nat>) -> Bool:
           False{}
         case Con{+y, +ys}:
           Bool.and(Nat.is_eq(x, y), nat_eq(xs, ys))
+
+# ------------------------------------------------------ word membership ---
+#
+# Tree.member_word with lazy branching and allocation-free equality. The tree
+# module chooses with Feedback.Bool.case, a function call, so both branches
+# are evaluated (every lookup scans the whole list), and Feedback.word_eq
+# builds a zipped list and both lengths per comparison. Here the scan stops
+# at the first match and nat_eq at the first differing letter.
+# Lemmas to prove: nat_eq(a, b) == Feedback.word_eq(a, b), and
+# mem_go(ws, eq, w) == Bool.or(eq, Tree.member_word(w, ws)), hence
+# member_fast(w, G) == Tree.member_word(w, G).
+def b2n(b: Bool) -> U32:
+  match b:
+    case True{}:
+      1
+    case False{}:
+      0
+
+def mem_go(+ws: +List<+List<Nat>>, eq: Bool, +w: +List<Nat>) -> Bool:
+  match ws:
+    case Nil{}:
+      eq
+    case Con{+h, +t}:
+      match eq:
+        case True{}:
+          True{}
+        case False{}:
+          mem_go(t, nat_eq(w, h), w)
+
+def member_fast(+w: +List<Nat>, +G: +List<+List<Nat>>) -> Bool:
+  mem_go(G, False{}, w)
+
+def kids_in_f(kids: +List<Tree.Child>, +G: +List<+List<Nat>>) -> Bool:
+  match kids:
+    case Nil{}:
+      True{}
+    case Con{ch, rest}:
+      match ch:
+        case Tree.Child{fb, c}:
+          match c:
+            case Tree.Node{g, ckids}:
+              Bool.and(
+                Bool.and(member_fast(g, G), kids_in_f(ckids, G)),
+                kids_in_f(rest, G))
+
+def tree_in_f(t: Tree.Tree, +G: +List<+List<Nat>>) -> Bool:
+  match t:
+    case Tree.Node{g, kids}:
+      Bool.and(member_fast(g, G), kids_in_f(kids, G))
 
 # ------------------------------------------------------------ lazy depth ---
 #
@@ -227,12 +200,12 @@ def valid_b(+t: Tree.Tree, +G: +List<+List<Nat>>,
                   +S: +List<+List<Nat>>) -> Bool:
   Bool.and(tree_in_b(t, G), all_have_depth_b(t, S))
 
-# valid_b(t, G, S) with the membership test on packed words.
-def valid_f(+t: Tree.Tree, +G: +List<+List<Nat>>, +S: +List<+List<Nat>>,
-            +PG: +List<U32>) -> Bool:
-  Bool.and(tree_in_f(t, G, PG), all_have_depth_f(t, S))
+# valid_b(t, G, S) with the lazy membership test and depth.
+def valid_f(+t: Tree.Tree, +G: +List<+List<Nat>>,
+            +S: +List<+List<Nat>>) -> Bool:
+  Bool.and(tree_in_f(t, G), all_have_depth_f(t, S))
 
 def ok(+t: Tree.Tree, +G: +List<+List<Nat>>,
              +S: +List<+List<Nat>>, +v: U32) -> Bool:
-  Bool.and(valid_f(t, G, S, pack_words(G)),
+  Bool.and(valid_f(t, G, S),
            Nat.is_le(cost_f(t, S), U32.to_nat(v)))
