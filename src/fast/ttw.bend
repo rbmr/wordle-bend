@@ -142,5 +142,8 @@ def wcm_go(+fuel: Nat, +ph: U32, +i: U32, +from: U32, +to: U32, +n: U32,
 
 def wcmp(a: Array<U32>, +from: U32, +to: U32, +n: U32, +c: U32,
          +gg: U32) -> Array<U32>:
+  # The flag starts at 0, so only a finished comparison can set it: if the
+  # fuel ran out first, a flag left over from an earlier call cannot pass.
   +fuel = Nat.add(Nat.mul(U32.to_nat(n), 8n), 24n)
-  wcm_go(fuel, 0, 0, from, to, n, 1, 0, c, gg, Array.get(U32, a, from))
+  a0 = Array.set(U32, a, wflagcell(c, gg), 0)
+  wcm_go(fuel, 0, 0, from, to, n, 1, 0, c, gg, Array.get(U32, a0, from))
