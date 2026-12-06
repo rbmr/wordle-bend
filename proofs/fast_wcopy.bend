@@ -1127,3 +1127,126 @@ def WC.ww_lt_wit(+c: U32, +g: U32,
   {Nat.is_lt(U32.to_nat(W.wwrapcell(c, g)), U32.to_nat(G.off_wit(c, g)))
    == True{} : Bool}:
   WC.qgen_cell_lt_wit(c, g, 747, h, {==})
+
+# ---------------------------------------------------------------------------
+# A write outside the copied range leaves the view alone
+# ---------------------------------------------------------------------------
+#
+# `WC.cpyv` only writes the cells `dst + 0 .. dst + k - 1`, so a cell below
+# `dst` or at or above `dst + k` keeps its value. This is the frame fact behind
+# posts 1 and 2 of the copy specification.
+
+# Projections of the `WC.dcell` tuple that take the tuple as a parameter, so
+# the body can destructure it.
+def WC.dcell_he(+d: Nat, +c: U32, +g: U32, +dst: U32, +j: Nat, +k: Nat,
+    p: Arr.Arr.DPair<{Nat.is_lt(j, FT.FT.pow2(d)) == True{} : Bool},
+          Arr.Arr.DPair<{U32.is_lt(U32.from_nat(j), 1073741824) == True{}
+                         : Bool},
+            Arr.Arr.DPair<{U32.to_nat(U32.add(dst, U32.from_nat(j)))
+                           == Nat.add(U32.to_nat(dst), j) : Nat},
+              {Nat.is_lt(Nat.add(U32.to_nat(dst), j),
+                         U32.to_nat(G.total_size(c, g))) == True{}
+               : Bool}>>>) ->
+  {U32.to_nat(U32.add(dst, U32.from_nat(j)))
+   == Nat.add(U32.to_nat(dst), j) : Nat}:
+  Arr.DPair{+a, +r} = p
+  Arr.DPair{+b, +r2} = r
+  Arr.DPair{+h, +t} = r2
+  h
+
+def WC.dcell_hT(+d: Nat, +c: U32, +g: U32, +dst: U32, +j: Nat, +k: Nat,
+    p: Arr.Arr.DPair<{Nat.is_lt(j, FT.FT.pow2(d)) == True{} : Bool},
+          Arr.Arr.DPair<{U32.is_lt(U32.from_nat(j), 1073741824) == True{}
+                         : Bool},
+            Arr.Arr.DPair<{U32.to_nat(U32.add(dst, U32.from_nat(j)))
+                           == Nat.add(U32.to_nat(dst), j) : Nat},
+              {Nat.is_lt(Nat.add(U32.to_nat(dst), j),
+                         U32.to_nat(G.total_size(c, g))) == True{}
+               : Bool}>>>) ->
+  {Nat.is_lt(Nat.add(U32.to_nat(dst), j),
+             U32.to_nat(G.total_size(c, g))) == True{} : Bool}:
+  Arr.DPair{+a, +r} = p
+  Arr.DPair{+b, +r2} = r
+  Arr.DPair{+h, +t} = r2
+  t
+
+def WC.cpyv_frame(+d: Nat, +c: U32, +g: U32, +t: EV.EV.Tr, +s: EV.EV.Tr,
+    +src: U32, +dst: U32, +k: Nat, +x: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(dst, 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +pd: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(dst), k), FT.FT.pow2(d))
+                       == True{} : Bool},
+          {Nat.is_le(Nat.add(Nat.add(U32.to_nat(dst), k), 1n),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +ps: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), k), FT.FT.pow2(d))
+                       == True{} : Bool},
+          {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), k), 1n),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hout: {Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(dst)),
+                    Nat.is_le(Nat.add(U32.to_nat(dst), k), U32.to_nat(x)))
+            == True{} : Bool}) ->
+  {EV.EV.vget(WC.cpyv(t, s, src, dst, k), x) == EV.EV.vget(t, x) : U32}:
+  match k:
+    case 0n:
+      {==}
+    case 1n++j:
+      +hjk : {Nat.is_lt(j, 1n+j) == True{} : Bool} =
+        NatProof.Nat.is_lt_succ_self(j)
+      +dhe : {U32.to_nat(U32.add(dst, U32.from_nat(j)))
+              == Nat.add(U32.to_nat(dst), j) : Nat} =
+        WC.dcell_he(d, c, g, dst, j, 1n+j,
+          WC.dcell(d, c, g, dst, j, 1n+j, hlt, hfit, pd, hdst30, htot30, hjk))
+      +dhT : {Nat.is_lt(Nat.add(U32.to_nat(dst), j),
+                        U32.to_nat(G.total_size(c, g))) == True{} : Bool} =
+        WC.dcell_hT(d, c, g, dst, j, 1n+j,
+          WC.dcell(d, c, g, dst, j, 1n+j, hlt, hfit, pd, hdst30, htot30, hjk))
+      +cell : U32 = U32.add(dst, U32.from_nat(j))
+      +hzcell : {Arr.Arr.u32_zero_from(d, cell) == True{} : Bool} =
+        WC.zf_of_total(d, c, g, cell, hfit,
+          WC.lt_of_nat_eq(cell, Nat.add(U32.to_nat(dst), j),
+            U32.to_nat(G.total_size(c, g)), dhe, dhT))
+      +hneq : {U32.is_eq(cell, x) == False{} : Bool} =
+        WC.or_elim({U32.is_eq(cell, x) == False{} : Bool},
+          Nat.is_lt(U32.to_nat(x), U32.to_nat(dst)),
+          Nat.is_le(Nat.add(U32.to_nat(dst), 1n+j), U32.to_nat(x)), hout,
+          ha => GL.GL.ne_idx_sym(cell, x,
+            Equal.trans(Bool, Nat.is_lt(U32.to_nat(x), U32.to_nat(cell)),
+              Nat.is_lt(U32.to_nat(x), Nat.add(U32.to_nat(dst), j)), True{},
+              Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(x), z),
+                U32.to_nat(cell), Nat.add(U32.to_nat(dst), j), dhe),
+              NatProof.Nat.is_lt_le_trans(U32.to_nat(x), U32.to_nat(dst),
+                Nat.add(U32.to_nat(dst), j), ha,
+                FT.FT.nat_le_add_l(U32.to_nat(dst), j)))),
+          hb => GL.GL.ne_idx(cell, x,
+            Equal.trans(Bool, Nat.is_lt(U32.to_nat(cell), U32.to_nat(x)),
+              Nat.is_lt(Nat.add(U32.to_nat(dst), j), U32.to_nat(x)), True{},
+              Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(x)),
+                U32.to_nat(cell), Nat.add(U32.to_nat(dst), j), dhe),
+              NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(dst), j),
+                Nat.add(U32.to_nat(dst), 1n+j), U32.to_nat(x),
+                FT.FT.nat_lt_add_l(j, 1n+j, U32.to_nat(dst), hjk), hb))))
+      +ecell : {EV.EV.vget(
+                  EV.EV.vset(WC.cpyv(t, s, src, dst, j), cell,
+                    EV.EV.vget(s, U32.add(src, U32.from_nat(j)))), x)
+                == EV.EV.vget(WC.cpyv(t, s, src, dst, j), x) : U32} =
+        EV.EV.vget_vset_diff(d, WC.cpyv(t, s, src, dst, j), cell, x,
+          EV.EV.vget(s, U32.add(src, U32.from_nat(j))),
+          WC.cpyv_depth(d, t, s, src, dst, j, hd), hlt, hzcell, hzx, hneq)
+      +houtj : {Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(dst)),
+                        Nat.is_le(Nat.add(U32.to_nat(dst), j), U32.to_nat(x)))
+                == True{} : Bool} =
+        WC.out_weaken(dst, j, x, hout)
+      +ih : {EV.EV.vget(WC.cpyv(t, s, src, dst, j), x)
+             == EV.EV.vget(t, x) : U32} =
+        WC.cpyv_frame(d, c, g, t, s, src, dst, j, x, hd, hlt, hfit, htot30,
+          hdst30, hsrc30,
+          WC.pref_j(d, c, g, dst, j, 1n+j, pd, hjk),
+          WC.pref_j(d, c, g, src, j, 1n+j, ps, hjk), hzx, houtj)
+      Equal.trans(U32, EV.EV.vget(WC.cpyv(t, s, src, dst, 1n+j), x),
+        EV.EV.vget(WC.cpyv(t, s, src, dst, j), x), EV.EV.vget(t, x), ecell, ih)
