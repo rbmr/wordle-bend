@@ -2,16 +2,15 @@
 #
 # `W.wcmp(a, from, to, n, c, gg)` clears the flag cell, then compares
 # `a[from + j]` with `a[to + j]` for `j = 0 .. n-1` and writes 1 to the flag
-# cell iff every pair agrees. `TW.wcmp_sound` shows: if the flag cell reads 1
-# afterwards, then the cells agree, stated with `TW.pe`.
+# cell iff every pair agrees. The soundness statement is: if the flag cell
+# reads 1 afterwards, then the cells agree (`TW.pe`).
 #
-# The state machine is mirrored by induction on the fuel. All array reads and
-# the one write go through the Data view of `proofs/fast_view.bend`: the
-# invariant is stated on the view `m = EV.view(a0)` of the array after the
-# flag is cleared, which can be used any number of times, while the live array
-# is threaded exactly once per read like the code does. The loop's result
-# property is packed in the `TW.Goal` type family, which keeps the recursive
-# `W.wcm_go` term out of the checker's normalisation.
+# This module proves the ingredients of that argument: the specification on
+# the array view, the counter and cell-step lemmas, the read/write
+# continuations that thread a linear array exactly like the code, and the
+# phase transition `TW.p1_use`. The `TW.Goal` type family states a loop goal
+# with the phase and fuel as indices, so two goals compare without unfolding
+# the recursive `W.wcm_go` application.
 #
 # Bounds are U32 comparisons (`U32.is_lt(n, 2147483648)`), never Nat literals
 # of 2^31; the only Nat fact about the counter is `k == U32.to_nat(i)`, which
@@ -214,58 +213,49 @@ def TW.sound_apply(-x: U32, P: Data, s: TW.Sound<x, P>, +e: {x == 1 : U32}) -> P
 # The goal of the loop, packed so the checker does not unfold `W.wcm_go`
 # ---------------------------------------------------------------------------
 
-# The loop's result contract: the `Sound` statement about the flag the code
-# returns. It is a dedicated Data type so that comparing two goals never asks
-# the checker to normalise a recursive `W.wcm_go` application.
-type TW.Goal<-a2: Array<U32>, +v: U32, +fuel: Nat, +ph: U32, +i: U32,
+# The loop's contract: the `Sound` statement about the flag the code returns.
+# The phase and fuel are indices of a Data type, so two goals are compared
+# without normalising the recursive `W.wcm_go` application.
+type TW.Goal<-r: Array<U32> & U32, +fuel: Nat, +ph: U32, +i: U32,
     +from: U32, +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32, +gg: U32,
-    P: Data> is Data:
-  MkG{s: TW.Sound<TW.rd(W.wcm_go(fuel, ph, i, from, to, n, ok, v0, c, gg, (a2, v)), W.wflagcell(c, gg)), P>}
+    +fl: U32, P: Data> is Data:
+  MkG{s: TW.Sound<TW.rd(W.wcm_go(fuel, ph, i, from, to, n, ok, v0, c, gg, r),
+                       fl), P>}
 
-def TW.goal_mk(-a2: Array<U32>, +v: U32, +fuel: Nat, +ph: U32, +i: U32,
+def TW.goal_mk(-r: Array<U32> & U32, +fuel: Nat, +ph: U32, +i: U32,
     +from: U32, +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32, +gg: U32,
-    P: Data,
-    s: TW.Sound<TW.rd(W.wcm_go(fuel, ph, i, from, to, n, ok, v0, c, gg, (a2, v)), W.wflagcell(c, gg)), P>) ->
-  TW.Goal<a2, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>:
+    +fl: U32, P: Data,
+    s: TW.Sound<TW.rd(W.wcm_go(fuel, ph, i, from, to, n, ok, v0, c, gg, r),
+                      fl), P>) ->
+  TW.Goal<r, fuel, ph, i, from, to, n, ok, v0, c, gg, fl, P>:
   MkG{s}
 
-def TW.goal_un(-a2: Array<U32>, +v: U32, +fuel: Nat, +ph: U32, +i: U32,
+def TW.goal_un(-r: Array<U32> & U32, +fuel: Nat, +ph: U32, +i: U32,
     +from: U32, +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32, +gg: U32,
-    P: Data,
-    g: TW.Goal<a2, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>) ->
-  TW.Sound<TW.rd(W.wcm_go(fuel, ph, i, from, to, n, ok, v0, c, gg, (a2, v)), W.wflagcell(c, gg)), P>:
+    +fl: U32, P: Data,
+    g: TW.Goal<r, fuel, ph, i, from, to, n, ok, v0, c, gg, fl, P>) ->
+  TW.Sound<TW.rd(W.wcm_go(fuel, ph, i, from, to, n, ok, v0, c, gg, r),
+                 fl), P>:
   match g:
     case MkG{s}:
       s
 
 # Rewrite the phase of a goal.
-def TW.goal_ph(-a2: Array<U32>, +v: U32, +fuel: Nat, +ph1: U32, +ph2: U32,
+def TW.goal_ph(-r: Array<U32> & U32, +fuel: Nat, +ph1: U32, +ph2: U32,
     +i: U32, +from: U32, +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32,
-    +gg: U32, P: Data, +e: {ph1 == ph2 : U32},
-    g: TW.Goal<a2, v, fuel, ph1, i, from, to, n, ok, v0, c, gg, P>) ->
-  TW.Goal<a2, v, fuel, ph2, i, from, to, n, ok, v0, c, gg, P>:
-  %e : TW.Goal<a2, v, fuel, _, i, from, to, n, ok, v0, c, gg, P>
+    +gg: U32, +fl: U32, P: Data, +e: {ph1 == ph2 : U32},
+    g: TW.Goal<r, fuel, ph1, i, from, to, n, ok, v0, c, gg, fl, P>) ->
+  TW.Goal<r, fuel, ph2, i, from, to, n, ok, v0, c, gg, fl, P>:
+  %e : TW.Goal<r, fuel, _, i, from, to, n, ok, v0, c, gg, fl, P>
   g
 
-# Rewrite the carried array of a goal.
-def TW.goal_a(-a1: Array<U32>, -a2: Array<U32>, +v: U32,
-    +fuel: Nat, +ph: U32, +i: U32, +from: U32, +to: U32, +n: U32,
-    +ok: U32, +v0: U32, +c: U32, +gg: U32, P: Data,
-    +e: {a1 == a2 : Array<U32>},
-    g: TW.Goal<a1, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>) ->
-  TW.Goal<a2, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>:
-  %e : TW.Goal<_, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>
-  g
-
-# Rewrite the carried value of a goal.
-def TW.goal_v(-a2: Array<U32>, +v1: U32, +v2: U32,
-    +fuel: Nat, +ph: U32, +i: U32, +from: U32, +to: U32, +n: U32,
-    +ok: U32, +v0: U32, +c: U32, +gg: U32, P: Data,
-    +e: {v1 == v2 : U32},
-    g: TW.Goal<a2, v1, fuel, ph, i, from, to, n, ok, v0, c, gg, P>) ->
-  TW.Goal<a2, v2, fuel, ph, i, from, to, n, ok, v0, c, gg, P>:
-  %e : TW.Goal<a2, _, fuel, ph, i, from, to, n, ok, v0, c, gg, P>
-  g
+# ---------------------------------------------------------------------------
+# The loop statement
+# ---------------------------------------------------------------------------
+#
+# The loop returns a `Sound` statement about the flag cell of the array it
+# returns, and every recursive step is stated in the same shape, so the
+# checker never has to normalise the whole recursive `W.wcm_go` term.
 
 # ---------------------------------------------------------------------------
 # Small arithmetic lemmas for the loop counter
@@ -445,6 +435,7 @@ def TW.oksp_step(+t: EV.EV.Tr, +from: U32, +to: U32, +k: Nat, +ok: U32,
         FA.FA.eq01_eq(v0, v), p)
 
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 # Reformulating the flag under an equality
 # ---------------------------------------------------------------------------
 
@@ -470,19 +461,50 @@ def TW.oksp_mono(+t: EV.EV.Tr, +from: U32, +to: U32, +N: Nat, +k: Nat,
 
 # ---------------------------------------------------------------------------
 # Phase invariants of `W.wcm_go`
+# If `a < b` and `b < 2^31`, then `a + 1 < 2^31`.
+def TW.inc_lt31(+a: U32, +b: U32,
+    +hN: {U32.is_lt(b, 2147483648) == True{} : Bool},
+    +hzi: {Arr.Arr.u32_zero_from(31n, a) == True{} : Bool},
+    +hab: {U32.is_lt(a, b) == True{} : Bool}) ->
+  {U32.is_lt(U32.inc(a), 2147483648) == True{} : Bool}:
+  +h1 : {Nat.is_lt(U32.to_nat(a), U32.to_nat(b)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(a), U32.to_nat(b)), U32.is_lt(a, b),
+      True{}, Equal.sym(Bool, U32.is_lt(a, b),
+        Nat.is_lt(U32.to_nat(a), U32.to_nat(b)), FU.FU.u32_is_lt_nat(a, b)), hab)
+  +h2 : {Nat.is_le(1n+U32.to_nat(a), U32.to_nat(b)) == True{} : Bool} =
+    TW.succ_le_of_lt(U32.to_nat(a), U32.to_nat(b), h1)
+  +h3 : {U32.to_nat(U32.inc(a)) == 1n+U32.to_nat(a) : Nat} =
+    FT.FT.u32_inc_to_nat(31n, a, {==}, hzi)
+  +h4 : {Nat.is_le(U32.to_nat(U32.inc(a)), U32.to_nat(b)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_le(U32.to_nat(U32.inc(a)), U32.to_nat(b)),
+      Nat.is_le(1n+U32.to_nat(a), U32.to_nat(b)), True{},
+      Equal.cong(Nat, Bool, x => Nat.is_le(x, U32.to_nat(b)),
+        U32.to_nat(U32.inc(a)), 1n+U32.to_nat(a), h3), h2)
+  +h5 : {Nat.is_lt(U32.to_nat(b), U32.to_nat(2147483648)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(b), U32.to_nat(2147483648)),
+      U32.is_lt(b, 2147483648), True{},
+      Equal.sym(Bool, U32.is_lt(b, 2147483648),
+        Nat.is_lt(U32.to_nat(b), U32.to_nat(2147483648)),
+        FU.FU.u32_is_lt_nat(b, 2147483648)), hN)
+  Equal.trans(Bool, U32.is_lt(U32.inc(a), 2147483648),
+    Nat.is_lt(U32.to_nat(U32.inc(a)), U32.to_nat(2147483648)), True{},
+    FU.FU.u32_is_lt_nat(U32.inc(a), 2147483648),
+    NatProof.Nat.is_le_lt_trans(U32.to_nat(U32.inc(a)), U32.to_nat(b),
+      U32.to_nat(2147483648), h4, h5))
+
 # ---------------------------------------------------------------------------
 #
 # ph 0: `v` is cell `from + i`; ph 1: `v0` is that cell and `v` is cell
 # `to + i`; ph 2: all `k` compared cells agree, and `k` already covers `n`;
 # any other phase: the goal itself (that phase returns immediately).
-def TW.cinv(ph: U32, -a2: Array<U32>, +v: U32, +fuel: Nat, +i: U32,
+def TW.cinv(ph: U32, -r: Array<U32> & U32, +fuel: Nat, +i: U32,
     +from: U32, +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32, +gg: U32,
-    +k: Nat, +m: EV.EV.Tr, P: Data) -> Data:
+    +fl: U32, +k: Nat, +m: EV.EV.Tr, P: Data) -> Data:
   match ph:
     case 0:
       Arr.Arr.DPair<TW.OkSp<ok, {TW.pe(m, from, to, k) == True{} : Bool}>,
-        Arr.Arr.DPair<{v == EV.EV.vget(m, U32.add(from, i)) : U32},
-          Arr.Arr.DPair<{EV.EV.view(a2) == m : EV.EV.Tr},
+        Arr.Arr.DPair<{Arr.Arr.snd(Array<U32>, U32, r) == EV.EV.vget(m, U32.add(from, i)) : U32},
+          Arr.Arr.DPair<{EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == m : EV.EV.Tr},
             Arr.Arr.DPair<{Arr.Arr.u32_zero_from(31n, i) == True{} : Bool},
               Arr.Arr.DPair<{U32.is_lt(U32.inc(i), 2147483648) == True{} : Bool},
                 Arr.Arr.DPair<{i == U32.from_nat(k) : U32},
@@ -490,8 +512,8 @@ def TW.cinv(ph: U32, -a2: Array<U32>, +v: U32, +fuel: Nat, +i: U32,
     case 1:
       Arr.Arr.DPair<TW.OkSp<ok, {TW.pe(m, from, to, k) == True{} : Bool}>,
         Arr.Arr.DPair<{v0 == EV.EV.vget(m, U32.add(from, i)) : U32},
-          Arr.Arr.DPair<{v == EV.EV.vget(m, U32.add(to, i)) : U32},
-            Arr.Arr.DPair<{EV.EV.view(a2) == m : EV.EV.Tr},
+          Arr.Arr.DPair<{Arr.Arr.snd(Array<U32>, U32, r) == EV.EV.vget(m, U32.add(to, i)) : U32},
+            Arr.Arr.DPair<{EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == m : EV.EV.Tr},
               Arr.Arr.DPair<{Arr.Arr.u32_zero_from(31n, i) == True{} : Bool},
                 Arr.Arr.DPair<{U32.is_lt(U32.inc(i), 2147483648) == True{} : Bool},
                   Arr.Arr.DPair<{i == U32.from_nat(k) : U32},
@@ -499,9 +521,10 @@ def TW.cinv(ph: U32, -a2: Array<U32>, +v: U32, +fuel: Nat, +i: U32,
     case 2:
       Arr.Arr.DPair<TW.OkSp<ok, {TW.pe(m, from, to, k) == True{} : Bool}>,
         Arr.Arr.DPair<{Nat.is_le(U32.to_nat(n), k) == True{} : Bool},
-          {EV.EV.view(a2) == m : EV.EV.Tr}>>
+          {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == m : EV.EV.Tr}>>
     case _:
-      TW.Goal<a2, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>
+      TW.Sound<TW.rd(W.wcm_go(fuel, ph, i, from, to, n, ok, v0, c, gg, r),
+        fl), P>
 
 # Move two read facts from the pre-read view to another view, in one rewrite.
 def TW.read_pull(-a: Array<U32>, -a3: Array<U32>, +m: EV.EV.Tr, +w: U32, +i: U32,
@@ -517,10 +540,11 @@ def TW.read_pull(-a: Array<U32>, -a3: Array<U32>, +m: EV.EV.Tr, +w: U32, +i: U32
 # Read cell `i`, hand the continuation the real read and its meaning.
 def TW.read_go(-R: (Array<U32> & U32) -> Data, -a: Array<U32>, +i: U32,
     +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
-    k: @r: Array<U32> & U32 -> {r == Array.get(U32, a, i) : Array<U32> & U32} ->
-       Arr.Arr.DPair<{EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == m : EV.EV.Tr},
-                     {Arr.Arr.snd(Array<U32>, U32, r) == EV.EV.vget(m, i) : U32}> ->
-       R(r),
+    k: @a3: Array<U32> -> @w: U32 ->
+       {(a3, w) == Array.get(U32, a, i) : Array<U32> & U32} ->
+       Arr.Arr.DPair<{EV.EV.view(a3) == m : EV.EV.Tr},
+                     {w == EV.EV.vget(m, i) : U32}> ->
+       R((a3, w)),
     r: Array<U32> & U32, +e0: {r == Array.get(U32, a, i) : Array<U32> & U32},
     +e1: {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == EV.EV.view(a) : EV.EV.Tr},
     +e2: {Arr.Arr.snd(Array<U32>, U32, r) == EV.EV.vget(EV.EV.view(a), i) : U32}) ->
@@ -532,16 +556,17 @@ def TW.read_go(-R: (Array<U32> & U32) -> Data, -a: Array<U32>, +i: U32,
   +d2 : Arr.Arr.DPair<{EV.EV.view(a3) == m : EV.EV.Tr},
                       {w == EV.EV.vget(m, i) : U32}> =
     TW.read_pull(a, a3, m, w, i, evm, d0)
-  +kr : R((a3, w)) = k((a3, w), e0, d2)
+  +kr : R((a3, w)) = k(a3, w, e0, d2)
   %e0 : R(_)
   kr
 
 def TW.read_use3(-R: (Array<U32> & U32) -> Data, -a: Array<U32>, +i: U32,
     +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
-    k: @r: Array<U32> & U32 -> {r == Array.get(U32, a, i) : Array<U32> & U32} ->
-       Arr.Arr.DPair<{EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == m : EV.EV.Tr},
-                     {Arr.Arr.snd(Array<U32>, U32, r) == EV.EV.vget(m, i) : U32}> ->
-       R(r),
+    k: @a3: Array<U32> -> @w: U32 ->
+       {(a3, w) == Array.get(U32, a, i) : Array<U32> & U32} ->
+       Arr.Arr.DPair<{EV.EV.view(a3) == m : EV.EV.Tr},
+                     {w == EV.EV.vget(m, i) : U32}> ->
+       R((a3, w)),
     s: Sigma<&1, &1, Array<U32> & U32, r => EV.EV.GetOk(a, i, r)>) ->
   R(Array.get(U32, a, i)):
   (r, facts) = s
@@ -551,9 +576,206 @@ def TW.read_use3(-R: (Array<U32> & U32) -> Data, -a: Array<U32>, +i: U32,
 
 def TW.read_use(-R: (Array<U32> & U32) -> Data, a: Array<U32>, +i: U32,
     +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
-    k: @r: Array<U32> & U32 -> {r == Array.get(U32, a, i) : Array<U32> & U32} ->
-       Arr.Arr.DPair<{EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == m : EV.EV.Tr},
-                     {Arr.Arr.snd(Array<U32>, U32, r) == EV.EV.vget(m, i) : U32}> ->
-       R(r)) ->
+    k: @a3: Array<U32> -> @w: U32 ->
+       {(a3, w) == Array.get(U32, a, i) : Array<U32> & U32} ->
+       Arr.Arr.DPair<{EV.EV.view(a3) == m : EV.EV.Tr},
+                     {w == EV.EV.vget(m, i) : U32}> ->
+       R((a3, w))) ->
   R(Array.get(U32, a, i)):
   TW.read_use3(R, a, i, m, evm, k, EV.EV.get_ok(a, i))
+
+# Write cell `i`, hand the continuation the real write and its meaning.
+def TW.set_go(-R: Array<U32> -> Data, -a: Array<U32>, +i: U32, +v: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @b: Array<U32> -> {b == Array.set(U32, a, i, v) : Array<U32>} ->
+       {EV.EV.view(b) == EV.EV.vset(m, i, v) : EV.EV.Tr} -> R(b),
+    b: Array<U32>, +e0: {b == Array.set(U32, a, i, v) : Array<U32>},
+    +e1: {EV.EV.view(b) == EV.EV.vset(EV.EV.view(a), i, v) : EV.EV.Tr}) ->
+  R(Array.set(U32, a, i, v)):
+  +e1m : {EV.EV.view(b) == EV.EV.vset(m, i, v) : EV.EV.Tr} =
+    Equal.trans(EV.EV.Tr, EV.EV.view(b), EV.EV.vset(EV.EV.view(a), i, v),
+      EV.EV.vset(m, i, v), e1,
+      Equal.cong(EV.EV.Tr, EV.EV.Tr, x => EV.EV.vset(x, i, v), EV.EV.view(a), m, evm))
+  +kr : R(b) = k(b, e0, e1m)
+  %e0 : R(_)
+  kr
+
+def TW.set_use3(-R: Array<U32> -> Data, -a: Array<U32>, +i: U32, +v: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @b: Array<U32> -> {b == Array.set(U32, a, i, v) : Array<U32>} ->
+       {EV.EV.view(b) == EV.EV.vset(m, i, v) : EV.EV.Tr} -> R(b),
+    s: Sigma<&1, &1, Array<U32>, b => EV.EV.SetOk(a, i, v, b)>) ->
+  R(Array.set(U32, a, i, v)):
+  (b, facts) = s
+  (e0, e1) = facts
+  TW.set_go(R, a, i, v, m, evm, k, b, e0, e1)
+
+def TW.set_use(-R: Array<U32> -> Data, a: Array<U32>, +i: U32, +v: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @b: Array<U32> -> {b == Array.set(U32, a, i, v) : Array<U32>} ->
+       {EV.EV.view(b) == EV.EV.vset(m, i, v) : EV.EV.Tr} -> R(b)) ->
+  R(Array.set(U32, a, i, v)):
+  TW.set_use3(R, a, i, v, m, evm, k, EV.EV.set_ok(a, i, v))
+
+def TW.p1_use(+fuel: Nat, +i2: U32, +from: U32, +to: U32, +n: U32,
+    +ok: U32, +v0: U32, +c: U32, +gg: U32, +fl: U32, +k2: Nat, +m: EV.EV.Tr,
+    P: Data,
+    b: Bool, +eb: {b == U32.is_ge(i2, n) : Bool},
+    +hN: {U32.is_lt(n, 2147483648) == True{} : Bool},
+    +hib: {U32.is_lt(i2, 2147483648) == True{} : Bool},
+    +ek2: {k2 == U32.to_nat(i2) : Nat},
+    +ei2: {i2 == U32.from_nat(k2) : U32},
+    sp: TW.OkSp<ok, {TW.pe(m, from, to, k2) == True{} : Bool}>,
+    r3: Array<U32> & U32,
+    +evm3: {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r3)) == m : EV.EV.Tr},
+    +evw0: {Arr.Arr.snd(Array<U32>, U32, r3)
+            == EV.EV.vget(m, A.sel(A.ge01(i2, n), 0, U32.add(from, i2))) : U32},
+    k: @ph: U32 -> {A.sel(A.ge01(i2, n), 2, 0) == ph : U32} ->
+       TW.cinv(ph, r3, fuel, i2, from, to, n, ok, v0, c, gg, fl, k2, m, P) ->
+       TW.Sound<TW.rd(W.wcm_go(fuel, A.sel(A.ge01(i2, n), 2, 0), i2, from, to, n, ok, v0, c, gg, r3),
+                      fl), P>) ->
+  TW.Sound<TW.rd(W.wcm_go(fuel, A.sel(A.ge01(i2, n), 2, 0), i2, from, to, n, ok, v0, c, gg, r3), fl),
+            P>:
+  match b:
+    case True{}:
+      +hge : {U32.is_ge(i2, n) == True{} : Bool} =
+        Equal.sym(Bool, True{}, U32.is_ge(i2, n), eb)
+      +le2 : {Nat.is_le(U32.to_nat(n), k2) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(U32.to_nat(n), k2),
+          Nat.is_ge(k2, U32.to_nat(n)), True{},
+          Equal.sym(Bool, Nat.is_ge(k2, U32.to_nat(n)),
+            Nat.is_le(U32.to_nat(n), k2), TW.ge_le(k2, U32.to_nat(n))),
+          Equal.trans(Bool, Nat.is_ge(k2, U32.to_nat(n)),
+            Nat.is_ge(U32.to_nat(i2), U32.to_nat(n)), True{},
+            Equal.cong(Nat, Bool, x => Nat.is_ge(x, U32.to_nat(n)),
+              k2, U32.to_nat(i2), ek2),
+            Equal.trans(Bool, Nat.is_ge(U32.to_nat(i2), U32.to_nat(n)),
+              U32.is_ge(i2, n), True{},
+              Equal.sym(Bool, U32.is_ge(i2, n),
+                Nat.is_ge(U32.to_nat(i2), U32.to_nat(n)),
+                FU.FU.u32_is_ge_nat(i2, n)), hge)))
+      +ed : {A.ge01(i2, n) == 1 : U32} =
+        Equal.trans(U32, A.ge01(i2, n), FA.FA.b01(U32.is_ge(i2, n)), 1,
+          FA.FA.ge01_eq(i2, n, hib, hN),
+          Equal.cong(Bool, U32, x => FA.FA.b01(x), U32.is_ge(i2, n), True{}, hge))
+      +eph : {A.sel(A.ge01(i2, n), 2, 0) == 2 : U32} =
+        Equal.trans(U32, A.sel(A.ge01(i2, n), 2, 0), A.sel(1, 2, 0), 2,
+          Equal.cong(U32, U32, x => A.sel(x, 2, 0), A.ge01(i2, n), 1, ed),
+          FA.FA.sel_true(2, 0))
+      k(2, eph, Arr.DPair{sp, Arr.DPair{le2, evm3}})
+    case False{}:
+      +hge : {U32.is_ge(i2, n) == False{} : Bool} =
+        Equal.sym(Bool, False{}, U32.is_ge(i2, n), eb)
+      +hlt : {U32.is_lt(i2, n) == True{} : Bool} = TW.u32_not_ge_lt(i2, n, hge)
+      +hlt31 : {U32.is_lt(i2, 2147483648) == True{} : Bool} =
+        TW.u32_lt_trans(i2, n, 2147483648, hlt, hN)
+      +hzi2 : {Arr.Arr.u32_zero_from(31n, i2) == True{} : Bool} =
+        TW.zf_of_lt(i2, hlt31)
+      +hib2 : {U32.is_lt(U32.inc(i2), 2147483648) == True{} : Bool} =
+        TW.inc_lt31(i2, n, hN, hzi2, hlt)
+      +ed : {A.ge01(i2, n) == 0 : U32} =
+        Equal.trans(U32, A.ge01(i2, n), FA.FA.b01(U32.is_ge(i2, n)), 0,
+          FA.FA.ge01_eq(i2, n, hib, hN),
+          Equal.cong(Bool, U32, x => FA.FA.b01(x), U32.is_ge(i2, n), False{}, hge))
+      +eph : {A.sel(A.ge01(i2, n), 2, 0) == 0 : U32} =
+        Equal.trans(U32, A.sel(A.ge01(i2, n), 2, 0), A.sel(0, 2, 0), 0,
+          Equal.cong(U32, U32, x => A.sel(x, 2, 0), A.ge01(i2, n), 0, ed),
+          FA.FA.sel_false(2, 0))
+      +eidx : {A.sel(A.ge01(i2, n), 0, U32.add(from, i2))
+               == U32.add(from, i2) : U32} =
+        Equal.trans(U32, A.sel(A.ge01(i2, n), 0, U32.add(from, i2)),
+          A.sel(0, 0, U32.add(from, i2)), U32.add(from, i2),
+          Equal.cong(U32, U32, x => A.sel(x, 0, U32.add(from, i2)),
+            A.ge01(i2, n), 0, ed),
+          FA.FA.sel_false(0, U32.add(from, i2)))
+      +ev3 : {Arr.Arr.snd(Array<U32>, U32, r3)
+              == EV.EV.vget(m, U32.add(from, i2)) : U32} =
+        Equal.trans(U32, Arr.Arr.snd(Array<U32>, U32, r3),
+          EV.EV.vget(m, A.sel(A.ge01(i2, n), 0, U32.add(from, i2))),
+          EV.EV.vget(m, U32.add(from, i2)), evw0,
+          Equal.cong(U32, U32, x => EV.EV.vget(m, x),
+            A.sel(A.ge01(i2, n), 0, U32.add(from, i2)),
+            U32.add(from, i2), eidx))
+      k(0, eph, Arr.DPair{sp, Arr.DPair{ev3,
+        Arr.DPair{evm3, Arr.DPair{hzi2, Arr.DPair{hib2, Arr.DPair{ei2, ek2}}}}}})
+
+# ---------------------------------------------------------------------------
+# Two helpers for the loop's first and last step
+# ---------------------------------------------------------------------------
+
+# `a + 0 == a` on U32.
+def TW.u32_add_zero_r(+a: U32) -> {U32.add(a, 0) == a : U32}:
+  match a:
+    case U32{+w}:
+      Equal.cong(Word(32n), U32, x => U32{x},
+        Word.adc(32n, w, Word.zero(32n), False{}, False{}), w,
+        FA.FA.add_zero_r(32n, w))
+
+# Phase 3 returns its array without touching it.
+def TW.wcm_go_stop(-a: Array<U32>, -v: U32, +fuel: Nat, +i: U32, +from: U32,
+    +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32, +gg: U32) ->
+  {W.wcm_go(fuel, 3, i, from, to, n, ok, v0, c, gg, (a, v)) == a : Array<U32>}:
+  match fuel:
+    case 0n:
+      {==}
+    case 1n+f:
+      {==}
+
+# The Nat value of the counter length.
+def TW.to_nat_of_eq(+n: U32, +N: Nat, +en: {n == U32.from_nat(N) : U32},
+    +hN: {Nat.is_lt(N, FT.FT.pow2(31n)) == True{} : Bool}) ->
+  {U32.to_nat(n) == N : Nat}:
+  Equal.trans(Nat, U32.to_nat(n), U32.to_nat(U32.from_nat(N)), N,
+    Equal.cong(U32, Nat, U32.to_nat, n, U32.from_nat(N), en),
+    FT.FT.u32_to_nat_from_nat(31n, N, {==}, hN))
+
+# Move the `ok` invariant to another prefix length.
+def TW.oksp_len(+t: EV.EV.Tr, +from: U32, +to: U32, +k1: Nat, +k2: Nat,
+    +ok: U32, +e: {k1 == k2 : Nat},
+    sp: TW.OkSp<ok, {TW.pe(t, from, to, k1) == True{} : Bool}>) ->
+  TW.OkSp<ok, {TW.pe(t, from, to, k2) == True{} : Bool}>:
+  %e : TW.OkSp<ok, {TW.pe(t, from, to, _) == True{} : Bool}>
+  sp
+
+# A failed read of the flag proves the `Sound` statement: the flag reads 0.
+def TW.stop_zero(a: Array<U32>, +fl: U32, +m: EV.EV.Tr,
+    +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    +hz0: {EV.EV.vget(m, fl) == 0 : U32}, P: Data) ->
+  TW.Sound<TW.rd(a, fl), P>:
+  TW.read_use(
+    q => TW.Sound<Arr.Arr.snd(Array<U32>, U32, q), P>,
+    a, fl, m, evm,
+    a3 => +w => +e0 => d2 =>
+      TW.sound_zero(w, P,
+        Equal.trans(U32, w, EV.EV.vget(m, fl), 0,
+          Arr.Arr.dpair_r(
+            {EV.EV.view(a3) == m : EV.EV.Tr},
+            {w == EV.EV.vget(m, fl) : U32}, d2),
+          hz0)))
+
+# Move a `Sound` statement to an equal phase.
+def TW.sound_phase(+fuel: Nat, +ph1: U32, +ph2: U32, +i: U32, +from: U32,
+    +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32, +gg: U32, +fl: U32,
+    -r: Array<U32> & U32, P: Data, +e: {ph1 == ph2 : U32},
+    s: TW.Sound<TW.rd(W.wcm_go(fuel, ph1, i, from, to, n, ok, v0, c, gg, r),
+                      fl), P>) ->
+  TW.Sound<TW.rd(W.wcm_go(fuel, ph2, i, from, to, n, ok, v0, c, gg, r), fl), P>:
+  +ew : {W.wcm_go(fuel, ph1, i, from, to, n, ok, v0, c, gg, r)
+         == W.wcm_go(fuel, ph2, i, from, to, n, ok, v0, c, gg, r)
+         : Array<U32>} =
+    Equal.cong(U32, Array<U32>,
+      q => W.wcm_go(fuel, q, i, from, to, n, ok, v0, c, gg, r), ph1, ph2, e)
+  +erd : {TW.rd(W.wcm_go(fuel, ph1, i, from, to, n, ok, v0, c, gg, r), fl)
+          == TW.rd(W.wcm_go(fuel, ph2, i, from, to, n, ok, v0, c, gg, r), fl)
+          : U32} =
+    Equal.cong(Array<U32>, U32, x => TW.rd(x, fl),
+      W.wcm_go(fuel, ph1, i, from, to, n, ok, v0, c, gg, r),
+      W.wcm_go(fuel, ph2, i, from, to, n, ok, v0, c, gg, r), ew)
+  TW.sound_pull(
+    TW.rd(W.wcm_go(fuel, ph1, i, from, to, n, ok, v0, c, gg, r), fl),
+    TW.rd(W.wcm_go(fuel, ph2, i, from, to, n, ok, v0, c, gg, r), fl), P, erd, s)
+
+# ---------------------------------------------------------------------------
+# The loop
+# ---------------------------------------------------------------------------
+
