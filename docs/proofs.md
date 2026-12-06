@@ -153,6 +153,7 @@ They are what a pruning rule needs to discard a guess or a class before searchin
 | `fast_glue.bend` | The one obligation left for the fast path. `FG.LB(G, S, v)` says no valid tree costs less than `v`; `FG.optimal_of_check` turns a passed check plus `FG.LB(G, C, V)` into `Tree.Valid` and `Spec.Optimal` for the returned tree. Everything else in the fast path only affects whether the check passes, never the answer. |
 | `fast_u32.bend` | `U32.cmp(a, b)` is `Nat.cmp` of `U32.to_nat a` and `U32.to_nat b` (`FU.u32_cmp_nat`), with the `is_lt`, `is_le`, `is_gt`, `is_ge` and `is_eq` corollaries, so U32 comparisons in the search can be argued with Nat lemmas; and `FU.u32_add_nat`: adding two values below 2^31 is Nat addition (no wrap). |
 | `fast_arith.bend` | The branchless 0/1 predicates of `src/fast/arith.bend` equal their Bool references: `eq01`, `ne01` and `nz` for all inputs, `lt01`, `ge01` and `gt01b` for operands below 2^31, and `sel(b01(c), x, y)` picks `x` or `y`. |
+| `fast_ep.bend` | What the search array means, for the lower-bound proof of the search. `EP.CellsFrom` (cells hold an id list), `EP.decode` (ids to candidate words), `EP.SlotOk` / `EP.TTOk` (every transposition-table slot with a nonzero witness names a run of ids whose words have the slot's value as a lower bound). `EP.slot_hit`: a slot whose run equals the current set cell by cell gives its value as a lower bound for the current set. |
 
 ## How the gate works
 

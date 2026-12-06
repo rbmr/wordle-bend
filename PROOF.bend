@@ -56,6 +56,7 @@ import ./proofs/fast_check.bend as FastCheck
 import ./proofs/fast_glue.bend as FastGlue
 import ./proofs/fast_u32.bend as FastU32
 import ./proofs/fast_arith.bend as FastArith
+import ./proofs/fast_ep.bend as FastEP
 
 def Bool.disc(b: Bool) -> Type:
   match b:
