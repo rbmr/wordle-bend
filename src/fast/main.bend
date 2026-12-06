@@ -365,6 +365,8 @@ def reason_text(r: U32) -> String:
       "too many guesses"
     case 4:
       "candidate not in guess list"
+    case 5:
+      "array layout too large"
     case _:
       "unknown"
 
@@ -386,11 +388,25 @@ def dispatch_guard(r: U32, +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     case _:
       decline(G, C, tree, reason_text(r))
 
+# The layout check (geo.bend) comes after the input guards: with at most 4096
+# candidates and 65535 guesses every product in it fits in a U32.
+def guard_layout(r: U32, lok: Bool) -> U32:
+  match r:
+    case 0:
+      match lok:
+        case True{}:
+          0
+        case False{}:
+          5
+    case _:
+      r
+
 def dispatch(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, gtext: String,
-             ctext: String, c: U32, gg: U32, opts: Opts) -> IO(Unit):
+             ctext: String, +c: U32, +gg: U32, opts: Opts) -> IO(Unit):
   match opts:
     case Opts{mode, tree}:
-      dispatch_guard(guard_reason(G, C), G, C, gtext, ctext, c, gg, mode, tree)
+      dispatch_guard(guard_layout(guard_reason(G, C), G.layout_ok(c, gg)),
+                     G, C, gtext, ctext, c, gg, mode, tree)
 
 def solve_files(+gtext: String, +ctext: String, opts: Opts) -> IO(Unit):
   do IO<Unit>:

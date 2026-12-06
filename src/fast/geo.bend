@@ -212,3 +212,88 @@ def pick(+cond: Bool, +a: U32, +b: U32) -> U32:
       a
     case False{}:
       b
+
+# ------------------------------------------------------------ layout check --
+#
+# Every offset of the chain above and every region size, as computed by the
+# defs. The fast path runs only when all of them are below 2^30: then no
+# offset addition wraps, so a proof can turn every offset into the Nat sum of
+# the sizes before it and show that the regions do not overlap.
+def layout_items(+c: U32, +g: U32) -> List<U32>:
+  [off_z1(c, g),
+   c,
+   off_z2(c, g),
+   c,
+   off_cmask(c, g),
+   c,
+   off_cat(c, g),
+   U32.mul(5, c),
+   off_cdup(c, g),
+   c,
+   off_c2g(c, g),
+   c,
+   off_gmask(c, g),
+   g,
+   off_gpack(c, g),
+   g,
+   off_cpack(c, g),
+   c,
+   off_gcls(c, g),
+   g,
+   off_hh(c, g),
+   hh_size(),
+   off_cap(c, g),
+   cap_size(c),
+   off_tt(c, g),
+   tt_size(c),
+   off_sets(c, g),
+   U32.mul(depths(), c),
+   off_cnt(c, g),
+   U32.mul(depths(), 256),
+   off_off(c, g),
+   U32.mul(depths(), 256),
+   off_h1(c, g),
+   U32.mul(depths(), 256),
+   off_h2(c, g),
+   U32.mul(depths(), 256),
+   off_ent(c, g),
+   U32.mul(depths(), entn()),
+   off_plb(c, g),
+   U32.mul(depths(), entn()),
+   off_cmk(c, g),
+   U32.mul(depths(), entn()),
+   off_flg(c, g),
+   U32.mul(depths(), entn()),
+   off_p1t(c, g),
+   U32.mul(depths(), U32.mul(c, 3)),
+   off_p2t(c, g),
+   U32.mul(depths(), U32.mul(g, 3)),
+   off_sset(c, g),
+   U32.mul(depths(), g),
+   off_gset(c, g),
+   gset_size(c),
+   off_gstk(c, g),
+   gstk_size(),
+   off_qcnt(c, g),
+   256,
+   off_qgen(c, g),
+   768,
+   off_prof(c, g),
+   prof_size(),
+   off_mtab(c, g),
+   mtab_size(),
+   off_greedy(c, g),
+   greedy_size(c),
+   off_wit(c, g),
+   wit_size(c),
+   total_size(c, g)]
+
+def all_small(xs: List<U32>) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case Con{x, t}:
+      Bool.and(U32.is_lt(x, 1073741824), all_small(t))
+
+def layout_ok(+c: U32, +g: U32) -> Bool:
+  all_small(layout_items(c, g))
