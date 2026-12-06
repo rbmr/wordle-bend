@@ -3980,3 +3980,205 @@ def GL.off_wit_nat(+c: U32, +g: U32,
         GL.small66(c, g),
         Logic.Proof.and_split(U32.is_lt(G.off_wit(c, g), 1073741824),
           GL.small65(c, g), GL.skip64(c, g, h)))))
+# ---------------------------------------------------------------------------
+# Order along the chain
+# ---------------------------------------------------------------------------
+
+# Last element of a Nat list, or `d` for the empty list.
+def GL.last(+xs: +List<Nat>, d: Nat) -> Nat:
+  match xs:
+    case Nil{}:
+      d
+    case Con{x, t}:
+      GL.last(t, x)
+
+# A chain of consecutive `is_le` facts, starting at `n`. This is the reusable
+# shape of "A is before B in the chain": each element is the next offset.
+def GL.Links(+n: Nat, +xs: +List<Nat>) -> Type:
+  match xs:
+    case Nil{}:
+      Unit
+    case Con{x, t}:
+      {Nat.is_le(n, x) == True{} : Bool} & GL.Links(x, t)
+
+# The start of a nondecreasing chain is below every element, in particular the
+# last one.
+def GL.links_last(+xs: +List<Nat>, +n: Nat, l: GL.Links(n, xs)) ->
+  {Nat.is_le(n, GL.last(xs, n)) == True{} : Bool}:
+  match xs:
+    case Nil{}:
+      NatProof.Nat.is_le_refl(n)
+    case Con{x, t}:
+      (hx, ht) = l
+      NatProof.Nat.is_le_trans(n, x, GL.last(t, x), hx,
+        GL.links_last(t, x, ht))
+
+# One step: an offset is below its next offset, as soon as the next offset is
+# the Nat sum with this region's size.
+def GL.le_next(+o: U32, +s: U32, +n: U32,
+    he: {U32.to_nat(n) == Nat.add(U32.to_nat(o), U32.to_nat(s)) : Nat}) ->
+  {Nat.is_le(U32.to_nat(o), U32.to_nat(n)) == True{} : Bool}:
+  +base : {Nat.is_le(U32.to_nat(o),
+             Nat.add(U32.to_nat(o), U32.to_nat(s))) == True{} : Bool} =
+    FT.FT.nat_le_add_l(U32.to_nat(o), U32.to_nat(s))
+  Equal.trans(Bool,
+    Nat.is_le(U32.to_nat(o), U32.to_nat(n)),
+    Nat.is_le(U32.to_nat(o), Nat.add(U32.to_nat(o), U32.to_nat(s))),
+    True{},
+    Equal.cong(Nat, Bool, z => Nat.is_le(U32.to_nat(o), z),
+      U32.to_nat(n), Nat.add(U32.to_nat(o), U32.to_nat(s)), he),
+    base)
+
+# The running sum form the corollaries build: the last offset is the start plus
+# the sizes in between. `acc_zero` opens the sum and `acc_cons` extends it.
+def GL.acc_zero(+n: Nat, +base: Nat, e: {n == base : Nat}) ->
+  {n == Nat.add(base, 0n) : Nat}:
+  Equal.trans(Nat, n, base, Nat.add(base, 0n), e,
+    Equal.sym(Nat, Nat.add(base, 0n), base, NatProof.NatPrf.add_zero(base)))
+
+def GL.acc_cons(+base: Nat, +p: Nat, +s: Nat, +o: U32, +n: U32,
+    acc: {U32.to_nat(o) == Nat.add(base, p) : Nat},
+    e: {U32.to_nat(n) == Nat.add(U32.to_nat(o), s) : Nat}) ->
+  {U32.to_nat(n) == Nat.add(base, Nat.add(p, s)) : Nat}:
+  +t1 : {U32.to_nat(n) == Nat.add(Nat.add(base, p), s) : Nat} =
+    Equal.trans(Nat, U32.to_nat(n), Nat.add(U32.to_nat(o), s),
+      Nat.add(Nat.add(base, p), s), e,
+      Equal.cong(Nat, Nat, z => Nat.add(z, s),
+        U32.to_nat(o), Nat.add(base, p), acc))
+  +t2 : {Nat.add(Nat.add(base, p), s) == Nat.add(base, Nat.add(p, s)) : Nat} =
+    NatProof.NatPrf.add_assoc(base, p, s)
+  Equal.trans(Nat, U32.to_nat(n), Nat.add(Nat.add(base, p), s),
+    Nat.add(base, Nat.add(p, s)), t1, t2)
+
+# The accumulated equality is the order fact the chain corollaries state.
+def GL.le_of_acc(+base: Nat, +p: Nat, +n: Nat,
+    acc: {n == Nat.add(base, p) : Nat}) ->
+  {Nat.is_le(base, n) == True{} : Bool}:
+  +base_le : {Nat.is_le(base, Nat.add(base, p)) == True{} : Bool} =
+    FT.FT.nat_le_add_l(base, p)
+  NatProof.Nat.is_le_eq_r(base, Nat.add(base, p), n,
+    Equal.sym(Nat, n, Nat.add(base, p), acc), base_le)
+
+# Split the layout check into 3 independent conjunct proofs so every
+# region of a chain can be read from its own copy.
+def GL.with3(-T: Type, b: Bool, h: {b == True{} : Bool},
+    k: {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> T) -> T:
+  match b:
+    case True{}:
+      k({==}, {==}, {==})
+    case False{}:
+      Empty.absurd(T, Logic.Proof.false_ne_true(h))
+
+# Split the layout check into 5 independent conjunct proofs so every
+# region of a chain can be read from its own copy.
+def GL.with5(-T: Type, b: Bool, h: {b == True{} : Bool},
+    k: {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> T) -> T:
+  match b:
+    case True{}:
+      k({==}, {==}, {==}, {==}, {==})
+    case False{}:
+      Empty.absurd(T, Logic.Proof.false_ne_true(h))
+
+# Split the layout check into 20 independent conjunct proofs so every
+# region of a chain can be read from its own copy.
+def GL.with20(-T: Type, b: Bool, h: {b == True{} : Bool},
+    k: {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> {b == True{} : Bool} -> T) -> T:
+  match b:
+    case True{}:
+      k({==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==}, {==})
+    case False{}:
+      Empty.absurd(T, Logic.Proof.false_ne_true(h))
+
+# Region `tt` is before region `wit` in the chain.
+def GL.order_tt_wit(+c: U32, +g: U32,
+    h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))),
+            U32.to_nat(G.off_wit(c, g))) == True{} : Bool}:
+  GL.with20({Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))),
+            U32.to_nat(G.off_wit(c, g))) == True{} : Bool},
+    G.layout_ok(c, g), h,
+    h0 => h1 => h2 => h3 => h4 => h5 => h6 => h7 => h8 => h9 => h10 => h11 => h12 => h13 => h14 => h15 => h16 => h17 => h18 => h19 =>
+      GL.le_of_acc(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), U32.mul(c, 3)))), U32.to_nat(U32.mul(G.depths(), U32.mul(g, 3)))), U32.to_nat(U32.mul(G.depths(), g))), U32.to_nat(G.gset_size(c))), U32.to_nat(G.gstk_size())), U32.to_nat(256)), U32.to_nat(768)), U32.to_nat(G.prof_size())), U32.to_nat(G.mtab_size())), U32.to_nat(G.greedy_size(c))), U32.to_nat(G.off_wit(c, g)),
+    GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), U32.mul(c, 3)))), U32.to_nat(U32.mul(G.depths(), U32.mul(g, 3)))), U32.to_nat(U32.mul(G.depths(), g))), U32.to_nat(G.gset_size(c))), U32.to_nat(G.gstk_size())), U32.to_nat(256)), U32.to_nat(768)), U32.to_nat(G.prof_size())), U32.to_nat(G.mtab_size())), U32.to_nat(G.greedy_size(c)), G.off_greedy(c, g), G.off_wit(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), U32.mul(c, 3)))), U32.to_nat(U32.mul(G.depths(), U32.mul(g, 3)))), U32.to_nat(U32.mul(G.depths(), g))), U32.to_nat(G.gset_size(c))), U32.to_nat(G.gstk_size())), U32.to_nat(256)), U32.to_nat(768)), U32.to_nat(G.prof_size())), U32.to_nat(G.mtab_size()), G.off_mtab(c, g), G.off_greedy(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), U32.mul(c, 3)))), U32.to_nat(U32.mul(G.depths(), U32.mul(g, 3)))), U32.to_nat(U32.mul(G.depths(), g))), U32.to_nat(G.gset_size(c))), U32.to_nat(G.gstk_size())), U32.to_nat(256)), U32.to_nat(768)), U32.to_nat(G.prof_size()), G.off_prof(c, g), G.off_mtab(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), U32.mul(c, 3)))), U32.to_nat(U32.mul(G.depths(), U32.mul(g, 3)))), U32.to_nat(U32.mul(G.depths(), g))), U32.to_nat(G.gset_size(c))), U32.to_nat(G.gstk_size())), U32.to_nat(256)), U32.to_nat(768), G.off_qgen(c, g), G.off_prof(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), U32.mul(c, 3)))), U32.to_nat(U32.mul(G.depths(), U32.mul(g, 3)))), U32.to_nat(U32.mul(G.depths(), g))), U32.to_nat(G.gset_size(c))), U32.to_nat(G.gstk_size())), U32.to_nat(256), G.off_qcnt(c, g), G.off_qgen(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), U32.mul(c, 3)))), U32.to_nat(U32.mul(G.depths(), U32.mul(g, 3)))), U32.to_nat(U32.mul(G.depths(), g))), U32.to_nat(G.gset_size(c))), U32.to_nat(G.gstk_size()), G.off_gstk(c, g), G.off_qcnt(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), U32.mul(c, 3)))), U32.to_nat(U32.mul(G.depths(), U32.mul(g, 3)))), U32.to_nat(U32.mul(G.depths(), g))), U32.to_nat(G.gset_size(c)), G.off_gset(c, g), G.off_gstk(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), U32.mul(c, 3)))), U32.to_nat(U32.mul(G.depths(), U32.mul(g, 3)))), U32.to_nat(U32.mul(G.depths(), g)), G.off_sset(c, g), G.off_gset(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), U32.mul(c, 3)))), U32.to_nat(U32.mul(G.depths(), U32.mul(g, 3))), G.off_p2t(c, g), G.off_sset(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), U32.mul(c, 3))), G.off_p1t(c, g), G.off_p2t(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn())), G.off_flg(c, g), G.off_p1t(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn())), G.off_cmk(c, g), G.off_flg(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn())), G.off_plb(c, g), G.off_cmk(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), G.entn())), G.off_ent(c, g), G.off_plb(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256)), G.off_h2(c, g), G.off_ent(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256)), G.off_h1(c, g), G.off_h2(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256)), G.off_off(c, g), G.off_h1(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), Nat.add(0n, U32.to_nat(U32.mul(G.depths(), c))), U32.to_nat(U32.mul(G.depths(), 256)), G.off_cnt(c, g), G.off_off(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), 0n, U32.to_nat(U32.mul(G.depths(), c)), G.off_sets(c, g), G.off_cnt(c, g),
+      GL.acc_zero(U32.to_nat(G.off_sets(c, g)), Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))), GL.off_tt_nat(c, g, h0)),
+      GL.off_sets_nat(c, g, h1)),
+      GL.off_cnt_nat(c, g, h2)),
+      GL.off_off_nat(c, g, h3)),
+      GL.off_h1_nat(c, g, h4)),
+      GL.off_h2_nat(c, g, h5)),
+      GL.off_ent_nat(c, g, h6)),
+      GL.off_plb_nat(c, g, h7)),
+      GL.off_cmk_nat(c, g, h8)),
+      GL.off_flg_nat(c, g, h9)),
+      GL.off_p1t_nat(c, g, h10)),
+      GL.off_p2t_nat(c, g, h11)),
+      GL.off_sset_nat(c, g, h12)),
+      GL.off_gset_nat(c, g, h13)),
+      GL.off_gstk_nat(c, g, h14)),
+      GL.off_qcnt_nat(c, g, h15)),
+      GL.off_qgen_nat(c, g, h16)),
+      GL.off_prof_nat(c, g, h17)),
+      GL.off_mtab_nat(c, g, h18)),
+      GL.off_greedy_nat(c, g, h19))))
+
+# Region `sets` is before region `ent` in the chain.
+def GL.order_sets_ent(+c: U32, +g: U32,
+    h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(U32.to_nat(G.off_sets(c, g)), U32.to_nat(U32.mul(G.depths(), c))),
+            U32.to_nat(G.off_ent(c, g))) == True{} : Bool}:
+  GL.with5({Nat.is_le(Nat.add(U32.to_nat(G.off_sets(c, g)), U32.to_nat(U32.mul(G.depths(), c))),
+            U32.to_nat(G.off_ent(c, g))) == True{} : Bool},
+    G.layout_ok(c, g), h,
+    h0 => h1 => h2 => h3 => h4 =>
+      GL.le_of_acc(Nat.add(U32.to_nat(G.off_sets(c, g)), U32.to_nat(U32.mul(G.depths(), c))), Nat.add(Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(G.off_ent(c, g)),
+    GL.acc_cons(Nat.add(U32.to_nat(G.off_sets(c, g)), U32.to_nat(U32.mul(G.depths(), c))), Nat.add(Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256)), G.off_h2(c, g), G.off_ent(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_sets(c, g)), U32.to_nat(U32.mul(G.depths(), c))), Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256)), G.off_h1(c, g), G.off_h2(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_sets(c, g)), U32.to_nat(U32.mul(G.depths(), c))), Nat.add(0n, U32.to_nat(U32.mul(G.depths(), 256))), U32.to_nat(U32.mul(G.depths(), 256)), G.off_off(c, g), G.off_h1(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_sets(c, g)), U32.to_nat(U32.mul(G.depths(), c))), 0n, U32.to_nat(U32.mul(G.depths(), 256)), G.off_cnt(c, g), G.off_off(c, g),
+      GL.acc_zero(U32.to_nat(G.off_cnt(c, g)), Nat.add(U32.to_nat(G.off_sets(c, g)), U32.to_nat(U32.mul(G.depths(), c))), GL.off_sets_nat(c, g, h0)),
+      GL.off_cnt_nat(c, g, h1)),
+      GL.off_off_nat(c, g, h2)),
+      GL.off_h1_nat(c, g, h3)),
+      GL.off_h2_nat(c, g, h4))))
+
+# Region `ent` is before region `flg` in the chain.
+def GL.order_ent_flg(+c: U32, +g: U32,
+    h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(U32.to_nat(G.off_ent(c, g)), U32.to_nat(U32.mul(G.depths(), G.entn()))),
+            U32.to_nat(G.off_flg(c, g))) == True{} : Bool}:
+  GL.with3({Nat.is_le(Nat.add(U32.to_nat(G.off_ent(c, g)), U32.to_nat(U32.mul(G.depths(), G.entn()))),
+            U32.to_nat(G.off_flg(c, g))) == True{} : Bool},
+    G.layout_ok(c, g), h,
+    h0 => h1 => h2 =>
+      GL.le_of_acc(Nat.add(U32.to_nat(G.off_ent(c, g)), U32.to_nat(U32.mul(G.depths(), G.entn()))), Nat.add(Nat.add(0n, U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(G.off_flg(c, g)),
+    GL.acc_cons(Nat.add(U32.to_nat(G.off_ent(c, g)), U32.to_nat(U32.mul(G.depths(), G.entn()))), Nat.add(0n, U32.to_nat(U32.mul(G.depths(), G.entn()))), U32.to_nat(U32.mul(G.depths(), G.entn())), G.off_cmk(c, g), G.off_flg(c, g),
+      GL.acc_cons(Nat.add(U32.to_nat(G.off_ent(c, g)), U32.to_nat(U32.mul(G.depths(), G.entn()))), 0n, U32.to_nat(U32.mul(G.depths(), G.entn())), G.off_plb(c, g), G.off_cmk(c, g),
+      GL.acc_zero(U32.to_nat(G.off_plb(c, g)), Nat.add(U32.to_nat(G.off_ent(c, g)), U32.to_nat(U32.mul(G.depths(), G.entn()))), GL.off_ent_nat(c, g, h0)),
+      GL.off_plb_nat(c, g, h1)),
+      GL.off_cmk_nat(c, g, h2))))
+
+# Region `qgen` is before region `prof` in the chain.
+def GL.order_qgen_prof(+c: U32, +g: U32,
+    h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(U32.to_nat(G.off_qgen(c, g)), U32.to_nat(768)),
+            U32.to_nat(G.off_prof(c, g))) == True{} : Bool}:
+  GL.le_of_acc(Nat.add(U32.to_nat(G.off_qgen(c, g)), U32.to_nat(768)), 0n, U32.to_nat(G.off_prof(c, g)),
+    GL.acc_zero(U32.to_nat(G.off_prof(c, g)), Nat.add(U32.to_nat(G.off_qgen(c, g)), U32.to_nat(768)), GL.off_qgen_nat(c, g, h)))
