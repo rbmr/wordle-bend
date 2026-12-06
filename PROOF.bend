@@ -60,6 +60,7 @@ import ./proofs/fast_geo.bend as FastGeo
 import ./proofs/fast_arith.bend as FastArith
 import ./proofs/fast_view.bend as FastView
 import ./proofs/fast_ttw.bend as FastTTW
+import ./proofs/fast_wcopy.bend as FastWC
 import ./proofs/fast_ep.bend as FastEP
 
 def Bool.disc(b: Bool) -> Type:

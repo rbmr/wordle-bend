@@ -575,12 +575,12 @@ def WC.dcell(+d: Nat, +c: U32, +g: U32, +dst: U32, +j: Nat, +k: Nat,
     +hdst30: {U32.is_lt(dst, 1073741824) == True{} : Bool},
     +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
     +hjk: {Nat.is_lt(j, k) == True{} : Bool}) ->
-  {Nat.is_lt(j, FT.FT.pow2(d)) == True{} : Bool}
-  & {U32.is_lt(U32.from_nat(j), 1073741824) == True{} : Bool}
-  & {U32.to_nat(U32.add(dst, U32.from_nat(j)))
-     == Nat.add(U32.to_nat(dst), j) : Nat}
-  & {Nat.is_lt(Nat.add(U32.to_nat(dst), j),
-               U32.to_nat(G.total_size(c, g))) == True{} : Bool}:
+  Arr.Arr.DPair<{Nat.is_lt(j, FT.FT.pow2(d)) == True{} : Bool},
+    Arr.Arr.DPair<{U32.is_lt(U32.from_nat(j), 1073741824) == True{} : Bool},
+      Arr.Arr.DPair<{U32.to_nat(U32.add(dst, U32.from_nat(j)))
+                     == Nat.add(U32.to_nat(dst), j) : Nat},
+        {Nat.is_lt(Nat.add(U32.to_nat(dst), j),
+                   U32.to_nat(G.total_size(c, g))) == True{} : Bool}>>>:
   +hjj : {Nat.is_lt(j, Nat.add(U32.to_nat(dst), k)) == True{} : Bool} =
     NatProof.Nat.is_lt_le_trans(j, k, Nat.add(U32.to_nat(dst), k), hjk,
       NatProof.Nat.is_le_add_self_l(U32.to_nat(dst), k))
@@ -624,7 +624,7 @@ def WC.dcell(+d: Nat, +c: U32, +g: U32, +dst: U32, +j: Nat, +k: Nat,
   +he : {U32.to_nat(U32.add(dst, U32.from_nat(j)))
          == Nat.add(U32.to_nat(dst), j) : Nat} =
     WC.add_from_nat(d, dst, j, hd, hdst30, haf, hjd)
-  (hjd, haf, he, h_lt_T)
+  Arr.DPair{hjd, Arr.DPair{haf, Arr.DPair{he, h_lt_T}}}
 
 # The copy-range disjunction weakens with the prefix length.
 def WC.out_weaken(+dst: U32, +j: Nat, +x: U32,
@@ -651,3 +651,262 @@ def WC.out_weaken(+dst: U32, +j: Nat, +x: U32,
             NatProof.Nat.is_lt_succ_self(j))),
         hb)))
 
+
+# ---------------------------------------------------------------------------
+# Reading one copied cell out of a true copy prefix
+# ---------------------------------------------------------------------------
+
+# `j < k + 1` and not `j < k` give `j == k`.
+def WC.lt_succ_eq(+j: Nat, +k: Nat,
+    +h1: {Nat.is_lt(j, 1n+k) == True{} : Bool},
+    +h2: {Nat.is_lt(j, k) == False{} : Bool}) -> {j == k : Nat}:
+  match j k:
+    case 0n 0n:
+      {==}
+    case 0n 1n+kp:
+      Empty.absurd({0n == 1n+kp : Nat}, Logic.Proof.false_ne_true(
+        Equal.sym(Bool, True{}, False{}, h2)))
+    case 1n+jp 0n:
+      Empty.absurd({1n+jp == 0n : Nat}, Logic.Proof.false_ne_true(
+        Equal.trans(Bool, False{}, Nat.is_lt(jp, 0n), True{},
+          Equal.sym(Bool, Nat.is_lt(jp, 0n), False{},
+            FT.FT.nat_lt_zero_false(jp)), h1)))
+    case 1n+jp 1n+kp:
+      Equal.cong(Nat, Nat, x => 1n+x, jp, kp, WC.lt_succ_eq(jp, kp, h1, h2))
+
+def WC.pe_split(+t: EV.EV.Tr, +s: EV.EV.Tr, +src: U32, +dst: U32, +Np: Nat,
+    +j: Nat, +b: Bool, +eb: {b == Nat.is_lt(j, Np) : Bool},
+    +hp: {WC.pe(t, s, src, dst, Np) == True{} : Bool},
+    +hc: {U32.is_eq(EV.EV.vget(t, U32.add(dst, U32.from_nat(Np))),
+                    EV.EV.vget(s, U32.add(src, U32.from_nat(Np)))) == True{}
+         : Bool},
+    +hj: {Nat.is_lt(j, 1n+Np) == True{} : Bool},
+    ih: {Nat.is_lt(j, Np) == True{} : Bool} ->
+        {EV.EV.vget(t, U32.add(dst, U32.from_nat(j)))
+         == EV.EV.vget(s, U32.add(src, U32.from_nat(j))) : U32}) ->
+  {EV.EV.vget(t, U32.add(dst, U32.from_nat(j)))
+   == EV.EV.vget(s, U32.add(src, U32.from_nat(j))) : U32}:
+  match b:
+    case True{}:
+      ih(Equal.sym(Bool, True{}, Nat.is_lt(j, Np), eb))
+    case False{}:
+      +ej : {j == Np : Nat} =
+        WC.lt_succ_eq(j, Np, hj, Equal.sym(Bool, False{}, Nat.is_lt(j, Np), eb))
+      +evv : {EV.EV.vget(t, U32.add(dst, U32.from_nat(Np)))
+              == EV.EV.vget(s, U32.add(src, U32.from_nat(Np))) : U32} =
+        Arr.Arr.u32_is_eq_true(
+          EV.EV.vget(t, U32.add(dst, U32.from_nat(Np))),
+          EV.EV.vget(s, U32.add(src, U32.from_nat(Np))), hc)
+      %Equal.sym(Nat, j, Np, ej) :
+        {EV.EV.vget(t, U32.add(dst, U32.from_nat(_)))
+         == EV.EV.vget(s, U32.add(src, U32.from_nat(_))) : U32}
+      evv
+
+# A true copy prefix gives every cell inside it.
+def WC.pe_true(+t: EV.EV.Tr, +s: EV.EV.Tr, +src: U32, +dst: U32, +N: Nat,
+    +j: Nat,
+    +p: {WC.pe(t, s, src, dst, N) == True{} : Bool},
+    +hj: {Nat.is_lt(j, N) == True{} : Bool}) ->
+  {EV.EV.vget(t, U32.add(dst, U32.from_nat(j)))
+   == EV.EV.vget(s, U32.add(src, U32.from_nat(j))) : U32}:
+  match N:
+    case 0n:
+      Empty.absurd(
+        {EV.EV.vget(t, U32.add(dst, U32.from_nat(j)))
+         == EV.EV.vget(s, U32.add(src, U32.from_nat(j))) : U32},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{}, Nat.is_lt(j, 0n),
+          True{}, Equal.sym(Bool, Nat.is_lt(j, 0n), False{},
+            FT.FT.nat_lt_zero_false(j)), hj)))
+    case 1n++Np:
+      +hp : {WC.pe(t, s, src, dst, Np) == True{} : Bool} =
+        Logic.Proof.and_true_l(WC.pe(t, s, src, dst, Np),
+          U32.is_eq(EV.EV.vget(t, U32.add(dst, U32.from_nat(Np))),
+                    EV.EV.vget(s, U32.add(src, U32.from_nat(Np)))), p)
+      +hc : {U32.is_eq(EV.EV.vget(t, U32.add(dst, U32.from_nat(Np))),
+                       EV.EV.vget(s, U32.add(src, U32.from_nat(Np)))) == True{}
+             : Bool} =
+        Logic.Proof.and_true_r(WC.pe(t, s, src, dst, Np),
+          U32.is_eq(EV.EV.vget(t, U32.add(dst, U32.from_nat(Np))),
+                    EV.EV.vget(s, U32.add(src, U32.from_nat(Np)))), p)
+      WC.pe_split(t, s, src, dst, Np, j, Nat.is_lt(j, Np), {==}, hp, hc, hj,
+        hlt => WC.pe_true(t, s, src, dst, Np, j, hp, hlt))
+
+# ---------------------------------------------------------------------------
+# A write outside both ranges leaves the copy prefix alone
+# ---------------------------------------------------------------------------
+
+def WC.pe_set_step(+d: Nat, +c: U32, +g: U32, +t: EV.EV.Tr, +s: EV.EV.Tr,
+    +src: U32, +dst: U32, +j: Nat, +i: U32, +v: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(dst, 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hkd: {Nat.is_lt(Nat.add(U32.to_nat(dst), 1n+j), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hkT: {Nat.is_le(Nat.add(Nat.add(U32.to_nat(dst), 1n+j), 1n),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +hks: {Nat.is_lt(Nat.add(U32.to_nat(src), 1n+j), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hkTs: {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), 1n+j), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +hzi: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +houtd: {Bool.or(Nat.is_lt(U32.to_nat(i), U32.to_nat(dst)),
+                     Nat.is_le(Nat.add(U32.to_nat(dst), 1n+j), U32.to_nat(i)))
+             == True{} : Bool},
+    +houts: {Bool.or(Nat.is_lt(U32.to_nat(i), U32.to_nat(src)),
+                     Nat.is_le(Nat.add(U32.to_nat(src), 1n+j), U32.to_nat(i)))
+             == True{} : Bool},
+    dsub: Arr.Arr.DPair<{Nat.is_lt(j, FT.FT.pow2(d)) == True{} : Bool},
+            Arr.Arr.DPair<{U32.is_lt(U32.from_nat(j), 1073741824) == True{}
+                           : Bool},
+              Arr.Arr.DPair<{U32.to_nat(U32.add(dst, U32.from_nat(j)))
+                             == Nat.add(U32.to_nat(dst), j) : Nat},
+                {Nat.is_lt(Nat.add(U32.to_nat(dst), j),
+                           U32.to_nat(G.total_size(c, g))) == True{}
+                 : Bool}>>>,
+    ssub: Arr.Arr.DPair<{Nat.is_lt(j, FT.FT.pow2(d)) == True{} : Bool},
+            Arr.Arr.DPair<{U32.is_lt(U32.from_nat(j), 1073741824) == True{}
+                           : Bool},
+              Arr.Arr.DPair<{U32.to_nat(U32.add(src, U32.from_nat(j)))
+                             == Nat.add(U32.to_nat(src), j) : Nat},
+                {Nat.is_lt(Nat.add(U32.to_nat(src), j),
+                           U32.to_nat(G.total_size(c, g))) == True{}
+                 : Bool}>>>,
+    ih: {WC.pe(EV.EV.vset(t, i, v), s, src, dst, j)
+         == WC.pe(t, s, src, dst, j) : Bool}) ->
+  {WC.pe(EV.EV.vset(t, i, v), s, src, dst, 1n+j)
+   == WC.pe(t, s, src, dst, 1n+j) : Bool}:
+  Arr.DPair{+dj1, +drest} = dsub
+  Arr.DPair{+daf, +drest2} = drest
+  Arr.DPair{+dhe, +dhT} = drest2
+  Arr.DPair{+sj1, +srest} = ssub
+  Arr.DPair{+saf, +srest2} = srest
+  Arr.DPair{+she, +shT} = srest2
+  +hjk : {Nat.is_lt(j, 1n+j) == True{} : Bool} =
+    NatProof.Nat.is_lt_succ_self(j)
+  +cell : U32 = U32.add(dst, U32.from_nat(j))
+  +scell : U32 = U32.add(src, U32.from_nat(j))
+  +hzcell : {Arr.Arr.u32_zero_from(d, cell) == True{} : Bool} =
+    WC.zf_of_total(d, c, g, cell, hfit,
+      WC.lt_of_nat_eq(cell, Nat.add(U32.to_nat(dst), j),
+        U32.to_nat(G.total_size(c, g)), dhe, dhT))
+  +hneqi : {U32.is_eq(i, cell) == False{} : Bool} =
+    WC.or_elim({U32.is_eq(i, cell) == False{} : Bool},
+      Nat.is_lt(U32.to_nat(i), U32.to_nat(dst)),
+      Nat.is_le(Nat.add(U32.to_nat(dst), 1n+j), U32.to_nat(i)), houtd,
+      ha => GL.GL.ne_idx(i, cell,
+        Equal.trans(Bool, Nat.is_lt(U32.to_nat(i), U32.to_nat(cell)),
+          Nat.is_lt(U32.to_nat(i), Nat.add(U32.to_nat(dst), j)), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(i), z),
+            U32.to_nat(cell), Nat.add(U32.to_nat(dst), j), dhe),
+          NatProof.Nat.is_lt_le_trans(U32.to_nat(i), U32.to_nat(dst),
+            Nat.add(U32.to_nat(dst), j), ha,
+            FT.FT.nat_le_add_l(U32.to_nat(dst), j)))),
+      hb => GL.GL.ne_idx_sym(i, cell,
+        Equal.trans(Bool, Nat.is_lt(U32.to_nat(cell), U32.to_nat(i)),
+          Nat.is_lt(Nat.add(U32.to_nat(dst), j), U32.to_nat(i)), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(i)),
+            U32.to_nat(cell), Nat.add(U32.to_nat(dst), j), dhe),
+          NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(dst), j),
+            Nat.add(U32.to_nat(dst), 1n+j), U32.to_nat(i),
+            FT.FT.nat_lt_add_l(j, 1n+j, U32.to_nat(dst), hjk), hb))))
+  +ecell : {EV.EV.vget(EV.EV.vset(t, i, v), cell) == EV.EV.vget(t, cell) : U32} =
+    EV.EV.vget_vset_diff(d, t, i, cell, v, hd, hlt, hzi, hzcell, hneqi)
+  +evs : U32 = EV.EV.vget(s, scell)
+  +eB : {U32.is_eq(EV.EV.vget(EV.EV.vset(t, i, v), cell), evs)
+         == U32.is_eq(EV.EV.vget(t, cell), evs) : Bool} =
+    Equal.cong(U32, Bool, z => U32.is_eq(z, evs),
+      EV.EV.vget(EV.EV.vset(t, i, v), cell), EV.EV.vget(t, cell), ecell)
+  Equal.trans(Bool,
+    Bool.and(WC.pe(EV.EV.vset(t, i, v), s, src, dst, j),
+      U32.is_eq(EV.EV.vget(EV.EV.vset(t, i, v), cell), evs)),
+    Bool.and(WC.pe(t, s, src, dst, j),
+      U32.is_eq(EV.EV.vget(EV.EV.vset(t, i, v), cell), evs)),
+    Bool.and(WC.pe(t, s, src, dst, j), U32.is_eq(EV.EV.vget(t, cell), evs)),
+    Equal.cong(Bool, Bool, z => Bool.and(z,
+        U32.is_eq(EV.EV.vget(EV.EV.vset(t, i, v), cell), evs)),
+      WC.pe(EV.EV.vset(t, i, v), s, src, dst, j),
+      WC.pe(t, s, src, dst, j), ih),
+    Equal.cong(Bool, Bool, z => Bool.and(WC.pe(t, s, src, dst, j), z),
+      U32.is_eq(EV.EV.vget(EV.EV.vset(t, i, v), cell), evs),
+      U32.is_eq(EV.EV.vget(t, cell), evs), eB))
+
+# `WC.pe` only reads the cells at `dst + j` and `src + j` for `j < k`, so a
+# write at a cell outside both ranges leaves it unchanged.
+def WC.pe_set(+d: Nat, +c: U32, +g: U32, +t: EV.EV.Tr, +s: EV.EV.Tr,
+    +src: U32, +dst: U32, +k: Nat, +i: U32, +v: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(dst, 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hkd: {Nat.is_lt(Nat.add(U32.to_nat(dst), k), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hkT: {Nat.is_le(Nat.add(Nat.add(U32.to_nat(dst), k), 1n),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +hks: {Nat.is_lt(Nat.add(U32.to_nat(src), k), FT.FT.pow2(d))
+           == True{} : Bool},
+    +hkTs: {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), k), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +hzi: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +houtd: {Bool.or(Nat.is_lt(U32.to_nat(i), U32.to_nat(dst)),
+                     Nat.is_le(Nat.add(U32.to_nat(dst), k), U32.to_nat(i)))
+             == True{} : Bool},
+    +houts: {Bool.or(Nat.is_lt(U32.to_nat(i), U32.to_nat(src)),
+                     Nat.is_le(Nat.add(U32.to_nat(src), k), U32.to_nat(i)))
+             == True{} : Bool}) ->
+  {WC.pe(EV.EV.vset(t, i, v), s, src, dst, k)
+   == WC.pe(t, s, src, dst, k) : Bool}:
+  match k:
+    case 0n:
+      {==}
+    case 1n++j:
+      +hjk : {Nat.is_lt(j, 1n+j) == True{} : Bool} =
+        NatProof.Nat.is_lt_succ_self(j)
+      WC.pe_set_step(d, c, g, t, s, src, dst, j, i, v, hd, hlt, hfit, htot30,
+        hdst30, hsrc30, hkd, hkT, hks, hkTs, hzi, houtd, houts,
+        WC.dcell(d, c, g, dst, j, 1n+j, hlt, hfit, hkd, hkT, hdst30, htot30,
+          hjk),
+        WC.dcell(d, c, g, src, j, 1n+j, hlt, hfit, hks, hkTs, hsrc30, htot30,
+          hjk),
+        WC.pe_set(d, c, g, t, s, src, dst, j, i, v, hd, hlt, hfit, htot30,
+          hdst30, hsrc30,
+          NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(dst), j),
+            Nat.add(U32.to_nat(dst), k), FT.FT.pow2(d),
+            FT.FT.nat_lt_add_l(j, k, U32.to_nat(dst),
+              NatProof.Nat.is_lt_succ_self(j)),
+            NatProof.Nat.is_le_of_lt(Nat.add(U32.to_nat(dst), k),
+              FT.FT.pow2(d), hkd)),
+          NatProof.Nat.is_le_trans(Nat.add(Nat.add(U32.to_nat(dst), j), 1n),
+            Nat.add(Nat.add(U32.to_nat(dst), k), 1n),
+            U32.to_nat(G.total_size(c, g)),
+            NatProof.Nat.is_le_add_r(Nat.add(U32.to_nat(dst), j),
+              Nat.add(U32.to_nat(dst), k), 1n,
+              NatProof.Nat.is_le_of_lt(Nat.add(U32.to_nat(dst), j),
+                Nat.add(U32.to_nat(dst), k),
+                FT.FT.nat_lt_add_l(j, k, U32.to_nat(dst),
+                  NatProof.Nat.is_lt_succ_self(j)))),
+            hkT),
+          NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(src), j),
+            Nat.add(U32.to_nat(src), k), FT.FT.pow2(d),
+            FT.FT.nat_lt_add_l(j, k, U32.to_nat(src),
+              NatProof.Nat.is_lt_succ_self(j)),
+            NatProof.Nat.is_le_of_lt(Nat.add(U32.to_nat(src), k),
+              FT.FT.pow2(d), hks)),
+          NatProof.Nat.is_le_trans(Nat.add(Nat.add(U32.to_nat(src), j), 1n),
+            Nat.add(Nat.add(U32.to_nat(src), k), 1n),
+            U32.to_nat(G.total_size(c, g)),
+            NatProof.Nat.is_le_add_r(Nat.add(U32.to_nat(src), j),
+              Nat.add(U32.to_nat(src), k), 1n,
+              NatProof.Nat.is_le_of_lt(Nat.add(U32.to_nat(src), j),
+                Nat.add(U32.to_nat(src), k),
+                FT.FT.nat_lt_add_l(j, k, U32.to_nat(src),
+                  NatProof.Nat.is_lt_succ_self(j)))),
+            hkTs),
+          hzi, WC.out_weaken(dst, j, i, houtd),
+          WC.out_weaken(src, j, i, houts)))
