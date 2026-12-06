@@ -376,8 +376,10 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
         case 48:
           (a2, +v) = p
           +walk = U32.and(A.gt01b(best, lb), A.ge01(nt, 1))
+          # The walk keeps mode bit 8 (no cheap bound) that a tree-capture
+          # search set at entry; the phase-2 scan needs it too.
           step(f, c, gg, 0, A.sel(walk, 49, 50), ss, n, beta, pmk, dep, best, lb, lmk,
-               v1k, v2k, mv, nt, 0, 1, g, cost, bcur, t, lbk, cut, v, ret,
+               v1k, v2k, mv, nt, 0, U32.or(1, U32.and(mode, 256)), g, cost, bcur, t, lbk, cut, v, ret,
                nst, ngs, nht, npr, stk, Array.get(U32, a2, 0))
         case 49:
           (a2, _) = p
@@ -397,7 +399,8 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
           +enough = A.ge01(n, P.mkn2(best, lmk, n))
           +next = A.sel(run, A.sel(enough, 51, 62), 70)
           step(f, c, gg, 0, next, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k,
-               A.sel(run, mv, U32.min(mv, p2min)), A.sel(run, 0, nt), 0, 2, g,
+               A.sel(run, mv, U32.min(mv, p2min)), A.sel(run, 0, nt), 0,
+               U32.or(2, U32.and(mode, 256)), g,
                cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht, npr, stk,
                Array.get(U32, a2, 0))
         case 51:
@@ -627,11 +630,14 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
           +best2 = A.sel(btr, ret, best)
           +stop = U32.and(btr, A.ge01(lb, ret))
           +cont = A.sel(stop, A.sel(A.eq01(U32.and(mode, 3), 1), 50, 70), 170)
-          # Rebuild searches (mode bit 6) also record an exact guess that ties
-          # the best value, so a node whose optimum was found by the phase-1
-          # lower bound still leaves an optimal guess as its hint.
-          +eqr = U32.and(U32.and(U32.shrn(mode, 6n), 1), A.eq01(ret, best))
-          +rec = U32.max(btr, eqr)
+          # A top state (dep 0) records the guess that strictly lowered its
+          # best value, so a rebuild knows the optimal guess of its set.
+          # Only a strict lowering counts: an equal value can come from a cut
+          # child's bound, which does not make the guess optimal. Nested
+          # states never record, so an ordinary search is unaffected.
+          # lbk carries the walk continuation to phase 174 (it is unused in
+          # the walk).
+          +rec = U32.mul(A.eq01(dep, 0), btr)
           step(f, c, gg, 0, A.sel(rec, 174, cont), ss, n, beta, pmk, dep, best2,
                lb, lmk, v1k, v2k, U32.min(mv, ret), nt,
                U32.add(ti, U32.sub(1, stop)), mode, g, cost, bcur, t, cont,
@@ -639,11 +645,11 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
                Array.get(U32, a2, 0))
         case 174:
           # Record the guess that lowered best below beta beside the witness,
-          # then continue at the phase carried in lbk.
+          # then continue the walk (the continuation is in lbk).
           (a2, _) = p
           a3 = Array.set(U32, a2, G.hintcell(dep, c, gg), g)
           step(f, c, gg, 0, lbk, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k,
-               mv, nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst,
+               mv, nt, ti, mode, g, cost, bcur, t, 0, cut, gen, ret, nst,
                ngs, nht, npr, stk, Array.get(U32, a3, 0))
         # --------------------------------------------------- final -------
         case 70:

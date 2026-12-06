@@ -14,13 +14,13 @@
 #     (its children still use the table normally). Otherwise the exact entry
 #     the parent stored would answer the probe without scanning a guess.
 #   - the search records the best-guess id: phase 174 when a tuple guess
-#     lowers best, phase 1/2 for a cheap bound that is exact without an
-#     evaluation, and heur.quick (n <= 15) records the guess its exact value
-#     came from. Mode bit 8 also disables the generic "expected remaining"
-#     cheap bound: a tree capture must evaluate the guess whose value it
-#     records, so those guesses go through the tuple walk instead. The two
-#     structural shortcuts (all responses distinct / one pair) stay enabled;
-#     their guess is exact and is recorded directly.
+#     lowers best (top states record, nested states never do), phase 1/2 for a
+#     cheap bound that is exact without an evaluation, and heur.quick (n <= 15)
+#     records the guess its exact value came from. Mode bit 8 also disables the
+#     generic "expected remaining" cheap bound: a tree capture must evaluate
+#     the guess whose value it records, so those guesses go through the tuple
+#     walk instead. The two structural shortcuts (all responses distinct / one
+#     pair) stay enabled; their guess is exact and is recorded directly.
 # The recorded guess lives in hintcell(0); the quick guess in qguesscell.
 #
 # Any failure (no guess recorded, a class fails) returns None and the caller
@@ -280,10 +280,11 @@ def eval_read_val(p: Array<U32> & U32, +c: U32, +gg: U32) -> Array<U32>:
   (a, +v) = p
   eval_read_hint(Array.get(U32, a, G.hintcell(0, c, gg)), v, c, gg)
 
-# Run the value search on one candidate set as a root state. Mode bits 6, 7
-# and 8 are set: ties are recorded as a hint, the set's own transposition entry
-# is not probed, and the generic expected-remaining cheap bound is off (the
-# guess it would accept has to be evaluated so its hint is the earned one).
+# Run the value search on one candidate set as a root state. Mode bits 7 and
+# 8 are set: the set's own transposition entry is not probed, and the generic
+# expected-remaining cheap bound is off (the guess it would accept has to be
+# evaluated so its hint is the earned one). Being a top state (dep 0), it
+# records the guess that lowers its best value.
 def search_once(a: Array<U32>, +ids: +List<U32>, +n: U32, +c: U32, +gg: U32,
                 +pmk: U32, +beta: U32) -> Array<U32>:
   +sb = S.set_at(0, c, gg)
@@ -293,7 +294,7 @@ def search_once(a: Array<U32>, +ids: +List<U32>, +n: U32, +c: U32, +gg: U32,
   a3 = Array.set(U32, a2, E.pr_flag(c, gg), 0)
   a4 = Array.set(U32, a3, E.cell_val(c, gg), 0)
   a5 = E.step(search_fuel(c, gg), c, gg, 0, 0, sb, n, beta, pmk, 0, beta,
-              0, 0, 0, 0, 4294967295, 0, 0, 448, 0, 0, 0, 0, 0, beta,
+              0, 0, 0, 0, 4294967295, 0, 0, 384, 0, 0, 0, 0, 0, beta,
               U32.mul(gg, 1024), 0, 0, 0, 0, 0, Nil{},
               Array.get(U32, a4, 0))
   eval_read_val(Array.get(U32, a5, E.cell_val(c, gg)), c, gg)
