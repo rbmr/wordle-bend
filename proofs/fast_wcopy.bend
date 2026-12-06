@@ -21,6 +21,7 @@ import ./fast_arith.bend as FA
 import ./fast_tbl.bend as FT
 import ./fast_geo.bend as GL
 import ./fast_view.bend as EV
+import ./fast_ttw.bend as TW
 import ../src/fast/ttw.bend as W
 import ../src/fast/geo.bend as G
 import ../src/fast/arith.bend as A
@@ -1080,3 +1081,49 @@ def WC.cpyv_true(+d: Nat, +c: U32, +g: U32, +t: EV.EV.Tr, +s: EV.EV.Tr,
   WC.pe_true(WC.cpyv(t, s, src, dst, N), s, src, dst, N, j,
     WC.cpyv_pe(d, c, g, t, s, src, dst, N, hd, hlt, hfit, htot30, hdst30,
       hsrc30, hsd, pd, ps), hj)
+
+# ---------------------------------------------------------------------------
+# The three cursor cells are distinct and below the arena
+# ---------------------------------------------------------------------------
+#
+# The copy moves the cursor, the result and the wrap counter, so the frame
+# proofs have to know that these are three different cells, that each is below
+# `off_wit` (hence not in the arena) and hence inside the array whenever the
+# whole layout is.
+
+def WC.wc_ne_wr(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {U32.is_eq(W.wcurcell(c, g), W.wrescell(c, g)) == False{} : Bool}:
+  GL.GL.ne_idx(W.wcurcell(c, g), W.wrescell(c, g),
+    WC.qgen_cell_lt(c, g, 614, 615, h, {==}, {==}, {==}))
+
+def WC.wc_ne_ww(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {U32.is_eq(W.wcurcell(c, g), W.wwrapcell(c, g)) == False{} : Bool}:
+  GL.GL.ne_idx(W.wcurcell(c, g), W.wwrapcell(c, g),
+    WC.qgen_cell_lt(c, g, 614, 747, h, {==}, {==}, {==}))
+
+def WC.wr_ne_ww(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {U32.is_eq(W.wrescell(c, g), W.wwrapcell(c, g)) == False{} : Bool}:
+  GL.GL.ne_idx(W.wrescell(c, g), W.wwrapcell(c, g),
+    WC.qgen_cell_lt(c, g, 615, 747, h, {==}, {==}, {==}))
+
+# Each cursor cell is below the arena.
+def WC.wc_lt_wit(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(W.wcurcell(c, g)), U32.to_nat(G.off_wit(c, g)))
+   == True{} : Bool}:
+  WC.qgen_cell_lt_wit(c, g, 614, h, {==})
+
+def WC.wr_lt_wit(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(W.wrescell(c, g)), U32.to_nat(G.off_wit(c, g)))
+   == True{} : Bool}:
+  WC.qgen_cell_lt_wit(c, g, 615, h, {==})
+
+def WC.ww_lt_wit(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(W.wwrapcell(c, g)), U32.to_nat(G.off_wit(c, g)))
+   == True{} : Bool}:
+  WC.qgen_cell_lt_wit(c, g, 747, h, {==})
