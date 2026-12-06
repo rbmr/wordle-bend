@@ -443,3 +443,117 @@ def TW.oksp_step(+t: EV.EV.Tr, +from: U32, +to: U32, +k: Nat, +ok: U32,
           Equal.cong(U32, U32, x => U32.mul(x, A.eq01(v0, v)), ok, 1, e),
           TW.mul_one_l(A.eq01(v0, v))),
         FA.FA.eq01_eq(v0, v), p)
+
+# ---------------------------------------------------------------------------
+# Reformulating the flag under an equality
+# ---------------------------------------------------------------------------
+
+def TW.sound_pull(-x1: U32, -x2: U32, P: Data, +e: {x1 == x2 : U32},
+    s: TW.Sound<x1, P>) -> TW.Sound<x2, P>:
+  %e : TW.Sound<_, P>
+  s
+
+# The running `ok` invariant, moved to the final target length.
+def TW.oksp_mono(+t: EV.EV.Tr, +from: U32, +to: U32, +N: Nat, +k: Nat,
+    +ok: U32, +hle: {Nat.is_le(N, k) == True{} : Bool},
+    sp: TW.OkSp<ok, {TW.pe(t, from, to, k) == True{} : Bool}>) ->
+  TW.OkSp<ok, {TW.pe(t, from, to, N) == True{} : Bool}>:
+  match sp:
+    case OkZ{e}:
+      OkZ{e}
+    case OkO{e, p}:
+      OkO{e, TW.pe_mono(t, from, to, N, k, hle, p)}
+
+# ---------------------------------------------------------------------------
+# Reads and writes in terms of the view
+# ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Phase invariants of `W.wcm_go`
+# ---------------------------------------------------------------------------
+#
+# ph 0: `v` is cell `from + i`; ph 1: `v0` is that cell and `v` is cell
+# `to + i`; ph 2: all `k` compared cells agree, and `k` already covers `n`;
+# any other phase: the goal itself (that phase returns immediately).
+def TW.cinv(ph: U32, -a2: Array<U32>, +v: U32, +fuel: Nat, +i: U32,
+    +from: U32, +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32, +gg: U32,
+    +k: Nat, +m: EV.EV.Tr, P: Data) -> Data:
+  match ph:
+    case 0:
+      Arr.Arr.DPair<TW.OkSp<ok, {TW.pe(m, from, to, k) == True{} : Bool}>,
+        Arr.Arr.DPair<{v == EV.EV.vget(m, U32.add(from, i)) : U32},
+          Arr.Arr.DPair<{EV.EV.view(a2) == m : EV.EV.Tr},
+            Arr.Arr.DPair<{Arr.Arr.u32_zero_from(31n, i) == True{} : Bool},
+              Arr.Arr.DPair<{U32.is_lt(U32.inc(i), 2147483648) == True{} : Bool},
+                Arr.Arr.DPair<{i == U32.from_nat(k) : U32},
+                  {k == U32.to_nat(i) : Nat}>>>>>>
+    case 1:
+      Arr.Arr.DPair<TW.OkSp<ok, {TW.pe(m, from, to, k) == True{} : Bool}>,
+        Arr.Arr.DPair<{v0 == EV.EV.vget(m, U32.add(from, i)) : U32},
+          Arr.Arr.DPair<{v == EV.EV.vget(m, U32.add(to, i)) : U32},
+            Arr.Arr.DPair<{EV.EV.view(a2) == m : EV.EV.Tr},
+              Arr.Arr.DPair<{Arr.Arr.u32_zero_from(31n, i) == True{} : Bool},
+                Arr.Arr.DPair<{U32.is_lt(U32.inc(i), 2147483648) == True{} : Bool},
+                  Arr.Arr.DPair<{i == U32.from_nat(k) : U32},
+                    {k == U32.to_nat(i) : Nat}>>>>>>>
+    case 2:
+      Arr.Arr.DPair<TW.OkSp<ok, {TW.pe(m, from, to, k) == True{} : Bool}>,
+        Arr.Arr.DPair<{Nat.is_le(U32.to_nat(n), k) == True{} : Bool},
+          {EV.EV.view(a2) == m : EV.EV.Tr}>>
+    case _:
+      TW.Goal<a2, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>
+
+# Move two read facts from the pre-read view to another view, in one rewrite.
+def TW.read_pull(-a: Array<U32>, -a3: Array<U32>, +m: EV.EV.Tr, +w: U32, +i: U32,
+    +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    d: Arr.Arr.DPair<{EV.EV.view(a3) == EV.EV.view(a) : EV.EV.Tr},
+                      {w == EV.EV.vget(EV.EV.view(a), i) : U32}>) ->
+  Arr.Arr.DPair<{EV.EV.view(a3) == m : EV.EV.Tr},
+                {w == EV.EV.vget(m, i) : U32}>:
+  %evm : Arr.Arr.DPair<{EV.EV.view(a3) == _ : EV.EV.Tr},
+                       {w == EV.EV.vget(_, i) : U32}>
+  d
+
+# Read cell `i`, hand the continuation the real read and its meaning.
+def TW.read_go(-R: (Array<U32> & U32) -> Data, -a: Array<U32>, +i: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @r: Array<U32> & U32 -> {r == Array.get(U32, a, i) : Array<U32> & U32} ->
+       Arr.Arr.DPair<{EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == m : EV.EV.Tr},
+                     {Arr.Arr.snd(Array<U32>, U32, r) == EV.EV.vget(m, i) : U32}> ->
+       R(r),
+    r: Array<U32> & U32, +e0: {r == Array.get(U32, a, i) : Array<U32> & U32},
+    +e1: {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == EV.EV.view(a) : EV.EV.Tr},
+    +e2: {Arr.Arr.snd(Array<U32>, U32, r) == EV.EV.vget(EV.EV.view(a), i) : U32}) ->
+  R(Array.get(U32, a, i)):
+  (a3, +w) = r
+  +d0 : Arr.Arr.DPair<{EV.EV.view(a3) == EV.EV.view(a) : EV.EV.Tr},
+                      {w == EV.EV.vget(EV.EV.view(a), i) : U32}> =
+    Arr.DPair{e1, e2}
+  +d2 : Arr.Arr.DPair<{EV.EV.view(a3) == m : EV.EV.Tr},
+                      {w == EV.EV.vget(m, i) : U32}> =
+    TW.read_pull(a, a3, m, w, i, evm, d0)
+  +kr : R((a3, w)) = k((a3, w), e0, d2)
+  %e0 : R(_)
+  kr
+
+def TW.read_use3(-R: (Array<U32> & U32) -> Data, -a: Array<U32>, +i: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @r: Array<U32> & U32 -> {r == Array.get(U32, a, i) : Array<U32> & U32} ->
+       Arr.Arr.DPair<{EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == m : EV.EV.Tr},
+                     {Arr.Arr.snd(Array<U32>, U32, r) == EV.EV.vget(m, i) : U32}> ->
+       R(r),
+    s: Sigma<&1, &1, Array<U32> & U32, r => EV.EV.GetOk(a, i, r)>) ->
+  R(Array.get(U32, a, i)):
+  (r, facts) = s
+  (e0, f12) = facts
+  (e1, e2) = f12
+  TW.read_go(R, a, i, m, evm, k, r, e0, e1, e2)
+
+def TW.read_use(-R: (Array<U32> & U32) -> Data, a: Array<U32>, +i: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @r: Array<U32> & U32 -> {r == Array.get(U32, a, i) : Array<U32> & U32} ->
+       Arr.Arr.DPair<{EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == m : EV.EV.Tr},
+                     {Arr.Arr.snd(Array<U32>, U32, r) == EV.EV.vget(m, i) : U32}> ->
+       R(r)) ->
+  R(Array.get(U32, a, i)):
+  TW.read_use3(R, a, i, m, evm, k, EV.EV.get_ok(a, i))
