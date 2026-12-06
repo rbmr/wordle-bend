@@ -1552,13 +1552,21 @@ def WC.ph(p: WC.Ph) -> U32:
     case P5{}:
       5
 
+def WC.NG(+fuel: Nat, +ph: U32, +i: U32, +src: U32, +n: U32, +cur: U32,
+    +hint: U32, +c: U32, +g: U32, -rp: Array<U32> & U32, r: Array<U32>,
+    +m: EV.EV.Tr) -> Type:
+  {r == W.wcp_go(fuel, ph, i, src, WC.dst(c, g, cur), n, cur, hint, c, g, rp)
+   : Array<U32>}
+  & WC.Sound<EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)),
+      {EV.EV.view(r) == WC.nwv(m, src, c, g, n, hint, cur) : EV.EV.Tr}>
+
+# The same statement at a known phase: the code selects its next phase
+# arithmetically, so `WC.NG` keeps the phase a `U32` and this alias reduces it
+# to `WC.ph`. The step lemmas then rewrite the `U32` with the `{==}` lemmas.
 def WC.NRes(+fuel: Nat, +p: WC.Ph, +i: U32, +src: U32, +n: U32, +cur: U32,
     +hint: U32, +c: U32, +g: U32, -a2: Array<U32>, +v: U32, r: Array<U32>,
     +m: EV.EV.Tr) -> Type:
-  {r == W.wcp_go(fuel, WC.ph(p), i, src, WC.dst(c, g, cur), n, cur, hint, c, g,
-                 (a2, v)) : Array<U32>}
-  & WC.Sound<EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)),
-      {EV.EV.view(r) == WC.nwv(m, src, c, g, n, hint, cur) : EV.EV.Tr}>
+  WC.NG(fuel, WC.ph(p), i, src, n, cur, hint, c, g, (a2, v), r, m)
 
 def WC.NInv(p: WC.Ph, +i: U32, +src: U32, +n: U32, +cur: U32, +hint: U32,
     +c: U32, +g: U32, +k: Nat, +N: Nat, +m: EV.EV.Tr, -a2: Array<U32>,
@@ -1570,7 +1578,8 @@ def WC.NInv(p: WC.Ph, +i: U32, +src: U32, +n: U32, +cur: U32, +hint: U32,
         Arr.Arr.DPair<{v == EV.EV.vget(m, U32.add(src, U32.from_nat(k))) : U32},
           Arr.Arr.DPair<{i == U32.from_nat(k) : U32},
             Arr.Arr.DPair<{Nat.is_lt(k, N) == True{} : Bool},
-              {EV.EV.vget(EV.EV.view(a2), W.wcurcell(c, g)) == cur : U32}>>>>
+              Arr.Arr.DPair<{Arr.Arr.u32_zero_from(31n, i) == True{} : Bool},
+                {U32.is_lt(U32.inc(i), 2147483648) == True{} : Bool}>>>>>
     case P3{}:
       Arr.Arr.DPair<{EV.EV.view(a2) == WC.cpyv(m, m, src, WC.dst(c, g, cur), N)
                      : EV.EV.Tr},
@@ -1616,3 +1625,79 @@ def WC.tclrv_depth(+d: Nat, +k: Nat, +t: EV.EV.Tr, +i: U32,
     case 1n+j:
       WC.tclrv_depth(d, j, EV.EV.vset(t, i, 0), U32.inc(i),
         EV.EV.tdepth_vset(d, t, i, 0, hd))
+
+# ---------------------------------------------------------------------------
+# Standing facts about one no-wrap run
+# ---------------------------------------------------------------------------
+#
+# Every phase of the run below works at the same destination `dst = off_wit +
+# cur`, on the same array view `m`, with the source run below the qgen block.
+# These lemmas are the reusable consequences of that context.
+
+# `a <= b` and `b <= a` give `a == b` on Nats.
+def WC.le_antisym(a: Nat, +b: Nat,
+    +hab: {Nat.is_le(a, b) == True{} : Bool},
+    +hba: {Nat.is_le(b, a) == True{} : Bool}) -> {a == b : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      Empty.absurd({0n == 1n+bp : Nat}, Logic.Proof.false_ne_true(hba))
+    case 1n+ap 0n:
+      Empty.absurd({1n+ap == 0n : Nat}, Logic.Proof.false_ne_true(hab))
+    case 1n+ap 1n+bp:
+      Equal.cong(Nat, Nat, x => Nat.add(1n, x), ap, bp,
+        WC.le_antisym(ap, bp, hab, hba))
+
+# Move the guarded statement to another value of the result cell.
+def WC.sound_pull(-x1: U32, -x2: U32, P: Data, +e: {x1 == x2 : U32},
+    s: WC.Sound<x1, P>) -> WC.Sound<x2, P>:
+  %e : WC.Sound<_, P>
+  s
+
+# `off_wit <= dst`, because `dst` is the arena's start plus the cursor.
+def WC.dst_le_wit(+c: U32, +g: U32, +cur: U32,
+    +ho: {U32.is_lt(G.off_wit(c, g), 1073741824) == True{} : Bool},
+    +hc: {U32.is_lt(cur, 1073741824) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_wit(c, g)), U32.to_nat(WC.dst(c, g, cur)))
+   == True{} : Bool}:
+  +he : {U32.to_nat(WC.dst(c, g, cur))
+         == Nat.add(U32.to_nat(G.off_wit(c, g)), U32.to_nat(cur)) : Nat} =
+    WC.dst_nat(c, g, cur, ho, hc)
+  NatProof.Nat.is_le_eq_r(U32.to_nat(G.off_wit(c, g)),
+    Nat.add(U32.to_nat(G.off_wit(c, g)), U32.to_nat(cur)),
+    U32.to_nat(WC.dst(c, g, cur)),
+    Equal.sym(Nat, U32.to_nat(WC.dst(c, g, cur)),
+      Nat.add(U32.to_nat(G.off_wit(c, g)), U32.to_nat(cur)), he),
+    FT.FT.nat_le_add_l(U32.to_nat(G.off_wit(c, g)), U32.to_nat(cur)))
+
+# The copy frame at any prefix length: a cell below the arena keeps its value
+# through the first `K` copied cells, for every `K <= N`.
+def WC.cpyv_wit_le(+d: Nat, +c: U32, +g: U32, +t: EV.EV.Tr, +s: EV.EV.Tr,
+    +src: U32, +dst: U32, +K: Nat, +N: Nat, +x: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(dst, 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(dst), N), FT.FT.pow2(d))
+                         == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(dst), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                         == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +hK: {Nat.is_le(K, N) == True{} : Bool},
+    +hxwit: {Nat.is_lt(U32.to_nat(x), U32.to_nat(G.off_wit(c, g)))
+             == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +hwd: {Nat.is_le(U32.to_nat(G.off_wit(c, g)), U32.to_nat(dst))
+           == True{} : Bool}) ->
+  {EV.EV.vget(WC.cpyv(t, s, src, dst, K), x) == EV.EV.vget(t, x) : U32}:
+  WC.cpyv_wit(d, c, g, t, s, src, dst, K, x, hd, hlt, hfit, htot30, hdst30,
+    hsrc30, WC.pd_le(d, c, g, dst, K, N, hK, pdN),
+    WC.ps_le(d, c, g, src, K, N, hK, psN), hxwit, hwt, hwd)
