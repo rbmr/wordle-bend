@@ -21,7 +21,7 @@ import ./fast_arith.bend as FA
 import ./fast_tbl.bend as FT
 import ./fast_geo.bend as GL
 import ./fast_view.bend as EV
-import ./fast_ttw.bend as TW
+import ./fast_ttw.bend as WTT
 import ../src/fast/ttw.bend as W
 import ../src/fast/geo.bend as G
 import ../src/fast/arith.bend as A
@@ -1250,3 +1250,64 @@ def WC.cpyv_frame(+d: Nat, +c: U32, +g: U32, +t: EV.EV.Tr, +s: EV.EV.Tr,
           WC.pref_j(d, c, g, src, j, 1n+j, ps, hjk), hzx, houtj)
       Equal.trans(U32, EV.EV.vget(WC.cpyv(t, s, src, dst, 1n+j), x),
         EV.EV.vget(WC.cpyv(t, s, src, dst, j), x), EV.EV.vget(t, x), ecell, ih)
+
+# ---------------------------------------------------------------------------
+# The copy destination and the finished view
+# ---------------------------------------------------------------------------
+#
+# In the no-wrap run the destination is `off_wit + cur` and the three phase-3
+# writes take the copy `cpyv` to the final view `nwv`.
+
+def WC.dst(+c: U32, +g: U32, +cur: U32) -> U32:
+  U32.add(G.off_wit(c, g), cur)
+
+def WC.nwv(+m: EV.EV.Tr, +src: U32, +c: U32, +g: U32, +n: U32, +hint: U32,
+    +cur: U32) -> EV.EV.Tr:
+  WC.final(WC.cpyv(m, m, src, WC.dst(c, g, cur), U32.to_nat(n)),
+    W.wcurcell(c, g), U32.add(U32.add(cur, n), 1),
+    U32.add(WC.dst(c, g, cur), n), hint, W.wrescell(c, g), U32.inc(cur))
+
+# `to_nat` of the destination is the Nat sum, when both parts are below 2^30.
+def WC.dst_nat(+c: U32, +g: U32, +cur: U32,
+    +ho: {U32.is_lt(G.off_wit(c, g), 1073741824) == True{} : Bool},
+    +hc: {U32.is_lt(cur, 1073741824) == True{} : Bool}) ->
+  {U32.to_nat(WC.dst(c, g, cur))
+   == Nat.add(U32.to_nat(G.off_wit(c, g)), U32.to_nat(cur)) : Nat}:
+  GL.GL.add_nat(G.off_wit(c, g), cur, ho, hc)
+
+# A cell below `off_wit` has zero high bits, because the arena starts below the
+# cell count of the view.
+def WC.zf_wit(+d: Nat, +c: U32, +g: U32, +x: U32,
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                    U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +hx: {Nat.is_lt(U32.to_nat(x), U32.to_nat(G.off_wit(c, g)))
+          == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, x) == True{} : Bool}:
+  WC.zf_of_total(d, c, g, x, hfit,
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(x), U32.to_nat(G.off_wit(c, g)),
+      U32.to_nat(G.total_size(c, g)), hx,
+      NatProof.Nat.is_le_of_lt(U32.to_nat(G.off_wit(c, g)),
+        U32.to_nat(G.total_size(c, g)), hwt)))
+
+# `inc u` is never zero when `u` is below 2^30.
+def WC.inc_ne_zero(+u: U32,
+    +hu: {U32.is_lt(u, 1073741824) == True{} : Bool}) ->
+  {U32.is_eq(U32.inc(u), 0) == False{} : Bool}:
+  +hu31 : {U32.is_lt(u, 2147483648) == True{} : Bool} =
+    GL.GL.lt31_of_lt30(u, hu)
+  +hzi : {Arr.Arr.u32_zero_from(31n, u) == True{} : Bool} =
+    WTT.TW.zf_of_lt(u, hu31)
+  +hinc : {U32.to_nat(U32.inc(u)) == Nat.add(1n, U32.to_nat(u)) : Nat} =
+    FT.FT.u32_inc_to_nat(31n, u, {==}, hzi)
+  +hpos : {Nat.is_lt(0n, U32.to_nat(U32.inc(u))) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(0n, U32.to_nat(U32.inc(u))),
+      Nat.is_lt(0n, Nat.add(1n, U32.to_nat(u))), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(0n, z),
+        U32.to_nat(U32.inc(u)), Nat.add(1n, U32.to_nat(u)), hinc),
+      NatProof.Nat.is_lt_succ_of_le(0n, U32.to_nat(u),
+        NatProof.Nat.is_le_zero_l(U32.to_nat(u))))
+  GL.GL.ne_idx_sym(U32.inc(u), 0,
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(0), U32.to_nat(U32.inc(u))),
+      Nat.is_lt(0n, U32.to_nat(U32.inc(u))), True{}, {==}, hpos))
