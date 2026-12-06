@@ -1500,3 +1500,82 @@ def WC.src_lt_wit(+d: Nat, +c: U32, +g: U32, +src: U32, +K: Nat, +N: Nat,
       U32.to_nat(G.off_wit(c, g)), ltSKQ, hqw)
   WC.lt_of_nat_eq(U32.add(src, U32.from_nat(K)), Nat.add(U32.to_nat(src), K),
     U32.to_nat(G.off_wit(c, g)), heq, hltw)
+
+# The result cell of the finished view holds `inc cur`.
+def WC.nwv_wr(+d: Nat, +m: EV.EV.Tr, +src: U32, +c: U32, +g: U32, +n: U32,
+    +hint: U32, +cur: U32,
+    +hdm: EV.EV.TDepth(d, m),
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool}) ->
+  {EV.EV.vget(WC.nwv(m, src, c, g, n, hint, cur), W.wrescell(c, g))
+   == U32.inc(cur) : U32}:
+  +hd1 : EV.EV.TDepth(d, WC.cpyv(m, m, src, WC.dst(c, g, cur),
+      U32.to_nat(n))) =
+    WC.cpyv_depth(d, m, m, src, WC.dst(c, g, cur), U32.to_nat(n), hdm)
+  +hd2 : EV.EV.TDepth(d, EV.EV.vset(WC.cpyv(m, m, src, WC.dst(c, g, cur),
+      U32.to_nat(n)), W.wcurcell(c, g), U32.add(U32.add(cur, n), 1))) =
+    EV.EV.tdepth_vset(d, WC.cpyv(m, m, src, WC.dst(c, g, cur),
+      U32.to_nat(n)), W.wcurcell(c, g), U32.add(U32.add(cur, n), 1), hd1)
+  +hd3 : EV.EV.TDepth(d, EV.EV.vset(EV.EV.vset(WC.cpyv(m, m, src,
+      WC.dst(c, g, cur), U32.to_nat(n)), W.wcurcell(c, g),
+      U32.add(U32.add(cur, n), 1)), U32.add(WC.dst(c, g, cur), n), hint)) =
+    EV.EV.tdepth_vset(d, EV.EV.vset(WC.cpyv(m, m, src, WC.dst(c, g, cur),
+      U32.to_nat(n)), W.wcurcell(c, g), U32.add(U32.add(cur, n), 1)),
+      U32.add(WC.dst(c, g, cur), n), hint, hd2)
+  EV.EV.vget_vset_same(d, EV.EV.vset(EV.EV.vset(WC.cpyv(m, m, src,
+    WC.dst(c, g, cur), U32.to_nat(n)), W.wcurcell(c, g),
+    U32.add(U32.add(cur, n), 1)), U32.add(WC.dst(c, g, cur), n), hint),
+    W.wrescell(c, g), U32.inc(cur), hd3)
+
+# ---------------------------------------------------------------------------
+# The no-wrap run
+# ---------------------------------------------------------------------------
+#
+# The run from phase 1 either finishes the copy and the three phase-3 writes,
+# or the fuel runs out. The result cell is still 0 until the last write, so a
+# run that stops early makes no claim: the loop carries `WC.Sound` instead of a
+# fuel bound, exactly as the comparison loop does.
+
+type WC.Ph is Data:
+  P1{}
+  P3{}
+  P4{}
+  P5{}
+
+def WC.ph(p: WC.Ph) -> U32:
+  match p:
+    case P1{}:
+      1
+    case P3{}:
+      3
+    case P4{}:
+      4
+    case P5{}:
+      5
+
+def WC.NRes(+fuel: Nat, +p: WC.Ph, +i: U32, +src: U32, +n: U32, +cur: U32,
+    +hint: U32, +c: U32, +g: U32, -a2: Array<U32>, +v: U32, r: Array<U32>,
+    +m: EV.EV.Tr) -> Type:
+  {r == W.wcp_go(fuel, WC.ph(p), i, src, WC.dst(c, g, cur), n, cur, hint, c, g,
+                 (a2, v)) : Array<U32>}
+  & WC.Sound<EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)),
+      {EV.EV.view(r) == WC.nwv(m, src, c, g, n, hint, cur) : EV.EV.Tr}>
+
+def WC.NInv(p: WC.Ph, +i: U32, +src: U32, +n: U32, +cur: U32, +hint: U32,
+    +c: U32, +g: U32, +k: Nat, +N: Nat, +m: EV.EV.Tr, -a2: Array<U32>,
+    +v: U32) -> Data:
+  match p:
+    case P1{}:
+      Arr.Arr.DPair<{EV.EV.view(a2) == WC.cpyv(m, m, src, WC.dst(c, g, cur), k)
+                     : EV.EV.Tr},
+        Arr.Arr.DPair<{v == EV.EV.vget(m, U32.add(src, U32.from_nat(k))) : U32},
+          Arr.Arr.DPair<{i == U32.from_nat(k) : U32},
+            Arr.Arr.DPair<{Nat.is_lt(k, N) == True{} : Bool},
+              {EV.EV.vget(EV.EV.view(a2), W.wcurcell(c, g)) == cur : U32}>>>>
+    case P3{}:
+      Arr.Arr.DPair<{EV.EV.view(a2) == WC.cpyv(m, m, src, WC.dst(c, g, cur), N)
+                     : EV.EV.Tr},
+        {v == cur : U32}>
+    case P4{}:
+      {EV.EV.view(a2) == WC.nwv(m, src, c, g, n, hint, cur) : EV.EV.Tr}
+    case P5{}:
+      {EV.EV.view(a2) == WC.nwv(m, src, c, g, n, hint, cur) : EV.EV.Tr}
