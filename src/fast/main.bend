@@ -164,26 +164,10 @@ def guard_cards(cok: Bool, gok: Bool, dups: Bool, member: Bool) -> U32:
     case False{}:
       2
 
-# The two guards with the lazy membership test of check.bend (same answers as
-# member_word): every candidate in G, and no candidate twice.
-def all_in_f(+C: +List<+List<Nat>>, +G: +List<+List<Nat>>) -> Bool:
-  match C:
-    case Nil{}:
-      True{}
-    case Con{+h, +rest}:
-      Bool.and(Check.member_fast(h, G), all_in_f(rest, G))
-
-def has_dup_f(+ws: +List<+List<Nat>>) -> Bool:
-  match ws:
-    case Nil{}:
-      False{}
-    case Con{+h, +rest}:
-      Bool.or(Check.member_fast(h, rest), has_dup_f(rest))
-
 def guard_reason(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>) -> U32:
   guard_cards(Nat.is_le(len_words(C), 4096n),
               Nat.is_le(len_words(G), 65535n),
-              has_dup_f(C), all_in_f(C, G))
+              Check.has_dup_f(C), Check.all_in_f(C, G))
 
 # ----------------------------------------------------------------- options ---
 

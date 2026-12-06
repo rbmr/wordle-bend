@@ -52,6 +52,8 @@ import ./proofs/lb_adsplit.bend as LBProof7
 import ./proofs/lb_capacity_sound.bend as LBProof8
 import ./src/solve_k.bend as SolveK
 import ./proofs/par_chunk.bend as ParChunk
+import ./proofs/fast_check.bend as FastCheck
+import ./proofs/fast_glue.bend as FastGlue
 
 def Bool.disc(b: Bool) -> Type:
   match b:
