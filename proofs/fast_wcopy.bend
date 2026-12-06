@@ -1311,3 +1311,61 @@ def WC.inc_ne_zero(+u: U32,
   GL.GL.ne_idx_sym(U32.inc(u), 0,
     Equal.trans(Bool, Nat.is_lt(U32.to_nat(0), U32.to_nat(U32.inc(u))),
       Nat.is_lt(0n, U32.to_nat(U32.inc(u))), True{}, {==}, hpos))
+
+
+# ---------------------------------------------------------------------------
+# Copy bounds at any prefix length
+# ---------------------------------------------------------------------------
+#
+# The loop reaches every prefix length `K <= N`, so the destination and source
+# bounds of the finished copy restrict to those of the prefix.
+
+def WC.pd_le(+d: Nat, +c: U32, +g: U32, +dst: U32, +K: Nat, +N: Nat,
+    +hK: {Nat.is_le(K, N) == True{} : Bool},
+    pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(dst), N), FT.FT.pow2(d))
+                        == True{} : Bool},
+          {Nat.is_le(Nat.add(Nat.add(U32.to_nat(dst), N), 1n),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool}>) ->
+  Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(dst), K), FT.FT.pow2(d))
+                 == True{} : Bool},
+    {Nat.is_le(Nat.add(Nat.add(U32.to_nat(dst), K), 1n),
+               U32.to_nat(G.total_size(c, g))) == True{} : Bool}>:
+  Arr.DPair{+a, +b} = pdN
+  +le1 : {Nat.is_le(Nat.add(U32.to_nat(dst), K),
+                    Nat.add(U32.to_nat(dst), N)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(K, N, U32.to_nat(dst), hK)
+  +le2 : {Nat.is_le(Nat.add(Nat.add(U32.to_nat(dst), K), 1n),
+                    Nat.add(Nat.add(U32.to_nat(dst), N), 1n)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_r(Nat.add(U32.to_nat(dst), K),
+      Nat.add(U32.to_nat(dst), N), 1n, le1)
+  Arr.DPair{
+    NatProof.Nat.is_le_lt_trans(Nat.add(U32.to_nat(dst), K),
+      Nat.add(U32.to_nat(dst), N), FT.FT.pow2(d), le1, a),
+    NatProof.Nat.is_le_trans(Nat.add(Nat.add(U32.to_nat(dst), K), 1n),
+      Nat.add(Nat.add(U32.to_nat(dst), N), 1n), U32.to_nat(G.total_size(c, g)),
+      le2, b)}
+
+def WC.ps_le(+d: Nat, +c: U32, +g: U32, +src: U32, +K: Nat, +N: Nat,
+    +hK: {Nat.is_le(K, N) == True{} : Bool},
+    psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                        == True{} : Bool},
+          {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool}>) ->
+  Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), K), FT.FT.pow2(d))
+                 == True{} : Bool},
+    {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), K), 1n),
+               U32.to_nat(G.total_size(c, g))) == True{} : Bool}>:
+  Arr.DPair{+a, +b} = psN
+  +le1 : {Nat.is_le(Nat.add(U32.to_nat(src), K),
+                    Nat.add(U32.to_nat(src), N)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(K, N, U32.to_nat(src), hK)
+  +le2 : {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), K), 1n),
+                    Nat.add(Nat.add(U32.to_nat(src), N), 1n)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_r(Nat.add(U32.to_nat(src), K),
+      Nat.add(U32.to_nat(src), N), 1n, le1)
+  Arr.DPair{
+    NatProof.Nat.is_le_lt_trans(Nat.add(U32.to_nat(src), K),
+      Nat.add(U32.to_nat(src), N), FT.FT.pow2(d), le1, a),
+    NatProof.Nat.is_le_trans(Nat.add(Nat.add(U32.to_nat(src), K), 1n),
+      Nat.add(Nat.add(U32.to_nat(src), N), 1n), U32.to_nat(G.total_size(c, g)),
+      le2, b)}
