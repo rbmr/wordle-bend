@@ -1579,3 +1579,40 @@ def WC.NInv(p: WC.Ph, +i: U32, +src: U32, +n: U32, +cur: U32, +hint: U32,
       {EV.EV.view(a2) == WC.nwv(m, src, c, g, n, hint, cur) : EV.EV.Tr}
     case P5{}:
       {EV.EV.view(a2) == WC.nwv(m, src, c, g, n, hint, cur) : EV.EV.Tr}
+
+# ---------------------------------------------------------------------------
+# The table clear, as a view
+# ---------------------------------------------------------------------------
+#
+# `W.tclear` zeroes the whole table. `WC.tclrv` is the same walk on the view and
+# `WC.tclr_view` says the code's view is that walk.
+
+def WC.tclrv(k: Nat, +t: EV.EV.Tr, +i: U32) -> EV.EV.Tr:
+  match k:
+    case 0n:
+      t
+    case 1n+j:
+      WC.tclrv(j, EV.EV.vset(t, i, 0), U32.inc(i))
+
+def WC.tclr_view(+fuel: Nat, a: Array<U32>, +i: U32, +m: EV.EV.Tr,
+    +evm: {EV.EV.view(a) == m : EV.EV.Tr}) ->
+  {EV.EV.view(W.tclr_go(fuel, i, a)) == WC.tclrv(fuel, m, i) : EV.EV.Tr}:
+  match fuel:
+    case 0n:
+      evm
+    case 1n+f:
+      WTT.TW.set_use(
+        b => {EV.EV.view(W.tclr_go(f, U32.inc(i), b))
+              == WC.tclrv(1n+f, m, i) : EV.EV.Tr},
+        a, i, 0, m, evm,
+        b => eset => eview =>
+          WC.tclr_view(f, b, U32.inc(i), EV.EV.vset(m, i, 0), eview))
+
+def WC.tclrv_depth(+d: Nat, +k: Nat, +t: EV.EV.Tr, +i: U32,
+    +hd: EV.EV.TDepth(d, t)) -> EV.EV.TDepth(d, WC.tclrv(k, t, i)):
+  match k:
+    case 0n:
+      hd
+    case 1n+j:
+      WC.tclrv_depth(d, j, EV.EV.vset(t, i, 0), U32.inc(i),
+        EV.EV.tdepth_vset(d, t, i, 0, hd))
