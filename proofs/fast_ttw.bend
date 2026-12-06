@@ -266,3 +266,180 @@ def TW.goal_v(-a2: Array<U32>, +v1: U32, +v2: U32,
   TW.Goal<a2, v2, fuel, ph, i, from, to, n, ok, v0, c, gg, P>:
   %e : TW.Goal<a2, _, fuel, ph, i, from, to, n, ok, v0, c, gg, P>
   g
+
+# ---------------------------------------------------------------------------
+# Small arithmetic lemmas for the loop counter
+# ---------------------------------------------------------------------------
+
+def TW.mul_zero_l(+x: U32) -> {U32.mul(0, x) == 0 : U32}:
+  match x:
+    case U32{+w}:
+      {==}
+
+def TW.mul_one_l(+x: U32) -> {U32.mul(1, x) == x : U32}:
+  match x:
+    case U32{+w}:
+      Equal.cong(Word(32n), U32, y => U32{y},
+        Word.mul(32n, Arr.Arr.u32_word(1), w), w, FA.FA.mul_one(w))
+
+# `a < b` on Nats gives `a + 1 <= b`.
+def TW.succ_le_of_lt(+a: Nat, +b: Nat,
+    +h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_le(1n+a, b) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.is_le(1n, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 0n 1n+bp:
+      NatProof.Nat.is_le_zero_l(bp)
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_le(1n+(1n+ap), 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      TW.succ_le_of_lt(ap, bp, h)
+
+# `a >= b` is `b <= a`.
+def TW.ge_le(+a: Nat, +b: Nat) -> {Nat.is_ge(a, b) == Nat.is_le(b, a) : Bool}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      TW.ge_le(ap, bp)
+
+# Not `a >= b` gives `a < b`.
+def TW.not_ge_lt_nat(+a: Nat, +b: Nat,
+    +h: {Nat.is_ge(a, b) == False{} : Bool}) ->
+  {Nat.is_lt(a, b) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.is_lt(0n, 0n) == True{} : Bool},
+        Logic.Proof.true_ne_false(h))
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_lt(1n+ap, 0n) == True{} : Bool},
+        Logic.Proof.true_ne_false(h))
+    case 1n+ap 1n+bp:
+      TW.not_ge_lt_nat(ap, bp, h)
+
+def TW.u32_not_ge_lt(+a: U32, +b: U32,
+    +h: {U32.is_ge(a, b) == False{} : Bool}) ->
+  {U32.is_lt(a, b) == True{} : Bool}:
+  Equal.trans(Bool, U32.is_lt(a, b),
+    Nat.is_lt(U32.to_nat(a), U32.to_nat(b)), True{},
+    FU.FU.u32_is_lt_nat(a, b),
+    TW.not_ge_lt_nat(U32.to_nat(a), U32.to_nat(b),
+      Equal.trans(Bool, Nat.is_ge(U32.to_nat(a), U32.to_nat(b)), U32.is_ge(a, b),
+        False{}, Equal.sym(Bool, U32.is_ge(a, b),
+          Nat.is_ge(U32.to_nat(a), U32.to_nat(b)), FU.FU.u32_is_ge_nat(a, b)), h)))
+
+# `<` on U32 is transitive.
+def TW.u32_lt_trans(+a: U32, +b: U32, +c: U32,
+    +hab: {U32.is_lt(a, b) == True{} : Bool},
+    +hbc: {U32.is_lt(b, c) == True{} : Bool}) ->
+  {U32.is_lt(a, c) == True{} : Bool}:
+  +h1 : {Nat.is_lt(U32.to_nat(a), U32.to_nat(b)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(a), U32.to_nat(b)), U32.is_lt(a, b),
+      True{}, Equal.sym(Bool, U32.is_lt(a, b),
+        Nat.is_lt(U32.to_nat(a), U32.to_nat(b)), FU.FU.u32_is_lt_nat(a, b)), hab)
+  +h2 : {Nat.is_lt(U32.to_nat(b), U32.to_nat(c)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(b), U32.to_nat(c)), U32.is_lt(b, c),
+      True{}, Equal.sym(Bool, U32.is_lt(b, c),
+        Nat.is_lt(U32.to_nat(b), U32.to_nat(c)), FU.FU.u32_is_lt_nat(b, c)), hbc)
+  Equal.trans(Bool, U32.is_lt(a, c),
+    Nat.is_lt(U32.to_nat(a), U32.to_nat(c)), True{},
+    FU.FU.u32_is_lt_nat(a, c),
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(a), U32.to_nat(b), U32.to_nat(c), h1,
+      NatProof.Nat.is_le_of_lt(U32.to_nat(b), U32.to_nat(c), h2)))
+
+# All 32 bits zero: the trivial `u32_zero_from 32`.
+def TW.wzf_full(+m: Nat, +w: Word(m)) ->
+  {Arr.Arr.word_zero_from(m, m, w) == True{} : Bool}:
+  match m w:
+    case 0n WNil{}:
+      {==}
+    case 1n++mp WCon{+b, +t}:
+      TW.wzf_full(mp, t)
+
+def TW.zf_full(+u: U32) -> {Arr.Arr.u32_zero_from(32n, u) == True{} : Bool}:
+  match u:
+    case U32{+w}:
+      TW.wzf_full(32n, w)
+
+# A U32 below 2^31 has bits 31 and above zero.
+def TW.zf_of_lt(+u: U32,
+    +h: {U32.is_lt(u, 2147483648) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(31n, u) == True{} : Bool}:
+  +hp : {Arr.Arr.pow2_u32(31n) == 2147483648 : U32} = {==}
+  +hlt : {U32.is_lt(u, Arr.Arr.pow2_u32(31n)) == True{} : Bool} =
+    Equal.trans(Bool, U32.is_lt(u, Arr.Arr.pow2_u32(31n)), U32.is_lt(u, 2147483648),
+      True{}, Equal.cong(U32, Bool, x => U32.is_lt(u, x),
+        Arr.Arr.pow2_u32(31n), 2147483648, hp), h)
+  Arr.Arr.u32_zero_from_lt(31n, u, TW.zf_full(u), {==}, hlt)
+
+# ---------------------------------------------------------------------------
+# One compared cell
+# ---------------------------------------------------------------------------
+
+# One more compared cell: `ok * (v0 == v)`.
+def TW.oksp_step_b(+t: EV.EV.Tr, +from: U32, +to: U32, +k: Nat, +ok: U32,
+    +v0: U32, +v: U32, +b: Bool, +eb: {b == U32.is_eq(v0, v) : Bool},
+    +ev0: {v0 == EV.EV.vget(t, U32.add(from, U32.from_nat(k))) : U32},
+    +ev: {v == EV.EV.vget(t, U32.add(to, U32.from_nat(k))) : U32},
+    +em: {U32.mul(ok, A.eq01(v0, v)) == A.eq01(v0, v) : U32},
+    +eq: {A.eq01(v0, v) == FA.FA.b01(U32.is_eq(v0, v)) : U32},
+    +hp0: {TW.pe(t, from, to, k) == True{} : Bool}) ->
+  TW.OkSp<U32.mul(ok, A.eq01(v0, v)),
+    {TW.pe(t, from, to, 1n+k) == True{} : Bool}>:
+  match b:
+    case True{}:
+      +eT : {U32.is_eq(v0, v) == True{} : Bool} =
+        Equal.sym(Bool, True{}, U32.is_eq(v0, v), eb)
+      +e1 : {U32.mul(ok, A.eq01(v0, v)) == 1 : U32} =
+        Equal.trans(U32, U32.mul(ok, A.eq01(v0, v)), A.eq01(v0, v), 1, em,
+          Equal.trans(U32, A.eq01(v0, v), FA.FA.b01(U32.is_eq(v0, v)), 1, eq,
+            Equal.cong(Bool, U32, x => FA.FA.b01(x), U32.is_eq(v0, v), True{}, eT)))
+      +evv : {v0 == v : U32} = Arr.Arr.u32_is_eq_true(v0, v, eT)
+      +vf : U32 = EV.EV.vget(t, U32.add(from, U32.from_nat(k)))
+      +vt : U32 = EV.EV.vget(t, U32.add(to, U32.from_nat(k)))
+      +evfvt : {vf == vt : U32} =
+        Equal.trans(U32, vf, v0, vt, Equal.sym(U32, v0, vf, ev0),
+          Equal.trans(U32, v0, v, vt, evv, ev))
+      +hcell : {U32.is_eq(vf, vt) == True{} : Bool} =
+        Equal.trans(Bool, U32.is_eq(vf, vt), U32.is_eq(vt, vt), True{},
+          Equal.cong(U32, Bool, x => U32.is_eq(x, vt), vf, vt, evfvt),
+          Arr.Arr.u32_is_eq_refl(vt))
+      OkO{e1, Logic.Proof.and_intro(TW.pe(t, from, to, k), U32.is_eq(vf, vt),
+        hp0, hcell)}
+    case False{}:
+      +eF : {U32.is_eq(v0, v) == False{} : Bool} =
+        Equal.sym(Bool, False{}, U32.is_eq(v0, v), eb)
+      OkZ{Equal.trans(U32, U32.mul(ok, A.eq01(v0, v)), A.eq01(v0, v), 0, em,
+        Equal.trans(U32, A.eq01(v0, v), FA.FA.b01(U32.is_eq(v0, v)), 0, eq,
+          Equal.cong(Bool, U32, x => FA.FA.b01(x), U32.is_eq(v0, v), False{}, eF)))}
+
+def TW.oksp_step(+t: EV.EV.Tr, +from: U32, +to: U32, +k: Nat, +ok: U32,
+    +v0: U32, +v: U32,
+    +ev0: {v0 == EV.EV.vget(t, U32.add(from, U32.from_nat(k))) : U32},
+    +ev: {v == EV.EV.vget(t, U32.add(to, U32.from_nat(k))) : U32},
+    sp: TW.OkSp<ok, {TW.pe(t, from, to, k) == True{} : Bool}>) ->
+  TW.OkSp<U32.mul(ok, A.eq01(v0, v)),
+    {TW.pe(t, from, to, 1n+k) == True{} : Bool}>:
+  match sp:
+    case OkZ{e}:
+      OkZ{Equal.trans(U32, U32.mul(ok, A.eq01(v0, v)),
+        U32.mul(0, A.eq01(v0, v)), 0,
+        Equal.cong(U32, U32, x => U32.mul(x, A.eq01(v0, v)), ok, 0, e),
+        TW.mul_zero_l(A.eq01(v0, v)))}
+    case OkO{e, p}:
+      TW.oksp_step_b(t, from, to, k, ok, v0, v, U32.is_eq(v0, v), {==},
+        ev0, ev,
+        Equal.trans(U32, U32.mul(ok, A.eq01(v0, v)),
+          U32.mul(1, A.eq01(v0, v)), A.eq01(v0, v),
+          Equal.cong(U32, U32, x => U32.mul(x, A.eq01(v0, v)), ok, 1, e),
+          TW.mul_one_l(A.eq01(v0, v))),
+        FA.FA.eq01_eq(v0, v), p)
