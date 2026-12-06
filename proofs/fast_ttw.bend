@@ -168,3 +168,101 @@ def TW.pe_mono(+t: EV.EV.Tr, +from: U32, +to: U32, +N: Nat, +k: Nat,
       Logic.Proof.and_intro(TW.pe(t, from, to, Np), U32.is_eq(vn_from, vn_to),
         hp, hcell)
 
+
+# ---------------------------------------------------------------------------
+# A statement guarded by a 0/1 value
+# ---------------------------------------------------------------------------
+
+# `Sound(x, P)` is the claim "if x is 1 then P", with the two cases as
+# constructors so that the flag never has to be normalised.
+type TW.Sound<-x: U32, P: Data> is Data:
+  STrue{e: {x == 1 : U32}, p: P}
+  SFalse{e: {U32.is_eq(x, 1) == False{} : Bool}}
+
+# `ok` is 0, or `ok` is 1 and `P` holds.
+type TW.OkSp<-ok: U32, P: Data> is Data:
+  OkZ{e: {ok == 0 : U32}}
+  OkO{e: {ok == 1 : U32}, p: P}
+
+def TW.sound_zero(-x: U32, P: Data, +e: {x == 0 : U32}) -> TW.Sound<x, P>:
+  +ef : {U32.is_eq(x, 1) == U32.is_eq(0, 1) : Bool} =
+    Equal.cong(U32, Bool, y => U32.is_eq(y, 1), x, 0, e)
+  SFalse{Equal.trans(Bool, U32.is_eq(x, 1), U32.is_eq(0, 1), False{}, ef, {==})}
+
+def TW.sound_ok(-x: U32, -ok: U32, P: Data, +ex: {x == ok : U32},
+    sp: TW.OkSp<ok, P>) -> TW.Sound<x, P>:
+  match sp:
+    case OkZ{e}:
+      TW.sound_zero(x, P, Equal.trans(U32, x, ok, 0, ex, e))
+    case OkO{e, p}:
+      STrue{Equal.trans(U32, x, ok, 1, ex, e), p}
+
+def TW.sound_apply(-x: U32, P: Data, s: TW.Sound<x, P>, +e: {x == 1 : U32}) -> P:
+  match s:
+    case STrue{et, p}:
+      p
+    case SFalse{ef}:
+      +et : {U32.is_eq(x, 1) == True{} : Bool} =
+        Equal.trans(Bool, U32.is_eq(x, 1), U32.is_eq(1, 1), True{},
+          Equal.cong(U32, Bool, y => U32.is_eq(y, 1), x, 1, e),
+          Arr.Arr.u32_is_eq_refl(1))
+      Empty.absurd(P, Logic.Proof.false_ne_true(
+        Equal.trans(Bool, False{}, U32.is_eq(x, 1), True{},
+          Equal.sym(Bool, U32.is_eq(x, 1), False{}, ef), et)))
+
+# ---------------------------------------------------------------------------
+# The goal of the loop, packed so the checker does not unfold `W.wcm_go`
+# ---------------------------------------------------------------------------
+
+# The loop's result contract: the `Sound` statement about the flag the code
+# returns. It is a dedicated Data type so that comparing two goals never asks
+# the checker to normalise a recursive `W.wcm_go` application.
+type TW.Goal<-a2: Array<U32>, +v: U32, +fuel: Nat, +ph: U32, +i: U32,
+    +from: U32, +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32, +gg: U32,
+    P: Data> is Data:
+  MkG{s: TW.Sound<TW.rd(W.wcm_go(fuel, ph, i, from, to, n, ok, v0, c, gg, (a2, v)), W.wflagcell(c, gg)), P>}
+
+def TW.goal_mk(-a2: Array<U32>, +v: U32, +fuel: Nat, +ph: U32, +i: U32,
+    +from: U32, +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32, +gg: U32,
+    P: Data,
+    s: TW.Sound<TW.rd(W.wcm_go(fuel, ph, i, from, to, n, ok, v0, c, gg, (a2, v)), W.wflagcell(c, gg)), P>) ->
+  TW.Goal<a2, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>:
+  MkG{s}
+
+def TW.goal_un(-a2: Array<U32>, +v: U32, +fuel: Nat, +ph: U32, +i: U32,
+    +from: U32, +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32, +gg: U32,
+    P: Data,
+    g: TW.Goal<a2, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>) ->
+  TW.Sound<TW.rd(W.wcm_go(fuel, ph, i, from, to, n, ok, v0, c, gg, (a2, v)), W.wflagcell(c, gg)), P>:
+  match g:
+    case MkG{s}:
+      s
+
+# Rewrite the phase of a goal.
+def TW.goal_ph(-a2: Array<U32>, +v: U32, +fuel: Nat, +ph1: U32, +ph2: U32,
+    +i: U32, +from: U32, +to: U32, +n: U32, +ok: U32, +v0: U32, +c: U32,
+    +gg: U32, P: Data, +e: {ph1 == ph2 : U32},
+    g: TW.Goal<a2, v, fuel, ph1, i, from, to, n, ok, v0, c, gg, P>) ->
+  TW.Goal<a2, v, fuel, ph2, i, from, to, n, ok, v0, c, gg, P>:
+  %e : TW.Goal<a2, v, fuel, _, i, from, to, n, ok, v0, c, gg, P>
+  g
+
+# Rewrite the carried array of a goal.
+def TW.goal_a(-a1: Array<U32>, -a2: Array<U32>, +v: U32,
+    +fuel: Nat, +ph: U32, +i: U32, +from: U32, +to: U32, +n: U32,
+    +ok: U32, +v0: U32, +c: U32, +gg: U32, P: Data,
+    +e: {a1 == a2 : Array<U32>},
+    g: TW.Goal<a1, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>) ->
+  TW.Goal<a2, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>:
+  %e : TW.Goal<_, v, fuel, ph, i, from, to, n, ok, v0, c, gg, P>
+  g
+
+# Rewrite the carried value of a goal.
+def TW.goal_v(-a2: Array<U32>, +v1: U32, +v2: U32,
+    +fuel: Nat, +ph: U32, +i: U32, +from: U32, +to: U32, +n: U32,
+    +ok: U32, +v0: U32, +c: U32, +gg: U32, P: Data,
+    +e: {v1 == v2 : U32},
+    g: TW.Goal<a2, v1, fuel, ph, i, from, to, n, ok, v0, c, gg, P>) ->
+  TW.Goal<a2, v2, fuel, ph, i, from, to, n, ok, v0, c, gg, P>:
+  %e : TW.Goal<a2, _, fuel, ph, i, from, to, n, ok, v0, c, gg, P>
+  g
