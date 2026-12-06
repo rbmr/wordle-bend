@@ -244,7 +244,7 @@ def ex0(p: Array<U32> & U32, +n: U32, +c: U32, +gg: U32) ->
   (a, +h1) = p
   +want = U32.or(h1, 1)
   +base = U32.add(G.off_tt(c, gg),
-                  U32.mul(U32.and(want, U32.sub(G.ttb(), 1)), 8))
+                  U32.mul(U32.and(want, U32.sub(G.ttb(c), 1)), 8))
   ex1(Array.get(U32, a, U32.add(base, 4)), want, base, n, c, gg)
 
 def tt_exact(a: Array<U32>, +n: U32, +c: U32, +gg: U32) ->

@@ -368,9 +368,11 @@ def reason_text(r: U32) -> String:
       "unknown"
 
 def mode_to_par(mode: U32) -> U32:
+  # The driver reads par - 1 as the witness prefix: 9 = parallel root with the
+  # first eight tuples as the witness (the reference's default).
   match mode:
     case 70000:
-      1
+      9
     case _:
       0
 

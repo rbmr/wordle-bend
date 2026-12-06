@@ -541,20 +541,41 @@ def p2_go(+fuel: Nat, +ph: U32, +ci: U32, +g: U32, +best: U32, +lmk: U32,
           a10 = Array.set(U32, a9, qc(c, gg, 707), gen)
           Array.set(U32, a10, G.hintcell(dep, c, gg), plb)
 
+# Copy m cells from src to dst (the root merge copies the phase-1 tuples to
+# the front of the phase-2 list).
+def cpt_go(+fuel: Nat, +i: U32, +m: U32, +src: U32, +dst: U32,
+           p: Array<U32> & U32) -> Array<U32>:
+  match fuel:
+    case 0n:
+      (a2, _) = p
+      a2
+    case 1n+f:
+      (a2, +v) = p
+      a3 = Array.set(U32, a2, U32.add(dst, i), v)
+      +i2 = U32.inc(i)
+      +done = A.ge01(i2, m)
+      cpt_go(f, i2, m, src, dst,
+             Array.get(U32, a3, A.sel(done, 0, U32.add(src, i2))))
+
+# Exactly m steps (fuel = m), so nothing is written past dst + m - 1.
+def cpt(a: Array<U32>, +src: U32, +dst: U32, +m: U32) -> Array<U32>:
+  cpt_go(U32.to_nat(m), 0, m, src, dst, Array.get(U32, a, src))
+
 def p2_start(+fuel: Nat, p: Array<U32> & U32, +ss: U32, +n: U32, +beta: U32,
              +pmk: U32, +dep: U32, +gen: U32, +c: U32, +gg: U32,
-             +nch: U32) -> Array<U32>:
+             +nch: U32, +nt0: U32) -> Array<U32>:
   (a2, +h) = p
   # `plb` starts from the hint phase 1 recorded, so a phase-2 scan that finds
-  # nothing keeps that guess.
-  p2_go(fuel, 19, 0, 0, beta, 0, 0, 4294967295, 0, 0, 0, gen, 0, 0, ss, n,
+  # nothing keeps that guess. nt0: tuples already at the front of the list (the
+  # root merge's phase-1 tuples); the scan appends after them.
+  p2_go(fuel, 19, 0, 0, beta, 0, 0, 4294967295, nt0, 0, 0, gen, 0, 0, ss, n,
         pmk, dep, c, gg, 0, 0, 0, 0, 0, 0, 0, 0, h, nch, 0,
         Array.get(U32, a2, S.markgencell(c, gg)))
 
 def p2_scan(a: Array<U32>, +ss: U32, +n: U32, +beta: U32, +pmk: U32,
-            +dep: U32, +gen: U32, +c: U32, +gg: U32, +mode: U32) ->
-            Array<U32>:
+            +dep: U32, +gen: U32, +c: U32, +gg: U32, +mode: U32,
+            +nt0: U32) -> Array<U32>:
   +fuel = Nat.add(Nat.mul(U32.to_nat(gg), 128n), 4096n)
   +nch = U32.and(U32.shrn(mode, 8n), 1)
   p2_start(fuel, Array.get(U32, a, G.hintcell(dep, c, gg)), ss, n, beta, pmk,
-           dep, gen, c, gg, nch)
+           dep, gen, c, gg, nch, nt0)

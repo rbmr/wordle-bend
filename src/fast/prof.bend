@@ -146,12 +146,20 @@ def dnt_cell(+c: U32, +gg: U32, +j: U32) -> U32:
 def dnres(+c: U32, +gg: U32) -> U32:
   U32.add(G.off_prof(c, gg), 736)
 
-# ph 0 set[o+i] -> 1 fb[fb+v] -> 2 cnt[r] -> 3 count (two writes, advance)
-# -> 4..5 clear the touched cells -> 6 write the result.
+# ph 0 set[o+i] -> 1 fb[fb+v] -> 2 cnt[r] -> 3 count (one write, advance)
+# -> 6 write the result.
+#
+# The count cells (pb+224+r) hold the tag of the last call that saw response r,
+# so a call needs no clear pass: a response is new when its cell differs from
+# this call's tag. The tag lives in pb+737 and grows by one per call; before it
+# would wrap, the 243 cells are cleared and the tag restarts at 1.
+#
+# Early stop: once t + (k - i) <= mx the guess cannot reach more than mx
+# distinct responses, so the caller's max is unchanged whatever the rest gives;
+# the walk stops and returns the partial t (<= mx).
 #
 # The region bases are precomputed once per call of dcount (`pb` = off_prof,
-# `fb` = g*c): the offset chain is ~30 arithmetic ops (three multiplies by c and
-# five by the depth count), and this is the hottest loop of the port.
+# `fb` = g*c): this is the hottest loop of the port.
 #
 # Every decision here is a *primitive* expression, not a call of an arith.bend
 # helper: a non-recursive Bend def compiles to a real C function (with its own
@@ -159,7 +167,8 @@ def dnres(+c: U32, +gg: U32) -> U32:
 # through ~8 of them. `x >> 31` on the wrapping difference is the sign test:
 # `ge01(a,b) = 1 - ((a-b)>>31)` and `eq01(x,0) = (x-1)>>31`.
 def dn_go(+fuel: Nat, +ph: U32, +i: U32, +j: U32, +fb: U32, +o: U32, +k: U32,
-          +t: U32, +r: U32, +pb: U32, p: Array<U32> & U32) -> Array<U32>:
+          +t: U32, +r: U32, +pb: U32, +tag: U32, +mx: U32,
+          p: Array<U32> & U32) -> Array<U32>:
   match fuel:
     case 0n:
       (a2, _) = p
@@ -168,11 +177,12 @@ def dn_go(+fuel: Nat, +ph: U32, +i: U32, +j: U32, +fb: U32, +o: U32, +k: U32,
       match ph:
         case 0:
           (a2, _) = p
-          dn_go(f, 1, i, j, fb, o, k, t, r, pb, Array.get(U32, a2, U32.add(o, i)))
+          dn_go(f, 1, i, j, fb, o, k, t, r, pb, tag, mx,
+                Array.get(U32, a2, U32.add(o, i)))
         case 1:
           (a2, +v) = p
           +fi = U32.add(fb, v)
-          dn_go(f, 2, i, U32.and(fi, 3), fb, o, k, t, r, pb,
+          dn_go(f, 2, i, U32.and(fi, 3), fb, o, k, t, r, pb, tag, mx,
                 Array.get(U32, a2, U32.shrn(fi, 2n)))
         case 2:
           # Byte extract with constant shifts only (Bend has no variable shift
@@ -184,48 +194,61 @@ def dn_go(+fuel: Nat, +ph: U32, +i: U32, +j: U32, +fb: U32, +o: U32, +k: U32,
           +t2 = U32.add(t1, U32.mul(U32.and(j, 1),
                                     U32.sub(U32.shrn(t1, 8n), t1)))
           +resp = U32.and(t2, 255)
-          dn_go(f, 3, i, 0, fb, o, k, t, resp, pb,
+          dn_go(f, 3, i, 0, fb, o, k, t, resp, pb, tag, mx,
                 Array.get(U32, a2, U32.add(U32.add(pb, 224), resp)))
         case 3:
           (a2, +v) = p
-          +new = U32.shrn(U32.sub(v, 1), 31n)
-          a3 = Array.set(U32, a2, U32.add(U32.add(pb, 224), r), U32.inc(v))
-          a4 = Array.set(U32, a3, U32.add(U32.add(pb, 480), t), r)
+          # new = (v != tag): d | -d has bit 31 set exactly when d != 0.
+          +d = U32.xor(v, tag)
+          +new = U32.shrn(U32.or(d, U32.sub(0, d)), 31n)
+          a3 = Array.set(U32, a2, U32.add(U32.add(pb, 224), r), tag)
           +i2 = U32.inc(i)
           +t2 = U32.add(t, new)
-          +done = U32.sub(1, U32.shrn(U32.sub(i2, k), 31n))
+          +fin = U32.sub(1, U32.shrn(U32.sub(i2, k), 31n))
+          +reach = U32.add(t2, U32.sub(k, U32.min(i2, k)))
+          +nobeat = U32.sub(1, U32.shrn(U32.sub(mx, reach), 31n))
+          +done = U32.max(fin, nobeat)
           +sb = U32.add(o, i2)
-          +cb = U32.add(pb, 224)
-          +idx = U32.add(sb, U32.mul(done, U32.sub(cb, sb)))
-          dn_go(f, U32.mul(done, 4), i2, 0, fb, o, k, t2, r, pb,
-                Array.get(U32, a4, idx))
-        case 4:
-          (a2, _) = p
-          +done = U32.sub(1, U32.shrn(U32.sub(j, t), 31n))
-          +tb = U32.add(U32.add(pb, 480), j)
-          +idx = U32.add(tb, U32.mul(done, U32.sub(U32.add(pb, 224), tb)))
-          dn_go(f, U32.add(5, done), i, j, fb, o, k, t, r, pb,
-                Array.get(U32, a2, idx))
-        case 5:
-          (a2, +v) = p
-          a3 = Array.set(U32, a2, U32.add(U32.add(pb, 224), v), 0)
-          +j2 = U32.inc(j)
-          +done = U32.sub(1, U32.shrn(U32.sub(j2, t), 31n))
-          +tb = U32.add(U32.add(pb, 480), j2)
-          +idx = U32.add(tb, U32.mul(done, U32.sub(U32.add(pb, 224), tb)))
-          dn_go(f, U32.add(4, U32.mul(done, 2)), i, j2, fb, o, k, t, r, pb,
-                Array.get(U32, a3, idx))
+          +nx = U32.add(U32.mul(done, 6), U32.mul(U32.sub(1, done), 0))
+          dn_go(f, nx, i2, 0, fb, o, k, t2, r, pb, tag, mx,
+                Array.get(U32, a3, U32.mul(U32.sub(1, done), sb)))
         case 6:
           (a2, _) = p
           a3 = Array.set(U32, a2, U32.add(pb, 736), t)
-          dn_go(f, 7, i, j, fb, o, k, t, r, pb, Array.get(U32, a3, 0))
+          dn_go(f, 7, i, j, fb, o, k, t, r, pb, tag, mx, Array.get(U32, a3, 0))
         case _:
           (a2, _) = p
           a2
 
+# Clear the 243 count cells (only when the tag would wrap).
+def dn_clr(+fuel: Nat, +i: U32, +pb: U32, a: Array<U32>) -> Array<U32>:
+  match fuel:
+    case 0n:
+      a
+    case 1n+f:
+      a2 = Array.set(U32, a, U32.add(U32.add(pb, 224), i), 0)
+      dn_clr(f, U32.inc(i), pb, a2)
+
+def dn_clrw(+w: U32, +pb: U32, a: Array<U32>) -> Array<U32>:
+  match w:
+    case 1:
+      dn_clr(243n, 0, pb, a)
+    case _:
+      a
+
+def dn_start(p: Array<U32> & U32, +fb: U32, +o: U32, +k: U32, +pb: U32,
+             +mx: U32) -> Array<U32>:
+  (a, +old) = p
+  +dw = U32.xor(old, 4294967294)
+  +wrap = U32.sub(1, U32.shrn(U32.or(dw, U32.sub(0, dw)), 31n))
+  a1 = dn_clrw(wrap, pb, a)
+  +tag = U32.add(U32.mul(wrap, 1), U32.mul(U32.sub(1, wrap), U32.inc(old)))
+  a2 = Array.set(U32, a1, U32.add(pb, 737), tag)
+  +fuel = Nat.add(Nat.mul(U32.to_nat(k), 4n), 16n)
+  dn_go(fuel, 0, 0, 0, fb, o, k, 0, 0, pb, tag, mx, Array.get(U32, a2, o))
+
 def dcount(a: Array<U32>, +g: U32, +o: U32, +k: U32, +c: U32,
-           +gg: U32) -> Array<U32>:
+           +gg: U32, +mx: U32) -> Array<U32>:
   +fb = U32.mul(g, c)
   +pb = G.off_prof(c, gg)
-  +fuel = Nat.add(Nat.mul(U32.to_nat(k), 8n), 80n)
-  dn_go(fuel, 0, 0, 0, fb, o, k, 0, 0, pb, Array.get(U32, a, o))
+  dn_start(Array.get(U32, a, U32.add(pb, 737)), fb, o, k, pb, mx)

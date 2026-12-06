@@ -66,7 +66,7 @@ def kc_go(+fuel: Nat, +ph: U32, +i: U32, +o: U32, +k: U32, +mx: U32,
         case 4:
           # The guess index is the value read at phase 1, not the set element.
           (a2, +v) = p
-          a3 = P.dcount(a2, v, o, k, c, gg)
+          a3 = P.dcount(a2, v, o, k, c, gg, mx)
           kc_go(f, 3, i, o, k, mx, eff, dep, c, gg, v,
                 Array.get(U32, a3, P.dnres(c, gg)))
         case 3:
@@ -194,7 +194,7 @@ def km_go(+fuel: Nat, +ph: U32, +g: U32, +o: U32, +k: U32, +mx: U32,
                 Array.get(U32, a2, idx))
         case 2:
           (a2, _) = p
-          a3 = P.dcount(a2, g, o, k, c, gg)
+          a3 = P.dcount(a2, g, o, k, c, gg, mx)
           km_go(f, 3, g, o, k, mx, eff, dep, c, gg, act, cl, pk, pr,
                 Array.get(U32, a3, P.dnres(c, gg)))
         case 3:

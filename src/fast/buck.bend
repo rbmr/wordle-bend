@@ -50,8 +50,8 @@ def upd2(+oex: U32, +old: U32, +v: U32, +nex: U32) -> U32:
   +nlb = U32.sub(1, nex)
   U32.sub(U32.sub(1, U32.mul(oex, nlb)), U32.mul(nlb, A.lt01(v, old)))
 
-def ttmaskb() -> U32:
-  U32.sub(G.ttb(), 1)
+def ttmaskb(+c: U32) -> U32:
+  U32.sub(G.ttb(c), 1)
 
 def ev(+fuel: Nat, +ph: U32, +j: U32, +o: U32, +k: U32, +cv: U32,
        +pmk: U32, +pn: U32, +h1: U32, +h2: U32, +k1: U32, +k2h: U32, +base: U32,
@@ -88,7 +88,7 @@ def ev(+fuel: Nat, +ph: U32, +j: U32, +o: U32, +k: U32, +cv: U32,
           (a2, _) = p
           +k1b = U32.or(h1, 1)
           +base0 = U32.add(G.off_tt(c, gg),
-                           U32.mul(U32.and(k1b, ttmaskb()), 8))
+                           U32.mul(U32.and(k1b, ttmaskb(c)), 8))
           +cm1 = cmk1(dep, c, gg)
           a3 = Array.set(U32, a2, cm1, h1)
           a4 = Array.set(U32, a3, U32.inc(cm1), h2)

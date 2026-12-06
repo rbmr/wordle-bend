@@ -44,8 +44,8 @@ def hsh1(+dep: U32, +c: U32, +gg: U32) -> U32:
 def hsh2(+dep: U32, +c: U32, +gg: U32) -> U32:
   U32.add(U32.add(G.off_cmk(c, gg), U32.mul(dep, 1024)), 1)
 
-def ttmask() -> U32:
-  U32.sub(G.ttb(), 1)
+def ttmask(+c: U32) -> U32:
+  U32.sub(G.ttb(c), 1)
 
 def cell_val(+c: U32, +gg: U32) -> U32:
   U32.add(G.off_qgen(c, gg), 609)
@@ -141,6 +141,7 @@ def pr_npr(+c: U32, +gg: U32) -> U32:
 def pr_flag(+c: U32, +gg: U32) -> U32:
   qcell(c, gg, 742)
 
+
 # p1/p2 tuple buffer bases for this depth.
 def p1base(+dep: U32, +c: U32, +gg: U32) -> U32:
   U32.add(G.off_p1t(c, gg), U32.mul(dep, U32.mul(c, 3)))
@@ -220,7 +221,7 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
         case 92:
           (a2, +h2) = p
           +base = U32.add(G.off_tt(c, gg),
-                          U32.mul(U32.and(bcur, ttmask()), 8))
+                          U32.mul(U32.and(bcur, ttmask(c)), 8))
           step(f, c, gg, 0, 93, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, base, bcur, h2, lbk, cut, gen, ret, nst, ngs,
                nht, npr, stk, Array.get(U32, a2, U32.add(base, 4)))
@@ -370,42 +371,68 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
                Array.get(U32, a2, qcell(c, gg, 706)))
         case 47:
           (a2, +v) = p
+          a3 = a2
           step(f, c, gg, 0, 48, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs,
-               nht, U32.add(npr, v), stk, Array.get(U32, a2, rg(c, gg)))
+               nht, U32.add(npr, v), stk, Array.get(U32, a3, rg(c, gg)))
         case 48:
           (a2, +v) = p
           +walk = U32.and(A.gt01b(best, lb), A.ge01(nt, 1))
           # The walk keeps mode bit 8 (no cheap bound) that a tree-capture
           # search set at entry; the phase-2 scan needs it too.
-          step(f, c, gg, 0, A.sel(walk, 49, 50), ss, n, beta, pmk, dep, best, lb, lmk,
-               v1k, v2k, mv, nt, 0, U32.or(1, U32.and(mode, 256)), g, cost, bcur, t, lbk, cut, v, ret,
-               nst, ngs, nht, npr, stk, Array.get(U32, a2, 0))
+          +root = A.eq01(dep, 0)
+          step(f, c, gg, 0, A.sel(root, 187, A.sel(walk, 49, 50)), ss, n, beta, pmk,
+               dep, best, lb, lmk, v1k, v2k, mv, nt, 0, U32.or(1, U32.and(mode, 256)),
+               g, cost, bcur, t, lbk, cut, v, ret, nst, ngs, nht, npr, stk,
+               Array.get(U32, a2, A.sel(root, pr_flag(c, gg), 0)))
+        case 187:
+          # Root merge (Rust's solve_parallel_depth2 orders every root guess by
+          # its bound): the probe's root copies its phase-1 tuples to the front
+          # of the phase-2 list and skips the phase-1 walk; phase 2 appends its
+          # own tuples, and the sort and the stage-2 lanes take all of them.
+          # mode 9 = phase-1 mode (low bits 1) with the merge mark (bit 3); bit
+          # 8 (no cheap bound) is kept. Tree-capture searches clear pr_flag, so
+          # they never merge.
+          (a2, +v) = p
+          +rm = A.eq01(v, 1)
+          +walk = U32.and(A.gt01b(best, lb), A.ge01(nt, 1))
+          a3 = P.cpt(a2, p1base(dep, c, gg), p2base(dep, c, gg),
+                     U32.mul(U32.mul(rm, nt), 3))
+          step(f, c, gg, 0, A.sel(rm, 50, A.sel(walk, 49, 50)), ss, n, beta,
+               pmk, dep, best, lb, lmk, v1k, v2k, mv, nt, 0,
+               U32.or(A.sel(rm, 9, 1), U32.and(mode, 256)), g,
+               cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht, npr, stk,
+               Array.get(U32, a3, 0))
         case 49:
           (a2, _) = p
           +b0 = p1base(dep, c, gg)
           a3 = P.sort3(a2, b0, nt)
-          +idx = U32.add(b0, 0)
           step(f, c, gg, 0, 170, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, 0, 1, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht,
-               npr, stk, Array.get(U32, a3, idx))
+               npr, stk, Array.get(U32, a3, b0))
         case 50:
           (a2, _) = p
           +p2min = U32.from_nat(B.phase2_capacity_bound(U32.to_nat(n),
                                                         U32.to_nat(pmk),
                                                         U32.to_nat(pmk)))
           +eff = U32.max(lb, p2min)
-          +run = A.gt01b(best, eff)
+          # Root merge (mode bit 3): the phase-1 tuples are still unwalked, and
+          # p2min bounds only non-candidate guesses, so with pending phase-1
+          # tuples the state must go on to the merged walk; the mark rides in
+          # mode bit 3 to phase 161.
+          +rm = U32.and(U32.shrn(mode, 3n), 1)
+          +pend = U32.mul(rm, A.ge01(nt, 1))
+          +run = U32.max(A.gt01b(best, eff), pend)
           +enough = A.ge01(n, P.mkn2(best, lmk, n))
           +next = A.sel(run, A.sel(enough, 51, 62), 70)
           step(f, c, gg, 0, next, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k,
-               A.sel(run, mv, U32.min(mv, p2min)), A.sel(run, 0, nt), 0,
-               U32.or(2, U32.and(mode, 256)), g,
+               A.sel(run, mv, U32.min(mv, p2min)), A.sel(run, A.sel(rm, nt, 0), nt), 0,
+               U32.or(A.sel(rm, 10, 2), U32.and(mode, 256)), g,
                cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht, npr, stk,
                Array.get(U32, a2, 0))
         case 51:
           (a2, _) = p
-          a3 = P.p2_scan(a2, ss, n, best, pmk, dep, gen, c, gg, mode)
+          a3 = P.p2_scan(a2, ss, n, best, pmk, dep, gen, c, gg, mode, nt)
           step(f, c, gg, 0, 52, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs,
                nht, npr, stk, Array.get(U32, a3, rb(c, gg)))
@@ -467,8 +494,13 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
                       4294967295)
           # tl == MAXU means "not available" (Rust skips it).
           +tl = U32.min(p1, p2)
-          +lb2 = U32.max(U32.max(lb, v),
-                         U32.mul(tl, U32.sub(1, A.eq01(tl, 4294967295))))
+          +lb2x = U32.max(U32.max(lb, v),
+                          U32.mul(tl, U32.sub(1, A.eq01(tl, 4294967295))))
+          # Root merge: v and tl bound the non-candidate guesses only, and the
+          # merged list still holds unwalked candidate tuples, so the state
+          # keeps its phase-1 lb (valid for every guess); the lanes' early stop
+          # (lb >= ret) and the walk decision then stay sound.
+          +lb2 = A.sel(U32.and(U32.shrn(mode, 3n), 1), lb, lb2x)
           +walk = U32.and(A.lt01(lb2, best), A.ge01(nt, 1))
           step(f, c, gg, 0, A.sel(walk, 63, 70), ss, n, beta, pmk, dep, best, lb2,
                lmk, v1k, v2k, mv, nt, ti, mode, g, cost, bcur, t, lbk, cut,
@@ -591,15 +623,16 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
           # index is congruent to the lane. A sequential state keeps mode = 1/2,
           # so every tuple is evaluated.
           (a2, +v) = p
-          +lane = U32.shrn(mode, 3n)
+          +lane = U32.and(U32.shrn(mode, 3n), 31)
+          +wp = U32.shrn(mode, 8n)
           +par = U32.and(U32.shrn(mode, 2n), 1)
           # Witness lane (0) takes the first eight tuples, which are the most
           # promising by (lb, exp); the other three lanes take everything else
           # round-robin. The witness bound is what the lanes' pass-1 fast abort
           # needs, so it must be the optimum: an eight-tuple prefix finds it,
           # a 1/16 stride does not (measured: 1472 vs 1467 -> 2x the visits).
-          +w0 = A.lt01(ti, 8)
-          +r4 = U32.and(U32.sub(ti, U32.min(ti, 8)), 3)
+          +w0 = A.lt01(ti, wp)
+          +r4 = U32.and(U32.sub(ti, U32.min(ti, wp)), 3)
           +tail = U32.mul(U32.sub(1, w0), A.eq01(r4, U32.sub(lane, 1)))
           +lanepick = A.sel(A.eq01(lane, 0), w0, tail)
           +hit = U32.max(U32.sub(1, par), lanepick)
@@ -677,7 +710,7 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
         case 102:
           (a2, +h2) = p
           +base = U32.add(G.off_tt(c, gg),
-                          U32.mul(U32.and(bcur, ttmask()), 8))
+                          U32.mul(U32.and(bcur, ttmask(c)), 8))
           step(f, c, gg, 0, 103, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, base, bcur, h2, lbk, cut, gen, ret, nst,
                ngs, nht, npr, stk, Array.get(U32, a2, U32.add(base, 4)))

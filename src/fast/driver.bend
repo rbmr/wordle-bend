@@ -100,19 +100,28 @@ def maxk(+c: U32, +gg: U32, a: Array<U32>) -> Array<U32>:
 def fuel_for(+c: U32, +gg: U32) -> Nat:
   Nat.add(Nat.mul(U32.to_nat(c), 65536n), Nat.mul(U32.to_nat(gg), 16384n))
 
-def lane_mode(+lane: U32) -> U32:
-  U32.add(6, U32.mul(8, lane))
+def lane_mode(+lane: U32, +wp: U32) -> U32:
+  U32.add(U32.add(6, U32.mul(8, lane)), U32.mul(256, wp))
 
 # One lane worker: resume the probe state at the tuple walk.
 def runlane(+lane: U32, +c: U32, +gg: U32, +ss: U32, +beta: U32,
-            +pmk: U32, +gen: U32, a: Array<U32>) -> Array<U32>:
+            +pmk: U32, +gen: U32, +wp: U32, a: Array<U32>) -> Array<U32>:
   E.step(fuel_for(c, gg), c, gg, 0, 190, ss, c, beta, pmk, 0, beta, 0, 0, 0,
-         0, 4294967295, 0, 0, lane_mode(lane), 0, 0, 0, 0, 0, beta, gen, 0,
+         0, 4294967295, 0, 0, lane_mode(lane, wp), 0, 0, 0, 0, 0, beta, gen, 0,
          0, 0, 0, 0, Nil{}, Array.get(U32, a, 0))
 
 # Cell of the worker result block: 609 cost, 610..613 the four counters.
 def rescell(+i: U32, +c: U32, +gg: U32) -> U32:
   U32.add(U32.add(G.off_qgen(c, gg), 609), i)
+
+# Result index used by the merge: 0 cost, 1..4 the four counters, 5 the
+# active-filter counter (748, outside the 609..613 block).
+def resc(+i: U32, +c: U32, +gg: U32) -> U32:
+  +base = U32.add(G.off_qgen(c, gg), 609)
+  A.sel(A.eq01(i, 5), U32.add(G.off_qgen(c, gg), 748), U32.add(base, i))
+
+# End-of-run diagnostics for the witness arena (see ttw.bend): cell 747 counts
+# arena wraps and cell 614 is the last cursor. Both are free to read here.
 
 # Probe counters, written by phase 178 into cells the workers never touch.
 def basecell(+i: U32, +c: U32, +gg: U32) -> U32:
@@ -133,25 +142,25 @@ def mg_go(+fuel: Nat, +ph: U32, +i: U32, +acc: U32, +c: U32, +gg: U32,
       match ph:
         case 0:
           (s2, +v) = p
-          mg_go(f, 1, i, v, c, gg, s2, Array.get(U32, o, rescell(i, c, gg)))
+          mg_go(f, 1, i, v, c, gg, s2, Array.get(U32, o, resc(i, c, gg)))
         case 1:
           (d2, +old) = p
-          +idx = rescell(i, c, gg)
+          +idx = resc(i, c, gg)
           +is0 = A.eq01(i, 0)
           +sum = U32.add(old, acc)
           +mn = A.sel(A.lt01(acc, old), acc, old)
           a3 = Array.set(U32, d2, idx, A.sel(is0, mn, sum))
           +i2 = U32.inc(i)
-          +done = A.ge01(i2, 5)
+          +done = A.ge01(i2, 6)
           mg_go(f, A.sel(done, 9, 0), i2, 0, c, gg, a3,
-                Array.get(U32, o, A.sel(done, 0, rescell(i2, c, gg))))
+                Array.get(U32, o, A.sel(done, 0, resc(i2, c, gg))))
         case _:
           (a2, _) = p
           o
 
 def fold5(dst: Array<U32>, src: Array<U32>, +c: U32, +gg: U32) -> Array<U32>:
-  mg_go(Nat.add(Nat.mul(5n, 8n), 8n), 0, 0, 0, c, gg, dst,
-        Array.get(U32, src, rescell(0, c, gg)))
+  mg_go(Nat.add(Nat.mul(6n, 8n), 8n), 0, 0, 0, c, gg, dst,
+        Array.get(U32, src, resc(0, c, gg)))
 
 # Add the probe counters (738..741) to the counter cells 610..613. The workers
 # start their counters at zero, so lane 0's own counters are already there and
@@ -206,56 +215,63 @@ def merge5(a1: Array<U32>, a2: Array<U32>, a3: Array<U32>, a4: Array<U32>,
 # so all four cores work during the parallel stage.
 def c3e(p: Array<U32> & Array<U32>, x1: Array<U32>, x2: Array<U32>,
         x3: Array<U32>, +c: U32, +gg: U32, +ss: U32, +beta: U32, +pmk: U32,
-        +gen: U32) -> Array<U32>:
+        +gen: U32, +wp: U32) -> Array<U32>:
   (a1, x4) = p
-  r1 r2 r3 r4 = runlane(1, c, gg, ss, beta, pmk, gen, x1) runlane(2, c, gg, ss, beta, pmk, gen, x2) runlane(3, c, gg, ss, beta, pmk, gen, x3) runlane(4, c, gg, ss, beta, pmk, gen, x4)
+  # The clones carry the probe's and lane 0's skip counter (748); zero it so
+  # the merge sum counts it once (from a1).
+  +sk = U32.add(G.off_qgen(c, gg), 748)
+  y1 = Array.set(U32, x1, sk, 0)
+  y2 = Array.set(U32, x2, sk, 0)
+  y3 = Array.set(U32, x3, sk, 0)
+  y4 = Array.set(U32, x4, sk, 0)
+  r1 r2 r3 r4 = runlane(1, c, gg, ss, beta, pmk, gen, wp, y1) runlane(2, c, gg, ss, beta, pmk, gen, wp, y2) runlane(3, c, gg, ss, beta, pmk, gen, wp, y3) runlane(4, c, gg, ss, beta, pmk, gen, wp, y4)
   merge5(a1, r1, r2, r3, r4, c, gg)
 
 def c3d(p: Array<U32> & Array<U32>, x1: Array<U32>, x2: Array<U32>,
         +c: U32, +gg: U32, +ss: U32, +beta: U32, +pmk: U32,
-        +gen: U32) -> Array<U32>:
+        +gen: U32, +wp: U32) -> Array<U32>:
   (a1, x3) = p
-  c3e(Array.clone(U32, a1), x1, x2, x3, c, gg, ss, beta, pmk, gen)
+  c3e(Array.clone(U32, a1), x1, x2, x3, c, gg, ss, beta, pmk, gen, wp)
 
 def c3c(p: Array<U32> & Array<U32>, x1: Array<U32>, +c: U32, +gg: U32,
-        +ss: U32, +beta: U32, +pmk: U32, +gen: U32) -> Array<U32>:
+        +ss: U32, +beta: U32, +pmk: U32, +gen: U32, +wp: U32) -> Array<U32>:
   (a1, x2) = p
-  c3d(Array.clone(U32, a1), x1, x2, c, gg, ss, beta, pmk, gen)
+  c3d(Array.clone(U32, a1), x1, x2, c, gg, ss, beta, pmk, gen, wp)
 
 def c3b(p: Array<U32> & Array<U32>, +c: U32, +gg: U32, +ss: U32,
-        +beta: U32, +pmk: U32, +gen: U32) -> Array<U32>:
+        +beta: U32, +pmk: U32, +gen: U32, +wp: U32) -> Array<U32>:
   (a1, x1) = p
-  c3c(Array.clone(U32, a1), x1, c, gg, ss, beta, pmk, gen)
+  c3c(Array.clone(U32, a1), x1, c, gg, ss, beta, pmk, gen, wp)
 
 # w1 receives the witness array with the witness value as the read value; it
 # lowers the probe best to min(probe_best, witness) before cloning.
 def w1b(p: Array<U32> & U32, +c: U32, +gg: U32, +ss: U32, +beta: U32,
-        +pmk: U32, +gen: U32, +w: U32) -> Array<U32>:
+        +pmk: U32, +gen: U32, +w: U32, +wp: U32) -> Array<U32>:
   (a, +pb) = p
   a1 = Array.set(U32, a, E.pr_best(c, gg), U32.min(pb, w))
-  c3b(Array.clone(U32, a1), c, gg, ss, beta, pmk, gen)
+  c3b(Array.clone(U32, a1), c, gg, ss, beta, pmk, gen, wp)
 
 def w1(p: Array<U32> & U32, +c: U32, +gg: U32, +ss: U32, +beta: U32,
-       +pmk: U32, +gen: U32) -> Array<U32>:
+       +pmk: U32, +gen: U32, +wp: U32) -> Array<U32>:
   (a, +w) = p
-  w1b(Array.get(U32, a, E.pr_best(c, gg)), c, gg, ss, beta, pmk, gen, w)
+  w1b(Array.get(U32, a, E.pr_best(c, gg)), c, gg, ss, beta, pmk, gen, w, wp)
 
 # `par2` sees the probe's sentinel cell: MAXU means the probe never reached the
 # phase-2 sort (it finished the small search itself), so its own result stands.
 def par2(p: Array<U32> & U32, +c: U32, +gg: U32, +ss: U32, +beta: U32,
-         +pmk: U32, +gen: U32) -> Array<U32>:
+         +pmk: U32, +gen: U32, +wp: U32) -> Array<U32>:
   (a2, +v) = p
   match v:
     case 4294967295:
       a2
     case _:
-      w1(Array.get(U32, runlane(0, c, gg, ss, beta, pmk, gen, a2),
+      w1(Array.get(U32, runlane(0, c, gg, ss, beta, pmk, gen, wp, a2),
                    rescell(0, c, gg)),
-         c, gg, ss, beta, pmk, gen)
+         c, gg, ss, beta, pmk, gen, wp)
 
 def par(a: Array<U32>, +c: U32, +gg: U32, +ss: U32, +beta: U32,
-        +pmk: U32, +gen: U32) -> Array<U32>:
-  par2(Array.get(U32, a, E.pr_best(c, gg)), c, gg, ss, beta, pmk, gen)
+        +pmk: U32, +gen: U32, +wp: U32) -> Array<U32>:
+  par2(Array.get(U32, a, E.pr_best(c, gg)), c, gg, ss, beta, pmk, gen, wp)
 
 # Sequential search: one state machine over the whole candidate set.
 def seq_search(a: Array<U32>, +c: U32, +gg: U32, +beta: U32, +pmk: U32,
@@ -268,21 +284,22 @@ def seq_search(a: Array<U32>, +c: U32, +gg: U32, +beta: U32, +pmk: U32,
 # then four lane workers on cloned arrays walk contiguous quarters of the tuple
 # list and the merge keeps the minimum value and the summed counters.
 def par_search(a: Array<U32>, +c: U32, +gg: U32, +beta: U32, +pmk: U32,
-               +sb: U32) -> Array<U32>:
+               +sb: U32, +wp: U32) -> Array<U32>:
   a0 = Array.set(U32, a, E.pr_best(c, gg), 4294967295)
   a1 = Array.set(U32, a0, E.pr_flag(c, gg), 1)
   a2 = E.step(fuel_for(c, gg), c, gg, 0, 180, sb, c, beta, pmk, 0, beta, 0, 0,
               0, 0, 4294967295, 0, 0, 0, 0, 0, 0, 0, 0, beta,
               U32.mul(gg, 1024), 0, 0, 0, 0, 0, Nil{}, Array.get(U32, a1, 0))
-  par(a2, c, gg, sb, beta, pmk, U32.mul(gg, 1024))
+  par(a2, c, gg, sb, beta, pmk, U32.mul(gg, 1024), wp)
 
 def choose(+par: U32, a: Array<U32>, +c: U32, +gg: U32, +beta: U32,
            +pmk: U32, +sb: U32) -> Array<U32>:
+  # par = 0: sequential; otherwise parallel root with witness prefix par - 1.
   match par:
-    case 1:
-      par_search(a, c, gg, beta, pmk, sb)
-    case _:
+    case 0:
       seq_search(a, c, gg, beta, pmk, sb)
+    case _:
+      par_search(a, c, gg, beta, pmk, sb, U32.sub(par, 1))
 
 def after_greedy(p: Array<U32> & U32, +c: U32, +gg: U32, +mx: U32,
                  +beta0: U32, +par: U32) -> IO(Array<U32>):
@@ -299,7 +316,8 @@ def after_greedy(p: Array<U32> & U32, +c: U32, +gg: U32, +mx: U32,
     a5 : Array<U32> <- prn(Array.get(U32, a4b, U32.add(cm, 611)), "guesses")
     a6 : Array<U32> <- prn(Array.get(U32, a5, U32.add(cm, 612)), "hits")
     a7 : Array<U32> <- prn(Array.get(U32, a6, U32.add(cm, 613)), "pruned")
-    IO.pure(Array<U32>, a7)
+    a8 : Array<U32> <- prn(Array.get(U32, a7, U32.add(cm, 747)), "wwrap")
+    IO.pure(Array<U32>, a8)
 
 def after_max(p: Array<U32> & U32, +c: U32, +gg: U32, +beta0: U32,
               +dbg: U32, +par: U32) -> IO(Array<U32>):
