@@ -31,7 +31,6 @@ import ./kup.bend as K
 import ./p12.bend as P
 import ./buck.bend as Be
 import ./ttw.bend as W
-import ./act.bend as X
 
 def noskip() -> U32:
   4294967295
@@ -133,6 +132,19 @@ def pr_npr(+c: U32, +gg: U32) -> U32:
 # after the phase-2 sort, so a nested node can never stop there.
 def pr_flag(+c: U32, +gg: U32) -> U32:
   qcell(c, gg, 742)
+
+# Bulk-synchronous lane rounds (driver rnd_go): a lane stopped at its round limit
+# saves its resume index (753), sets the "more" flag (754) and adds its counters
+# to 755..758; the driver writes the lanes' minimum best into pr_best between
+# rounds.
+def pr_ti(+c: U32, +gg: U32) -> U32:
+  qcell(c, gg, 753)
+
+def pr_more(+c: U32, +gg: U32) -> U32:
+  qcell(c, gg, 754)
+
+def pr_acc(+i: U32, +c: U32, +gg: U32) -> U32:
+  qcell(c, gg, U32.add(755, i))
 
 
 # p1/p2 tuple buffer bases for this depth.
@@ -358,7 +370,7 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
                Array.get(U32, a2, qcell(c, gg, 706)))
         case 47:
           (a2, +v) = p
-          a3 = X.mark(a2, dep, c, gg)
+          a3 = a2
           step(f, c, gg, 0, 48, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs,
                nht, U32.add(npr, v), stk, Array.get(U32, a3, rg(c, gg)))
@@ -398,17 +410,22 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
                                                         U32.to_nat(pmk),
                                                         U32.to_nat(pmk)))
           +eff = U32.max(lb, p2min)
-          +run = A.gt01b(best, eff)
+          # Root merge (mode bit 3): the phase-1 tuples are still unwalked, and
+          # p2min bounds only non-candidate guesses, so with pending phase-1
+          # tuples the state must go on to the merged walk; the mark rides in
+          # mode bit 3 to phase 161.
+          +rm = U32.and(U32.shrn(mode, 3n), 1)
+          +pend = U32.mul(rm, A.ge01(nt, 1))
+          +run = U32.max(A.gt01b(best, eff), pend)
           +enough = A.ge01(n, P.mkn2(best, lmk, n))
           +next = A.sel(run, A.sel(enough, 51, 62), 70)
           step(f, c, gg, 0, next, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k,
-               A.sel(run, mv, U32.min(mv, p2min)), A.sel(run, A.sel(U32.and(U32.shrn(mode, 3n), 1), nt, 0), nt), 0, 2, g,
+               A.sel(run, mv, U32.min(mv, p2min)), A.sel(run, A.sel(rm, nt, 0), nt), 0, A.sel(rm, 10, 2), g,
                cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht, npr, stk,
                Array.get(U32, a2, 0))
         case 51:
           (a2, _) = p
-          a2b = X.compute(a2, ss, n, dep, c, gg)
-          a3 = P.p2_scan(a2b, ss, n, best, pmk, dep, gen, c, gg, nt)
+          a3 = P.p2_scan(a2, ss, n, best, pmk, dep, gen, c, gg, nt)
           step(f, c, gg, 0, 52, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs,
                nht, npr, stk, Array.get(U32, a3, rb(c, gg)))
@@ -470,8 +487,13 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
                       4294967295)
           # tl == MAXU means "not available" (Rust skips it).
           +tl = U32.min(p1, p2)
-          +lb2 = U32.max(U32.max(lb, v),
-                         U32.mul(tl, U32.sub(1, A.eq01(tl, 4294967295))))
+          +lb2x = U32.max(U32.max(lb, v),
+                          U32.mul(tl, U32.sub(1, A.eq01(tl, 4294967295))))
+          # Root merge: v and tl bound the non-candidate guesses only, and the
+          # merged list still holds unwalked candidate tuples, so the state
+          # keeps its phase-1 lb (valid for every guess); the lanes' early stop
+          # (lb >= ret) and the walk decision then stay sound.
+          +lb2 = A.sel(U32.and(U32.shrn(mode, 3n), 1), lb, lb2x)
           +walk = U32.and(A.lt01(lb2, best), A.ge01(nt, 1))
           step(f, c, gg, 0, A.sel(walk, 63, 70), ss, n, beta, pmk, dep, best, lb2,
                lmk, v1k, v2k, mv, nt, ti, mode, g, cost, bcur, t, lbk, cut,
@@ -498,6 +520,37 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
           step(f, c, gg, 0, A.sel(probe, 178, 170), ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, 0, 2, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht,
                npr, stk, Array.get(U32, a3, b0))
+        # ------------------------------------------------- round stop ---
+        case 188:
+          # Save the lane's walk position, best and mv, flag "more", add the
+          # round's counters to the accumulators, then finish through 121.
+          (a2, _) = p
+          a3 = Array.set(U32, a2, pr_ti(c, gg), ti)
+          a4 = Array.set(U32, a3, pr_best(c, gg), best)
+          a5 = Array.set(U32, a4, pr_mv(c, gg), mv)
+          a6 = Array.set(U32, a5, pr_more(c, gg), 1)
+          step(f, c, gg, 0, 189, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv, nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht, npr, stk,
+               Array.get(U32, a6, pr_acc(0, c, gg)))
+        case 189:
+          (a2, +v) = p
+          a3 = Array.set(U32, a2, pr_acc(0, c, gg), U32.add(v, nst))
+          step(f, c, gg, 0, 199, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv, nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht, npr, stk,
+               Array.get(U32, a3, pr_acc(1, c, gg)))
+        case 199:
+          (a2, +v) = p
+          a3 = Array.set(U32, a2, pr_acc(1, c, gg), U32.add(v, ngs))
+          step(f, c, gg, 0, 214, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv, nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht, npr, stk,
+               Array.get(U32, a3, pr_acc(2, c, gg)))
+        case 214:
+          (a2, +v) = p
+          a3 = Array.set(U32, a2, pr_acc(2, c, gg), U32.add(v, nht))
+          step(f, c, gg, 0, 215, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv, nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs, nht, npr, stk,
+               Array.get(U32, a3, pr_acc(3, c, gg)))
+        case 215:
+          (a2, +v) = p
+          a3 = Array.set(U32, a2, pr_acc(3, c, gg), U32.add(v, npr))
+          step(f, c, gg, 0, 121, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv, nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, best, 0, 0, 0, 0, stk,
+               Array.get(U32, a3, 0))
         # -------------------------------------------------- probe stop ---
         case 178:
           # Save everything the tuple walk would resume with, so four lane
@@ -563,17 +616,29 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
                0, stk, Array.get(U32, a2, pr_nt(c, gg)))
         case 197:
           (a2, +v) = p
-          step(f, c, gg, 0, 170, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k,
+          step(f, c, gg, 0, 198, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k,
                mv, v, 0, mode, g, cost, bcur, t, lbk, cut, gen, 0, 0, 0, 0, 0,
+               stk, Array.get(U32, a2, pr_ti(c, gg)))
+        case 198:
+          # p holds the lane's resume index (0 in its first round).
+          (a2, +v) = p
+          step(f, c, gg, 0, 170, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k,
+               mv, nt, v, mode, g, cost, bcur, t, lbk, cut, gen, 0, 0, 0, 0, 0,
                stk, Array.get(U32, a2, 0))
         # -------------------------------------------------- tuple walk ---
         case 170:
           (a2, _) = p
           +done = A.ge01(ti, nt)
+          # A parallel root lane (mode bit 2) stops at its round limit (mode
+          # bits 16..) and reports to the driver (188).
+          +rstop = U32.mul(U32.mul(U32.and(U32.shrn(mode, 2n), 1),
+                                   A.ge01(ti, U32.shrn(mode, 16n))),
+                           U32.sub(1, done))
           +base = A.sel(A.eq01(U32.and(mode, 3), 1), p1base(dep, c, gg),
                         p2base(dep, c, gg))
           +idx = A.sel(done, 0, U32.add(base, U32.mul(ti, 3)))
-          +next = A.sel(done, A.sel(A.eq01(U32.and(mode, 3), 1), 50, 70), 171)
+          +next = A.sel(rstop, 188,
+                        A.sel(done, A.sel(A.eq01(U32.and(mode, 3), 1), 50, 70), 171))
           step(f, c, gg, 0, next, ss, n, beta, pmk, dep, best, lb, lmk, v1k, v2k, mv,
                nt, ti, mode, g, cost, bcur, t, lbk, cut, gen, ret, nst, ngs,
                nht, npr, stk, Array.get(U32, a2, idx))
@@ -595,7 +660,7 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
           # so every tuple is evaluated.
           (a2, +v) = p
           +lane = U32.and(U32.shrn(mode, 3n), 31)
-          +wp = U32.shrn(mode, 8n)
+          +wp = U32.and(U32.shrn(mode, 8n), 255)
           +par = U32.and(U32.shrn(mode, 2n), 1)
           # Witness lane (0) takes the first eight tuples, which are the most
           # promising by (lb, exp); the other three lanes take everything else

@@ -29,41 +29,6 @@ def prn(r: Array<U32> & U32, +tag: String) -> IO(Array<U32>):
 def depth_for(+size: U32) -> Nat:
   Nat.add(U32.log2(U32.sub(size, 1)), 1n)
 
-# Initialize the active-guess scratch: the 32-entry bit-mask table and row 0 of
-# the per-depth bitsets (the root state's parent, all guesses).
-def ai_mask(+fuel: Nat, +i: U32, +c: U32, +gg: U32,
-            a: Array<U32>) -> Array<U32>:
-  match fuel:
-    case 0n:
-      a
-    case 1n+p:
-      a[G.amcell(i, c, gg)] <- U32.shln(1, U32.to_nat(i))
-      ai_mask(p, U32.inc(i), c, gg, a)
-
-def ai_row(+fuel: Nat, +i: U32, +c: U32, +gg: U32,
-           a: Array<U32>) -> Array<U32>:
-  match fuel:
-    case 0n:
-      a
-    case 1n+p:
-      a[U32.add(G.act_at(0, c, gg), i)] <- 4294967295
-      ai_row(p, U32.inc(i), c, gg, a)
-
-def ai_db(+fuel: Nat, +i: U32, +c: U32, +gg: U32,
-          a: Array<U32>) -> Array<U32>:
-  match fuel:
-    case 0n:
-      a
-    case 1n+p:
-      +h = U32.shrn(U32.mul(U32.shln(1, U32.to_nat(i)), 125613361), 27n)
-      a[G.adbcell(h, c, gg)] <- i
-      ai_db(p, U32.inc(i), c, gg, a)
-
-def initact(a: Array<U32>, +c: U32, +gg: U32) -> Array<U32>:
-  a0 = ai_db(32n, 0, c, gg, a)
-  b = ai_mask(32n, 0, c, gg, a0)
-  ai_row(U32.to_nat(G.act_words(gg)), 0, c, gg, b)
-
 def fill_ids(+fuel: Nat, +i: U32, +base: U32, a: Array<U32>) -> Array<U32>:
   match fuel:
     case 0n:
@@ -135,14 +100,17 @@ def maxk(+c: U32, +gg: U32, a: Array<U32>) -> Array<U32>:
 def fuel_for(+c: U32, +gg: U32) -> Nat:
   Nat.add(Nat.mul(U32.to_nat(c), 65536n), Nat.mul(U32.to_nat(gg), 16384n))
 
-def lane_mode(+lane: U32, +wp: U32) -> U32:
-  U32.add(U32.add(6, U32.mul(8, lane)), U32.mul(256, wp))
+# wp packs the witness prefix W (bits 0..7) and the round size R (bits 8..);
+# a lane's mode carries W in bits 8..15 and its round limit in bits 16..31.
+def lane_mode(+lane: U32, +w: U32, +rl: U32) -> U32:
+  U32.add(U32.add(U32.add(6, U32.mul(8, lane)), U32.mul(256, w)),
+          U32.mul(65536, rl))
 
 # One lane worker: resume the probe state at the tuple walk.
 def runlane(+lane: U32, +c: U32, +gg: U32, +ss: U32, +beta: U32,
             +pmk: U32, +gen: U32, +wp: U32, a: Array<U32>) -> Array<U32>:
   E.step(fuel_for(c, gg), c, gg, 0, 190, ss, c, beta, pmk, 0, beta, 0, 0, 0,
-         0, 4294967295, 0, 0, lane_mode(lane, wp), 0, 0, 0, 0, 0, beta, gen, 0,
+         0, 4294967295, 0, 0, lane_mode(lane, U32.and(wp, 255), 65535), 0, 0, 0, 0, 0, beta, gen, 0,
          0, 0, 0, 0, Nil{}, Array.get(U32, a, 0))
 
 # Cell of the worker result block: 609 cost, 610..613 the four counters.
@@ -243,6 +211,141 @@ def merge5(a1: Array<U32>, a2: Array<U32>, a3: Array<U32>, a4: Array<U32>,
   b4 = fold5(b3, a4, c, gg)
   fold5(b4, a5, c, gg)
 
+# ------------------------------------------------------------ lane rounds ---
+#
+# Bulk-synchronous rounds: in round k each lane walks its tuples up to the
+# limit W + 4*R*(k+1) (R = 0: no limit), saves its position and stops; the
+# driver then writes the minimum best of the four lanes into each lane's
+# pr_best and starts the next round, so a bound found by one lane prunes the
+# others from the next round on. A lane that finished its walk is not run
+# again (pr_more = 0). Each lane keeps its own array and table across rounds.
+
+def runr2(p: Array<U32> & U32, +lane: U32, +rl: U32, +c: U32, +gg: U32,
+          +ss: U32, +beta: U32, +pmk: U32, +gen: U32,
+          +w: U32) -> Array<U32>:
+  (a, +more) = p
+  match more:
+    case 0:
+      a
+    case _:
+      a2 = Array.set(U32, a, E.pr_more(c, gg), 0)
+      E.step(fuel_for(c, gg), c, gg, 0, 190, ss, c, beta, pmk, 0, beta, 0, 0,
+             0, 0, 4294967295, 0, 0, lane_mode(lane, w, rl), 0, 0, 0, 0, 0,
+             beta, gen, 0, 0, 0, 0, 0, Nil{}, Array.get(U32, a2, 0))
+
+def runr(+lane: U32, +rl: U32, +c: U32, +gg: U32, +ss: U32, +beta: U32,
+         +pmk: U32, +gen: U32, +w: U32, a: Array<U32>) -> Array<U32>:
+  runr2(Array.get(U32, a, E.pr_more(c, gg)), lane, rl, c, gg, ss, beta, pmk,
+        gen, w)
+
+def add2(p: Array<U32> & U32, +to: U32, +old: U32) -> Array<U32>:
+  (a, +v) = p
+  Array.set(U32, a, to, U32.add(old, v))
+
+def add1(p: Array<U32> & U32, +from: U32, +to: U32) -> Array<U32>:
+  (a, +old) = p
+  add2(Array.get(U32, a, from), to, old)
+
+def addcell(a: Array<U32>, +from: U32, +to: U32) -> Array<U32>:
+  add1(Array.get(U32, a, to), from, to)
+
+# Fold a lane's earlier rounds' counters (pr_acc) into its result counters.
+def accfold(a: Array<U32>, +c: U32, +gg: U32) -> Array<U32>:
+  b1 = addcell(a, E.pr_acc(0, c, gg), rescell(1, c, gg))
+  b2 = addcell(b1, E.pr_acc(1, c, gg), rescell(2, c, gg))
+  b3 = addcell(b2, E.pr_acc(2, c, gg), rescell(3, c, gg))
+  addcell(b3, E.pr_acc(3, c, gg), rescell(4, c, gg))
+
+# Fuel: each round takes 10 steps and there are at most 65536/4 rounds, so the
+# 2^20 budget never runs out; if it did, the merge would see unfinished lanes
+# (the proof-ready version must fall back there instead).
+# ph 0: run the four lanes (p's array is lane 1, x/y/z lanes 2..4) and read
+#       lane 1's more flag;
+# ph 1..8: per lane, read the more flag (odd) and the result value (even),
+#       then rotate the lanes (p <- x <- y <- z <- p) so after four lanes the
+#       order is back;
+# ph 9: another round when any lane has more, else fold and merge.
+def rnd_go(+fuel: Nat, +ph: U32, +k: U32, +ms: U32, +bm: U32, +c: U32,
+           +gg: U32, +ss: U32, +beta: U32, +pmk: U32, +gen: U32, +wp: U32,
+           a1: Array<U32>, x: Array<U32>, y: Array<U32>, z: Array<U32>,
+           p: Array<U32> & U32) -> Array<U32>:
+  match fuel:
+    case 0n:
+      (a, _) = p
+      merge5(a1, a, x, y, z, c, gg)
+    case 1n+f:
+      match ph:
+        case 0:
+          (a, _) = p
+          +w = U32.and(wp, 255)
+          +rr = U32.shrn(wp, 8n)
+          +lim = U32.add(w, U32.mul(U32.mul(4, rr), U32.inc(k)))
+          +rl = A.sel(A.eq01(rr, 0), 65535, U32.min(lim, 65535))
+          r1 r2 r3 r4 = runr(1, rl, c, gg, ss, beta, pmk, gen, w, a) runr(2, rl, c, gg, ss, beta, pmk, gen, w, x) runr(3, rl, c, gg, ss, beta, pmk, gen, w, y) runr(4, rl, c, gg, ss, beta, pmk, gen, w, z)
+          rnd_go(f, 1, k, 0, 4294967295, c, gg, ss, beta, pmk, gen, wp, a1,
+                 r2, r3, r4, Array.get(U32, r1, E.pr_more(c, gg)))
+        case 9:
+          # no lane has more: fold each lane's round counters and merge
+          (a, _) = p
+          b1 = accfold(a, c, gg)
+          b2 = accfold(x, c, gg)
+          b3 = accfold(y, c, gg)
+          b4 = accfold(z, c, gg)
+          merge5(a1, b1, b2, b3, b4, c, gg)
+        case 10:
+          # another round: every lane starts from the minimum best
+          (a, _) = p
+          +pb = E.pr_best(c, gg)
+          b1 = Array.set(U32, a, pb, bm)
+          b2 = Array.set(U32, x, pb, bm)
+          b3 = Array.set(U32, y, pb, bm)
+          b4 = Array.set(U32, z, pb, bm)
+          rnd_go(f, 0, U32.inc(k), 0, 4294967295, c, gg, ss, beta, pmk, gen, wp,
+                 a1, b2, b3, b4, Array.get(U32, b1, 0))
+        case 1:
+          # lane's more flag -> read its result value
+          (a, +v) = p
+          rnd_go(f, 2, k, U32.add(ms, A.nz(v)), bm, c, gg, ss, beta, pmk,
+                 gen, wp, a1, x, y, z, Array.get(U32, a, rescell(0, c, gg)))
+        case 2:
+          # lane's value -> rotate (p <- x <- y <- z <- p)
+          (a, +v) = p
+          rnd_go(f, 3, k, ms, U32.min(bm, v), c, gg, ss, beta, pmk, gen,
+                 wp, a1, y, z, a, Array.get(U32, x, E.pr_more(c, gg)))
+        case 3:
+          # lane's more flag -> read its result value
+          (a, +v) = p
+          rnd_go(f, 4, k, U32.add(ms, A.nz(v)), bm, c, gg, ss, beta, pmk,
+                 gen, wp, a1, x, y, z, Array.get(U32, a, rescell(0, c, gg)))
+        case 4:
+          # lane's value -> rotate (p <- x <- y <- z <- p)
+          (a, +v) = p
+          rnd_go(f, 5, k, ms, U32.min(bm, v), c, gg, ss, beta, pmk, gen,
+                 wp, a1, y, z, a, Array.get(U32, x, E.pr_more(c, gg)))
+        case 5:
+          # lane's more flag -> read its result value
+          (a, +v) = p
+          rnd_go(f, 6, k, U32.add(ms, A.nz(v)), bm, c, gg, ss, beta, pmk,
+                 gen, wp, a1, x, y, z, Array.get(U32, a, rescell(0, c, gg)))
+        case 6:
+          # lane's value -> rotate (p <- x <- y <- z <- p)
+          (a, +v) = p
+          rnd_go(f, 7, k, ms, U32.min(bm, v), c, gg, ss, beta, pmk, gen,
+                 wp, a1, y, z, a, Array.get(U32, x, E.pr_more(c, gg)))
+        case 7:
+          # lane's more flag -> read its result value
+          (a, +v) = p
+          rnd_go(f, 8, k, U32.add(ms, A.nz(v)), bm, c, gg, ss, beta, pmk,
+                 gen, wp, a1, x, y, z, Array.get(U32, a, rescell(0, c, gg)))
+        case 8:
+          # lane's value -> rotate (p <- x <- y <- z <- p)
+          (a, +v) = p
+          rnd_go(f, A.sel(A.eq01(ms, 0), 9, 10), k, ms, U32.min(bm, v), c, gg,
+                 ss, beta, pmk, gen, wp, a1, y, z, a, Array.get(U32, x, 0))
+        case _:
+          (a, _) = p
+          merge5(a1, a, x, y, z, c, gg)
+
 # Sequential witness: run lane 0 alone, then start the other four lanes from
 # its value. This is the only bound sharing safe Bend allows without a shared
 # writable array: a finished lane's value is a valid lower bound for the others'
@@ -259,8 +362,13 @@ def c3e(p: Array<U32> & Array<U32>, x1: Array<U32>, x2: Array<U32>,
   y2 = Array.set(U32, x2, sk, 0)
   y3 = Array.set(U32, x3, sk, 0)
   y4 = Array.set(U32, x4, sk, 0)
-  r1 r2 r3 r4 = runlane(1, c, gg, ss, beta, pmk, gen, wp, y1) runlane(2, c, gg, ss, beta, pmk, gen, wp, y2) runlane(3, c, gg, ss, beta, pmk, gen, wp, y3) runlane(4, c, gg, ss, beta, pmk, gen, wp, y4)
-  merge5(a1, r1, r2, r3, r4, c, gg)
+  +more = E.pr_more(c, gg)
+  z1 = Array.set(U32, y1, more, 1)
+  z2 = Array.set(U32, y2, more, 1)
+  z3 = Array.set(U32, y3, more, 1)
+  z4 = Array.set(U32, y4, more, 1)
+  rnd_go(1048576n, 0, 0, 0, 4294967295, c, gg, ss, beta, pmk, gen, wp, a1, z2,
+         z3, z4, Array.get(U32, z1, 0))
 
 def c3d(p: Array<U32> & Array<U32>, x1: Array<U32>, x2: Array<U32>,
         +c: U32, +gg: U32, +ss: U32, +beta: U32, +pmk: U32,
@@ -344,8 +452,7 @@ def after_greedy(p: Array<U32> & U32, +c: U32, +gg: U32, +mx: U32,
     Unit <- IO.print("greedy=" ++ U32.show(gb) ++ " beta=" ++ U32.show(beta))
     +sb : U32 = S.set_at(0, c, gg)
     +pmk : U32 = U32.max(mx, 2)
-    a2 : Array<U32> = initact(a, c, gg)
-    a3 : Array<U32> = choose(par, a2, c, gg, beta, pmk, sb)
+    a3 : Array<U32> = choose(par, a, c, gg, beta, pmk, sb)
     +cm : U32 = G.off_qgen(c, gg)
     a4 : Array<U32> <- prn(Array.get(U32, a3, U32.add(cm, 609)), "cost")
     a4b : Array<U32> <- prn(Array.get(U32, a4, U32.add(cm, 610)), "states")

@@ -205,6 +205,10 @@ def wsel(+isw: U32, +m2: U32, +c: U32, +gg: U32, +gtext: String,
   match isw:
     case 1:
       go_search(gtext, ctext, c, gg, U32.inc(U32.sub(m2, 71000)))
+    case 2:
+      +r = U32.sub(m2, 100000)
+      go_search(gtext, ctext, c, gg,
+                U32.add(U32.inc(U32.mod(r, 100)), U32.mul(256, U32.div(r, 100))))
     case _:
       run(m2, c, gg, gtext, ctext)
 
@@ -218,9 +222,11 @@ def go5(+gtext: String, +ctext: String, +c: U32, +gg: U32,
         case 70000:
           go_search(gtext, ctext, c, gg, 9)
         case _:
-          # 71000 + W: parallel root with a witness prefix of W tuples (W < 64).
+          # 71000 + W: parallel root with a witness prefix of W tuples (W < 64);
+          # 100000 + 100*R + W: the same with lane rounds of R tuples per lane.
           +isw = U32.and(A.ge01(m2, 71000), A.lt01(m2, 71064))
-          wsel(isw, m2, c, gg, gtext, ctext)
+          +isr = U32.and(A.ge01(m2, 100000), A.lt01(m2, 200000))
+          wsel(U32.add(isw, U32.mul(2, isr)), m2, c, gg, gtext, ctext)
 
 def go4(+gtext: String, +ctext: String, +c: U32, +gg: U32,
         +mode: String) -> IO(Unit):
