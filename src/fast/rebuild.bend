@@ -299,13 +299,102 @@ def search_once(a: Array<U32>, +ids: +List<U32>, +n: U32, +c: U32, +gg: U32,
               Array.get(U32, a4, 0))
   eval_read_val(Array.get(U32, a5, E.cell_val(c, gg)), c, gg)
 
+# ------------------------------------------------------- cached best guess ---
+#
+# Look the current set up in both slots of its transposition bucket (key words
+# 1 and 2, exact bit, set size, witness) and read the best guess the search
+# stored beside the witness. Result: 0 when there is no exact entry; else the
+# value in bits 0..17 and (guess + 1) in bits 18.. (0 there when the entry has
+# no usable guess). A stale or colliding entry can at worst give a wrong guess;
+# the run-time check of the finished tree catches that and the solver falls
+# back.
+# ph 0 key1, 1 key2, 2 packed value, 3 witness, 4 hint, 9 next slot.
+def th_go(+fuel: Nat, +ph: U32, +s: U32, +want: U32, +h2: U32, +base: U32,
+          +n: U32, +val: U32, +c: U32, +gg: U32,
+          p: Array<U32> & U32) -> Array<U32> & U32:
+  match fuel:
+    case 0n:
+      (a, _) = p
+      (a, 0)
+    case 1n+f:
+      match ph:
+        case 0:
+          (a, +k1) = p
+          +ok = A.eq01(k1, want)
+          +sb = U32.add(base, U32.mul(s, 4))
+          th_go(f, A.sel(ok, 1, 9), s, want, h2, base, n, val, c, gg,
+                Array.get(U32, a, A.sel(ok, U32.add(sb, 1), 0)))
+        case 1:
+          (a, +k2) = p
+          +ok = A.eq01(k2, h2)
+          +sb = U32.add(base, U32.mul(s, 4))
+          th_go(f, A.sel(ok, 2, 9), s, want, h2, base, n, val, c, gg,
+                Array.get(U32, a, A.sel(ok, U32.add(sb, 2), 0)))
+        case 2:
+          (a, +pk) = p
+          +v = U32.and(pk, 262143)
+          +ex = U32.and(U32.shrn(pk, 18n), 1)
+          +okn = A.eq01(U32.shrn(pk, 19n), n)
+          +ok = U32.mul(ex, okn)
+          +sb = U32.add(base, U32.mul(s, 4))
+          th_go(f, A.sel(ok, 3, 9), s, want, h2, base, n, v, c, gg,
+                Array.get(U32, a, A.sel(ok, U32.add(sb, 3), 0)))
+        case 3:
+          (a, +wo) = p
+          +ok = A.nz(wo)
+          +hc = U32.add(U32.add(G.off_wit(c, gg), U32.sub(wo, 1)), n)
+          th_go(f, A.sel(ok, 4, 9), s, want, h2, base, n, val, c, gg,
+                Array.get(U32, a, A.sel(ok, hc, 0)))
+        case 4:
+          (a, +h) = p
+          +okh = U32.mul(A.ne01(h, 4294967295), A.lt01(h, gg))
+          (a, U32.add(val, U32.mul(okh, U32.mul(U32.inc(h), 262144))))
+        case 8:
+          (a, _) = p
+          (a, 0)
+        case _:
+          # Next slot (slot 1 after slot 0), or give up after slot 1.
+          (a, _) = p
+          +last = A.nz(s)
+          th_go(f, A.sel(last, 8, 0), 1, want, h2, base, n, 0, c, gg,
+                Array.get(U32, a, A.sel(last, 0, U32.add(base, 4))))
+
+def th_b(p: Array<U32> & U32, +h1: U32, +n: U32, +c: U32, +gg: U32) ->
+         Array<U32> & U32:
+  (a, +h2) = p
+  +want = U32.or(h1, 1)
+  +base = U32.add(G.off_tt(c, gg),
+                  U32.mul(U32.and(want, U32.sub(G.ttb(c), 1)), 8))
+  th_go(16n, 0, 0, want, h2, base, n, 0, c, gg, Array.get(U32, a, base))
+
+def th_a(p: Array<U32> & U32, +n: U32, +c: U32, +gg: U32) ->
+         Array<U32> & U32:
+  (a, +h1) = p
+  th_b(Array.get(U32, a, E.hsh2(0, c, gg)), h1, n, c, gg)
+
+# Write the set's ids at depth 0, hash them, then look the set up.
+def tt_hint(a: Array<U32>, +ids: +List<U32>, +n: U32, +c: U32,
+            +gg: U32) -> Array<U32> & U32:
+  +sb = S.set_at(0, c, gg)
+  a1 = set_ids(ids, a, sb, c, gg)
+  a2 = S.hset(a1, sb, n, E.hsh1(0, c, gg), E.hsh2(0, c, gg), c, gg)
+  th_a(Array.get(U32, a2, E.hsh1(0, c, gg)), n, c, gg)
+
 # ---------------------------------------------------------------- counters ---
 
 def vcounter(+c: U32, +gg: U32) -> U32:
   U32.add(G.off_qgen(c, gg), 746)
 
 def gcounter(+c: U32, +gg: U32) -> U32:
-  U32.add(G.off_qgen(c, gg), 747)
+  U32.add(G.off_qgen(c, gg), 750)
+
+# Nodes split on a guess cached by the search (no search needed).
+def hcounter(+c: U32, +gg: U32) -> U32:
+  U32.add(G.off_qgen(c, gg), 751)
+
+# Searches on sets of 16+ candidates (the expensive ones).
+def bcounter(+c: U32, +gg: U32) -> U32:
+  U32.add(G.off_qgen(c, gg), 752)
 
 def bump_read(p: Array<U32> & U32, +cell: U32) -> Array<U32>:
   (a, +v) = p
@@ -314,9 +403,26 @@ def bump_read(p: Array<U32> & U32, +cell: U32) -> Array<U32>:
 def bump(a: Array<U32>, +cell: U32) -> Array<U32>:
   bump_read(Array.get(U32, a, cell), cell)
 
+def add_read(p: Array<U32> & U32, +cell: U32, +x: U32) -> Array<U32>:
+  (a, +v) = p
+  Array.set(U32, a, cell, U32.add(v, x))
+
+def add_to(a: Array<U32>, +cell: U32, +x: U32) -> Array<U32>:
+  add_read(Array.get(U32, a, cell), cell, x)
+
+def count_e(p: Array<U32> & U32, +v1: U32, +v2: U32, +v3: U32) -> String:
+  (a, +v4) = p
+  "rebuild searches " ++ U32.show(v1) ++ " guesses " ++ U32.show(v2) ++
+    " cached " ++ U32.show(v3) ++ " bigsearch " ++ U32.show(v4)
+
+def count_d(p: Array<U32> & U32, +v1: U32, +v2: U32, +c: U32,
+            +gg: U32) -> String:
+  (a, +v3) = p
+  count_e(Array.get(U32, a, bcounter(c, gg)), v1, v2, v3)
+
 def count_c(p: Array<U32> & U32, +v1: U32, +c: U32, +gg: U32) -> String:
   (a, +v2) = p
-  "rebuild searches " ++ U32.show(v1) ++ " guesses " ++ U32.show(v2)
+  count_d(Array.get(U32, a, hcounter(c, gg)), v1, v2, c, gg)
 
 def count_b(p: Array<U32> & U32, +v1: U32, +c: U32, +gg: U32) -> String:
   (a, +v2) = p
@@ -330,6 +436,7 @@ def count_line(a: Array<U32>, +c: U32, +gg: U32) -> String:
 type RS is Type:
   SNode{ids: +List<U32>, n: U32, e: U32}
   STT{ids: +List<U32>, n: U32}
+  STH{ids: +List<U32>, n: U32, e: U32}
   SSearch{ids: +List<U32>, n: U32, beta: U32}
   SRead{ids: +List<U32>, n: U32, beta: U32}
   SHint{ids: +List<U32>, n: U32, beta: U32, v: U32}
@@ -360,6 +467,14 @@ def frame_ok(t: Tree.Tree, w: RF) -> RS:
       ch : Tree.Child = Tree.Child{fb, t}
       SSplit{guess, rest, ch <> built}
 
+# A usable cached guess goes straight to the split; otherwise one search.
+def sth_next(useh: U32, +ids: +List<U32>, +n: U32, +g: U32, +beta: U32) -> RS:
+  match useh:
+    case 0:
+      SSearch{ids, n, beta}
+    case _:
+      SGuess{ids, n, g}
+
 def rb_step(+fuel: Nat, st: RS, stk: List<RF>, +c: U32, +gg: U32,
             +pmk: U32, +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
             p: Array<U32> & U32) -> Array<U32> & Maybe<Tree.Tree>:
@@ -386,15 +501,22 @@ def rb_step(+fuel: Nat, st: RS, stk: List<RF>, +c: U32, +gg: U32,
               rb_step(f, SDone{two_words(words_of_ids(wf2, ids, C), 3)}, stk,
                       c, gg, pmk, G, C, Array.get(U32, a, 0))
             case _:
-              match e:
-                case 0:
-                  (a, _) = p
-                  rb_step(f, STT{ids, n}, stk, c, gg, pmk, G, C,
-                          tt_exact(a, n, c, gg))
-                case _:
-                  (a, _) = p
-                  rb_step(f, SSearch{ids, n, U32.inc(e)}, stk, c, gg, pmk, G,
-                          C, Array.get(U32, a, 0))
+              # Follow the best guess the search cached for this set; search
+              # only when there is no usable exact entry.
+              (a, _) = p
+              rb_step(f, STH{ids, n, e}, stk, c, gg, pmk, G, C,
+                      tt_hint(a, ids, n, c, gg))
+        case STH{+ids, +n, +e}:
+          (a, +pk) = p
+          +val = U32.and(pk, 262143)
+          +hp = U32.shrn(pk, 18n)
+          +okv = U32.max(A.eq01(e, 0), A.eq01(val, e))
+          +useh = U32.mul(U32.mul(A.nz(hp), A.nz(val)), okv)
+          +beta = A.sel(A.nz(e), U32.inc(e),
+                        A.sel(A.nz(val), U32.inc(val), U32.mul(n, U32.inc(n))))
+          a1 = add_to(a, hcounter(c, gg), useh)
+          rb_step(f, sth_next(useh, ids, n, U32.sub(hp, 1), beta), stk, c, gg,
+                  pmk, G, C, Array.get(U32, a1, 0))
         case STT{+ids, +n}:
           (a, +e) = p
           +beta = A.sel(A.eq01(e, 0), U32.mul(n, U32.inc(n)), U32.inc(e))
@@ -402,7 +524,8 @@ def rb_step(+fuel: Nat, st: RS, stk: List<RF>, +c: U32, +gg: U32,
                   Array.get(U32, a, 0))
         case SSearch{+ids, +n, +beta}:
           (a, _) = p
-          a0 = bump(a, vcounter(c, gg))
+          a0x = bump(a, vcounter(c, gg))
+          a0 = add_to(a0x, bcounter(c, gg), A.ge01(n, 16))
           a1 = search_once(a0, ids, n, c, gg, pmk, beta)
           rb_step(f, SRead{ids, n, beta}, stk, c, gg, pmk, G, C,
                   Array.get(U32, a1, valcell(c, gg)))
@@ -541,7 +664,9 @@ def rebuild(a: Array<U32>, +c: U32, +gg: U32, +pmk: U32, +b: U32,
             Array<U32> & Maybe<Tree.Tree>:
   a1 = root_ids(a, c)
   a2 = Array.set(U32, a1, vcounter(c, gg), 0)
-  a3 = Array.set(U32, a2, gcounter(c, gg), 0)
+  a3a = Array.set(U32, a2, gcounter(c, gg), 0)
+  a3b = Array.set(U32, a3a, hcounter(c, gg), 0)
+  a3 = Array.set(U32, a3b, bcounter(c, gg), 0)
   rb_step(Nat.add(Nat.mul(U32.to_nat(c), 1000000n), 10000000n),
           SNode{root_ids_list(c), c, b}, Nil{}, c, gg, pmk, G, C,
           Array.get(U32, a3, 0))

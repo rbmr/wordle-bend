@@ -208,6 +208,60 @@ def merge5(a1: Array<U32>, a2: Array<U32>, a3: Array<U32>, a4: Array<U32>,
   b4 = fold5(b3, a4, c, gg)
   fold5(b4, a5, c, gg)
 
+# Merge into the array of the lane with the lowest result (lane 0 on a tie):
+# the winner's transposition table holds the cached best guesses of the
+# optimal subtree, which the tree assembly reads after the search.
+def mergew(+w: U32, a1: Array<U32>, r1: Array<U32>, r2: Array<U32>,
+           r3: Array<U32>, r4: Array<U32>, +c: U32, +gg: U32) -> Array<U32>:
+  match w:
+    case 0:
+      merge5(a1, r1, r2, r3, r4, c, gg)
+    case 1:
+      merge5(r1, a1, r2, r3, r4, c, gg)
+    case 2:
+      merge5(r2, a1, r1, r3, r4, c, gg)
+    case 3:
+      merge5(r3, a1, r1, r2, r4, c, gg)
+    case _:
+      merge5(r4, a1, r1, r2, r3, c, gg)
+
+def wn5(p: Array<U32> & U32, a1: Array<U32>, r1: Array<U32>, r2: Array<U32>,
+        r3: Array<U32>, +v0: U32, +v1: U32, +v2: U32, +v3: U32, +c: U32,
+        +gg: U32) -> Array<U32>:
+  (r4, +v4) = p
+  +m = U32.min(U32.min(U32.min(v0, v1), U32.min(v2, v3)), v4)
+  +w = A.sel(A.eq01(v0, m), 0, A.sel(A.eq01(v1, m), 1,
+             A.sel(A.eq01(v2, m), 2, A.sel(A.eq01(v3, m), 3, 4))))
+  mergew(w, a1, r1, r2, r3, r4, c, gg)
+
+def wn4(p: Array<U32> & U32, a1: Array<U32>, r1: Array<U32>, r2: Array<U32>,
+        r4: Array<U32>, +v0: U32, +v1: U32, +v2: U32, +c: U32,
+        +gg: U32) -> Array<U32>:
+  (r3, +v3) = p
+  wn5(Array.get(U32, r4, rescell(0, c, gg)), a1, r1, r2, r3, v0, v1, v2, v3,
+      c, gg)
+
+def wn3(p: Array<U32> & U32, a1: Array<U32>, r1: Array<U32>, r3: Array<U32>,
+        r4: Array<U32>, +v0: U32, +v1: U32, +c: U32, +gg: U32) ->
+        Array<U32>:
+  (r2, +v2) = p
+  wn4(Array.get(U32, r3, rescell(0, c, gg)), a1, r1, r2, r4, v0, v1, v2, c,
+      gg)
+
+def wn2(p: Array<U32> & U32, a1: Array<U32>, r2: Array<U32>, r3: Array<U32>,
+        r4: Array<U32>, +v0: U32, +c: U32, +gg: U32) -> Array<U32>:
+  (r1, +v1) = p
+  wn3(Array.get(U32, r2, rescell(0, c, gg)), a1, r1, r3, r4, v0, v1, c, gg)
+
+def wn1(p: Array<U32> & U32, r1: Array<U32>, r2: Array<U32>, r3: Array<U32>,
+        r4: Array<U32>, +c: U32, +gg: U32) -> Array<U32>:
+  (a1, +v0) = p
+  wn2(Array.get(U32, r1, rescell(0, c, gg)), a1, r2, r3, r4, v0, c, gg)
+
+def mergebest(a1: Array<U32>, r1: Array<U32>, r2: Array<U32>, r3: Array<U32>,
+              r4: Array<U32>, +c: U32, +gg: U32) -> Array<U32>:
+  wn1(Array.get(U32, a1, rescell(0, c, gg)), r1, r2, r3, r4, c, gg)
+
 # Sequential witness: run lane 0 alone, then start the other four lanes from
 # its value. This is the only bound sharing safe Bend allows without a shared
 # writable array: a finished lane's value is a valid lower bound for the others'
@@ -225,7 +279,7 @@ def c3e(p: Array<U32> & Array<U32>, x1: Array<U32>, x2: Array<U32>,
   y3 = Array.set(U32, x3, sk, 0)
   y4 = Array.set(U32, x4, sk, 0)
   r1 r2 r3 r4 = runlane(1, c, gg, ss, beta, pmk, gen, wp, y1) runlane(2, c, gg, ss, beta, pmk, gen, wp, y2) runlane(3, c, gg, ss, beta, pmk, gen, wp, y3) runlane(4, c, gg, ss, beta, pmk, gen, wp, y4)
-  merge5(a1, r1, r2, r3, r4, c, gg)
+  mergebest(a1, r1, r2, r3, r4, c, gg)
 
 def c3d(p: Array<U32> & Array<U32>, x1: Array<U32>, x2: Array<U32>,
         +c: U32, +gg: U32, +ss: U32, +beta: U32, +pmk: U32,

@@ -663,14 +663,17 @@ def step(+fuel: Nat, +c: U32, +gg: U32, +kind: U32, +ph: U32, +ss: U32, +n: U32,
           +best2 = A.sel(btr, ret, best)
           +stop = U32.and(btr, A.ge01(lb, ret))
           +cont = A.sel(stop, A.sel(A.eq01(U32.and(mode, 3), 1), 50, 70), 170)
-          # A top state (dep 0) records the guess that strictly lowered its
-          # best value, so a rebuild knows the optimal guess of its set.
-          # Only a strict lowering counts: an equal value can come from a cut
-          # child's bound, which does not make the guess optimal. Nested
-          # states never record, so an ordinary search is unaffected.
+          # Every state records the guess that strictly lowered its best value
+          # (ret < best means the guess's evaluation finished below the cut,
+          # so its value is exact). The cell is copied beside the state's
+          # transposition witness, so the tree assembly after the search can
+          # follow the best guess of every exactly solved set. Only a strict
+          # lowering counts: an equal value can come from a cut child's bound.
+          # The recorded guess is never read by a search decision (the scans
+          # only pass it through), so the search itself is unchanged.
           # lbk carries the walk continuation to phase 174 (it is unused in
           # the walk).
-          +rec = U32.mul(A.eq01(dep, 0), btr)
+          +rec = btr
           step(f, c, gg, 0, A.sel(rec, 174, cont), ss, n, beta, pmk, dep, best2,
                lb, lmk, v1k, v2k, U32.min(mv, ret), nt,
                U32.add(ti, U32.sub(1, stop)), mode, g, cost, bcur, t, cont,
