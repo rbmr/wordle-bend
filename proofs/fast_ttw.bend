@@ -199,14 +199,6 @@ def TW.sound_zero(-x: U32, P: Data, +e: {x == 0 : U32}) -> TW.Sound<x, P>:
     Equal.cong(U32, Bool, y => U32.is_eq(y, 1), x, 0, e)
   SFalse{Equal.trans(Bool, U32.is_eq(x, 1), U32.is_eq(0, 1), False{}, ef, {==})}
 
-def TW.sound_ok(-x: U32, -ok: U32, P: Data, +ex: {x == ok : U32},
-    sp: TW.OkSp<ok, P>) -> TW.Sound<x, P>:
-  match sp:
-    case OkZ{e}:
-      TW.sound_zero(x, P, Equal.trans(U32, x, ok, 0, ex, e))
-    case OkO{e, p}:
-      STrue{Equal.trans(U32, x, ok, 1, ex, e), p}
-
 def TW.sound_apply(-x: U32, P: Data, s: TW.Sound<x, P>, +e: {x == 1 : U32}) -> P:
   match s:
     case STrue{et, p}:
@@ -453,8 +445,6 @@ def TW.inc_lt31(+a: U32, +b: U32,
     NatProof.Nat.is_le_lt_trans(U32.to_nat(U32.inc(a)), U32.to_nat(b),
       U32.to_nat(2147483648), h4, h5))
 
-# ---------------------------------------------------------------------------
-
 # `a + 0 == a` on U32.
 def TW.u32_add_zero_r(+a: U32) -> {U32.add(a, 0) == a : U32}:
   match a:
@@ -649,7 +639,7 @@ def TW.vget_set_flag(+d: Nat, +m: EV.EV.Tr, +ok: U32, +c: U32, +gg: U32,
   EV.EV.vget_vset_same(d, m, W.wflagcell(c, gg), ok, hdm)
 
 # ---------------------------------------------------------------------------
-# The step of the code, per phase
+# The stopping step of the code
 # ---------------------------------------------------------------------------
 
 # Phase 3 hands the array back untouched.
