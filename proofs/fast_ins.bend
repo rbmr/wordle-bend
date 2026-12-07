@@ -3691,3 +3691,227 @@ def EI.cell_lt(+c: U32, +gg: U32, +b: U32, +h: U32, +k: U32,
         Nat.add(Nat.add(Nat.add(o, m), hn), kn),
         Nat.add(o, Nat.add(Nat.add(m, hn), kn)), hre),
       hbound))
+
+# `a < b` gives `1 + a <= b`, the form Nat addition lemmas use.
+def EI.is_le_succ_of_lt(+a: Nat, +b: Nat,
+    +h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(1n, a), b) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.is_le(Nat.add(1n, 0n), 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 0n 1n+bp:
+      NatProof.Nat.is_le_zero_l(bp)
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_le(Nat.add(1n, 1n+ap), 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      NatProof.Nat.is_le_succ(Nat.add(1n, ap), bp,
+        EI.is_le_succ_of_lt(ap, bp, h))
+
+# The gap between two bucket numbers is eight cells or more.
+def EI.dbln_gap(+b1: U32, +b2: U32,
+    +hbb: {U32.is_lt(b1, b2) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(8n, EI.dbln(3n, U32.to_nat(b1))),
+     EI.dbln(3n, U32.to_nat(b2))) == True{} : Bool}:
+  +hn : {Nat.is_lt(U32.to_nat(b1), U32.to_nat(b2)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(b1), U32.to_nat(b2)),
+      U32.is_lt(b1, b2), True{},
+      Equal.sym(Bool, U32.is_lt(b1, b2),
+        Nat.is_lt(U32.to_nat(b1), U32.to_nat(b2)),
+        FU.FU.u32_is_lt_nat(b1, b2)),
+      hbb)
+  +hs : {Nat.is_le(Nat.add(1n, U32.to_nat(b1)), U32.to_nat(b2)) == True{}
+         : Bool} =
+    EI.is_le_succ_of_lt(U32.to_nat(b1), U32.to_nat(b2), hn)
+  Equal.trans(Bool,
+    Nat.is_le(Nat.add(8n, EI.dbln(3n, U32.to_nat(b1))),
+      EI.dbln(3n, U32.to_nat(b2))),
+    Nat.is_le(EI.dbln(3n, Nat.add(1n, U32.to_nat(b1))),
+      EI.dbln(3n, U32.to_nat(b2))),
+    True{},
+    Equal.cong(Nat, Bool, z => Nat.is_le(z, EI.dbln(3n, U32.to_nat(b2))),
+      Nat.add(8n, EI.dbln(3n, U32.to_nat(b1))),
+      EI.dbln(3n, Nat.add(1n, U32.to_nat(b1))),
+      Equal.sym(Nat, EI.dbln(3n, Nat.add(1n, U32.to_nat(b1))),
+        Nat.add(8n, EI.dbln(3n, U32.to_nat(b1))),
+        EI.dbln3_succ(U32.to_nat(b1)))),
+    EI.dbln_le(3n, Nat.add(1n, U32.to_nat(b1)), U32.to_nat(b2), hs))
+
+# Two cells of one bucket in different halves: the half orders them.
+def EI.idx_halves(+o: Nat, +m: Nat, +h1: U32, +h2: U32, +k1: U32, +k2: U32,
+    +hz1: {U32.to_nat(h1) == 0n : Nat},
+    +hf2: {U32.to_nat(h2) == 4n : Nat},
+    +hk1: {Nat.is_le(U32.to_nat(k1), 3n) == True{} : Bool}) ->
+  {Nat.is_lt(
+     Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h1)), U32.to_nat(k1)),
+     Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h2)), U32.to_nat(k2)))
+   == True{} : Bool}:
+  +e1 : {Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h1)), U32.to_nat(k1)) == Nat.add(Nat.add(o, m), U32.to_nat(k1)) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, U32.to_nat(k1)), Nat.add(Nat.add(o, m), U32.to_nat(h1)), Nat.add(o, m),
+      Equal.trans(Nat, Nat.add(Nat.add(o, m), U32.to_nat(h1)), Nat.add(Nat.add(o, m), 0n), Nat.add(o, m),
+        Equal.cong(Nat, Nat, z => Nat.add(Nat.add(o, m), z), U32.to_nat(h1), 0n, hz1),
+        NatProof.NatPrf.add_zero(Nat.add(o, m))))
+  +e2 : {Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h2)), U32.to_nat(k2)) == Nat.add(Nat.add(Nat.add(o, m), 4n), U32.to_nat(k2)) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, U32.to_nat(k2)), Nat.add(Nat.add(o, m), U32.to_nat(h2)),
+      Nat.add(Nat.add(o, m), 4n),
+      Equal.cong(Nat, Nat, z => Nat.add(Nat.add(o, m), z), U32.to_nat(h2), 4n, hf2))
+  +s1 : {Nat.is_le(Nat.add(Nat.add(o, m), U32.to_nat(k1)), Nat.add(Nat.add(o, m), 3n)) == True{} : Bool} =
+    FT.FT.nat_add_le_add(Nat.add(o, m), Nat.add(o, m), U32.to_nat(k1), 3n, NatProof.Nat.is_le_refl(Nat.add(o, m)), hk1)
+  +e4 : {Nat.add(Nat.add(o, m), 4n) == Nat.add(1n, Nat.add(Nat.add(o, m), 3n)) : Nat} =
+    NatProof.NatPrf.add_succ(Nat.add(o, m), 3n)
+  +s2 : {Nat.is_lt(Nat.add(Nat.add(o, m), 3n), Nat.add(Nat.add(o, m), 4n)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(Nat.add(Nat.add(o, m), 3n), Nat.add(Nat.add(o, m), 4n)),
+      Nat.is_lt(Nat.add(Nat.add(o, m), 3n), Nat.add(1n, Nat.add(Nat.add(o, m), 3n))), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(Nat.add(Nat.add(o, m), 3n), z),
+        Nat.add(Nat.add(o, m), 4n), Nat.add(1n, Nat.add(Nat.add(o, m), 3n)), e4),
+      NatProof.Nat.is_lt_succ_of_le(Nat.add(Nat.add(o, m), 3n), Nat.add(Nat.add(o, m), 3n),
+        NatProof.Nat.is_le_refl(Nat.add(Nat.add(o, m), 3n))))
+  +s3 : {Nat.is_le(Nat.add(Nat.add(o, m), 4n), Nat.add(Nat.add(Nat.add(o, m), 4n), U32.to_nat(k2)))
+         == True{} : Bool} =
+    FT.FT.nat_le_add_l(Nat.add(Nat.add(o, m), 4n), U32.to_nat(k2))
+  +hmid : {Nat.is_lt(Nat.add(Nat.add(o, m), U32.to_nat(k1)), Nat.add(Nat.add(o, m), 4n)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(Nat.add(Nat.add(o, m), U32.to_nat(k1)), Nat.add(Nat.add(o, m), 3n),
+      Nat.add(Nat.add(o, m), 4n), s1, s2)
+  +hres : {Nat.is_lt(Nat.add(Nat.add(o, m), U32.to_nat(k1)), Nat.add(Nat.add(Nat.add(o, m), 4n), U32.to_nat(k2)))
+           == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(Nat.add(o, m), U32.to_nat(k1)), Nat.add(Nat.add(o, m), 4n),
+      Nat.add(Nat.add(Nat.add(o, m), 4n), U32.to_nat(k2)), hmid, s3)
+  Equal.trans(Bool,
+    Nat.is_lt(Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h1)), U32.to_nat(k1)), Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h2)), U32.to_nat(k2))),
+    Nat.is_lt(Nat.add(Nat.add(o, m), U32.to_nat(k1)), Nat.add(Nat.add(Nat.add(o, m), 4n), U32.to_nat(k2))),
+    True{},
+    Equal.trans(Bool,
+      Nat.is_lt(Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h1)), U32.to_nat(k1)), Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h2)), U32.to_nat(k2))),
+      Nat.is_lt(Nat.add(Nat.add(o, m), U32.to_nat(k1)), Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h2)), U32.to_nat(k2))),
+      Nat.is_lt(Nat.add(Nat.add(o, m), U32.to_nat(k1)), Nat.add(Nat.add(Nat.add(o, m), 4n), U32.to_nat(k2))),
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h2)), U32.to_nat(k2))),
+        Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h1)), U32.to_nat(k1)), Nat.add(Nat.add(o, m), U32.to_nat(k1)), e1),
+      Equal.cong(Nat, Bool, z => Nat.is_lt(Nat.add(Nat.add(o, m), U32.to_nat(k1)), z),
+        Nat.add(Nat.add(Nat.add(o, m), U32.to_nat(h2)), U32.to_nat(k2)), Nat.add(Nat.add(Nat.add(o, m), 4n), U32.to_nat(k2)), e2)),
+    hres)
+
+# Two cells of different buckets: the bucket orders them.
+def EI.idx_buckets(+o: Nat, +m1: Nat, +m2: Nat, +h1: U32, +h2: U32,
+    +k1: U32, +k2: U32,
+    +hh1: {Nat.is_le(U32.to_nat(h1), 4n) == True{} : Bool},
+    +hk1: {Nat.is_le(U32.to_nat(k1), 3n) == True{} : Bool},
+    +hm: {Nat.is_le(Nat.add(8n, m1), m2) == True{} : Bool}) ->
+  {Nat.is_lt(
+     Nat.add(Nat.add(Nat.add(o, m1), U32.to_nat(h1)), U32.to_nat(k1)),
+     Nat.add(Nat.add(Nat.add(o, m2), U32.to_nat(h2)), U32.to_nat(k2)))
+   == True{} : Bool}:
+  +s1 : {Nat.is_le(Nat.add(Nat.add(Nat.add(o, m1), U32.to_nat(h1)), U32.to_nat(k1)),
+             Nat.add(Nat.add(Nat.add(o, m1), 4n), 3n)) == True{} : Bool} =
+    FT.FT.nat_add_le_add(Nat.add(Nat.add(o, m1), U32.to_nat(h1)), Nat.add(Nat.add(o, m1), 4n), U32.to_nat(k1), 3n,
+      FT.FT.nat_add_le_add(Nat.add(o, m1), Nat.add(o, m1), U32.to_nat(h1), 4n,
+        NatProof.Nat.is_le_refl(Nat.add(o, m1)), hh1),
+      hk1)
+  +e1 : {Nat.add(Nat.add(Nat.add(o, m1), 4n), 3n) == Nat.add(Nat.add(o, m1), 7n) : Nat} =
+    NatProof.NatPrf.add_assoc(Nat.add(o, m1), 4n, 3n)
+  +s1b : {Nat.is_le(Nat.add(Nat.add(Nat.add(o, m1), U32.to_nat(h1)), U32.to_nat(k1)), Nat.add(Nat.add(o, m1), 7n))
+          == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_le(Nat.add(Nat.add(Nat.add(o, m1), U32.to_nat(h1)),
+        U32.to_nat(k1)), Nat.add(Nat.add(o, m1), 7n)),
+      Nat.is_le(Nat.add(Nat.add(Nat.add(o, m1), U32.to_nat(h1)),
+        U32.to_nat(k1)), Nat.add(Nat.add(Nat.add(o, m1), 4n), 3n)),
+      True{},
+      Equal.cong(Nat, Bool,
+        z => Nat.is_le(Nat.add(Nat.add(Nat.add(o, m1), U32.to_nat(h1)),
+          U32.to_nat(k1)), z),
+        Nat.add(Nat.add(o, m1), 7n), Nat.add(Nat.add(Nat.add(o, m1), 4n), 3n),
+        Equal.sym(Nat, Nat.add(Nat.add(Nat.add(o, m1), 4n), 3n),
+          Nat.add(Nat.add(o, m1), 7n), e1)),
+      s1)
+  +e8 : {Nat.add(m1, 7n) == Nat.add(7n, m1) : Nat} =
+    NatProof.NatPrf.add_comm(m1, 7n)
+  +h78 : {Nat.is_lt(Nat.add(m1, 7n), Nat.add(8n, m1)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(Nat.add(m1, 7n), Nat.add(8n, m1)),
+      Nat.is_lt(Nat.add(7n, m1), Nat.add(8n, m1)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, Nat.add(8n, m1)),
+        Nat.add(m1, 7n), Nat.add(7n, m1), e8),
+      NatProof.Nat.is_lt_succ_of_le(Nat.add(7n, m1), Nat.add(7n, m1),
+        NatProof.Nat.is_le_refl(Nat.add(7n, m1))))
+  +hm2 : {Nat.is_lt(Nat.add(m1, 7n), m2) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(m1, 7n), Nat.add(8n, m1), m2, h78, hm)
+  +hbound : {Nat.is_lt(Nat.add(o, Nat.add(m1, 7n)), Nat.add(o, m2)) == True{} : Bool} =
+    FT.FT.nat_lt_add_l(Nat.add(m1, 7n), m2, o, hm2)
+  +e2 : {Nat.add(Nat.add(o, m1), 7n) == Nat.add(o, Nat.add(m1, 7n)) : Nat} =
+    NatProof.NatPrf.add_assoc(o, m1, 7n)
+  +s2 : {Nat.is_lt(Nat.add(Nat.add(o, m1), 7n), Nat.add(o, m2)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(Nat.add(Nat.add(o, m1), 7n), Nat.add(o, m2)),
+      Nat.is_lt(Nat.add(o, Nat.add(m1, 7n)), Nat.add(o, m2)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, Nat.add(o, m2)),
+        Nat.add(Nat.add(o, m1), 7n), Nat.add(o, Nat.add(m1, 7n)), e2),
+      hbound)
+  +hlt1 : {Nat.is_lt(Nat.add(Nat.add(Nat.add(o, m1), U32.to_nat(h1)), U32.to_nat(k1)), Nat.add(o, m2)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(Nat.add(Nat.add(Nat.add(o, m1), U32.to_nat(h1)), U32.to_nat(k1)),
+      Nat.add(Nat.add(o, m1), 7n), Nat.add(o, m2), s1b, s2)
+  +s3 : {Nat.is_le(Nat.add(o, m2), Nat.add(Nat.add(Nat.add(o, m2), U32.to_nat(h2)), U32.to_nat(k2))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(o, m2), Nat.add(Nat.add(o, m2), U32.to_nat(h2)),
+      Nat.add(Nat.add(Nat.add(o, m2), U32.to_nat(h2)), U32.to_nat(k2)), FT.FT.nat_le_add_l(Nat.add(o, m2), U32.to_nat(h2)),
+      FT.FT.nat_le_add_l(Nat.add(Nat.add(o, m2), U32.to_nat(h2)), U32.to_nat(k2)))
+  NatProof.Nat.is_lt_le_trans(Nat.add(Nat.add(Nat.add(o, m1), U32.to_nat(h1)), U32.to_nat(k1)), Nat.add(o, m2),
+    Nat.add(Nat.add(Nat.add(o, m2), U32.to_nat(h2)), U32.to_nat(k2)), hlt1, s3)
+
+# A cell of a lower bucket is not the cell of a higher one.
+def EI.cell_ne(+c: U32, +gg: U32, +b1: U32, +h1: U32, +k1: U32,
+    +b2: U32, +h2: U32, +k2: U32,
+    +e1: {U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, gg, b1), h1), k1))
+          == Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+               EI.dbln(3n, U32.to_nat(b1))), U32.to_nat(h1)),
+             U32.to_nat(k1)) : Nat},
+    +e2: {U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, gg, b2), h2), k2))
+          == Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+               EI.dbln(3n, U32.to_nat(b2))), U32.to_nat(h2)),
+             U32.to_nat(k2)) : Nat},
+    +hidx: {Nat.is_lt(
+              Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+                   EI.dbln(3n, U32.to_nat(b1))), U32.to_nat(h1)),
+                 U32.to_nat(k1)),
+              Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+                   EI.dbln(3n, U32.to_nat(b2))), U32.to_nat(h2)),
+                 U32.to_nat(k2))) == True{} : Bool}) ->
+  {U32.is_eq(U32.add(U32.add(EP.EP.bucket(c, gg, b1), h1), k1),
+     U32.add(U32.add(EP.EP.bucket(c, gg, b2), h2), k2)) == False{} : Bool}:
+  GL.GL.ne_idx(U32.add(U32.add(EP.EP.bucket(c, gg, b1), h1), k1),
+    U32.add(U32.add(EP.EP.bucket(c, gg, b2), h2), k2),
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, gg, b1), h1), k1)),
+        U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, gg, b2), h2), k2))),
+      Nat.is_lt(
+        Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+             EI.dbln(3n, U32.to_nat(b1))), U32.to_nat(h1)), U32.to_nat(k1)),
+        Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+             EI.dbln(3n, U32.to_nat(b2))), U32.to_nat(h2)), U32.to_nat(k2))),
+      True{},
+      Equal.trans(Bool,
+        Nat.is_lt(U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, gg, b1), h1), k1)),
+          U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, gg, b2), h2), k2))),
+        Nat.is_lt(
+          Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+               EI.dbln(3n, U32.to_nat(b1))), U32.to_nat(h1)), U32.to_nat(k1)),
+          U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, gg, b2), h2), k2))),
+        Nat.is_lt(
+          Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+               EI.dbln(3n, U32.to_nat(b1))), U32.to_nat(h1)), U32.to_nat(k1)),
+          Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+               EI.dbln(3n, U32.to_nat(b2))), U32.to_nat(h2)), U32.to_nat(k2))),
+        Equal.cong(Nat, Bool,
+          z => Nat.is_lt(z,
+            U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, gg, b2), h2), k2))),
+          U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, gg, b1), h1), k1)),
+          Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+               EI.dbln(3n, U32.to_nat(b1))), U32.to_nat(h1)), U32.to_nat(k1)),
+          e1),
+        Equal.cong(Nat, Bool,
+          z => Nat.is_lt(
+            Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+                 EI.dbln(3n, U32.to_nat(b1))), U32.to_nat(h1)),
+               U32.to_nat(k1)), z),
+          U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, gg, b2), h2), k2)),
+          Nat.add(Nat.add(Nat.add(U32.to_nat(Geo.off_tt(c, gg)),
+               EI.dbln(3n, U32.to_nat(b2))), U32.to_nat(h2)), U32.to_nat(k2)),
+          e2)),
+      hidx))
