@@ -1993,3 +1993,79 @@ def EI.lowv_succ(+q: Nat, +m: Nat, +w: Word(m)) ->
                         Nat.double(EI.lowv(qp, mp, t)),
                         Nat.double(EI.dbln(qp,
                           FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t)))))))))
+
+# A bound below `b` is a bound below the successor of `b`.
+def EI.le_succ_r(+a: Nat, +b: Nat,
+    +h: {Nat.is_le(a, b) == True{} : Bool}) ->
+  {Nat.is_le(a, 1n+b) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(a, b, 1n+b, h,
+    NatProof.Nat.is_le_of_lt(b, 1n+b, NatProof.Nat.is_lt_succ_self(b)))
+
+# Reading `k + q` bits of a word shifted left by `k` is reading `q` bits of it.
+def EI.wshl_lowv(+k: Nat, +q: Nat, +r: Nat, +m: Nat, +w: Word(m),
+    +h: {Nat.add(k, q) == r : Nat},
+    +hr: {Nat.is_le(r, m) == True{} : Bool}) ->
+  {EI.lowv(r, m, EI.wshl(k, m, w)) == EI.dbln(k, EI.lowv(q, m, w)) : Nat}:
+  match k:
+    case 0n:
+      Equal.sym(Nat, EI.lowv(q, m, w), EI.lowv(r, m, w),
+        Equal.cong(Nat, Nat, z => EI.lowv(z, m, w), q, r, h))
+    case 1n++kp:
+      match m:
+        case 0n:
+          match w:
+            case WNil{}:
+              Empty.absurd(
+                {EI.lowv(r, 0n, WNil{}) == EI.dbln(1n+kp, EI.lowv(q, 0n, WNil{}))
+                 : Nat},
+                Logic.Proof.false_ne_true(
+                  Equal.trans(Bool, Nat.is_le(Nat.add(1n+kp, q), 0n),
+                    Nat.is_le(r, 0n), True{},
+                    Equal.cong(Nat, Bool, z => Nat.is_le(z, 0n),
+                      Nat.add(1n+kp, q), r, h),
+                    hr)))
+        case 1n++mp:
+          match w:
+            case WCon{b, +t}:
+              +hr1 : {Nat.is_le(Nat.add(1n+kp, q), 1n+mp) == True{} : Bool} =
+                Equal.trans(Bool, Nat.is_le(Nat.add(1n+kp, q), 1n+mp),
+                  Nat.is_le(r, 1n+mp), True{},
+                  Equal.cong(Nat, Bool, z => Nat.is_le(z, 1n+mp),
+                    Nat.add(1n+kp, q), r, h),
+                  hr)
+              Equal.trans(Nat,
+                EI.lowv(r, 1n+mp,
+                  EI.wshl(1n+kp, 1n+mp, WCon{b, t})),
+                EI.lowv(Nat.add(1n+kp, q), 1n+mp,
+                  EI.wshl(1n+kp, 1n+mp, WCon{b, t})),
+                EI.dbln(1n+kp, EI.lowv(q, 1n+mp, WCon{b, t})),
+                Equal.cong(Nat, Nat,
+                  z => EI.lowv(z, 1n+mp,
+                    EI.wshl(1n+kp, 1n+mp, WCon{b, t})),
+                  r, Nat.add(1n+kp, q), Equal.sym(Nat, Nat.add(1n+kp, q), r, h)),
+                Equal.trans(Nat,
+                  EI.lowv(Nat.add(1n+kp, q), 1n+mp,
+                    EI.wshl(1n+kp, 1n+mp, WCon{b, t})),
+                  Nat.double(EI.lowv(Nat.add(kp, q), 1n+mp,
+                    EI.wshl(kp, 1n+mp, WCon{b, t}))),
+                  EI.dbln(1n+kp, EI.lowv(q, 1n+mp, WCon{b, t})),
+                  EI.lowv_shl(Nat.add(kp, q), mp,
+                    EI.wshl(kp, 1n+mp, WCon{b, t}), hr1),
+                  Equal.cong(Nat, Nat, z => Nat.double(z),
+                    EI.lowv(Nat.add(kp, q), 1n+mp,
+                      EI.wshl(kp, 1n+mp, WCon{b, t})),
+                    EI.dbln(kp, EI.lowv(q, 1n+mp, WCon{b, t})),
+                    EI.wshl_lowv(kp, q, Nat.add(kp, q), 1n+mp, WCon{b, t},
+                      {==}, EI.le_succ_r(Nat.add(kp, q), mp, hr1)))))
+
+# A left shift by `k` doubles the value of the `q` bits it keeps, for
+# `k + q = m`.
+def EI.wshl_val(+k: Nat, +q: Nat, +m: Nat, +w: Word(m),
+    +h: {Nat.add(k, q) == m : Nat}) ->
+  {Word.to_nat(m, EI.wshl(k, m, w)) == EI.dbln(k, EI.lowv(q, m, w)) : Nat}:
+  Equal.trans(Nat, Word.to_nat(m, EI.wshl(k, m, w)),
+    EI.lowv(m, m, EI.wshl(k, m, w)),
+    EI.dbln(k, EI.lowv(q, m, w)),
+    Equal.sym(Nat, EI.lowv(m, m, EI.wshl(k, m, w)),
+      Word.to_nat(m, EI.wshl(k, m, w)), EI.lowv_full(m, EI.wshl(k, m, w))),
+    EI.wshl_lowv(k, q, m, m, w, h, NatProof.Nat.is_le_refl(m)))
