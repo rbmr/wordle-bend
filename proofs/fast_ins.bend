@@ -19,6 +19,8 @@ import ./fast_arith.bend as FA
 import ./fast_tbl.bend as FT
 import ./fast_mul.bend as FM
 import ./fast_ep.bend as EP
+import ./fast_view.bend as EV
+import ../src/fast/geo.bend as Geo
 import ../src/fast/arith.bend as A
 import ../src/fast/engine.bend as E
 
@@ -1345,3 +1347,192 @@ def EI.pk_val_pack_low(+ret: U32, +beta: U32, +n: U32) ->
   {EP.EP.pk_val(E.pack_val(ret, beta, n)) == U32.to_nat(U32.and(ret, 262143))
    : Nat}:
   EI.pk_val_pack(ret, beta, n, EI.lt01_msb(ret, beta), EI.lt01_eq(ret, beta))
+
+# ---------------------------------------------------------------------------
+# The value of the power of two
+# ---------------------------------------------------------------------------
+
+# `to_nat` of `2^k` is `FT.pow2(k)`, for a position inside the word.
+def EI.to_nat_pow2_word(+k: Nat, +m: Nat,
+    +hk: {Nat.is_lt(k, m) == True{} : Bool}) ->
+  {Word.to_nat(m, Arr.Arr.pow2_word(k, m)) == FT.FT.pow2(k) : Nat}:
+  match k m:
+    case _ 0n:
+      Empty.absurd(
+        {Word.to_nat(0n, Arr.Arr.pow2_word(k, 0n)) == FT.FT.pow2(k) : Nat},
+        EI.contra(Nat.is_lt(k, 0n), hk, FT.FT.nat_lt_zero_false(k)))
+    case 0n 1n++mp:
+      Equal.trans(Nat,
+        Word.to_nat(1n+mp, Arr.Arr.pow2_word(0n, 1n+mp)),
+        Nat.add(1n, Nat.double(Word.to_nat(mp, Word.zero(mp)))),
+        1n,
+        {==},
+        Equal.trans(Nat,
+          Nat.add(1n, Nat.double(Word.to_nat(mp, Word.zero(mp)))),
+          Nat.add(1n, Nat.double(0n)),
+          1n,
+          Equal.cong(Nat, Nat, z => Nat.add(1n, Nat.double(z)),
+            Word.to_nat(mp, Word.zero(mp)), 0n, FT.FT.word_to_nat_zero(mp)),
+          {==}))
+    case 1n++kp 1n++mp:
+      +ih : {Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)) == FT.FT.pow2(kp)
+             : Nat} =
+        EI.to_nat_pow2_word(kp, mp, hk)
+      +ed : {Nat.double(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)))
+             == Nat.add(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)),
+                 Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))) : Nat} =
+        FT.FT.double_eq_add(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)))
+      Equal.trans(Nat,
+        Word.to_nat(1n+mp, Arr.Arr.pow2_word(1n+kp, 1n+mp)),
+        Nat.double(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))),
+        FT.FT.pow2(1n+kp),
+        {==},
+        Equal.trans(Nat,
+          Nat.double(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))),
+          Nat.add(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)),
+            Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))),
+          FT.FT.pow2(1n+kp),
+          ed,
+          Equal.cong(Nat, Nat, z => Nat.add(z, z),
+            Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)), FT.FT.pow2(kp), ih)))
+
+def EI.to_nat_pow2_u32(+k: Nat, +hk: {Nat.is_lt(k, 32n) == True{} : Bool}) ->
+  {U32.to_nat(Arr.Arr.pow2_u32(k)) == FT.FT.pow2(k) : Nat}:
+  EI.to_nat_pow2_word(k, 32n, hk)
+
+# The masked word is below the power of two.
+def EI.and_mask_lt_pow2(+k: Nat, +x: U32,
+    +hk: {Nat.is_lt(k, 32n) == True{} : Bool}) ->
+  {U32.is_lt(U32.and(x, U32.sub(Arr.Arr.pow2_u32(k), 1)), Arr.Arr.pow2_u32(k))
+   == True{} : Bool}:
+  match x:
+    case U32{xw}:
+      +esub : {U32.sub(Arr.Arr.pow2_u32(k), 1) == U32{Arr.Arr.mask_word(k, 32n)}
+              : U32} =
+        Equal.cong(Word(32n), U32, z => U32{z},
+          Word.sub(32n, Arr.Arr.pow2_word(k, 32n), Arr.Arr.pow2_word(0n, 32n)),
+          Arr.Arr.mask_word(k, 32n), Arr.Arr.word_sub_pow2_one(k, 32n))
+      +hzf : {Arr.Arr.word_zero_from(k, 32n,
+                Word.and(32n, xw, Arr.Arr.mask_word(k, 32n))) == True{} : Bool} =
+        EI.and_mask_zf(k, 32n, xw)
+      +hlt : {Nat.is_lt(
+                U32.to_nat(U32{Word.and(32n, xw, Arr.Arr.mask_word(k, 32n))}),
+                FT.FT.pow2(k)) == True{} : Bool} =
+        FT.FT.u32_to_nat_zero_from(k,
+          U32{Word.and(32n, xw, Arr.Arr.mask_word(k, 32n))}, hzf)
+      Equal.trans(Bool,
+        U32.is_lt(U32.and(U32{xw}, U32.sub(Arr.Arr.pow2_u32(k), 1)),
+          Arr.Arr.pow2_u32(k)),
+        U32.is_lt(U32.and(U32{xw}, U32{Arr.Arr.mask_word(k, 32n)}),
+          Arr.Arr.pow2_u32(k)),
+        True{},
+        Equal.cong(U32, Bool,
+          z => U32.is_lt(U32.and(U32{xw}, z), Arr.Arr.pow2_u32(k)),
+          U32.sub(Arr.Arr.pow2_u32(k), 1), U32{Arr.Arr.mask_word(k, 32n)},
+          esub),
+        Equal.trans(Bool,
+          U32.is_lt(U32.and(U32{xw}, U32{Arr.Arr.mask_word(k, 32n)}),
+            Arr.Arr.pow2_u32(k)),
+          Nat.is_lt(
+            U32.to_nat(U32{Word.and(32n, xw, Arr.Arr.mask_word(k, 32n))}),
+            U32.to_nat(Arr.Arr.pow2_u32(k))),
+          True{},
+          FU.FU.u32_is_lt_nat(
+            U32.and(U32{xw}, U32{Arr.Arr.mask_word(k, 32n)}),
+            Arr.Arr.pow2_u32(k)),
+          Equal.trans(Bool,
+            Nat.is_lt(
+              U32.to_nat(U32{Word.and(32n, xw, Arr.Arr.mask_word(k, 32n))}),
+              U32.to_nat(Arr.Arr.pow2_u32(k))),
+            Nat.is_lt(
+              U32.to_nat(U32{Word.and(32n, xw, Arr.Arr.mask_word(k, 32n))}),
+              FT.FT.pow2(k)),
+            True{},
+            Equal.cong(Nat, Bool,
+              z => Nat.is_lt(
+                U32.to_nat(U32{Word.and(32n, xw, Arr.Arr.mask_word(k, 32n))}),
+                z),
+              U32.to_nat(Arr.Arr.pow2_u32(k)), FT.FT.pow2(k),
+              EI.to_nat_pow2_u32(k, hk)),
+            hlt)))
+
+# ---------------------------------------------------------------------------
+# The insert keeps the table invariant
+# ---------------------------------------------------------------------------
+#
+# A slot's run is the witness arena cells from its witness cell on: `n` ids and
+# the hint cell after them. The insert appends to the arena at the cursor, so an
+# entry keeps its run below the cursor. The keys play no part in what a slot
+# claims, so this is the whole geometric side of the insert.
+
+# The run and hint cell of one slot lie below the cursor, and the cursor is
+# inside the arena.
+def EI.WitSlot(+a: EV.EV.Tr, -s: U32, -woff: U32, -wsz: U32, -cur: U32) -> Type:
+  @hw: {U32.is_eq(EP.EP.rd(a, U32.add(s, 3)), 0) == False{} : Bool} ->
+  {Nat.is_le(Nat.add(Nat.add(
+       U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3)))),
+       EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2)))), 1n),
+     Nat.add(U32.to_nat(woff), U32.to_nat(cur))) == True{} : Bool}
+  & {Nat.is_le(U32.to_nat(cur), U32.to_nat(wsz)) == True{} : Bool}
+
+# Every slot of every bucket keeps its run below the cursor.
+def EI.WitBelow(+a: EV.EV.Tr, -c: U32, -gg: U32, -cur: U32) -> Type:
+  @b: U32 -> {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool} ->
+    EI.WitSlot(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), Geo.wit_size(c),
+      cur)
+    & EI.WitSlot(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+        Geo.wit_size(c), cur)
+
+# The table invariant: every slot keeps its claim and every run stays below the
+# cursor.
+def EI.Inv(+a: EV.EV.Tr, -c: U32, -gg: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, -cur: U32) -> Type:
+  EP.EP.TTOk(a, c, gg, G, C) & EI.WitBelow(a, c, gg, cur)
+
+# ---------------------------------------------------------------------------
+# The slot cell ranges
+# ---------------------------------------------------------------------------
+
+# With the bucket count at `2^20`, the masked bucket index is a bucket number
+# and the table cell it names is the bucket's first cell.
+def EI.bucket_mask(+c: U32, +gg: U32, +x: U32,
+    +h: {Geo.ttb(c) == 1048576 : U32},
+    +hk: {Nat.is_lt(20n, 32n) == True{} : Bool}) ->
+  Arr.Arr.DPair<{U32.is_lt(U32.and(x, U32.sub(Geo.ttb(c), 1)), Geo.ttb(c))
+                 == True{} : Bool},
+    {U32.add(Geo.off_tt(c, gg),
+       U32.mul(U32.and(x, U32.sub(Geo.ttb(c), 1)), 8))
+     == EP.EP.bucket(c, gg, U32.and(x, U32.sub(Geo.ttb(c), 1))) : U32}>:
+  +hlt : {U32.is_lt(U32.and(x, U32.sub(Geo.ttb(c), 1)), Geo.ttb(c))
+          == True{} : Bool} =
+    Equal.trans(Bool,
+      U32.is_lt(U32.and(x, U32.sub(Geo.ttb(c), 1)), Geo.ttb(c)),
+      U32.is_lt(U32.and(x, U32.sub(Arr.Arr.pow2_u32(20n), 1)),
+        Arr.Arr.pow2_u32(20n)),
+      True{},
+      Equal.cong(U32, Bool,
+        z => U32.is_lt(U32.and(x, U32.sub(z, 1)), z),
+        Geo.ttb(c), Arr.Arr.pow2_u32(20n), h),
+      EI.and_mask_lt_pow2(20n, x, hk))
+  Arr.DPair{hlt, {==}}
+
+def EI.bucket_mask22(+c: U32, +gg: U32, +x: U32,
+    +h: {Geo.ttb(c) == 4194304 : U32},
+    +hk: {Nat.is_lt(22n, 32n) == True{} : Bool}) ->
+  Arr.Arr.DPair<{U32.is_lt(U32.and(x, U32.sub(Geo.ttb(c), 1)), Geo.ttb(c))
+                 == True{} : Bool},
+    {U32.add(Geo.off_tt(c, gg),
+       U32.mul(U32.and(x, U32.sub(Geo.ttb(c), 1)), 8))
+     == EP.EP.bucket(c, gg, U32.and(x, U32.sub(Geo.ttb(c), 1))) : U32}>:
+  +hlt : {U32.is_lt(U32.and(x, U32.sub(Geo.ttb(c), 1)), Geo.ttb(c))
+          == True{} : Bool} =
+    Equal.trans(Bool,
+      U32.is_lt(U32.and(x, U32.sub(Geo.ttb(c), 1)), Geo.ttb(c)),
+      U32.is_lt(U32.and(x, U32.sub(Arr.Arr.pow2_u32(22n), 1)),
+        Arr.Arr.pow2_u32(22n)),
+      True{},
+      Equal.cong(U32, Bool,
+        z => U32.is_lt(U32.and(x, U32.sub(z, 1)), z),
+        Geo.ttb(c), Arr.Arr.pow2_u32(22n), h),
+      EI.and_mask_lt_pow2(22n, x, hk))
+  Arr.DPair{hlt, {==}}
