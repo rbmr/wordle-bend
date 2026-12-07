@@ -4562,3 +4562,132 @@ def EI.witslot_new(+a: EV.EV.Tr, +s: U32, +woff: U32, +wsz: U32, +cur1: U32,
          Nat.add(Nat.add(U32.to_nat(roff), pn), 1n), Ea, Eb),
        p1),
      hcw)
+
+# The written slot's packed and witness cells hold the values written.
+def EI.vset4_at2(+d: Nat, +t: EV.EV.Tr, +s: U32, +v1: U32, +v2: U32, +v3: U32,
+    +v4: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool}) ->
+  {EV.EV.vget(EI.vset4(t, s, v1, v2, v3, v4), U32.add(s, 2)) == v3 : U32}:
+  +es2 : {U32.to_nat(U32.add(s, 2)) == Nat.add(U32.to_nat(s), 2n) : Nat} =
+    GL.GL.add_nat(s, 2, hs30, {==})
+  +es3 : {U32.to_nat(U32.add(s, 3)) == Nat.add(U32.to_nat(s), 3n) : Nat} =
+    GL.GL.add_nat(s, 3, hs30, {==})
+  +es3 : {U32.to_nat(U32.add(s, 3)) == Nat.add(U32.to_nat(s), 3n) : Nat} =
+    GL.GL.add_nat(s, 3, hs30, {==})
+  +h23s : {Nat.is_lt(Nat.add(U32.to_nat(s), 2n), Nat.add(U32.to_nat(s), 3n))
+           == True{} : Bool} =
+    FT.FT.nat_lt_add_l(2n, 3n, U32.to_nat(s), {==})
+  +h23 : {Nat.is_lt(U32.to_nat(U32.add(s, 2)), U32.to_nat(U32.add(s, 3)))
+          == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.add(s, 2)), U32.to_nat(U32.add(s, 3))),
+      Nat.is_lt(Nat.add(U32.to_nat(s), 2n), U32.to_nat(U32.add(s, 3))),
+      True{},
+      Equal.cong(Nat, Bool,
+        z => Nat.is_lt(z, U32.to_nat(U32.add(s, 3))),
+        U32.to_nat(U32.add(s, 2)), Nat.add(U32.to_nat(s), 2n), es2),
+      Equal.trans(Bool,
+        Nat.is_lt(Nat.add(U32.to_nat(s), 2n), U32.to_nat(U32.add(s, 3))),
+        Nat.is_lt(Nat.add(U32.to_nat(s), 2n), Nat.add(U32.to_nat(s), 3n)),
+        True{},
+        Equal.cong(Nat, Bool,
+          z => Nat.is_lt(Nat.add(U32.to_nat(s), 2n), z),
+          U32.to_nat(U32.add(s, 3)), Nat.add(U32.to_nat(s), 3n), es3),
+        h23s))
+  +n3 : {U32.is_eq(U32.add(s, 3), U32.add(s, 2)) == False{} : Bool} =
+    GL.GL.ne_idx_sym(U32.add(s, 3), U32.add(s, 2), h23)
+  +hd1 : EV.EV.TDepth(d, EI.vset1(t, s, v1)) =
+    EV.EV.tdepth_vset(d, t, s, v1, hd)
+  +hd2 : EV.EV.TDepth(d, EI.vset2(t, s, v1, v2)) =
+    EV.EV.tdepth_vset(d, EI.vset1(t, s, v1), U32.add(s, 1), v2, hd1)
+  +hd3 : EV.EV.TDepth(d, EI.vset3(t, s, v1, v2, v3)) =
+    EV.EV.tdepth_vset(d, EI.vset2(t, s, v1, v2), U32.add(s, 2), v3, hd2)
+  Equal.trans(U32, EV.EV.vget(EI.vset4(t, s, v1, v2, v3, v4), U32.add(s, 2)),
+    EV.EV.vget(EI.vset3(t, s, v1, v2, v3), U32.add(s, 2)), v3,
+    EV.EV.vget_vset_diff(d, EI.vset3(t, s, v1, v2, v3), U32.add(s, 3),
+      U32.add(s, 2), v4, hd3, hlt, z3, z2, n3),
+    EV.EV.vget_vset_same(d, EI.vset2(t, s, v1, v2), U32.add(s, 2), v3, hd2))
+
+def EI.vset4_at3(+d: Nat, +t: EV.EV.Tr, +s: U32, +v1: U32, +v2: U32, +v3: U32,
+    +v4: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool}) ->
+  {EV.EV.vget(EI.vset4(t, s, v1, v2, v3, v4), U32.add(s, 3)) == v4 : U32}:
+  +hd1 : EV.EV.TDepth(d, EI.vset1(t, s, v1)) =
+    EV.EV.tdepth_vset(d, t, s, v1, hd)
+  +hd2 : EV.EV.TDepth(d, EI.vset2(t, s, v1, v2)) =
+    EV.EV.tdepth_vset(d, EI.vset1(t, s, v1), U32.add(s, 1), v2, hd1)
+  +hd3 : EV.EV.TDepth(d, EI.vset3(t, s, v1, v2, v3)) =
+    EV.EV.tdepth_vset(d, EI.vset2(t, s, v1, v2), U32.add(s, 2), v3, hd2)
+  EV.EV.vget_vset_same(d, EI.vset3(t, s, v1, v2, v3), U32.add(s, 3), v4, hd3)
+
+# A cell at or after the end of the four written cells is untouched.
+def EI.vset4_get_above(+d: Nat, +t: EV.EV.Tr, +s: U32, +j: U32,
+    +v1: U32, +v2: U32, +v3: U32, +v4: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +zj: {Arr.Arr.u32_zero_from(d, j) == True{} : Bool},
+    +hji: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(j)) == True{}
+           : Bool}) ->
+  {EV.EV.vget(EI.vset4(t, s, v1, v2, v3, v4), j) == EV.EV.vget(t, j) : U32}:
+  +hle3 : {Nat.is_le(Nat.add(U32.to_nat(s), 3n), U32.to_nat(j)) == True{}
+          : Bool} =
+    NatProof.Nat.is_le_of_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(j), hji)
+  +es1 : {U32.to_nat(U32.add(s, 1)) == Nat.add(U32.to_nat(s), 1n) : Nat} =
+    GL.GL.add_nat(s, 1, hs30, {==})
+  +es2 : {U32.to_nat(U32.add(s, 2)) == Nat.add(U32.to_nat(s), 2n) : Nat} =
+    GL.GL.add_nat(s, 2, hs30, {==})
+  +es3 : {U32.to_nat(U32.add(s, 3)) == Nat.add(U32.to_nat(s), 3n) : Nat} =
+    GL.GL.add_nat(s, 3, hs30, {==})
+  +nl0 : {Nat.is_lt(Nat.add(U32.to_nat(s), 0n), U32.to_nat(j)) == True{}
+         : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(s), 0n),
+      Nat.add(U32.to_nat(s), 3n), U32.to_nat(j),
+      FT.FT.nat_lt_add_l(0n, 3n, U32.to_nat(s), {==}), hle3)
+  +nl1 : {Nat.is_lt(Nat.add(U32.to_nat(s), 1n), U32.to_nat(j)) == True{}
+         : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(s), 1n),
+      Nat.add(U32.to_nat(s), 3n), U32.to_nat(j),
+      FT.FT.nat_lt_add_l(1n, 3n, U32.to_nat(s), {==}), hle3)
+  +nl2 : {Nat.is_lt(Nat.add(U32.to_nat(s), 2n), U32.to_nat(j)) == True{}
+         : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(s), 2n),
+      Nat.add(U32.to_nat(s), 3n), U32.to_nat(j),
+      FT.FT.nat_lt_add_l(2n, 3n, U32.to_nat(s), {==}), hle3)
+  +h0 : {Nat.is_lt(U32.to_nat(s), U32.to_nat(j)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(s), U32.to_nat(j)),
+      Nat.is_lt(Nat.add(U32.to_nat(s), 0n), U32.to_nat(j)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(j)), U32.to_nat(s),
+        Nat.add(U32.to_nat(s), 0n),
+        Equal.sym(Nat, Nat.add(U32.to_nat(s), 0n), U32.to_nat(s),
+          NatProof.NatPrf.add_zero(U32.to_nat(s)))), nl0)
+  +h1 : {Nat.is_lt(U32.to_nat(U32.add(s, 1)), U32.to_nat(j)) == True{}
+         : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.add(s, 1)), U32.to_nat(j)),
+      Nat.is_lt(Nat.add(U32.to_nat(s), 1n), U32.to_nat(j)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(j)),
+        U32.to_nat(U32.add(s, 1)), Nat.add(U32.to_nat(s), 1n), es1), nl1)
+  +h2 : {Nat.is_lt(U32.to_nat(U32.add(s, 2)), U32.to_nat(j)) == True{}
+         : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.add(s, 2)), U32.to_nat(j)),
+      Nat.is_lt(Nat.add(U32.to_nat(s), 2n), U32.to_nat(j)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(j)),
+        U32.to_nat(U32.add(s, 2)), Nat.add(U32.to_nat(s), 2n), es2), nl2)
+  +h3 : {Nat.is_lt(U32.to_nat(U32.add(s, 3)), U32.to_nat(j)) == True{}
+         : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.add(s, 3)), U32.to_nat(j)),
+      Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(j)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(j)),
+        U32.to_nat(U32.add(s, 3)), Nat.add(U32.to_nat(s), 3n), es3), hji)
+  EI.vset4_get_diff(d, t, s, j, v1, v2, v3, v4, hd, hlt, z0, z1, z2, z3, zj,
+    GL.GL.ne_idx(s, j, h0), GL.GL.ne_idx(U32.add(s, 1), j, h1),
+    GL.GL.ne_idx(U32.add(s, 2), j, h2), GL.GL.ne_idx(U32.add(s, 3), j, h3))
