@@ -1939,6 +1939,190 @@ def WC.tclrv_zero(+d: Nat, +k: Nat, +t: EV.EV.Tr, +i: U32, +y: U32,
           WC.tclrv_zero(d, j, EV.EV.vset(t, i, 0), U32.inc(i), y,
             EV.EV.tdepth_vset(d, t, i, 0, hd), hlt, hrun2, hlo2, hhi2, hypow)))
 
+# The table ends before the qgen block: every table cell is below every qgen
+# cell, so the clear cannot touch the cursor cells or the arena.
+def WC.tt_end_le_qgen(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))),
+             U32.to_nat(G.off_qgen(c, g))) == True{} : Bool}:
+  +ets : {Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c)))
+          == U32.to_nat(G.off_sets(c, g)) : Nat} =
+    Equal.sym(Nat, U32.to_nat(G.off_sets(c, g)),
+      Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))),
+      GL.GL.off_tt_nat(c, g, h))
+  +l0 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))),
+                   U32.to_nat(G.off_sets(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(
+      Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))),
+      Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))),
+      U32.to_nat(G.off_sets(c, g)), ets,
+      NatProof.Nat.is_le_refl(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c)))))
+  +l1 : {Nat.is_le(U32.to_nat(G.off_sets(c, g)),
+                   U32.to_nat(G.off_cnt(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_sets(c, g), U32.mul(G.depths(), c), G.off_cnt(c, g),
+      GL.GL.off_sets_nat(c, g, h))
+  +l2 : {Nat.is_le(U32.to_nat(G.off_cnt(c, g)),
+                   U32.to_nat(G.off_off(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_cnt(c, g), U32.mul(G.depths(), 256), G.off_off(c, g),
+      GL.GL.off_cnt_nat(c, g, h))
+  +l3 : {Nat.is_le(U32.to_nat(G.off_off(c, g)),
+                   U32.to_nat(G.off_h1(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_off(c, g), U32.mul(G.depths(), 256), G.off_h1(c, g),
+      GL.GL.off_off_nat(c, g, h))
+  +l4 : {Nat.is_le(U32.to_nat(G.off_h1(c, g)),
+                   U32.to_nat(G.off_h2(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_h1(c, g), U32.mul(G.depths(), 256), G.off_h2(c, g),
+      GL.GL.off_h1_nat(c, g, h))
+  +l5 : {Nat.is_le(U32.to_nat(G.off_h2(c, g)),
+                   U32.to_nat(G.off_ent(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_h2(c, g), U32.mul(G.depths(), 256), G.off_ent(c, g),
+      GL.GL.off_h2_nat(c, g, h))
+  +l6 : {Nat.is_le(U32.to_nat(G.off_ent(c, g)),
+                   U32.to_nat(G.off_plb(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_ent(c, g), U32.mul(G.depths(), G.entn()), G.off_plb(c, g),
+      GL.GL.off_ent_nat(c, g, h))
+  +l7 : {Nat.is_le(U32.to_nat(G.off_plb(c, g)),
+                   U32.to_nat(G.off_cmk(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_plb(c, g), U32.mul(G.depths(), G.entn()), G.off_cmk(c, g),
+      GL.GL.off_plb_nat(c, g, h))
+  +l8 : {Nat.is_le(U32.to_nat(G.off_cmk(c, g)),
+                   U32.to_nat(G.off_flg(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_cmk(c, g), U32.mul(G.depths(), G.entn()), G.off_flg(c, g),
+      GL.GL.off_cmk_nat(c, g, h))
+  +l9 : {Nat.is_le(U32.to_nat(G.off_flg(c, g)),
+                   U32.to_nat(G.off_p1t(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_flg(c, g), U32.mul(G.depths(), G.entn()), G.off_p1t(c, g),
+      GL.GL.off_flg_nat(c, g, h))
+  +l10 : {Nat.is_le(U32.to_nat(G.off_p1t(c, g)),
+                    U32.to_nat(G.off_p2t(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_p1t(c, g), U32.mul(G.depths(), U32.mul(c, 3)),
+      G.off_p2t(c, g), GL.GL.off_p1t_nat(c, g, h))
+  +l11 : {Nat.is_le(U32.to_nat(G.off_p2t(c, g)),
+                    U32.to_nat(G.off_sset(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_p2t(c, g), U32.mul(G.depths(), U32.mul(g, 3)),
+      G.off_sset(c, g), GL.GL.off_p2t_nat(c, g, h))
+  +l12 : {Nat.is_le(U32.to_nat(G.off_sset(c, g)),
+                    U32.to_nat(G.off_gset(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_sset(c, g), U32.mul(G.depths(), g), G.off_gset(c, g),
+      GL.GL.off_sset_nat(c, g, h))
+  +l13 : {Nat.is_le(U32.to_nat(G.off_gset(c, g)),
+                    U32.to_nat(G.off_gstk(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_gset(c, g), G.gset_size(c), G.off_gstk(c, g),
+      GL.GL.off_gset_nat(c, g, h))
+  +l14 : {Nat.is_le(U32.to_nat(G.off_gstk(c, g)),
+                    U32.to_nat(G.off_qcnt(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_gstk(c, g), G.gstk_size(), G.off_qcnt(c, g),
+      GL.GL.off_gstk_nat(c, g, h))
+  +l15 : {Nat.is_le(U32.to_nat(G.off_qcnt(c, g)),
+                    U32.to_nat(G.off_qgen(c, g))) == True{} : Bool} =
+    GL.GL.le_next(G.off_qcnt(c, g), 256, G.off_qgen(c, g),
+      GL.GL.off_qcnt_nat(c, g, h))
+  +t1 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                           U32.to_nat(G.tt_size(c))),
+                   U32.to_nat(G.off_cnt(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_sets(c, g)),
+      U32.to_nat(G.off_cnt(c, g)), l0, l1)
+  +t2 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                           U32.to_nat(G.tt_size(c))),
+                   U32.to_nat(G.off_off(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_cnt(c, g)),
+      U32.to_nat(G.off_off(c, g)), t1, l2)
+  +t3 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                           U32.to_nat(G.tt_size(c))),
+                   U32.to_nat(G.off_h1(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_off(c, g)),
+      U32.to_nat(G.off_h1(c, g)), t2, l3)
+  +t4 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                           U32.to_nat(G.tt_size(c))),
+                   U32.to_nat(G.off_h2(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_h1(c, g)),
+      U32.to_nat(G.off_h2(c, g)), t3, l4)
+  +t5 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                           U32.to_nat(G.tt_size(c))),
+                   U32.to_nat(G.off_ent(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_h2(c, g)),
+      U32.to_nat(G.off_ent(c, g)), t4, l5)
+  +t6 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                           U32.to_nat(G.tt_size(c))),
+                   U32.to_nat(G.off_plb(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_ent(c, g)),
+      U32.to_nat(G.off_plb(c, g)), t5, l6)
+  +t7 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                           U32.to_nat(G.tt_size(c))),
+                   U32.to_nat(G.off_cmk(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_plb(c, g)),
+      U32.to_nat(G.off_cmk(c, g)), t6, l7)
+  +t8 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                           U32.to_nat(G.tt_size(c))),
+                   U32.to_nat(G.off_flg(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_cmk(c, g)),
+      U32.to_nat(G.off_flg(c, g)), t7, l8)
+  +t9 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                           U32.to_nat(G.tt_size(c))),
+                   U32.to_nat(G.off_p1t(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_flg(c, g)),
+      U32.to_nat(G.off_p1t(c, g)), t8, l9)
+  +t10 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                            U32.to_nat(G.tt_size(c))),
+                    U32.to_nat(G.off_p2t(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_p1t(c, g)),
+      U32.to_nat(G.off_p2t(c, g)), t9, l10)
+  +t11 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                            U32.to_nat(G.tt_size(c))),
+                    U32.to_nat(G.off_sset(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_p2t(c, g)),
+      U32.to_nat(G.off_sset(c, g)), t10, l11)
+  +t12 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                            U32.to_nat(G.tt_size(c))),
+                    U32.to_nat(G.off_gset(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_sset(c, g)),
+      U32.to_nat(G.off_gset(c, g)), t11, l12)
+  +t13 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                            U32.to_nat(G.tt_size(c))),
+                    U32.to_nat(G.off_gstk(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_gset(c, g)),
+      U32.to_nat(G.off_gstk(c, g)), t12, l13)
+  +t14 : {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                            U32.to_nat(G.tt_size(c))),
+                    U32.to_nat(G.off_qcnt(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+        U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_gstk(c, g)),
+      U32.to_nat(G.off_qcnt(c, g)), t13, l14)
+  NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(G.off_tt(c, g)),
+      U32.to_nat(G.tt_size(c))), U32.to_nat(G.off_qcnt(c, g)),
+    U32.to_nat(G.off_qgen(c, g)), t14, l15)
+
+# A table cell is below a qgen cell.
+def WC.tt_cell_lt_qgen(+c: U32, +g: U32, +y: U32, +q: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool},
+    +hy: {Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(G.off_tt(c, g)),
+                                           U32.to_nat(G.tt_size(c)))) == True{}
+          : Bool},
+    +hq: {Nat.is_le(U32.to_nat(G.off_qgen(c, g)), U32.to_nat(q)) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(y), U32.to_nat(q)) == True{} : Bool}:
+  NatProof.Nat.is_lt_le_trans(U32.to_nat(y),
+    Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))),
+    U32.to_nat(q), hy,
+    NatProof.Nat.is_le_trans(
+      Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))),
+      U32.to_nat(G.off_qgen(c, g)), U32.to_nat(q),
+      WC.tt_end_le_qgen(c, g, h), hq))
+
+
 
 # ---------------------------------------------------------------------------
 # Standing facts about one no-wrap run
