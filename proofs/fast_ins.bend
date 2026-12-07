@@ -4954,3 +4954,320 @@ def EI.at_zero(+off: U32, +i: Nat) ->
   {EP.EP.at(off, Nat.add(i, 0n)) == EP.EP.at(off, i) : U32}:
   Equal.cong(Nat, U32, z => EP.EP.at(off, z), Nat.add(i, 0n), i,
     NatProof.NatPrf.add_zero(i))
+
+# ---------------------------------------------------------------------------
+# Table cells against the rest of the layout
+# ---------------------------------------------------------------------------
+#
+# The target slot of an insert lies in the table. A cell there is below the
+# witness arena and below the copy's destination, its high bits are zero, and it
+# is apart from the two cursor cells. The facts are stated per cell so the run
+# and slot lemmas can use them at each index.
+
+# A table cell is below the witness arena.
+def EI.tbl_lt_offwit(+c: U32, +g: U32, +y: U32,
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hy: {Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                                           U32.to_nat(Geo.tt_size(c)))) == True{}
+          : Bool}) ->
+  {Nat.is_lt(U32.to_nat(y), U32.to_nat(Geo.off_wit(c, g))) == True{} : Bool}:
+  NatProof.Nat.is_lt_le_trans(U32.to_nat(y),
+    Nat.add(U32.to_nat(Geo.off_tt(c, g)), U32.to_nat(Geo.tt_size(c))),
+    U32.to_nat(Geo.off_wit(c, g)), hy, GL.GL.order_tt_wit(c, g, hlay))
+
+# A table cell is below the array's cell count.
+def EI.tbl_lt_total(+c: U32, +g: U32, +y: U32,
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +hy: {Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                                           U32.to_nat(Geo.tt_size(c)))) == True{}
+          : Bool}) ->
+  {Nat.is_lt(U32.to_nat(y), U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}:
+  NatProof.Nat.is_lt_le_trans(U32.to_nat(y), U32.to_nat(Geo.off_wit(c, g)),
+    U32.to_nat(Geo.total_size(c, g)),
+    EI.tbl_lt_offwit(c, g, y, hlay, hy),
+    NatProof.Nat.is_le_of_lt(U32.to_nat(Geo.off_wit(c, g)),
+      U32.to_nat(Geo.total_size(c, g)), hwt))
+
+# The high bits of a table cell are zero; the four writes of a slot may touch it.
+def EI.tbl_zf(+d: Nat, +c: U32, +g: U32, +y: U32,
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +hy: {Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                                           U32.to_nat(Geo.tt_size(c)))) == True{}
+          : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, y) == True{} : Bool}:
+  WCP.WC.zf_of_total(d, c, g, y, hfit, EI.tbl_lt_total(c, g, y, hlay, hwt, hy))
+
+# A table cell is apart from a qgen cell `off_qgen + k`.
+def EI.tbl_ne_qgen(+c: U32, +g: U32, +y: U32, +k: U32,
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hk: {U32.is_lt(k, 768) == True{} : Bool},
+    +hy: {Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                                           U32.to_nat(Geo.tt_size(c)))) == True{}
+          : Bool}) ->
+  {U32.is_eq(y, U32.add(Geo.off_qgen(c, g), k)) == False{} : Bool}:
+  GL.GL.ne_idx(y, U32.add(Geo.off_qgen(c, g), k),
+    WCP.WC.table_lt_cell(c, g, y, k, hlay, hk, hy))
+
+# A table cell is below the copy's destination at any cursor.
+def EI.tbl_lt_dst(+c: U32, +g: U32, +y: U32, +cur: U32,
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +hcur30: {U32.is_lt(cur, 1073741824) == True{} : Bool},
+    +hy: {Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                                           U32.to_nat(Geo.tt_size(c)))) == True{}
+          : Bool}) ->
+  {Nat.is_lt(U32.to_nat(y), U32.to_nat(WCP.WC.dst(c, g, cur))) == True{}
+   : Bool}:
+  +eD : {U32.to_nat(WCP.WC.dst(c, g, cur))
+         == Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)) : Nat} =
+    WCP.WC.dst_nat(c, g, cur, GL.GL.off_wit_lt(c, g, hlay), hcur30)
+  +hle : {Nat.is_le(U32.to_nat(Geo.off_wit(c, g)),
+                    Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)))
+          == True{} : Bool} =
+    FT.FT.nat_le_add_l(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur))
+  Equal.trans(Bool,
+    Nat.is_lt(U32.to_nat(y), U32.to_nat(WCP.WC.dst(c, g, cur))),
+    Nat.is_lt(U32.to_nat(y),
+      Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur))),
+    True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(y), z),
+      U32.to_nat(WCP.WC.dst(c, g, cur)),
+      Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)), eD),
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(y),
+      U32.to_nat(Geo.off_wit(c, g)),
+      Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)),
+      EI.tbl_lt_offwit(c, g, y, hlay, hy), hle))
+
+# The last cell of the target slot is below the witness arena and below the
+# destination.
+def EI.slot3_lt_offwit(+c: U32, +g: U32, +s: U32,
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +hy3: {Nat.is_lt(U32.to_nat(U32.add(s, 3)),
+                     Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                       U32.to_nat(Geo.tt_size(c)))) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(Geo.off_wit(c, g)))
+   == True{} : Bool}:
+  +es3 : {U32.to_nat(U32.add(s, 3)) == Nat.add(U32.to_nat(s), 3n) : Nat} =
+    GL.GL.add_nat(s, 3, hs30, {==})
+  Equal.trans(Bool,
+    Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(Geo.off_wit(c, g))),
+    Nat.is_lt(U32.to_nat(U32.add(s, 3)), U32.to_nat(Geo.off_wit(c, g))),
+    True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(Geo.off_wit(c, g))),
+      Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s, 3)),
+      Equal.sym(Nat, U32.to_nat(U32.add(s, 3)), Nat.add(U32.to_nat(s), 3n),
+        es3)),
+    EI.tbl_lt_offwit(c, g, U32.add(s, 3), hlay, hy3))
+
+# ---------------------------------------------------------------------------
+# Single cells after the insert
+# ---------------------------------------------------------------------------
+#
+# The insert's view is the copy's finished view with the four cells of the
+# target slot overwritten. A cell above the slot keeps the copy's value; in the
+# no-wrap branch the copy leaves it as it was, in the wrap branch the whole
+# table is zero.
+
+# A cell above the target slot is untouched by the four writes and unchanged by
+# the no-wrap copy.
+def EI.nw_cell_above(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +x: U32,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +zx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hxs: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(x)) == True{}
+           : Bool},
+    +hxlt: {Nat.is_lt(U32.to_nat(x), U32.to_nat(WCP.WC.dst(c, g, v)))
+            == True{} : Bool},
+    +hneqc: {U32.is_eq(x, W.wcurcell(c, g)) == False{} : Bool},
+    +hneqr: {U32.is_eq(x, W.wrescell(c, g)) == False{} : Bool}) ->
+  {EV.EV.vget(
+     EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), x)
+   == EV.EV.vget(m0, x) : U32}:
+  +hdnw : EV.EV.TDepth(d, WCP.WC.nwv(m0, src, c, g, n, hint, v)) =
+    WCP.WC.nwv_depth(d, m0, src, c, g, n, hint, v, hdm0)
+  Equal.trans(U32,
+    EV.EV.vget(
+      EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), x),
+    EV.EV.vget(WCP.WC.nwv(m0, src, c, g, n, hint, v), x),
+    EV.EV.vget(m0, x),
+    EI.vset4_get_above(d, WCP.WC.nwv(m0, src, c, g, n, hint, v), s, x, k1, k2,
+      k3, k4, hdnw, hlt, hs30, z0, z1, z2, z3, zx, hxs),
+    WCP.WC.fv_below(d, c, g, m0, src, n, hint, v, False{}, N, x, hdm0, hlay,
+      hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN, hxlt,
+      hneqc, hneqr))
+
+# A cell below the target slot is untouched by the four writes and unchanged by
+# the no-wrap copy.
+def EI.nw_cell_below(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +x: U32,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +zx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hxs: {Nat.is_lt(U32.to_nat(x), U32.to_nat(s)) == True{} : Bool},
+    +hxlt: {Nat.is_lt(U32.to_nat(x), U32.to_nat(WCP.WC.dst(c, g, v)))
+            == True{} : Bool},
+    +hneqc: {U32.is_eq(x, W.wcurcell(c, g)) == False{} : Bool},
+    +hneqr: {U32.is_eq(x, W.wrescell(c, g)) == False{} : Bool}) ->
+  {EV.EV.vget(
+     EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), x)
+   == EV.EV.vget(m0, x) : U32}:
+  +hdnw : EV.EV.TDepth(d, WCP.WC.nwv(m0, src, c, g, n, hint, v)) =
+    WCP.WC.nwv_depth(d, m0, src, c, g, n, hint, v, hdm0)
+  Equal.trans(U32,
+    EV.EV.vget(
+      EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), x),
+    EV.EV.vget(WCP.WC.nwv(m0, src, c, g, n, hint, v), x),
+    EV.EV.vget(m0, x),
+    EI.vset4_below(d, WCP.WC.nwv(m0, src, c, g, n, hint, v), s, x, k1, k2, k3,
+      k4, hdnw, hlt, hs30, z0, z1, z2, z3, zx, hxs),
+    WCP.WC.fv_below(d, c, g, m0, src, n, hint, v, False{}, N, x, hdm0, hlay,
+      hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN, hxlt,
+      hneqc, hneqr))
+
+# A table cell is zero after a wrapping copy, whatever the target slot holds.
+def EI.wr_cell_zero(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +y: U32,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +hNwit: {Nat.is_le(Nat.add(N, 1n), U32.to_nat(Geo.wit_size(c))) == True{}
+             : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pd0: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, 0)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, 0)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hsd: {Nat.is_le(U32.to_nat(src), U32.to_nat(WCP.WC.dst(c, g, 0))) == True{}
+           : Bool},
+    +hy1: {Nat.is_le(U32.to_nat(Geo.off_tt(c, g)), U32.to_nat(y)) == True{}
+           : Bool},
+    +hy2: {Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                                            U32.to_nat(Geo.tt_size(c)))) == True{}
+           : Bool},
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +zy: {Arr.Arr.u32_zero_from(d, y) == True{} : Bool},
+    +hyt: {Bool.or(Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(y)),
+                   Nat.is_lt(U32.to_nat(y), U32.to_nat(s))) == True{}
+           : Bool}) ->
+  {EV.EV.vget(
+     EI.vset4(WCP.WC.nwv(
+       WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g, n,
+       hint, 0), s, k1, k2, k3, k4), y)
+   == 0 : U32}:
+  +hdz : EV.EV.TDepth(d, WCP.WC.nwv(
+      WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g, n,
+      hint, 0)) =
+    WCP.WC.nwv_depth(d, WCP.WC.cwv(m0, c, g,
+      EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g, n, hint, 0,
+      WCP.WC.cwv_depth(d, m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g)), hdm0))
+  +hcell : {EV.EV.vget(
+      EI.vset4(WCP.WC.nwv(
+        WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g, n,
+        hint, 0), s, k1, k2, k3, k4), y)
+      == EV.EV.vget(WCP.WC.nwv(
+        WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g, n,
+        hint, 0), y) : U32} =
+    WCP.WC.or_elim(
+      {EV.EV.vget(
+        EI.vset4(WCP.WC.nwv(
+          WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g,
+          n, hint, 0), s, k1, k2, k3, k4), y)
+        == EV.EV.vget(WCP.WC.nwv(
+          WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g,
+          n, hint, 0), y) : U32},
+      Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(y)),
+      Nat.is_lt(U32.to_nat(y), U32.to_nat(s)), hyt,
+      ha => EI.vset4_get_above(d, WCP.WC.nwv(
+          WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g,
+          n, hint, 0), s, y, k1, k2, k3, k4, hdz, hlt, hs30, z0, z1, z2, z3,
+        zy, ha),
+      hb => EI.vset4_below(d, WCP.WC.nwv(
+          WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g,
+          n, hint, 0), s, y, k1, k2, k3, k4, hdz, hlt, hs30, z0, z1, z2, z3,
+        zy, hb))
+  Equal.trans(U32,
+    EV.EV.vget(
+      EI.vset4(WCP.WC.nwv(
+        WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g, n,
+        hint, 0), s, k1, k2, k3, k4), y),
+    EV.EV.vget(WCP.WC.nwv(
+      WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g, n,
+      hint, 0), y),
+    0, hcell,
+    WCP.WC.fv_zero(d, c, g, m0, src, n, hint, v, N, y, hdm0, hlay, hlt, hfit,
+      htot30, hsrc30, hn30, hwt, hNwit, eN, pd0, psN, hsd, hy1, hy2))
