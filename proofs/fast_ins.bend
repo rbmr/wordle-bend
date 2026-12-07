@@ -1668,3 +1668,328 @@ def EI.dbln_inj(+k: Nat, +x: Nat, +y: Nat,
       h
     case 1n+kp:
       EI.dbln_inj(kp, x, y, EI.double_inj(EI.dbln(kp, x), EI.dbln(kp, y), h))
+
+# ---------------------------------------------------------------------------
+# The low bits of a word and the value they name
+# ---------------------------------------------------------------------------
+
+def EI.lowv_zero(+m: Nat, +w: Word(m)) -> {EI.lowv(0n, m, w) == 0n : Nat}:
+  match m:
+    case 0n:
+      {==}
+    case 1n++mp:
+      {==}
+
+# The low bits of a word of that length are the whole value.
+def EI.lowv_full(+m: Nat, +w: Word(m)) ->
+  {EI.lowv(m, m, w) == Word.to_nat(m, w) : Nat}:
+  match m:
+    case 0n:
+      {==}
+    case 1n++mp:
+      match w:
+        case WCon{b, +t}:
+          match b:
+            case False{}:
+              Equal.trans(Nat,
+                EI.lowv(1n+mp, 1n+mp, WCon{False{}, t}),
+                Nat.double(EI.lowv(mp, mp, t)),
+                Word.to_nat(1n+mp, WCon{False{}, t}),
+                {==},
+                Equal.trans(Nat, Nat.double(EI.lowv(mp, mp, t)),
+                  Nat.double(Word.to_nat(mp, t)),
+                  Word.to_nat(1n+mp, WCon{False{}, t}),
+                  Equal.cong(Nat, Nat, z => Nat.double(z), EI.lowv(mp, mp, t),
+                    Word.to_nat(mp, t), EI.lowv_full(mp, t)),
+                  {==}))
+            case True{}:
+              Equal.trans(Nat,
+                EI.lowv(1n+mp, 1n+mp, WCon{True{}, t}),
+                1n+Nat.double(EI.lowv(mp, mp, t)),
+                Word.to_nat(1n+mp, WCon{True{}, t}),
+                {==},
+                Equal.trans(Nat, 1n+Nat.double(EI.lowv(mp, mp, t)),
+                  1n+Nat.double(Word.to_nat(mp, t)),
+                  Word.to_nat(1n+mp, WCon{True{}, t}),
+                  Equal.cong(Nat, Nat, z => 1n+Nat.double(z),
+                    EI.lowv(mp, mp, t), Word.to_nat(mp, t),
+                    EI.lowv_full(mp, t)),
+                  {==}))
+
+# A word with a false bit appended at the top names the same number.
+def EI.pad_val(+m: Nat, +w: Word(m)) ->
+  {Word.to_nat(1n+m, Word.shr.pad(m, w)) == Word.to_nat(m, w) : Nat}:
+  match m:
+    case 0n:
+      {==}
+    case 1n++mp:
+      match w:
+        case WCon{b, +t}:
+          match b:
+            case False{}:
+              Equal.trans(Nat, Word.to_nat(1n+(1n+mp),
+                  Word.shr.pad(1n+mp, WCon{False{}, t})),
+                Nat.double(Word.to_nat(1n+mp, Word.shr.pad(mp, t))),
+                Nat.double(Word.to_nat(mp, t)),
+                {==},
+                Equal.cong(Nat, Nat, z => Nat.double(z),
+                  Word.to_nat(1n+mp, Word.shr.pad(mp, t)),
+                  Word.to_nat(mp, t), EI.pad_val(mp, t)))
+            case True{}:
+              Equal.trans(Nat, Word.to_nat(1n+(1n+mp),
+                  Word.shr.pad(1n+mp, WCon{True{}, t})),
+                1n+Nat.double(Word.to_nat(1n+mp, Word.shr.pad(mp, t))),
+                1n+Nat.double(Word.to_nat(mp, t)),
+                {==},
+                Equal.cong(Nat, Nat, z => 1n+Nat.double(z),
+                  Word.to_nat(1n+mp, Word.shr.pad(mp, t)),
+                  Word.to_nat(mp, t), EI.pad_val(mp, t)))
+
+# A zero bound on the empty word is vacuous.
+def EI.zf_nil(+k: Nat, +w: Word(0n)) ->
+  {Arr.Arr.word_zero_from(k, 0n, w) == True{} : Bool}:
+  match k:
+    case 0n:
+      {==}
+    case 1n++kp:
+      {==}
+
+# A zero bound survives appending a false bit at the top.
+def EI.pad_zero_from(+k: Nat, +m: Nat, +w: Word(m),
+    +hz: {Arr.Arr.word_zero_from(k, m, w) == True{} : Bool}) ->
+  {Arr.Arr.word_zero_from(k, 1n+m, Word.shr.pad(m, w)) == True{} : Bool}:
+  match k:
+    case 0n:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          match w:
+            case WCon{b, +t}:
+              Logic.Proof.and_intro(Bool.not(b),
+                Arr.Arr.word_zero_from(0n, 1n+mp, Word.shr.pad(mp, t)),
+                Logic.Proof.and_true_l(Bool.not(b),
+                  Arr.Arr.word_zero_from(0n, mp, t), hz),
+                EI.pad_zero_from(0n, mp, t,
+                  Logic.Proof.and_true_r(Bool.not(b),
+                    Arr.Arr.word_zero_from(0n, mp, t), hz)))
+    case 1n++kp:
+      match m:
+        case 0n:
+          EI.zf_nil(kp, w)
+        case 1n++mp:
+          match w:
+            case WCon{b, +t}:
+              EI.pad_zero_from(kp, mp, t, hz)
+
+# A word names the number of the low bits plus the doubling of the rest.
+def EI.to_nat_head_step(+m: Nat, +w: Word(1n+m)) ->
+  {Word.to_nat(1n+m, w)
+   == Nat.add(FU.FU.b2n(Arr.Arr.word_bit(0n, 1n+m, w)),
+        Nat.double(Word.to_nat(1n+m, Word.shr(1n+m, w)))) : Nat}:
+  match w:
+    case WCon{b, +t}:
+      match b:
+        case False{}:
+          Equal.trans(Nat, Word.to_nat(1n+m, WCon{False{}, t}),
+            Nat.double(Word.to_nat(1n+m, Word.shr(1n+m, WCon{False{}, t}))),
+            Nat.add(FU.FU.b2n(Arr.Arr.word_bit(0n, 1n+m, WCon{False{}, t})),
+              Nat.double(Word.to_nat(1n+m,
+                Word.shr(1n+m, WCon{False{}, t})))),
+            Equal.trans(Nat, Word.to_nat(1n+m, WCon{False{}, t}),
+              Nat.double(Word.to_nat(m, t)),
+              Nat.double(Word.to_nat(1n+m,
+                Word.shr(1n+m, WCon{False{}, t}))),
+              {==},
+              Equal.cong(Nat, Nat, z => Nat.double(z), Word.to_nat(m, t),
+                Word.to_nat(1n+m, Word.shr(1n+m, WCon{False{}, t})),
+                Equal.sym(Nat, Word.to_nat(1n+m,
+                    Word.shr(1n+m, WCon{False{}, t})), Word.to_nat(m, t),
+                  EI.pad_val(m, t)))),
+            {==})
+        case True{}:
+          Equal.trans(Nat, Word.to_nat(1n+m, WCon{True{}, t}),
+            1n+Nat.double(Word.to_nat(1n+m,
+              Word.shr(1n+m, WCon{True{}, t}))),
+            Nat.add(FU.FU.b2n(Arr.Arr.word_bit(0n, 1n+m, WCon{True{}, t})),
+              Nat.double(Word.to_nat(1n+m,
+                Word.shr(1n+m, WCon{True{}, t})))),
+            Equal.trans(Nat, Word.to_nat(1n+m, WCon{True{}, t}),
+              1n+Nat.double(Word.to_nat(m, t)),
+              1n+Nat.double(Word.to_nat(1n+m,
+                Word.shr(1n+m, WCon{True{}, t}))),
+              {==},
+              Equal.cong(Nat, Nat, z => 1n+Nat.double(z), Word.to_nat(m, t),
+                Word.to_nat(1n+m, Word.shr(1n+m, WCon{True{}, t})),
+                Equal.sym(Nat, Word.to_nat(1n+m,
+                    Word.shr(1n+m, WCon{True{}, t})), Word.to_nat(m, t),
+                  EI.pad_val(m, t)))),
+            {==})
+
+# Shifting a bit in leaves the low bits as the head followed by the tail's.
+def EI.lowv_put(+i: Nat, +mp: Nat, +c: Bool, +t: Word(mp),
+    +hi: {Nat.is_le(i, mp) == True{} : Bool}) ->
+  {EI.lowv(i, mp, Word.shl.put(mp, c, t)) == EI.lowv(i, 1n+mp, WCon{c, t})
+   : Nat}:
+  match i:
+    case 0n:
+      match mp:
+        case 0n:
+          {==}
+        case 1n++mp:
+          {==}
+    case 1n++ip:
+      match mp:
+        case 0n:
+          Empty.absurd(
+            {EI.lowv(1n+ip, 0n, Word.shl.put(0n, c, t))
+             == EI.lowv(1n+ip, 1n, WCon{c, t}) : Nat},
+            Logic.Proof.false_ne_true(hi))
+        case 1n++mp:
+          match t:
+            case WCon{tb, +tt}:
+              Equal.cong(Nat, Nat,
+                z => Nat.add(FU.FU.b2n(c), Nat.double(z)),
+                EI.lowv(ip, mp, Word.shl.put(mp, tb, tt)),
+                EI.lowv(ip, 1n+mp, WCon{tb, tt}),
+                EI.lowv_put(ip, mp, tb, tt, hi))
+
+# A left shift doubles the value of the low bits it keeps.
+def EI.lowv_shl(+i: Nat, +mp: Nat, +y: Word(1n+mp),
+    +hi: {Nat.is_le(1n+i, 1n+mp) == True{} : Bool}) ->
+  {EI.lowv(1n+i, 1n+mp, Word.shl(1n+mp, y))
+   == Nat.double(EI.lowv(i, 1n+mp, y)) : Nat}:
+  match y:
+    case WCon{hy, +ty}:
+      Equal.trans(Nat,
+        EI.lowv(1n+i, 1n+mp, Word.shl(1n+mp, WCon{hy, ty})),
+        Nat.double(EI.lowv(i, mp, Word.shl.put(mp, hy, ty))),
+        Nat.double(EI.lowv(i, 1n+mp, WCon{hy, ty})),
+        {==},
+        Equal.cong(Nat, Nat, z => Nat.double(z),
+          EI.lowv(i, mp, Word.shl.put(mp, hy, ty)),
+          EI.lowv(i, 1n+mp, WCon{hy, ty}),
+          EI.lowv_put(i, mp, hy, ty, hi)))
+
+# The low bits grow by the bit at position `q`.
+def EI.lowv_succ(+q: Nat, +m: Nat, +w: Word(m)) ->
+  {EI.lowv(1n+q, m, w)
+   == Nat.add(EI.lowv(q, m, w),
+        EI.dbln(q, FU.FU.b2n(Arr.Arr.word_bit(q, m, w)))) : Nat}:
+  match q:
+    case 0n:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          match w:
+            case WCon{b, +t}:
+              +ez : {EI.lowv(0n, mp, t) == 0n : Nat} = EI.lowv_zero(mp, t)
+              Equal.trans(Nat,
+                EI.lowv(1n, 1n+mp, WCon{b, t}),
+                Nat.add(FU.FU.b2n(b), Nat.double(EI.lowv(0n, mp, t))),
+                Nat.add(EI.lowv(0n, 1n+mp, WCon{b, t}),
+                  EI.dbln(0n,
+                    FU.FU.b2n(Arr.Arr.word_bit(0n, 1n+mp, WCon{b, t})))),
+                {==},
+                Equal.trans(Nat,
+                  Nat.add(FU.FU.b2n(b), Nat.double(EI.lowv(0n, mp, t))),
+                  Nat.add(FU.FU.b2n(b), Nat.double(0n)),
+                  Nat.add(EI.lowv(0n, 1n+mp, WCon{b, t}),
+                    EI.dbln(0n,
+                      FU.FU.b2n(Arr.Arr.word_bit(0n, 1n+mp, WCon{b, t})))),
+                  Equal.cong(Nat, Nat, z => Nat.add(FU.FU.b2n(b), Nat.double(z)),
+                    EI.lowv(0n, mp, t), 0n, ez),
+                  Equal.trans(Nat, Nat.add(FU.FU.b2n(b), Nat.double(0n)),
+                    FU.FU.b2n(b),
+                    Nat.add(EI.lowv(0n, 1n+mp, WCon{b, t}),
+                      EI.dbln(0n,
+                        FU.FU.b2n(Arr.Arr.word_bit(0n, 1n+mp, WCon{b, t})))),
+                    NatProof.NatPrf.add_zero(FU.FU.b2n(b)), {==})))
+    case 1n++qp:
+      match m:
+        case 0n:
+          Equal.trans(Nat, EI.lowv(1n+(1n+qp), 0n, w), 0n,
+            Nat.add(EI.lowv(1n+qp, 0n, w),
+              EI.dbln(1n+qp,
+                FU.FU.b2n(Arr.Arr.word_bit(1n+qp, 0n, w)))),
+            {==},
+            Equal.sym(Nat,
+              Nat.add(EI.lowv(1n+qp, 0n, w),
+                EI.dbln(1n+qp,
+                  FU.FU.b2n(Arr.Arr.word_bit(1n+qp, 0n, w)))),
+              0n,
+              Equal.trans(Nat,
+                Nat.add(EI.lowv(1n+qp, 0n, w),
+                  EI.dbln(1n+qp,
+                    FU.FU.b2n(Arr.Arr.word_bit(1n+qp, 0n, w)))),
+                Nat.add(0n, 0n), 0n,
+                Equal.cong(Nat, Nat, z => Nat.add(0n, z), EI.dbln(1n+qp, 0n),
+                  0n, EI.dbln_zero(1n+qp)),
+                {==})))
+        case 1n++mp:
+          match w:
+            case WCon{b, +t}:
+              +ih : {EI.lowv(1n+qp, mp, t)
+                     == Nat.add(EI.lowv(qp, mp, t),
+                          EI.dbln(qp,
+                            FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t)))) : Nat} =
+                EI.lowv_succ(qp, mp, t)
+              Equal.trans(Nat,
+                EI.lowv(1n+(1n+qp), 1n+mp, WCon{b, t}),
+                Nat.add(FU.FU.b2n(b), Nat.double(EI.lowv(1n+qp, mp, t))),
+                Nat.add(EI.lowv(1n+qp, 1n+mp, WCon{b, t}),
+                  EI.dbln(1n+qp,
+                    FU.FU.b2n(Arr.Arr.word_bit(1n+qp, 1n+mp, WCon{b, t})))),
+                {==},
+                Equal.trans(Nat,
+                  Nat.add(FU.FU.b2n(b), Nat.double(EI.lowv(1n+qp, mp, t))),
+                  Nat.add(FU.FU.b2n(b),
+                    Nat.double(Nat.add(EI.lowv(qp, mp, t),
+                      EI.dbln(qp,
+                        FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t)))))),
+                  Nat.add(EI.lowv(1n+qp, 1n+mp, WCon{b, t}),
+                    EI.dbln(1n+qp,
+                      FU.FU.b2n(Arr.Arr.word_bit(1n+qp, 1n+mp,
+                        WCon{b, t})))),
+                  Equal.cong(Nat, Nat, z => Nat.add(FU.FU.b2n(b), Nat.double(z)),
+                    EI.lowv(1n+qp, mp, t),
+                    Nat.add(EI.lowv(qp, mp, t),
+                      EI.dbln(qp, FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t)))),
+                    ih),
+                  Equal.trans(Nat,
+                    Nat.add(FU.FU.b2n(b),
+                      Nat.double(Nat.add(EI.lowv(qp, mp, t),
+                        EI.dbln(qp,
+                          FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t)))))),
+                    Nat.add(FU.FU.b2n(b),
+                      Nat.add(Nat.double(EI.lowv(qp, mp, t)),
+                        Nat.double(EI.dbln(qp,
+                          FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t)))))),
+                    Nat.add(EI.lowv(1n+qp, 1n+mp, WCon{b, t}),
+                      EI.dbln(1n+qp,
+                        FU.FU.b2n(Arr.Arr.word_bit(1n+qp, 1n+mp,
+                          WCon{b, t})))),
+                    Equal.cong(Nat, Nat,
+                      z => Nat.add(FU.FU.b2n(b), z),
+                      Nat.double(Nat.add(EI.lowv(qp, mp, t),
+                        EI.dbln(qp,
+                          FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t))))),
+                      Nat.add(Nat.double(EI.lowv(qp, mp, t)),
+                        Nat.double(EI.dbln(qp,
+                          FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t))))),
+                      FU.FU.double_add(EI.lowv(qp, mp, t),
+                        EI.dbln(qp, FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t))))),
+                    Equal.sym(Nat,
+                      Nat.add(Nat.add(FU.FU.b2n(b),
+                          Nat.double(EI.lowv(qp, mp, t))),
+                        Nat.double(EI.dbln(qp,
+                          FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t))))),
+                      Nat.add(FU.FU.b2n(b),
+                        Nat.add(Nat.double(EI.lowv(qp, mp, t)),
+                          Nat.double(EI.dbln(qp,
+                            FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t)))))),
+                      NatProof.NatPrf.add_assoc(FU.FU.b2n(b),
+                        Nat.double(EI.lowv(qp, mp, t)),
+                        Nat.double(EI.dbln(qp,
+                          FU.FU.b2n(Arr.Arr.word_bit(qp, mp, t)))))))))
