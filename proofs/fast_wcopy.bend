@@ -2313,7 +2313,7 @@ def WC.nw_halt(+p: WC.Ph, +i: U32, +src: U32, +n: U32, +cur: U32,
           Equal.cong(EV.EV.Tr, U32, y => EV.EV.vget(y, W.wrescell(c, g)),
             EV.EV.view(a2), WC.nwv(m, src, c, g, n, hint, cur), evn),
           WC.nwv_wr(d, m, src, c, g, n, hint, cur, hdm, hlt))
-      +hz : {U32.is_eq(U32.inc(cur), 0) == False{} : Bool} =
+      hz : {U32.is_eq(U32.inc(cur), 0) == False{} : Bool} =
         WC.inc_ne_zero(cur, hcur30)
       (a2, ({==}, WC.sound_pull(U32.inc(cur),
         EV.EV.vget(EV.EV.view(a2), W.wrescell(c, g)),
@@ -2332,7 +2332,7 @@ def WC.nw_halt(+p: WC.Ph, +i: U32, +src: U32, +n: U32, +cur: U32,
           Equal.cong(EV.EV.Tr, U32, y => EV.EV.vget(y, W.wrescell(c, g)),
             EV.EV.view(a2), WC.nwv(m, src, c, g, n, hint, cur), evn),
           WC.nwv_wr(d, m, src, c, g, n, hint, cur, hdm, hlt))
-      +hz : {U32.is_eq(U32.inc(cur), 0) == False{} : Bool} =
+      hz : {U32.is_eq(U32.inc(cur), 0) == False{} : Bool} =
         WC.inc_ne_zero(cur, hcur30)
       (a2, ({==}, WC.sound_pull(U32.inc(cur),
         EV.EV.vget(EV.EV.view(a2), W.wrescell(c, g)),
@@ -2409,7 +2409,7 @@ def WC.nw_go(+fuel: Nat, +p: WC.Ph, +i: U32, +src: U32, +n: U32, +cur: U32,
               Equal.cong(EV.EV.Tr, U32, y => EV.EV.vget(y, W.wrescell(c, g)),
                 EV.EV.view(a2), WC.nwv(m, src, c, g, n, hint, cur), evn),
               WC.nwv_wr(d, m, src, c, g, n, hint, cur, hdm, hlt))
-          +hz : {U32.is_eq(U32.inc(cur), 0) == False{} : Bool} =
+          hz : {U32.is_eq(U32.inc(cur), 0) == False{} : Bool} =
             WC.inc_ne_zero(cur, hcur30)
           (a2, ({==}, WC.sound_pull(U32.inc(cur),
             EV.EV.vget(EV.EV.view(a2), W.wrescell(c, g)),
@@ -5301,7 +5301,7 @@ def WC.wrap_p8(+f8: Nat, +src: U32, +n: U32, +hint: U32, +c: U32, +g: U32,
                         WC.nwv(WC.cwv(m, c, g, w4), src, c, g, n, hint, 0))>,
                     c7, W.wcurcell(c, g), WC.cwv(m, c, g, w4), evc7,
                     a8 => w8 => e8 => ev8 => ew8 =>
-                      +hz : {EV.EV.vget(EV.EV.view(a8), W.wrescell(c, g)) == 0
+                      hz : {EV.EV.vget(EV.EV.view(a8), W.wrescell(c, g)) == 0
                              : U32} =
                         Equal.trans(U32,
                           EV.EV.vget(EV.EV.view(a8), W.wrescell(c, g)),
@@ -5565,7 +5565,7 @@ def WC.room_of_notge(+a: U32, +b: U32,
     Equal.cong(Bool, U32, x => FA.FA.b01(x), U32.is_ge(a, b), False{}, h))
 
 # Transport the wrapped run to the call `W.wcopy` makes.
-def WC.wcopy_wrap_rebind(a: Array<U32>, a0: Array<U32>, +src: U32, +n: U32,
+def WC.wcopy_wrap_rebind(a: Array<U32>, -a0: Array<U32>, +src: U32, +n: U32,
     +hint: U32, +c: U32, +g: U32, -a2: Array<U32>, +v: U32,
     +ep: {(a2, v) == Array.get(U32, a0, W.wcurcell(c, g))
           : Array<U32> & U32},
@@ -8501,10 +8501,10 @@ def WC.nw_fin_p0(+f: Nat, +src: U32, +n: U32, +hint: U32, +c: U32,
              : U32},
     +hneed: {Nat.is_le(Nat.add(N, 3n), f) == True{} : Bool},
     a0: Array<U32>, +ev0: {EV.EV.view(a0) == m : EV.EV.Tr}) ->
-  WC.FZ(1n+f, 0, 0, src, 0, n, v, hint, c, g,
+  WC.FZ(1n+f, 0, 0, src, 0, n, 0, hint, c, g,
     Array.get(U32, a0, W.wcurcell(c, g))):
   WTT.TW.read_use(
-    q => WC.FZ(1n+f, 0, 0, src, 0, n, v, hint, c, g, q),
+    q => WC.FZ(1n+f, 0, 0, src, 0, n, 0, hint, c, g, q),
     a0, W.wcurcell(c, g), m, ev0,
     a1 => +v1 => e1 => ev1 => ew1 =>
       +evv : {v1 == v : U32} =
@@ -8634,7 +8634,7 @@ def WC.nw_fin_p0_pair(+f: Nat, +src: U32, +n: U32, +hint: U32, +c: U32,
              : U32},
     +hneed: {Nat.is_le(Nat.add(N, 3n), f) == True{} : Bool},
     a2: Array<U32>, +ev2: {EV.EV.view(a2) == m : EV.EV.Tr}) ->
-  WC.FZ(1n+f, 0, 0, src, 0, n, v, hint, c, g, (a2, v)):
+  WC.FZ(1n+f, 0, 0, src, 0, n, 0, hint, c, g, (a2, v)):
   +room : U32 = U32.sub(1, A.ge01(U32.add(U32.add(v, n), 1),
     U32.inc(G.wit_size(c))))
   +eroom : {room == 1 : U32} =
@@ -9243,3 +9243,505 @@ def WC.wcopy_nonzero(a: Array<U32>, a0: Array<U32>, +d: Nat,
       ep, ecall, m0, hdm0, ev0, ev2a, hwr0, hwc0, hlay, hlt, hfit, htot30,
       hsrc30, hn30, hnN, hNpos, hcur30, hwt, hsq, hst, psN, hNwit,
       U32.is_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))), {==}))
+# ---------------------------------------------------------------------------
+# The posts without the nonzero-result guard
+# ---------------------------------------------------------------------------
+#
+# `WC.wcopy_nonzero` discharges the guard every post of `WC.wcopy_post` starts
+# with, so the posts can also be stated on their own.
+
+def WC.P1u(-r: Array<U32>, +m0: EV.EV.Tr, +src: U32, +hint: U32, +n: U32,
+    +c: U32, +g: U32, +N: Nat) -> Type:
+  (@j: Nat -> {Nat.is_lt(j, N) == True{} : Bool} ->
+    {EV.EV.vget(EV.EV.view(r),
+       U32.add(U32.add(G.off_wit(c, g),
+          U32.sub(EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)), 1)),
+         U32.from_nat(j)))
+      == EV.EV.vget(m0, U32.add(src, U32.from_nat(j))) : U32})
+  & {EV.EV.vget(EV.EV.view(r),
+       U32.add(U32.add(G.off_wit(c, g),
+          U32.sub(EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)), 1)), n))
+      == hint : U32}
+  & {Nat.is_le(Nat.add(Nat.add(U32.to_nat(U32.add(G.off_wit(c, g),
+              U32.sub(EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)), 1))), N),
+              1n),
+              Nat.add(U32.to_nat(G.off_wit(c, g)), U32.to_nat(G.wit_size(c))))
+      == True{} : Bool}
+  & {EV.EV.vget(EV.EV.view(r), W.wcurcell(c, g))
+      == U32.add(U32.add(U32.sub(
+           EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)), 1), n), 1) : U32}
+
+def WC.P2u(-r: Array<U32>, +m0: EV.EV.Tr, +c: U32, +g: U32, +d: Nat) -> Type:
+  (@x: U32 ->
+    {Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(G.off_tt(c, g))),
+             Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+               U32.to_nat(G.tt_size(c))), U32.to_nat(x))) == True{} : Bool} ->
+    {Nat.is_lt(U32.to_nat(x), FT.FT.pow2(d)) == True{} : Bool} ->
+    {Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(G.off_wit(c, g))),
+             Nat.is_le(U32.to_nat(G.total_size(c, g)),
+               U32.to_nat(x))) == True{} : Bool} ->
+    {U32.is_eq(x, W.wcurcell(c, g)) == False{} : Bool} ->
+    {U32.is_eq(x, W.wrescell(c, g)) == False{} : Bool} ->
+    {U32.is_eq(x, W.wwrapcell(c, g)) == False{} : Bool} ->
+    {EV.EV.vget(EV.EV.view(r), x) == EV.EV.vget(m0, x) : U32})
+
+def WC.P3u(+b: Bool, -r: Array<U32>, +m0: EV.EV.Tr, +c: U32, +g: U32,
+    +v: U32) -> Type:
+  match b:
+    case False{}:
+      (@x: U32 ->
+        {Nat.is_lt(U32.to_nat(x), U32.to_nat(WC.dst(c, g, v))) == True{}
+         : Bool} ->
+        {U32.is_eq(x, W.wcurcell(c, g)) == False{} : Bool} ->
+        {U32.is_eq(x, W.wrescell(c, g)) == False{} : Bool} ->
+        {EV.EV.vget(EV.EV.view(r), x) == EV.EV.vget(m0, x) : U32})
+    case True{}:
+      (@y: U32 ->
+        {Nat.is_le(U32.to_nat(G.off_tt(c, g)), U32.to_nat(y)) == True{}
+         : Bool} ->
+        {Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(G.off_tt(c, g)),
+                                           U32.to_nat(G.tt_size(c)))) == True{}
+         : Bool} ->
+        {EV.EV.vget(EV.EV.view(r), y) == 0 : U32})
+
+# ---------------------------------------------------------------------------
+# The posts without the nonzero-result guard
+# ---------------------------------------------------------------------------
+
+# The result-cell fact for `W.wcopy` from the fact for the run it makes.
+def WC.fz_wcopy(-a: Array<U32>, +src: U32, +n: U32, +hint: U32, +c: U32,
+    +g: U32, -a2: Array<U32>, +v: U32,
+    +ecall: {W.wcopy(a, src, n, hint, c, g)
+             == W.wcp_go(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0,
+                  src, 0, n, 0, hint, c, g, (a2, v)) : Array<U32>},
+    fz: WC.FZ(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0, src, 0, n, 0,
+      hint, c, g, (a2, v))) ->
+  {U32.is_eq(EV.EV.vget(EV.EV.view(W.wcopy(a, src, n, hint, c, g)),
+     W.wrescell(c, g)), 0) == False{} : Bool}:
+  Equal.trans(Bool,
+    U32.is_eq(EV.EV.vget(EV.EV.view(W.wcopy(a, src, n, hint, c, g)),
+      W.wrescell(c, g)), 0),
+    U32.is_eq(EV.EV.vget(EV.EV.view(W.wcp_go(
+        Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0, src, 0, n, 0, hint,
+        c, g, (a2, v))), W.wrescell(c, g)), 0),
+    False{},
+    Equal.cong(Array<U32>, Bool,
+      z => U32.is_eq(EV.EV.vget(EV.EV.view(z), W.wrescell(c, g)), 0),
+      W.wcopy(a, src, n, hint, c, g),
+      W.wcp_go(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0, src, 0, n, 0,
+        hint, c, g, (a2, v)), ecall),
+    fz)
+
+# The same fact, at the pair the run starts from.
+def WC.fz_pair(+src: U32, +n: U32, +hint: U32, +c: U32, +g: U32,
+    -a2: Array<U32>, +v: U32, -a0: Array<U32>,
+    +ep: {(a2, v) == Array.get(U32, a0, W.wcurcell(c, g)) : Array<U32> & U32},
+    fz: WC.FZ(1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))),
+      0, 0, src, 0, n, 0, hint, c, g, Array.get(U32, a0, W.wcurcell(c, g)))) ->
+  WC.FZ(1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))), 0, 0,
+    src, 0, n, 0, hint, c, g, (a2, v)):
+  Equal.trans(Bool,
+    U32.is_eq(EV.EV.vget(EV.EV.view(W.wcp_go(
+        1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))), 0, 0,
+        src, 0, n, 0, hint, c, g, (a2, v))), W.wrescell(c, g)), 0),
+    U32.is_eq(EV.EV.vget(EV.EV.view(W.wcp_go(
+        1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))), 0, 0,
+        src, 0, n, 0, hint, c, g, Array.get(U32, a0, W.wcurcell(c, g)))),
+      W.wrescell(c, g)), 0),
+    False{},
+    Equal.cong(Array<U32> & U32, Bool,
+      z => U32.is_eq(EV.EV.vget(EV.EV.view(W.wcp_go(
+          1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))), 0, 0,
+          src, 0, n, 0, hint, c, g, z)), W.wrescell(c, g)), 0),
+      (a2, v), Array.get(U32, a0, W.wcurcell(c, g)), ep),
+    fz)
+
+# The same fact at the fuel `wcopy` passes, from the four-successor form.
+def WC.fz_fuel(+src: U32, +n: U32, +hint: U32, +c: U32, +g: U32,
+    -a2: Array<U32>, +v: U32,
+    fz: WC.FZ(1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))),
+      0, 0, src, 0, n, 0, hint, c, g, (a2, v))) ->
+  WC.FZ(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0, src, 0, n, 0, hint,
+    c, g, (a2, v)):
+  Equal.trans(Bool,
+    U32.is_eq(EV.EV.vget(EV.EV.view(W.wcp_go(
+        Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0, src, 0, n, 0, hint,
+        c, g, (a2, v))), W.wrescell(c, g)), 0),
+    U32.is_eq(EV.EV.vget(EV.EV.view(W.wcp_go(
+        1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))), 0, 0,
+        src, 0, n, 0, hint, c, g, (a2, v))), W.wrescell(c, g)), 0),
+    False{},
+    Equal.cong(Nat, Bool,
+      z => U32.is_eq(EV.EV.vget(EV.EV.view(W.wcp_go(z, 0, 0, src, 0, n, 0,
+          hint, c, g, (a2, v))), W.wrescell(c, g)), 0),
+      Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n),
+      1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))),
+      WC.fuel_eq(n)),
+    fz)
+
+# Phase 0 on the wrap path from the array the copy is handed: read the cursor,
+# then clear, retry and finish at cursor 0.
+def WC.wrap_fin_p0_a0(+X: Nat, +src: U32, +n: U32, +hint: U32, +c: U32,
+    +g: U32, +N: Nat, +v: U32, +d: Nat, +m: EV.EV.Tr,
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hnN: {U32.to_nat(n) == N : Nat},
+    +hNpos: {Nat.is_lt(0n, N) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +hwr0: {EV.EV.vget(m, W.wrescell(c, g)) == 0 : U32},
+    +hsq: {Nat.is_le(Nat.add(U32.to_nat(src), N), U32.to_nat(G.off_qgen(c, g)))
+           == True{} : Bool},
+    +pd0: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, 0)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, 0)), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                         == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +hNwit: {Nat.is_le(Nat.add(N, 1n), U32.to_nat(G.wit_size(c))) == True{}
+             : Bool},
+    +hroom0: {A.ge01(U32.add(U32.add(0, n), 1), U32.inc(G.wit_size(c))) == 0
+              : U32},
+    +hdst30z: {U32.is_lt(WC.dst(c, g, 0), 1073741824) == True{} : Bool},
+    +hcur30z: {U32.is_lt(0, 1073741824) == True{} : Bool},
+    +hneed: {Nat.is_le(Nat.add(N, 3n), X) == True{} : Bool},
+    +hwc0: {EV.EV.vget(m, W.wcurcell(c, g)) == v : U32},
+    +hroom1: {A.ge01(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))) == 1
+              : U32},
+    a0: Array<U32>, +ev0: {EV.EV.view(a0) == m : EV.EV.Tr}) ->
+  WC.FZ(1n+(1n+(1n+(1n+X))), 0, 0, src, 0, n, 0, hint, c, g,
+    Array.get(U32, a0, W.wcurcell(c, g))):
+  WTT.TW.read_use(
+    q => WC.FZ(1n+(1n+(1n+(1n+X))), 0, 0, src, 0, n, 0, hint, c, g, q),
+    a0, W.wcurcell(c, g), m, ev0,
+    a3 => +w => e3 => ev3 => ew3 =>
+      +ewv : {w == v : U32} =
+        Equal.trans(U32, w, EV.EV.vget(m, W.wcurcell(c, g)), v, ew3, hwc0)
+      +hroom1w : {A.ge01(U32.add(U32.add(w, n), 1), U32.inc(G.wit_size(c))) == 1
+                 : U32} =
+        Equal.trans(U32,
+          A.ge01(U32.add(U32.add(w, n), 1), U32.inc(G.wit_size(c))),
+          A.ge01(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))), 1,
+          Equal.cong(U32, U32,
+            z => A.ge01(U32.add(U32.add(z, n), 1), U32.inc(G.wit_size(c))),
+            w, v, ewv),
+          hroom1)
+      WC.wrap_fin_p0(X, src, n, hint, c, g, N, w, d, m, hdm, hlay, hlt, hfit,
+        hsrc30, hn30, hnN, hNpos, hwt, hwr0, hsq, pd0, psN, hNwit, hroom0,
+        hdst30z, hcur30z, hneed, hroom1w, a3, ev3))
+
+# The run of `W.wcopy` from the pair the copy starts with, at the fuel it
+# passes.
+def WC.run_of_pair(a: Array<U32>, +src: U32, +n: U32, +hint: U32, +c: U32,
+    +g: U32, -a2: Array<U32>, +v: U32,
+    +ecall: {W.wcopy(a, src, n, hint, c, g)
+             == W.wcp_go(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0,
+                  src, 0, n, 0, hint, c, g, (a2, v)) : Array<U32>},
+    +m0: EV.EV.Tr,
+    s: Sigma<&1, &1, Array<U32>, r =>
+      {r == W.wcp_go(Nat.add(1n, Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n)),
+             0, 0, src, 0, n, 0, hint, c, g, (a2, v)) : Array<U32>}
+      & WC.Sound<EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)),
+          {EV.EV.view(r) == WC.nwv(m0, src, c, g, n, hint, v) : EV.EV.Tr}>>) ->
+  WC.Run(a, src, n, hint, c, g, m0, v):
+  (r, facts) = s
+  (er0, sound) = facts
+  +F : Nat = Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n)
+  +er1 : {r == W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, (a2, v))
+          : Array<U32>} =
+    Equal.trans(Array<U32>, r,
+      W.wcp_go(Nat.add(1n, Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n)), 0, 0,
+        src, 0, n, 0, hint, c, g, (a2, v)),
+      W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, (a2, v)),
+      er0,
+      Equal.cong(Nat, Array<U32>,
+        z => W.wcp_go(z, 0, 0, src, 0, n, 0, hint, c, g, (a2, v)),
+        Nat.add(1n, Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n)), F,
+        Equal.sym(Nat, F,
+          Nat.add(1n, Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n)),
+          WC.fuel_succ(U32.to_nat(n)))))
+  +er : {r == W.wcopy(a, src, n, hint, c, g) : Array<U32>} =
+    Equal.trans(Array<U32>, r,
+      W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, (a2, v)),
+      W.wcopy(a, src, n, hint, c, g), er1,
+      Equal.sym(Array<U32>, W.wcopy(a, src, n, hint, c, g),
+        W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, (a2, v)), ecall))
+  (r, (er, sound))
+
+# The guarded posts of either branch with the guard discharged.
+def WC.posts2_apply(+b: Bool, +d: Nat, +src: U32, +n: U32, +hint: U32,
+    +c: U32, +g: U32, +N: Nat, +m0: EV.EV.Tr, +v: U32, -a: Array<U32>,
+    s: Sigma<&1, &1, Array<U32>, r =>
+      {r == W.wcopy(a, src, n, hint, c, g) : Array<U32>}
+      & WC.P1(r, m0, src, hint, n, c, g, N) & WC.P2(r, m0, c, g, d)
+      & WC.P3(b, r, m0, c, g, v)>,
+    +hz: {U32.is_eq(EV.EV.vget(EV.EV.view(W.wcopy(a, src, n, hint, c, g)),
+                    W.wrescell(c, g)), 0) == False{} : Bool}) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    {r == W.wcopy(a, src, n, hint, c, g) : Array<U32>}
+    & WC.P1u(r, m0, src, hint, n, c, g, N) & WC.P2u(r, m0, c, g, d)
+    & WC.P3u(b, r, m0, c, g, v)>:
+  match b:
+    case True{}:
+      (r, facts) = s
+      (+er, posts) = facts
+      (p1, rest) = posts
+      (p2, p3) = rest
+      +hnz : {U32.is_eq(EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)), 0)
+              == False{} : Bool} =
+        Equal.trans(Bool,
+          U32.is_eq(EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)), 0),
+          U32.is_eq(EV.EV.vget(EV.EV.view(W.wcopy(a, src, n, hint, c, g)),
+            W.wrescell(c, g)), 0),
+          False{},
+          Equal.cong(Array<U32>, Bool,
+            z => U32.is_eq(EV.EV.vget(EV.EV.view(z), W.wrescell(c, g)), 0),
+            r, W.wcopy(a, src, n, hint, c, g), er),
+          hz)
+      (r, (er, (p1(hnz), (p2(hnz), p3(hnz)))))
+    case False{}:
+      (r, facts) = s
+      (+er, posts) = facts
+      (p1, rest) = posts
+      (p2, p3) = rest
+      +hnz : {U32.is_eq(EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)), 0)
+              == False{} : Bool} =
+        Equal.trans(Bool,
+          U32.is_eq(EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)), 0),
+          U32.is_eq(EV.EV.vget(EV.EV.view(W.wcopy(a, src, n, hint, c, g)),
+            W.wrescell(c, g)), 0),
+          False{},
+          Equal.cong(Array<U32>, Bool,
+            z => U32.is_eq(EV.EV.vget(EV.EV.view(z), W.wrescell(c, g)), 0),
+            r, W.wcopy(a, src, n, hint, c, g), er),
+          hz)
+      (r, (er, (p1(hnz), (p2(hnz), p3(hnz)))))
+
+# The soundness of `W.wcopy` with the guard discharged: the run analysis reads
+# the array the copy starts from, the fuel analysis the array before the result
+# cell is cleared, so each array is consumed once.
+def WC.wcopy_post2_split(+b: Bool, +d: Nat,
+    +src: U32, +n: U32, +hint: U32, +c: U32, +g: U32, +N: Nat, +cur: U32,
+    a: Array<U32>, a0: Array<U32>, a2: Array<U32>, +v: U32,
+    +evc: {v == cur : U32},
+    +eset: {a0 == Array.set(U32, a, W.wrescell(c, g), 0) : Array<U32>},
+    +ep: {(a2, v) == Array.get(U32, a0, W.wcurcell(c, g))
+          : Array<U32> & U32},
+    +ecall: {W.wcopy(a, src, n, hint, c, g)
+             == W.wcp_go(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0,
+                  src, 0, n, 0, hint, c, g, (a2, v)) : Array<U32>},
+    +m0: EV.EV.Tr, +hdm0: EV.EV.TDepth(d, m0),
+    +ev0: {EV.EV.view(a0) == m0 : EV.EV.Tr},
+    +ev2a: {EV.EV.view(a2) == m0 : EV.EV.Tr},
+    +hwr0: {EV.EV.vget(m0, W.wrescell(c, g)) == 0 : U32},
+    +hwc0: {EV.EV.vget(m0, W.wcurcell(c, g)) == v : U32},
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hnN: {U32.to_nat(n) == N : Nat},
+    +hNpos: {Nat.is_lt(0n, N) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +hsq: {Nat.is_le(Nat.add(U32.to_nat(src), N), U32.to_nat(G.off_qgen(c, g)))
+           == True{} : Bool},
+    +hst: {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                             U32.to_nat(G.tt_size(c))), U32.to_nat(src))
+           == True{} : Bool},
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                         == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +hNwit: {Nat.is_le(Nat.add(N, 1n), U32.to_nat(G.wit_size(c))) == True{}
+             : Bool},
+    +eb: {b == U32.is_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c)))
+          : Bool}) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    {r == W.wcopy(a, src, n, hint, c, g) : Array<U32>}
+    & WC.P1u(r, m0, src, hint, n, c, g, N) & WC.P2u(r, m0, c, g, d)
+    & WC.P3u(b, r, m0, c, g, v)>:
+  match b:
+    case True{}:
+      +hla : {U32.is_lt(U32.add(U32.add(v, n), 1), 2147483648) == True{}
+             : Bool} =
+        WC.sum_inc_lt31(v, n, hcur30, hn30)
+      +hlb : {U32.is_lt(U32.inc(G.wit_size(c)), 2147483648) == True{}
+             : Bool} =
+        WC.inc_lt31(G.wit_size(c), GL.GL.wit_size_lt(c, g, hlay))
+      +hroom0 : {A.ge01(U32.add(U32.add(0, n), 1), U32.inc(G.wit_size(c))) == 0
+                 : U32} =
+        WC.room0(c, g, n, N, hlay, hn30, hnN, hNwit)
+      +hgeT : {U32.is_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c)))
+               == True{} : Bool} =
+        Equal.sym(Bool, True{}, U32.is_ge(U32.add(U32.add(v, n), 1),
+          U32.inc(G.wit_size(c))), eb)
+      +hroom1 : {A.ge01(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))) == 1
+                 : U32} =
+        WC.room_of_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c)), hla,
+          hlb, hgeT)
+      +pdw : Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, 0)), N),
+                                      FT.FT.pow2(d)) == True{} : Bool},
+             {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, 0)), N), 1n),
+                        U32.to_nat(G.total_size(c, g))) == True{} : Bool}> =
+        WC.pd_wrap(d, c, g, N, hlay, hfit, hNwit)
+      +hdst30z : {U32.is_lt(WC.dst(c, g, 0), 1073741824) == True{} : Bool} =
+        WC.dst0_lt30(c, g, hlay, hwt, htot30)
+      +hcur30z : {U32.is_lt(0, 1073741824) == True{} : Bool} = {==}
+      +hneed : {Nat.is_le(Nat.add(N, 3n),
+                          Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n))
+                == True{} : Bool} =
+        WC.fuel_wrap(n, N, hnN)
+      +hsw : {Nat.is_lt(U32.to_nat(src), U32.to_nat(G.off_wit(c, g)))
+              == True{} : Bool} =
+        WC.src_lt_offwit(c, g, src, N, hlay, hNpos, hsq)
+      epz : WC.FZ(1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))),
+                 0, 0, src, 0, n, 0, hint, c, g,
+                 Array.get(U32, a0, W.wcurcell(c, g))) =
+        WC.wrap_fin_p0_a0(Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n), src, n,
+          hint, c, g, N, v, d, m0, hdm0, hlay, hlt, hfit, hsrc30, hn30, hnN,
+          hNpos, hwt, hwr0, hsq, pdw, psN, hNwit, hroom0, hdst30z, hcur30z,
+          hneed, hwc0, hroom1, a0, ev0)
+      fpz : WC.FZ(1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))),
+                 0, 0, src, 0, n, 0, hint, c, g, (a2, v)) =
+        WC.fz_pair(src, n, hint, c, g, a2, v, a0, ep, epz)
+      fzf : WC.FZ(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0, src, 0, n,
+                 0, hint, c, g, (a2, v)) =
+        WC.fz_fuel(src, n, hint, c, g, a2, v, fpz)
+      hz : {U32.is_eq(EV.EV.vget(EV.EV.view(W.wcopy(a, src, n, hint, c, g)),
+                      W.wrescell(c, g)), 0) == False{} : Bool} =
+        WC.fz_wcopy(a, src, n, hint, c, g, a2, v, ecall, fzf)
+      WC.posts2_apply(True{}, d, src, n, hint, c, g, N, m0, v, a,
+        WC.finish_true(a, d, src, n, hint, c, g, N, cur, v, m0,
+          WC.wcopy_wrap_rebind(a, a0, src, n, hint, c, g, a2, v, ep, ecall,
+            m0,
+            WC.wrap_p0(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), src, n,
+              hint, c, g, N, v, d, m0, hdm0, hlay, hlt, hfit, htot30, hsrc30,
+              hn30, hnN, hNpos, hwt, hwr0, hsq, pdw, psN, hroom0, hdst30z,
+              hcur30z, hroom1, a2, ev2a)),
+          hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hnN, hwt, hsw, hsq,
+          hst, psN, hNwit, pdw, hdst30z, hcur30z),
+        hz)
+    case False{}:
+      +hla : {U32.is_lt(U32.add(U32.add(v, n), 1), 2147483648) == True{}
+             : Bool} =
+        WC.sum_inc_lt31(v, n, hcur30, hn30)
+      +hlb : {U32.is_lt(U32.inc(G.wit_size(c)), 2147483648) == True{}
+             : Bool} =
+        WC.inc_lt31(G.wit_size(c), GL.GL.wit_size_lt(c, g, hlay))
+      +hgeF : {U32.is_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c)))
+               == False{} : Bool} =
+        Equal.sym(Bool, False{}, U32.is_ge(U32.add(U32.add(v, n), 1),
+          U32.inc(G.wit_size(c))), eb)
+      +hroomv : {A.ge01(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))) == 0
+                 : U32} =
+        WC.room_of_notge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c)),
+          hla, hlb, hgeF)
+      +hnat : {Nat.is_le(Nat.add(Nat.add(U32.to_nat(v), N), 1n),
+                         U32.to_nat(G.wit_size(c))) == True{} : Bool} =
+        WC.room_nat(c, g, v, n, N, hlay, hn30, hnN, hcur30, hroomv)
+      +pdn : Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, v)), N),
+                                      FT.FT.pow2(d)) == True{} : Bool},
+             {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, v)), N), 1n),
+                        U32.to_nat(G.total_size(c, g))) == True{} : Bool}> =
+        WC.pd_nowrap(d, c, g, v, N, hlay, hfit, hcur30, hnat)
+      +hdst30n : {U32.is_lt(WC.dst(c, g, v), 1073741824) == True{} : Bool} =
+        WC.dst_fit_lt30(c, g, v, N, hlay, hNpos, hcur30, htot30, hnat)
+      +pdw : Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, 0)), N),
+                                      FT.FT.pow2(d)) == True{} : Bool},
+             {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, 0)), N), 1n),
+                        U32.to_nat(G.total_size(c, g))) == True{} : Bool}> =
+        WC.pd_wrap(d, c, g, N, hlay, hfit, hNwit)
+      +hneed : {Nat.is_le(Nat.add(N, 3n),
+                          Nat.add(1n, Nat.add(1n, Nat.add(1n,
+                            Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))))
+                == True{} : Bool} =
+        WC.le_deep(Nat.add(N, 3n), Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n),
+          WC.fuel_wrap(n, N, hnN))
+      +hsw : {Nat.is_lt(U32.to_nat(src), U32.to_nat(G.off_wit(c, g)))
+              == True{} : Bool} =
+        WC.src_lt_offwit(c, g, src, N, hlay, hNpos, hsq)
+      epz : WC.FZ(1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))),
+                 0, 0, src, 0, n, 0, hint, c, g,
+                 Array.get(U32, a0, W.wcurcell(c, g))) =
+        WC.nw_fin_p0(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n))),
+          src, n, hint, c, g, N, v, d, m0, hdm0, hlay, hlt, hfit, hsrc30,
+          hn30, hnN, hNpos, hcur30, hdst30n, hwt, hwc0, hwr0, hsq, pdn, psN,
+          hNwit, hroomv, hneed, a0, ev0)
+      fpz : WC.FZ(1n+(1n+(1n+(1n+Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)))),
+                 0, 0, src, 0, n, 0, hint, c, g, (a2, v)) =
+        WC.fz_pair(src, n, hint, c, g, a2, v, a0, ep, epz)
+      fzf : WC.FZ(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0, src, 0, n,
+                 0, hint, c, g, (a2, v)) =
+        WC.fz_fuel(src, n, hint, c, g, a2, v, fpz)
+      hz : {U32.is_eq(EV.EV.vget(EV.EV.view(W.wcopy(a, src, n, hint, c, g)),
+                      W.wrescell(c, g)), 0) == False{} : Bool} =
+        WC.fz_wcopy(a, src, n, hint, c, g, a2, v, ecall, fzf)
+      WC.posts2_apply(False{}, d, src, n, hint, c, g, N, m0, v, a,
+        WC.finish_false(a, d, src, n, hint, c, g, N, cur, v, m0,
+          WC.run_of_pair(a, src, n, hint, c, g, a2, v, ecall, m0,
+            WC.p0_pair(Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n), src, n,
+              hint, c, g, N, v, d, m0, hdm0, hlay, hlt, hfit, hsrc30, hn30,
+              hnN, hNpos, hcur30, hdst30n, hwt, hwc0, hwr0, hsq, pdn, psN,
+              hroomv, a2, ev2a)),
+          hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hnN, hwt, hsw,
+          hsq, hst, psN, hNwit, pdn, pdw, hdst30n),
+        hz)
+
+def WC.wcopy_post2(a: Array<U32>, a0: Array<U32>, +d: Nat,
+    +src: U32, +n: U32, +hint: U32, +c: U32, +g: U32, +N: Nat, +cur: U32,
+    a2: Array<U32>, +v: U32, +evc: {v == cur : U32},
+    +eset: {a0 == Array.set(U32, a, W.wrescell(c, g), 0) : Array<U32>},
+    +ep: {(a2, v) == Array.get(U32, a0, W.wcurcell(c, g))
+          : Array<U32> & U32},
+    +ecall: {W.wcopy(a, src, n, hint, c, g)
+             == W.wcp_go(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0,
+                  src, 0, n, 0, hint, c, g, (a2, v)) : Array<U32>},
+    +m0: EV.EV.Tr, +hdm0: EV.EV.TDepth(d, m0),
+    +ev0: {EV.EV.view(a0) == m0 : EV.EV.Tr},
+    +ev2a: {EV.EV.view(a2) == m0 : EV.EV.Tr},
+    +hwr0: {EV.EV.vget(m0, W.wrescell(c, g)) == 0 : U32},
+    +hwc0: {EV.EV.vget(m0, W.wcurcell(c, g)) == v : U32},
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hnN: {U32.to_nat(n) == N : Nat},
+    +hNpos: {Nat.is_lt(0n, N) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +hsq: {Nat.is_le(Nat.add(U32.to_nat(src), N), U32.to_nat(G.off_qgen(c, g)))
+           == True{} : Bool},
+    +hst: {Nat.is_le(Nat.add(U32.to_nat(G.off_tt(c, g)),
+                             U32.to_nat(G.tt_size(c))), U32.to_nat(src))
+           == True{} : Bool},
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                         == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +hNwit: {Nat.is_le(Nat.add(N, 1n), U32.to_nat(G.wit_size(c))) == True{}
+             : Bool}) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    {r == W.wcopy(a, src, n, hint, c, g) : Array<U32>}
+    & WC.P1u(r, m0, src, hint, n, c, g, N) & WC.P2u(r, m0, c, g, d)
+    & WC.P3u(U32.is_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))),
+        r, m0, c, g, v)>:
+  WC.wcopy_post2_split(
+    U32.is_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))), d, src, n,
+    hint, c, g, N, cur, a, a0, a2, v, evc, eset, ep, ecall, m0, hdm0, ev0,
+    ev2a, hwr0, hwc0, hlay, hlt, hfit, htot30, hsrc30, hn30, hnN, hNpos,
+    hcur30, hwt, hsq, hst, psN, hNwit, {==})
