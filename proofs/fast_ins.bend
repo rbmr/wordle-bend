@@ -4514,3 +4514,51 @@ def EI.witslot_keep(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32, +woff: U32,
         hw2)
     EI.witslot_keep_go(m, m2, s0, woff, wsz, cur0, cur1, hp, hw, hcle, hcw,
       ws(hm))
+
+# The slot the copy wrote: its run starts at the copy's destination and holds
+# the ids the copy moved there, so its run and hint cell end at the new cursor.
+def EI.witslot_new(+a: EV.EV.Tr, +s: U32, +woff: U32, +wsz: U32, +cur1: U32,
+    +run: U32, +wo: U32, +N: Nat,
+    +hnp: {EP.EP.pk_n(EV.EV.vget(a, U32.add(s, 2))) == N : Nat},
+    +pw: {EV.EV.vget(a, U32.add(s, 3)) == wo : U32},
+    +pr: {EP.EP.run_off(woff, wo) == run : U32},
+    +hrun: {Nat.add(Nat.add(U32.to_nat(run), N), 1n)
+            == Nat.add(U32.to_nat(woff), U32.to_nat(cur1)) : Nat},
+    +hcw: {Nat.is_le(U32.to_nat(cur1), U32.to_nat(wsz)) == True{} : Bool}) ->
+  EI.WitSlot(a, s, woff, wsz, cur1):
+  hw =>
+    +e1 : {EP.EP.run_off(woff, EV.EV.vget(a, U32.add(s, 3))) == run : U32} =
+      Equal.trans(U32, EP.EP.run_off(woff, EV.EV.vget(a, U32.add(s, 3))),
+        EP.EP.run_off(woff, wo), run,
+        Equal.cong(U32, U32, z => EP.EP.run_off(woff, z),
+          EV.EV.vget(a, U32.add(s, 3)), wo, pw),
+        pr)
+    +roff : U32 = EP.EP.run_off(woff, EV.EV.vget(a, U32.add(s, 3)))
+    +pn : Nat = EP.EP.pk_n(EV.EV.vget(a, U32.add(s, 2)))
+    +Ea : {Nat.add(Nat.add(U32.to_nat(run), N), 1n)
+           == Nat.add(Nat.add(U32.to_nat(roff), N), 1n) : Nat} =
+      Equal.cong(Nat, Nat, z => Nat.add(Nat.add(z, N), 1n), U32.to_nat(run),
+        U32.to_nat(roff), Equal.cong(U32, Nat, z => U32.to_nat(z), run, roff,
+          Equal.sym(U32, roff, run, e1)))
+    +Eb : {Nat.add(Nat.add(U32.to_nat(roff), N), 1n)
+           == Nat.add(Nat.add(U32.to_nat(roff), pn), 1n) : Nat} =
+      Equal.cong(Nat, Nat, z => Nat.add(Nat.add(U32.to_nat(roff), z), 1n), N, pn,
+        Equal.sym(Nat, pn, N, hnp))
+    +p1 : {Nat.is_le(Nat.add(Nat.add(U32.to_nat(run), N), 1n),
+                    Nat.add(U32.to_nat(woff), U32.to_nat(cur1))) == True{}
+          : Bool} =
+      NatProof.Nat.is_le_eq_r(Nat.add(Nat.add(U32.to_nat(run), N), 1n),
+        Nat.add(Nat.add(U32.to_nat(run), N), 1n),
+        Nat.add(U32.to_nat(woff), U32.to_nat(cur1)),
+        hrun,
+        NatProof.Nat.is_le_refl(Nat.add(Nat.add(U32.to_nat(run), N), 1n)))
+    (NatProof.Nat.is_le_eq_l(Nat.add(U32.to_nat(woff), U32.to_nat(cur1)),
+       Nat.add(Nat.add(U32.to_nat(run), N), 1n),
+       Nat.add(Nat.add(U32.to_nat(EP.EP.run_off(woff,
+         EV.EV.vget(a, U32.add(s, 3)))),
+         EP.EP.pk_n(EV.EV.vget(a, U32.add(s, 2)))), 1n),
+       Equal.trans(Nat, Nat.add(Nat.add(U32.to_nat(run), N), 1n),
+         Nat.add(Nat.add(U32.to_nat(roff), N), 1n),
+         Nat.add(Nat.add(U32.to_nat(roff), pn), 1n), Ea, Eb),
+       p1),
+     hcw)
