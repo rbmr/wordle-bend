@@ -2724,3 +2724,135 @@ def EI.pk_n_pack(+ret: U32, +beta: U32, +n: U32,
     +hn: {U32.is_lt(n, 8192) == True{} : Bool}) ->
   {EP.EP.pk_n(E.pack_val(ret, beta, n)) == U32.to_nat(n) : Nat}:
   EI.pk_n_pack_bv(ret, beta, n, EI.lt01_msb(ret, beta), EI.lt01_eq(ret, beta), hn)
+
+# ---------------------------------------------------------------------------
+# Multiplication by eight, and doubling both sides of a bound
+# ---------------------------------------------------------------------------
+
+def EI.mul_zero_r(+b: Nat) -> {Nat.mul(b, 0n) == 0n : Nat}:
+  match b:
+    case 0n:
+      {==}
+    case 1n++p:
+      EI.mul_zero_r(p)
+
+def EI.mul_one_r(+b: Nat) -> {Nat.mul(b, 1n) == b : Nat}:
+  match b:
+    case 0n:
+      {==}
+    case 1n++p:
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z), Nat.mul(p, 1n), p,
+        EI.mul_one_r(p))
+
+def EI.mul_add(+a: Nat, +b: Nat, +c: Nat) ->
+  {Nat.mul(a, Nat.add(b, c))
+   == Nat.add(Nat.mul(a, b), Nat.mul(a, c)) : Nat}:
+  match a:
+    case 0n:
+      Equal.sym(Nat, Nat.add(0n, 0n), 0n, {==})
+    case 1n++p:
+      +ih : {Nat.mul(p, Nat.add(b, c))
+             == Nat.add(Nat.mul(p, b), Nat.mul(p, c)) : Nat} =
+        EI.mul_add(p, b, c)
+      Equal.trans(Nat, Nat.mul(1n+p, Nat.add(b, c)),
+        Nat.add(Nat.add(b, c), Nat.add(Nat.mul(p, b), Nat.mul(p, c))),
+        Nat.add(Nat.mul(1n+p, b), Nat.mul(1n+p, c)),
+        Equal.cong(Nat, Nat, z => Nat.add(Nat.add(b, c), z),
+          Nat.mul(p, Nat.add(b, c)),
+          Nat.add(Nat.mul(p, b), Nat.mul(p, c)), ih),
+        NatProof.NatPrf.add4(b, c, Nat.mul(p, b), Nat.mul(p, c)))
+
+def EI.mul_comm(+a: Nat, +b: Nat) -> {Nat.mul(a, b) == Nat.mul(b, a) : Nat}:
+  match a:
+    case 0n:
+      Equal.sym(Nat, Nat.mul(b, 0n), 0n, EI.mul_zero_r(b))
+    case 1n++p:
+      +ih : {Nat.mul(p, b) == Nat.mul(b, p) : Nat} = EI.mul_comm(p, b)
+      +eb : {Nat.mul(b, 1n+p) == Nat.add(b, Nat.mul(b, p)) : Nat} =
+        Equal.trans(Nat, Nat.mul(b, 1n+p),
+          Nat.add(Nat.mul(b, 1n), Nat.mul(b, p)),
+          Nat.add(b, Nat.mul(b, p)),
+          EI.mul_add(b, 1n, p),
+          Equal.cong(Nat, Nat, z => Nat.add(z, Nat.mul(b, p)),
+            Nat.mul(b, 1n), b, EI.mul_one_r(b)))
+      Equal.trans(Nat, Nat.mul(1n+p, b), Nat.add(b, Nat.mul(p, b)),
+        Nat.mul(b, 1n+p),
+        {==},
+        Equal.trans(Nat, Nat.add(b, Nat.mul(p, b)),
+          Nat.add(b, Nat.mul(b, p)), Nat.mul(b, 1n+p),
+          Equal.cong(Nat, Nat, z => Nat.add(b, z), Nat.mul(p, b),
+            Nat.mul(b, p), ih),
+          Equal.sym(Nat, Nat.mul(b, 1n+p), Nat.add(b, Nat.mul(b, p)), eb)))
+
+# Eight doublings of one is eight.
+def EI.dbln3_one() -> {EI.dbln(3n, 1n) == 8n : Nat}:
+  {==}
+
+def EI.dbln3_succ(+p: Nat) ->
+  {EI.dbln(3n, 1n+p) == Nat.add(8n, EI.dbln(3n, p)) : Nat}:
+  +e1 : {EI.dbln(1n, 1n+p) == Nat.add(2n, EI.dbln(1n, p)) : Nat} = {==}
+  +e2 : {EI.dbln(2n, 1n+p) == Nat.add(4n, EI.dbln(2n, p)) : Nat} =
+    Equal.trans(Nat, Nat.double(EI.dbln(1n, 1n+p)),
+      Nat.double(Nat.add(2n, EI.dbln(1n, p))),
+      Nat.add(4n, EI.dbln(2n, p)),
+      Equal.cong(Nat, Nat, z => Nat.double(z), EI.dbln(1n, 1n+p),
+        Nat.add(2n, EI.dbln(1n, p)), e1),
+      Equal.trans(Nat, Nat.double(Nat.add(2n, EI.dbln(1n, p))),
+        Nat.add(Nat.double(2n), Nat.double(EI.dbln(1n, p))),
+        Nat.add(4n, EI.dbln(2n, p)),
+        FU.FU.double_add(2n, EI.dbln(1n, p)), {==}))
+  Equal.trans(Nat, EI.dbln(3n, 1n+p), Nat.double(EI.dbln(2n, 1n+p)),
+    Nat.add(8n, EI.dbln(3n, p)),
+    Equal.cong(Nat, Nat, z => Nat.double(z), EI.dbln(2n, 1n+p),
+      Nat.add(4n, EI.dbln(2n, p)), e2),
+    Equal.trans(Nat, Nat.double(Nat.add(4n, EI.dbln(2n, p))),
+      Nat.add(Nat.double(4n), Nat.double(EI.dbln(2n, p))),
+      Nat.add(8n, EI.dbln(3n, p)),
+      FU.FU.double_add(4n, EI.dbln(2n, p)), {==}))
+
+# A value times eight is the value doubled three times.
+def EI.mul8r(+x: Nat) -> {Nat.mul(x, 8n) == EI.dbln(3n, x) : Nat}:
+  match x:
+    case 0n:
+      Equal.sym(Nat, EI.dbln(3n, 0n), 0n, EI.dbln_zero(3n))
+    case 1n++p:
+      +ih : {Nat.mul(p, 8n) == EI.dbln(3n, p) : Nat} = EI.mul8r(p)
+      Equal.trans(Nat, Nat.mul(1n+p, 8n), Nat.add(8n, Nat.mul(p, 8n)),
+        EI.dbln(3n, 1n+p),
+        {==},
+        Equal.trans(Nat, Nat.add(8n, Nat.mul(p, 8n)),
+          Nat.add(8n, EI.dbln(3n, p)), EI.dbln(3n, 1n+p),
+          Equal.cong(Nat, Nat, z => Nat.add(8n, z), Nat.mul(p, 8n),
+            EI.dbln(3n, p), ih),
+          Equal.sym(Nat, EI.dbln(3n, 1n+p), Nat.add(8n, EI.dbln(3n, p)),
+            EI.dbln3_succ(p))))
+
+# Eight times a value is the value doubled three times.
+def EI.mul8l(+y: Nat) -> {Nat.mul(8n, y) == EI.dbln(3n, y) : Nat}:
+  Equal.trans(Nat, Nat.mul(8n, y), Nat.mul(y, 8n), EI.dbln(3n, y),
+    EI.mul_comm(8n, y), EI.mul8r(y))
+
+# Doubling both sides keeps a bound.
+def EI.double_le(+a: Nat, +b: Nat,
+    +h: {Nat.is_le(a, b) == True{} : Bool}) ->
+  {Nat.is_le(Nat.double(a), Nat.double(b)) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_le(Nat.double(a), Nat.double(b)),
+    Nat.is_le(Nat.add(a, a), Nat.add(b, b)), True{},
+    Equal.trans(Bool, Nat.is_le(Nat.double(a), Nat.double(b)),
+      Nat.is_le(Nat.add(a, a), Nat.double(b)),
+      Nat.is_le(Nat.add(a, a), Nat.add(b, b)),
+      Equal.cong(Nat, Bool, z => Nat.is_le(z, Nat.double(b)),
+        Nat.double(a), Nat.add(a, a), FT.FT.double_eq_add(a)),
+      Equal.cong(Nat, Bool, z => Nat.is_le(Nat.add(a, a), z),
+        Nat.double(b), Nat.add(b, b), FT.FT.double_eq_add(b))),
+    FT.FT.nat_add_le_add(a, b, a, b, h, h))
+
+# `k` doublings keep a bound.
+def EI.dbln_le(+k: Nat, +x: Nat, +y: Nat,
+    +h: {Nat.is_le(x, y) == True{} : Bool}) ->
+  {Nat.is_le(EI.dbln(k, x), EI.dbln(k, y)) == True{} : Bool}:
+  match k:
+    case 0n:
+      h
+    case 1n++kp:
+      EI.double_le(EI.dbln(kp, x), EI.dbln(kp, y), EI.dbln_le(kp, x, y, h))
