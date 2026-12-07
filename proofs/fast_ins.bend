@@ -3915,3 +3915,129 @@ def EI.cell_ne(+c: U32, +gg: U32, +b1: U32, +h1: U32, +k1: U32,
                EI.dbln(3n, U32.to_nat(b2))), U32.to_nat(h2)), U32.to_nat(k2)),
           e2)),
       hidx))
+
+# ---------------------------------------------------------------------------
+# The array depth and powers of two
+# ---------------------------------------------------------------------------
+#
+# Every cell index of the array is below `2^d` for its depth `d`, and the
+# layout keeps every region below `2^30`. The facts below turn bounds of the
+# form `to_nat(x) < 2^d` into the 32-bit comparisons the cell arithmetic uses,
+# and give the value of a run cell `off + j`.
+
+# `2^k <= 2^j` grows with the exponent.
+def EI.pow2_le(+k: Nat, +j: Nat,
+    +h: {Nat.is_le(k, j) == True{} : Bool}) ->
+  {Nat.is_le(FT.FT.pow2(k), FT.FT.pow2(j)) == True{} : Bool}:
+  match k j:
+    case 0n 0n:
+      NatProof.Nat.is_le_refl(1n)
+    case 0n 1n+jp:
+      NatProof.Nat.is_le_trans(1n, FT.FT.pow2(jp),
+        Nat.add(FT.FT.pow2(jp), FT.FT.pow2(jp)), FT.FT.pow2_pos(jp),
+        FT.FT.nat_le_add_l(FT.FT.pow2(jp), FT.FT.pow2(jp)))
+    case 1n+kp 0n:
+      Empty.absurd({Nat.is_le(FT.FT.pow2(1n+kp), 1n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+kp 1n+jp:
+      +hi : {Nat.is_le(FT.FT.pow2(kp), FT.FT.pow2(jp)) == True{} : Bool} =
+        EI.pow2_le(kp, jp, NatProof.Nat.is_le_succ_inv(kp, jp, h))
+      FT.FT.nat_add_le_add(FT.FT.pow2(kp), FT.FT.pow2(jp),
+        FT.FT.pow2(kp), FT.FT.pow2(jp), hi, hi)
+
+# The 32-bit `2^d` for `d <= 30` is at most `2^30`.
+def EI.pow2_u32_le30(+d: Nat,
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool}) ->
+  {U32.is_le(Arr.Arr.pow2_u32(d), 1073741824) == True{} : Bool}:
+  +hle : {Nat.is_le(FT.FT.pow2(d), FT.FT.pow2(30n)) == True{} : Bool} =
+    EI.pow2_le(d, 30n, hd30)
+  +e2 : {U32.to_nat(Arr.Arr.pow2_u32(30n)) == FT.FT.pow2(30n) : Nat} =
+    EI.to_nat_pow2_u32(30n, {==})
+  +r1 : {Nat.is_le(U32.to_nat(Arr.Arr.pow2_u32(d)),
+                   U32.to_nat(Arr.Arr.pow2_u32(30n)))
+         == Nat.is_le(FT.FT.pow2(d), U32.to_nat(Arr.Arr.pow2_u32(30n)))
+         : Bool} =
+    Equal.cong(Nat, Bool,
+      z => Nat.is_le(z, U32.to_nat(Arr.Arr.pow2_u32(30n))),
+      U32.to_nat(Arr.Arr.pow2_u32(d)), FT.FT.pow2(d),
+      EI.to_nat_pow2_u32(d, hd))
+  +r2 : {Nat.is_le(FT.FT.pow2(d), U32.to_nat(Arr.Arr.pow2_u32(30n)))
+         == Nat.is_le(FT.FT.pow2(d), FT.FT.pow2(30n)) : Bool} =
+    Equal.cong(Nat, Bool, z => Nat.is_le(FT.FT.pow2(d), z),
+      U32.to_nat(Arr.Arr.pow2_u32(30n)), FT.FT.pow2(30n), e2)
+  +hn : {Nat.is_le(U32.to_nat(Arr.Arr.pow2_u32(d)),
+                   U32.to_nat(Arr.Arr.pow2_u32(30n))) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_le(U32.to_nat(Arr.Arr.pow2_u32(d)),
+        U32.to_nat(Arr.Arr.pow2_u32(30n))),
+      Nat.is_le(FT.FT.pow2(d), U32.to_nat(Arr.Arr.pow2_u32(30n))),
+      True{}, r1,
+      Equal.trans(Bool,
+        Nat.is_le(FT.FT.pow2(d), U32.to_nat(Arr.Arr.pow2_u32(30n))),
+        Nat.is_le(FT.FT.pow2(d), FT.FT.pow2(30n)), True{}, r2, hle))
+  Equal.trans(Bool,
+    U32.is_le(Arr.Arr.pow2_u32(d), 1073741824),
+    U32.is_le(Arr.Arr.pow2_u32(d), Arr.Arr.pow2_u32(30n)), True{},
+    Equal.cong(U32, Bool, z => U32.is_le(Arr.Arr.pow2_u32(d), z),
+      Arr.Arr.pow2_u32(30n), 1073741824, EI.pow2_u32_30()),
+    Equal.trans(Bool,
+      U32.is_le(Arr.Arr.pow2_u32(d), Arr.Arr.pow2_u32(30n)),
+      Nat.is_le(U32.to_nat(Arr.Arr.pow2_u32(d)),
+        U32.to_nat(Arr.Arr.pow2_u32(30n))), True{},
+      FU.FU.u32_is_le_nat(Arr.Arr.pow2_u32(d), Arr.Arr.pow2_u32(30n)), hn))
+
+# A cell below `2^d` is below `2^30` in the 32-bit comparison.
+def EI.u32_lt30_of_nat(+d: Nat, +u: U32,
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +h: {Nat.is_lt(U32.to_nat(u), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {U32.is_lt(u, 1073741824) == True{} : Bool}:
+  +hpu : {U32.is_lt(u, Arr.Arr.pow2_u32(d)) == True{} : Bool} =
+    EI.lt_pow2_u32(d, u, Arr.Arr.pow2_u32(d), EI.to_nat_pow2_u32(d, hd), h)
+  GL.GL.lt_le_trans(u, Arr.Arr.pow2_u32(d), 1073741824, hpu,
+    EI.pow2_u32_le30(d, hd30, hd))
+
+# The value of a run cell `off + j`, where every index is below `2^d`.
+def EI.at_nat(+d: Nat, +off: U32, +j: Nat,
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hoff: {Nat.is_lt(U32.to_nat(off), FT.FT.pow2(d)) == True{} : Bool},
+    +hj: {Nat.is_lt(j, FT.FT.pow2(d)) == True{} : Bool}) ->
+  {U32.to_nat(EP.EP.at(off, j)) == Nat.add(U32.to_nat(off), j) : Nat}:
+  +hnj : {U32.to_nat(U32.from_nat(j)) == j : Nat} =
+    FT.FT.u32_to_nat_from_nat(d, j, hd, hj)
+  +hj2 : {Nat.is_lt(U32.to_nat(U32.from_nat(j)), FT.FT.pow2(d)) == True{}
+         : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.from_nat(j)), FT.FT.pow2(d)),
+      Nat.is_lt(j, FT.FT.pow2(d)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, FT.FT.pow2(d)),
+        U32.to_nat(U32.from_nat(j)), j, hnj), hj)
+  +hfj : {U32.is_lt(U32.from_nat(j), 1073741824) == True{} : Bool} =
+    EI.u32_lt30_of_nat(d, U32.from_nat(j), hd30, hd, hj2)
+  +hfo : {U32.is_lt(off, 1073741824) == True{} : Bool} =
+    EI.u32_lt30_of_nat(d, off, hd30, hd, hoff)
+  +ea : {U32.to_nat(U32.add(off, U32.from_nat(j)))
+         == Nat.add(U32.to_nat(off), U32.to_nat(U32.from_nat(j))) : Nat} =
+    GL.GL.add_nat(off, U32.from_nat(j), hfo, hfj)
+  Equal.trans(Nat, U32.to_nat(U32.add(off, U32.from_nat(j))),
+    Nat.add(U32.to_nat(off), U32.to_nat(U32.from_nat(j))),
+    Nat.add(U32.to_nat(off), j), ea,
+    Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(off), z),
+      U32.to_nat(U32.from_nat(j)), j, hnj))
+
+# A run cell `off + j` is below `lim` when the Nat sum is.
+def EI.at_lt(+d: Nat, +off: U32, +j: Nat, +lim: U32,
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hoff: {Nat.is_lt(U32.to_nat(off), FT.FT.pow2(d)) == True{} : Bool},
+    +hj: {Nat.is_lt(j, FT.FT.pow2(d)) == True{} : Bool},
+    +hlt: {Nat.is_lt(Nat.add(U32.to_nat(off), j), U32.to_nat(lim)) == True{}
+          : Bool}) ->
+  {Nat.is_lt(U32.to_nat(EP.EP.at(off, j)), U32.to_nat(lim)) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_lt(U32.to_nat(EP.EP.at(off, j)), U32.to_nat(lim)),
+    Nat.is_lt(Nat.add(U32.to_nat(off), j), U32.to_nat(lim)), True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(lim)),
+      U32.to_nat(EP.EP.at(off, j)), Nat.add(U32.to_nat(off), j),
+      EI.at_nat(d, off, j, hd30, hd, hoff, hj)),
+    hlt)
