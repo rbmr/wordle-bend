@@ -3184,3 +3184,106 @@ def EI.bucket_mask0(+c: U32, +gg: U32, +x: U32,
        U32.mul(U32.and(x, U32.sub(Geo.ttb(c), 1)), 8))
      == EP.EP.bucket(c, gg, U32.and(x, U32.sub(Geo.ttb(c), 1))) : U32}>:
   EI.bucket_mask0_go(c, gg, x, U32.is_ge(c, 1025), EI.ge01_bv(c, hc))
+
+# ---------------------------------------------------------------------------
+# The cells of a bucket
+# ---------------------------------------------------------------------------
+#
+# A bucket is eight cells: two slots of [key 1, key 2, packed value, witness].
+# A slot starts at the bucket's first cell plus `h`, and its four cells are
+# `h + 0 .. h + 3`. The facts here are about the Nat values the cells name, so
+# the caller keeps every bound symbolic and the checker never expands a power
+# of two.
+
+# A Nat comparison is the 32-bit comparison of the same values.
+def EI.lt_u32_of_nat(+u: U32, +v: U32,
+    +h: {Nat.is_lt(U32.to_nat(u), U32.to_nat(v)) == True{} : Bool}) ->
+  {U32.is_lt(u, v) == True{} : Bool}:
+  Equal.trans(Bool, U32.is_lt(u, v),
+    Nat.is_lt(U32.to_nat(u), U32.to_nat(v)), True{},
+    FU.FU.u32_is_lt_nat(u, v), h)
+
+# A bucket number is followed by at most eight cells before the table size.
+def EI.m8_bnd(+c: U32, +b: U32,
+    +hb: {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool},
+    +hzt: {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n),
+     U32.to_nat(Geo.tt_size(c))) == True{} : Bool}:
+  Equal.trans(Bool,
+    Nat.is_le(Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n),
+      U32.to_nat(Geo.tt_size(c))),
+    Nat.is_le(Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n),
+      EI.dbln(3n, U32.to_nat(Geo.ttb(c)))),
+    True{},
+    Equal.cong(Nat, Bool,
+      z => Nat.is_le(Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n), z),
+      U32.to_nat(Geo.tt_size(c)), EI.dbln(3n, U32.to_nat(Geo.ttb(c))),
+      EI.tt_size_val(c, hzt)),
+    EI.bucket_bound(c, b, hb, hzt))
+
+# Eight cells fit before the table size, with the eight on the left.
+def EI.m8_bnd_l(+c: U32, +b: U32,
+    +hb: {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool},
+    +hzt: {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(8n, EI.dbln(3n, U32.to_nat(b))),
+     U32.to_nat(Geo.tt_size(c))) == True{} : Bool}:
+  Equal.trans(Bool,
+    Nat.is_le(Nat.add(8n, EI.dbln(3n, U32.to_nat(b))),
+      U32.to_nat(Geo.tt_size(c))),
+    Nat.is_le(Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n),
+      U32.to_nat(Geo.tt_size(c))),
+    True{},
+    Equal.cong(Nat, Bool,
+      z => Nat.is_le(z, U32.to_nat(Geo.tt_size(c))),
+      Nat.add(8n, EI.dbln(3n, U32.to_nat(b))),
+      Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n),
+      NatProof.NatPrf.add_comm(8n, EI.dbln(3n, U32.to_nat(b)))),
+    EI.m8_bnd(c, b, hb, hzt))
+
+# An eight fits below the table size.
+def EI.eight_le_tts(+c: U32, +b: U32,
+    +hb: {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool},
+    +hzt: {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool}) ->
+  {Nat.is_le(8n, U32.to_nat(Geo.tt_size(c))) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(8n, Nat.add(8n, EI.dbln(3n, U32.to_nat(b))),
+    U32.to_nat(Geo.tt_size(c)),
+    Equal.trans(Bool, Nat.is_le(8n, Nat.add(8n, EI.dbln(3n, U32.to_nat(b)))),
+      Nat.is_le(8n, Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_le(8n, z),
+        Nat.add(8n, EI.dbln(3n, U32.to_nat(b))),
+        Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n),
+        NatProof.NatPrf.add_comm(8n, EI.dbln(3n, U32.to_nat(b)))),
+      NatProof.Nat.is_le_add_self_l(EI.dbln(3n, U32.to_nat(b)), 8n)),
+    EI.m8_bnd_l(c, b, hb, hzt))
+
+# A bucket's first cell is followed by at most eight cells before the size.
+def EI.m8_lt_tts(+c: U32, +b: U32,
+    +hb: {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool},
+    +hzt: {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool}) ->
+  {Nat.is_lt(EI.dbln(3n, U32.to_nat(b)), U32.to_nat(Geo.tt_size(c)))
+   == True{} : Bool}:
+  NatProof.Nat.is_lt_le_trans(EI.dbln(3n, U32.to_nat(b)),
+    Nat.add(8n, EI.dbln(3n, U32.to_nat(b))), U32.to_nat(Geo.tt_size(c)),
+    NatProof.Nat.is_lt_succ_of_le(EI.dbln(3n, U32.to_nat(b)),
+      Nat.add(7n, EI.dbln(3n, U32.to_nat(b))),
+      NatProof.Nat.is_le_add_self_l(7n, EI.dbln(3n, U32.to_nat(b)))),
+    EI.m8_bnd_l(c, b, hb, hzt))
+
+# Eight times a bucket number is below `2^30`.
+def EI.m8_lt30(+c: U32, +b: U32,
+    +hb: {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool},
+    +hzt: {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool},
+    +hbz: {Arr.Arr.u32_zero_from(23n, b) == True{} : Bool},
+    +hsize: {U32.is_lt(Geo.tt_size(c), 1073741824) == True{} : Bool}) ->
+  {U32.is_lt(U32.mul(b, 8), 1073741824) == True{} : Bool}:
+  GL.GL.lt_lt_trans(U32.mul(b, 8), Geo.tt_size(c), 1073741824,
+    EI.lt_u32_of_nat(U32.mul(b, 8), Geo.tt_size(c),
+      Equal.trans(Bool,
+        Nat.is_lt(U32.to_nat(U32.mul(b, 8)), U32.to_nat(Geo.tt_size(c))),
+        Nat.is_lt(EI.dbln(3n, U32.to_nat(b)), U32.to_nat(Geo.tt_size(c))),
+        True{},
+        Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(Geo.tt_size(c))),
+          U32.to_nat(U32.mul(b, 8)), EI.dbln(3n, U32.to_nat(b)),
+          EI.mul8_val(b, hbz)),
+        EI.m8_lt_tts(c, b, hb, hzt))),
+    hsize)
