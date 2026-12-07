@@ -3458,3 +3458,179 @@ def WC.nw_frame_res(+d: Nat, +c: U32, +g: U32, +m: EV.EV.Tr, +src: U32,
     WC.nwv_frame(d, c, g, m, src, n, hint, cur, N, x, hdm, hlay, hlt, hfit,
       htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, hsd, pdN, psN, hout,
       hxpow, hneqc, hneqr))
+
+# Phase 0 ignores the destination and cursor it was called with: it reads the
+# cursor from the pair and passes the computed destination and that cursor on.
+def WC.wcp0_ignore(+fuel: Nat, +src: U32, +n: U32, +hint: U32, +c: U32,
+    +g: U32, +dst1: U32, +cur1: U32, +dst2: U32, +cur2: U32,
+    a2: Array<U32>, +v: U32) ->
+  {W.wcp_go(fuel, 0, 0, src, dst1, n, cur1, hint, c, g, (a2, v))
+   == W.wcp_go(fuel, 0, 0, src, dst2, n, cur2, hint, c, g, (a2, v))
+   : Array<U32>}:
+  match fuel:
+    case 0n:
+      {==}
+    case 1n+f:
+      {==}
+
+# The fuel of `W.wcopy` is a successor.
+def WC.fuel_succ(+N: Nat) ->
+  {Nat.add(Nat.mul(N, 16n), 64n)
+   == Nat.add(1n, Nat.add(Nat.mul(N, 16n), 63n)) : Nat}:
+  +m : Nat = Nat.mul(N, 16n)
+  Equal.trans(Nat, Nat.add(m, 64n), Nat.add(Nat.add(m, 63n), 1n),
+    Nat.add(1n, Nat.add(m, 63n)),
+    Equal.sym(Nat, Nat.add(Nat.add(m, 63n), 1n), Nat.add(m, 64n),
+      NatProof.NatPrf.add_assoc(m, 63n, 1n)),
+    Equal.sym(Nat, Nat.add(1n, Nat.add(m, 63n)),
+      Nat.add(Nat.add(m, 63n), 1n),
+      NatProof.NatPrf.add_comm(1n, Nat.add(m, 63n))))
+
+# Transport the result array of a phase-0 run to the call `W.wcopy` makes.
+def WC.wcopy_rebind(a: Array<U32>, -a0: Array<U32>, +src: U32, +n: U32,
+    +hint: U32, +c: U32, +g: U32, a2: Array<U32>, +v: U32, +ep: {(a2, v) == Array.get(U32,
+        a0, W.wcurcell(c, g))
+      : Array<U32> & U32},
+    +ecall: {W.wcopy(a, src, n, hint, c, g)
+             == W.wcp_go(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0,
+                  src, 0, n, 0, hint, c, g, (a2, v)) : Array<U32>},
+    +hfuel: {Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n)
+             == Nat.add(1n, Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n)) : Nat},
+    +Nf: Nat, +eNf: {Nf == Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n) : Nat},
+    +m0: EV.EV.Tr,
+    s: Sigma<&1, &1, Array<U32>, r =>
+      {r == W.wcp_go(Nat.add(1n, Nf), 0, 0, src, WC.dst(c, g, v), n, v, hint,
+             c, g, Array.get(U32, a0, W.wcurcell(c, g))) : Array<U32>}
+      & WC.Sound<EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)),
+      {EV.EV.view(r) == WC.nwv(m0, src, c, g, n, hint, v) : EV.EV.Tr}>>) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    {r == W.wcopy(a, src, n, hint, c, g) : Array<U32>}
+    & WC.Sound<EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)),
+      {EV.EV.view(r) == WC.nwv(m0, src, c, g, n, hint, v) : EV.EV.Tr}>>:
+  (r, facts) = s
+  (er0, sound) = facts
+  +eget : {Array.get(U32, a0,
+                W.wcurcell(c, g)) == (a2, v) : Array<U32> & U32} =
+    Equal.sym(Array<U32> & U32, (a2, v),
+      Array.get(U32, a0,
+        W.wcurcell(c, g)), ep)
+  +dn : U32 = WC.dst(c, g, v)
+  +F : Nat = Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n)
+  +hfl : {Nat.add(1n, Nf) == F : Nat} =
+    Equal.trans(Nat, Nat.add(1n, Nf),
+      Nat.add(1n, Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n)), F,
+      Equal.cong(Nat, Nat, y => Nat.add(1n, y), Nf,
+        Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n), eNf),
+      Equal.sym(Nat, F, Nat.add(1n, Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n)),
+        hfuel))
+  +er1 : {r == W.wcp_go(Nat.add(1n, Nf), 0, 0, src, dn, n, v, hint, c, g,
+              (a2, v)) : Array<U32>} =
+    Equal.trans(Array<U32>, r,
+      W.wcp_go(Nat.add(1n, Nf), 0, 0, src, dn, n, v, hint, c, g, Array.get(U32, a0, W.wcurcell(c, g))),
+      W.wcp_go(Nat.add(1n, Nf), 0, 0, src, dn, n, v, hint, c, g, (a2, v)),
+      er0,
+      Equal.cong(Array<U32> & U32, Array<U32>,
+        z => W.wcp_go(Nat.add(1n, Nf), 0, 0, src, dn, n, v, hint, c, g, z),
+        Array.get(U32, a0, W.wcurcell(c, g)), (a2, v), eget))
+  +er2 : {r == W.wcp_go(F, 0, 0, src, dn, n, v, hint, c, g, (a2, v))
+          : Array<U32>} =
+    Equal.trans(Array<U32>, r,
+      W.wcp_go(Nat.add(1n, Nf), 0, 0, src, dn, n, v, hint, c, g, (a2, v)),
+      W.wcp_go(F, 0, 0, src, dn, n, v, hint, c, g, (a2, v)),
+      er1,
+      Equal.cong(Nat, Array<U32>,
+        x => W.wcp_go(x, 0, 0, src, dn, n, v, hint, c, g, (a2, v)),
+        Nat.add(1n, Nf), F, hfl))
+  +er3 : {r == W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, (a2, v))
+          : Array<U32>} =
+    Equal.trans(Array<U32>, r,
+      W.wcp_go(F, 0, 0, src, dn, n, v, hint, c, g, (a2, v)),
+      W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, (a2, v)),
+      er2, WC.wcp0_ignore(F, src, n, hint, c, g, dn, v, 0, 0, a2, v))
+  +ecallv : {W.wcopy(a, src, n, hint, c, g)
+             == W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, Array.get(U32, a0, W.wcurcell(c, g)))
+             : Array<U32>} =
+    Equal.trans(Array<U32>, W.wcopy(a, src, n, hint, c, g),
+      W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, (a2, v)),
+      W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, Array.get(U32, a0, W.wcurcell(c, g))),
+      ecall,
+      Equal.cong(Array<U32> & U32, Array<U32>,
+        z => W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, z),
+        (a2, v), Array.get(U32, a0, W.wcurcell(c, g)), ep))
+  +er4 : {r == W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, Array.get(U32, a0, W.wcurcell(c, g)))
+          : Array<U32>} =
+    Equal.trans(Array<U32>, r,
+      W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, (a2, v)),
+      W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, Array.get(U32, a0, W.wcurcell(c, g))),
+      er3,
+      Equal.cong(Array<U32> & U32, Array<U32>,
+        z => W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, z),
+        (a2, v), Array.get(U32, a0, W.wcurcell(c, g)), ep))
+  +er5 : {r == W.wcopy(a, src, n, hint, c, g) : Array<U32>} =
+    Equal.trans(Array<U32>, r,
+      W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, Array.get(U32, a0, W.wcurcell(c, g))),
+      W.wcopy(a, src, n, hint, c, g), er4,
+      Equal.sym(Array<U32>, W.wcopy(a, src, n, hint, c, g),
+        W.wcp_go(F, 0, 0, src, 0, n, 0, hint, c, g, Array.get(U32, a0, W.wcurcell(c, g))), ecallv))
+  (r, (er5, sound))
+
+
+# The no-wrap run of `W.wcopy`: from the cursor read of phase 0 the copy
+# finishes at `WC.nwv` and the result is sound.
+def WC.wcopy_sound(a: Array<U32>, a0: Array<U32>, +d: Nat,
+    +src: U32, +n: U32, +hint: U32, +c: U32, +g: U32, +N: Nat, +cur: U32,
+    a2: Array<U32>, +v: U32, +evc: {v == cur : U32},
+    +eset: {a0 == Array.set(U32, a, W.wrescell(c, g), 0) : Array<U32>},
+    +ep: {(a2, v) == Array.get(U32, a0, W.wcurcell(c, g))
+          : Array<U32> & U32},
+    +ecall: {W.wcopy(a, src, n, hint, c, g)
+             == W.wcp_go(Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), 0, 0,
+                  src, 0, n, 0, hint, c, g, (a2, v)) : Array<U32>},
+    +m0: EV.EV.Tr, +hdm0: EV.EV.TDepth(d, m0),
+    +ev0: {EV.EV.view(a0) == m0 : EV.EV.Tr},
+    +hwr0: {EV.EV.vget(m0, W.wrescell(c, g)) == 0 : U32},
+    +hwc0: {EV.EV.vget(m0, W.wcurcell(c, g)) == v : U32},
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hnN: {U32.to_nat(n) == N : Nat},
+    +hNpos: {Nat.is_lt(0n, N) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +hsq: {Nat.is_le(Nat.add(U32.to_nat(src), N), U32.to_nat(G.off_qgen(c, g)))
+           == True{} : Bool},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, v)), N),
+                                  FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                         == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +hroom0: {A.ge01(U32.add(U32.add(cur, n), 1), U32.inc(G.wit_size(c))) == 0
+              : U32}) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    {r == W.wcopy(a, src, n, hint, c, g) : Array<U32>}
+    & WC.Sound<EV.EV.vget(EV.EV.view(r), W.wrescell(c, g)),
+        {EV.EV.view(r) == WC.nwv(m0, src, c, g, n, hint, v) : EV.EV.Tr}>>:
+  +ehv : {U32.add(U32.add(v, n), 1) == U32.add(U32.add(cur, n), 1) : U32} =
+    Equal.cong(U32, U32, z => U32.add(U32.add(z, n), 1), v, cur, evc)
+  +hroomv : {A.ge01(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))) == 0
+             : U32} =
+    Equal.trans(U32,
+      A.ge01(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))),
+      A.ge01(U32.add(U32.add(cur, n), 1), U32.inc(G.wit_size(c))), 0,
+      Equal.cong(U32, U32, z => A.ge01(z, U32.inc(G.wit_size(c))),
+        U32.add(U32.add(v, n), 1), U32.add(U32.add(cur, n), 1), ehv),
+      hroom0)
+  WC.wcopy_rebind(a, a0, src, n, hint, c, g, a2, v, ep, ecall,
+    WC.fuel_succ(U32.to_nat(n)), Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n),
+    {==}, m0,
+    WC.nw_p0(Nat.add(Nat.mul(U32.to_nat(n), 16n), 63n), src, n, hint, c, g, N, v, d, m0, hdm0, hlay, hlt, hfit, hsrc30,
+      hn30, hnN, hNpos, hcur30, hdst30, hwt, hwc0, hwr0,
+      hsq, pdN, psN, hroomv, a0, ev0))
