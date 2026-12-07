@@ -2232,3 +2232,495 @@ def EI.to_nat_split(+k: Nat, +m: Nat, +w: Word(m)) ->
                       Equal.sym(Nat, EI.lowv(1n+kp, 1n+mp, WCon{b, t}),
                         Nat.add(EI.lowv(kp, 1n+mp, WCon{b, t}),
                           EI.dbln(kp, bv)), el)))))
+
+# The shifted-down rest of a word with a zero bound names zero.
+def EI.wshr_zero(+k: Nat, +m: Nat, +w: Word(m),
+    +hz: {Arr.Arr.word_zero_from(k, m, w) == True{} : Bool}) ->
+  {Word.to_nat(m, EI.wshr(k, m, w)) == 0n : Nat}:
+  match k:
+    case 0n:
+      +ew : {w == Word.zero(m) : Word(m)} = Arr.Arr.word_eq_zero(m, w, hz)
+      Equal.trans(Nat, Word.to_nat(m, w), Word.to_nat(m, Word.zero(m)), 0n,
+        Equal.cong(Word(m), Nat, z => Word.to_nat(m, z), w, Word.zero(m), ew),
+        FT.FT.word_to_nat_zero(m))
+    case 1n++kp:
+      match m:
+        case 0n:
+          match w:
+            case WNil{}:
+              {==}
+        case 1n++mp:
+          match w:
+            case WCon{b, +t}:
+              EI.wshr_zero(kp, 1n+mp, Word.shr.pad(mp, t),
+                EI.pad_zero_from(kp, mp, t, hz))
+
+# A word below `2^k` added to one with its low `k` bits false is Nat addition.
+def EI.add_lz_step(+mp: Nat, +xb: Bool, +xt: Word(mp), +yt: Word(mp),
+    +ih: {Word.to_nat(mp, Word.add(mp, xt, yt))
+          == Nat.add(Word.to_nat(mp, xt), Word.to_nat(mp, yt)) : Nat}) ->
+  {Word.to_nat(1n+mp, WCon{xb, Word.add(mp, xt, yt)})
+   == Nat.add(Word.to_nat(1n+mp, WCon{xb, xt}),
+        Word.to_nat(1n+mp, WCon{False{}, yt})) : Nat}:
+  match xb:
+    case False{}:
+      Equal.trans(Nat,
+        Word.to_nat(1n+mp, WCon{False{}, Word.add(mp, xt, yt)}),
+        Nat.double(Nat.add(Word.to_nat(mp, xt), Word.to_nat(mp, yt))),
+        Nat.add(Word.to_nat(1n+mp, WCon{False{}, xt}),
+          Word.to_nat(1n+mp, WCon{False{}, yt})),
+        Equal.cong(Nat, Nat, z => Nat.double(z),
+          Word.to_nat(mp, Word.add(mp, xt, yt)),
+          Nat.add(Word.to_nat(mp, xt), Word.to_nat(mp, yt)), ih),
+        FU.FU.double_add(Word.to_nat(mp, xt), Word.to_nat(mp, yt)))
+    case True{}:
+      Equal.trans(Nat,
+        Word.to_nat(1n+mp, WCon{True{}, Word.add(mp, xt, yt)}),
+        1n+Nat.double(Nat.add(Word.to_nat(mp, xt), Word.to_nat(mp, yt))),
+        Nat.add(Word.to_nat(1n+mp, WCon{True{}, xt}),
+          Word.to_nat(1n+mp, WCon{False{}, yt})),
+        Equal.cong(Nat, Nat, z => 1n+Nat.double(z),
+          Word.to_nat(mp, Word.add(mp, xt, yt)),
+          Nat.add(Word.to_nat(mp, xt), Word.to_nat(mp, yt)), ih),
+        Equal.trans(Nat,
+          1n+Nat.double(Nat.add(Word.to_nat(mp, xt), Word.to_nat(mp, yt))),
+          1n+Nat.add(Nat.double(Word.to_nat(mp, xt)),
+            Nat.double(Word.to_nat(mp, yt))),
+          Nat.add(Word.to_nat(1n+mp, WCon{True{}, xt}),
+            Word.to_nat(1n+mp, WCon{False{}, yt})),
+          Equal.cong(Nat, Nat, z => 1n+z,
+            Nat.double(Nat.add(Word.to_nat(mp, xt), Word.to_nat(mp, yt))),
+            Nat.add(Nat.double(Word.to_nat(mp, xt)),
+              Nat.double(Word.to_nat(mp, yt))),
+            FU.FU.double_add(Word.to_nat(mp, xt), Word.to_nat(mp, yt))),
+          Equal.sym(Nat,
+            Nat.add(Nat.add(1n, Nat.double(Word.to_nat(mp, xt))),
+              Nat.double(Word.to_nat(mp, yt))),
+            Nat.add(1n, Nat.add(Nat.double(Word.to_nat(mp, xt)),
+              Nat.double(Word.to_nat(mp, yt)))),
+            NatProof.NatPrf.add_assoc(1n, Nat.double(Word.to_nat(mp, xt)),
+              Nat.double(Word.to_nat(mp, yt))))))
+
+def EI.add_lz(+k: Nat, +m: Nat, +x: Word(m), +y: Word(m),
+    +hx: {Arr.Arr.word_zero_from(k, m, x) == True{} : Bool},
+    +hy: {EI.lz(k, m, y) == True{} : Bool}) ->
+  {Word.to_nat(m, Word.add(m, x, y))
+   == Nat.add(Word.to_nat(m, x), Word.to_nat(m, y)) : Nat}:
+  match k:
+    case 0n:
+      +ex : {x == Word.zero(m) : Word(m)} = Arr.Arr.word_eq_zero(m, x, hx)
+      +eadd : {Word.add(m, x, y) == y : Word(m)} =
+        Equal.trans(Word(m), Word.add(m, x, y), Word.add(m, Word.zero(m), y), y,
+          Equal.cong(Word(m), Word(m), z => Word.add(m, z, y), x,
+            Word.zero(m), ex),
+          FA.FA.add_zero_l(m, y))
+      +exz : {Word.to_nat(m, x) == 0n : Nat} =
+        Equal.trans(Nat, Word.to_nat(m, x), Word.to_nat(m, Word.zero(m)), 0n,
+          Equal.cong(Word(m), Nat, z => Word.to_nat(m, z), x, Word.zero(m), ex),
+          FT.FT.word_to_nat_zero(m))
+      Equal.trans(Nat, Word.to_nat(m, Word.add(m, x, y)), Word.to_nat(m, y),
+        Nat.add(Word.to_nat(m, x), Word.to_nat(m, y)),
+        Equal.cong(Word(m), Nat, z => Word.to_nat(m, z), Word.add(m, x, y), y,
+          eadd),
+        Equal.sym(Nat, Nat.add(Word.to_nat(m, x), Word.to_nat(m, y)),
+          Word.to_nat(m, y),
+          Equal.trans(Nat, Nat.add(Word.to_nat(m, x), Word.to_nat(m, y)),
+            Nat.add(0n, Word.to_nat(m, y)), Word.to_nat(m, y),
+            Equal.cong(Nat, Nat, z => Nat.add(z, Word.to_nat(m, y)),
+              Word.to_nat(m, x), 0n, exz),
+            {==})))
+    case 1n++kp:
+      match m:
+        case 0n:
+          match x y:
+            case WNil{} WNil{}:
+              {==}
+        case 1n++mp:
+          match x y:
+            case WCon{xb, +xt} WCon{yb, +yt}:
+              +eyb : {yb == False{} : Bool} =
+                Arr.Arr.bool_not_true(yb,
+                  Logic.Proof.and_true_l(Bool.not(yb), EI.lz(kp, mp, yt), hy))
+              +eadd : {Word.add(1n+mp, WCon{xb, xt}, WCon{yb, yt})
+                       == WCon{xb, Word.add(mp, xt, yt)}
+                       : Word(1n+mp)} =
+                Equal.trans(Word(1n+mp),
+                  Word.add(1n+mp, WCon{xb, xt}, WCon{yb, yt}),
+                  Word.add(1n+mp, WCon{xb, xt}, WCon{False{}, yt}),
+                  WCon{xb, Word.add(mp, xt, yt)},
+                  Equal.cong(Bool, Word(1n+mp),
+                    z => Word.add(1n+mp, WCon{xb, xt}, WCon{z, yt}), yb,
+                    False{}, eyb),
+                  EI.add_head_false(mp, xb, xt, yt))
+              +ih : {Word.to_nat(mp, Word.add(mp, xt, yt))
+                     == Nat.add(Word.to_nat(mp, xt), Word.to_nat(mp, yt))
+                     : Nat} =
+                EI.add_lz(kp, mp, xt, yt, hx,
+                  Logic.Proof.and_true_r(Bool.not(yb), EI.lz(kp, mp, yt), hy))
+              Equal.trans(Nat,
+                Word.to_nat(1n+mp, Word.add(1n+mp, WCon{xb, xt}, WCon{yb, yt})),
+                Word.to_nat(1n+mp, WCon{xb, Word.add(mp, xt, yt)}),
+                Nat.add(Word.to_nat(1n+mp, WCon{xb, xt}),
+                  Word.to_nat(1n+mp, WCon{yb, yt})),
+                Equal.cong(Word(1n+mp), Nat, z => Word.to_nat(1n+mp, z),
+                  Word.add(1n+mp, WCon{xb, xt}, WCon{yb, yt}),
+                  WCon{xb, Word.add(mp, xt, yt)}, eadd),
+                Equal.trans(Nat,
+                  Word.to_nat(1n+mp, WCon{xb, Word.add(mp, xt, yt)}),
+                  Nat.add(Word.to_nat(1n+mp, WCon{xb, xt}),
+                    Word.to_nat(1n+mp, WCon{False{}, yt})),
+                  Nat.add(Word.to_nat(1n+mp, WCon{xb, xt}),
+                    Word.to_nat(1n+mp, WCon{yb, yt})),
+                  EI.add_lz_step(mp, xb, xt, yt, ih),
+                  Equal.cong(Nat, Nat,
+                    z => Nat.add(Word.to_nat(1n+mp, WCon{xb, xt}), z),
+                    Word.to_nat(1n+mp, WCon{False{}, yt}),
+                    Word.to_nat(1n+mp, WCon{yb, yt}),
+                    Equal.cong(Bool, Nat,
+                      z => Word.to_nat(1n+mp, WCon{z, yt}),
+                      False{}, yb, Equal.sym(Bool, yb, False{}, eyb)))))
+
+# ---------------------------------------------------------------------------
+# The set size stored in a packed value
+# ---------------------------------------------------------------------------
+#
+# The size sits at bit 19, so reading it back means splitting the packed word
+# into its low 19 bits and the value above them, and undoing the 19 doublings
+# of the left shift. The bounds keep the low part below `2^19` and the size
+# below `2^13`.
+
+# A word below `2^d` added to one at most `2^d` stays below `2^(1+d)`.
+def EI.add_bound(+d: Nat, +aw: Word(32n), +bw: Word(32n),
+    +hza: {Arr.Arr.word_zero_from(1n+d, 32n, aw) == True{} : Bool},
+    +hzb: {Arr.Arr.word_zero_from(1n+d, 32n, bw) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 31n) == True{} : Bool},
+    +han: {Nat.is_lt(Word.to_nat(32n, aw), FT.FT.pow2(d)) == True{} : Bool},
+    +hbn: {Nat.is_le(Word.to_nat(32n, bw), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {Arr.Arr.word_zero_from(1n+d, 32n, Word.add(32n, aw, bw)) == True{} : Bool}:
+  +hadd : {Word.to_nat(32n, Word.add(32n, aw, bw))
+           == Nat.add(Word.to_nat(32n, aw), Word.to_nat(32n, bw)) : Nat} =
+    FM.FM.word_add_nat(1n+d, aw, bw, hza, hzb,
+      FT.FT.nat_le_succ_of_lt(d, 31n, hd))
+  +h1 : {Nat.is_le(Nat.add(1n, Word.to_nat(32n, aw)), FT.FT.pow2(d))
+         == True{} : Bool} =
+    FT.FT.nat_le_succ_of_lt(Word.to_nat(32n, aw), FT.FT.pow2(d), han)
+  +h2 : {Nat.is_le(
+           Nat.add(Nat.add(1n, Word.to_nat(32n, aw)), Word.to_nat(32n, bw)),
+           FT.FT.pow2(1n+d)) == True{} : Bool} =
+    FT.FT.nat_add_le_add(Nat.add(1n, Word.to_nat(32n, aw)), FT.FT.pow2(d),
+      Word.to_nat(32n, bw), FT.FT.pow2(d), h1, hbn)
+  +h3 : {Nat.is_le(Nat.add(1n, Nat.add(Word.to_nat(32n, aw),
+             Word.to_nat(32n, bw))), FT.FT.pow2(1n+d)) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_le(Nat.add(1n, Nat.add(Word.to_nat(32n, aw), Word.to_nat(32n, bw))),
+        FT.FT.pow2(1n+d)),
+      Nat.is_le(Nat.add(Nat.add(1n, Word.to_nat(32n, aw)), Word.to_nat(32n, bw)),
+        FT.FT.pow2(1n+d)),
+      True{},
+      Equal.sym(Bool,
+        Nat.is_le(Nat.add(Nat.add(1n, Word.to_nat(32n, aw)),
+            Word.to_nat(32n, bw)), FT.FT.pow2(1n+d)),
+        Nat.is_le(Nat.add(1n, Nat.add(Word.to_nat(32n, aw),
+            Word.to_nat(32n, bw))), FT.FT.pow2(1n+d)),
+        Equal.cong(Nat, Bool,
+          z => Nat.is_le(z, FT.FT.pow2(1n+d)),
+          Nat.add(Nat.add(1n, Word.to_nat(32n, aw)), Word.to_nat(32n, bw)),
+          Nat.add(1n, Nat.add(Word.to_nat(32n, aw), Word.to_nat(32n, bw))),
+          NatProof.NatPrf.add_assoc(1n, Word.to_nat(32n, aw),
+            Word.to_nat(32n, bw)))),
+      h2)
+  +h4 : {Nat.is_lt(Nat.add(Word.to_nat(32n, aw), Word.to_nat(32n, bw)),
+           FT.FT.pow2(1n+d)) == True{} : Bool} =
+    EP.EP.lt_of_succ_le(Nat.add(Word.to_nat(32n, aw), Word.to_nat(32n, bw)),
+      FT.FT.pow2(1n+d), h3)
+  FT.FT.word_zero_from_of_to_nat_lt(1n+d, 32n, Word.add(32n, aw, bw),
+    Equal.trans(Bool,
+      Nat.is_lt(Word.to_nat(32n, Word.add(32n, aw, bw)), FT.FT.pow2(1n+d)),
+      Nat.is_lt(Nat.add(Word.to_nat(32n, aw), Word.to_nat(32n, bw)),
+        FT.FT.pow2(1n+d)),
+      True{},
+      Equal.cong(Nat, Bool,
+        z => Nat.is_lt(z, FT.FT.pow2(1n+d)),
+        Word.to_nat(32n, Word.add(32n, aw, bw)),
+        Nat.add(Word.to_nat(32n, aw), Word.to_nat(32n, bw)), hadd),
+      h4))
+
+# The word of a packed value is the low value, the exact flag and the size
+# shifted up.
+def EI.pack_word(+rw: Word(32n), +beta: U32, +nw: Word(32n), +bw: Word(32n),
+    +epw: {U32.mul(A.lt01(U32{rw}, beta), 262144) == U32{bw} : U32}) ->
+  {Arr.Arr.u32_word(E.pack_val(U32{rw}, beta, U32{nw}))
+   == Word.add(32n,
+        Word.add(32n, Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)), bw),
+        EI.wshl(19n, 32n, nw)) : Word(32n)}:
+  Equal.cong(U32, Word(32n), Arr.Arr.u32_word,
+    E.pack_val(U32{rw}, beta, U32{nw}),
+    U32{Word.add(32n,
+      Word.add(32n, Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)), bw),
+      EI.wshl(19n, 32n, nw))},
+    Equal.trans(U32, E.pack_val(U32{rw}, beta, U32{nw}),
+      U32.add(U32.add(U32.and(U32{rw}, 262143), U32{bw}),
+        U32.shln(U32{nw}, 19n)),
+      U32{Word.add(32n,
+        Word.add(32n, Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)), bw),
+        EI.wshl(19n, 32n, nw))},
+      Equal.cong(U32, U32,
+        z => U32.add(U32.add(U32.and(U32{rw}, 262143), z),
+          U32.shln(U32{nw}, 19n)),
+        U32.mul(A.lt01(U32{rw}, beta), 262144), U32{bw}, epw),
+      Equal.trans(U32,
+        U32.add(U32.add(U32.and(U32{rw}, 262143), U32{bw}),
+          U32.shln(U32{nw}, 19n)),
+        U32.add(U32.add(U32.and(U32{rw}, 262143), U32{bw}),
+          U32{EI.wshl(19n, 32n, nw)}),
+        U32{Word.add(32n,
+          Word.add(32n, Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)), bw),
+          EI.wshl(19n, 32n, nw))},
+        Equal.cong(U32, U32,
+          z => U32.add(U32.add(U32.and(U32{rw}, 262143), U32{bw}), z),
+          U32.shln(U32{nw}, 19n), U32{EI.wshl(19n, 32n, nw)},
+          EI.shln_wshl(19n, U32{nw})),
+        {==})))
+
+# Reading the packed value's size: split off the low 19 bits, undo the 19
+# doublings of the shift, and the size is what remains.
+def EI.pk_n_core(+pack: U32, +nw: Word(32n), +aw: Word(32n), +bw: Word(32n),
+    +epw: {Arr.Arr.u32_word(pack)
+           == Word.add(32n, Word.add(32n, aw, bw), EI.wshl(19n, 32n, nw))
+           : Word(32n)},
+    +hx: {Arr.Arr.word_zero_from(19n, 32n, Word.add(32n, aw, bw)) == True{}
+         : Bool},
+    +hnw: {Arr.Arr.word_zero_from(13n, 32n, nw) == True{} : Bool}) ->
+  {EP.EP.pk_n(pack) == Word.to_nat(32n, nw) : Nat}:
+  +x : Word(32n) = Word.add(32n, aw, bw)
+  +cw : Word(32n) = EI.wshl(19n, 32n, nw)
+  +wp : Word(32n) = Word.add(32n, Word.add(32n, aw, bw), EI.wshl(19n, 32n, nw))
+  +hcw : {EI.lz(19n, 32n, cw) == True{} : Bool} = EI.wshl_lz(19n, 32n, nw)
+  +ea : {EP.EP.pk_n(pack) == Word.to_nat(32n, EI.wshr(19n, 32n, wp)) : Nat} =
+    Equal.trans(Nat, EP.EP.pk_n(pack),
+      U32.to_nat(U32{EI.wshr(19n, 32n, Arr.Arr.u32_word(pack))}),
+      Word.to_nat(32n, EI.wshr(19n, 32n, wp)),
+      Equal.cong(U32, Nat, z => U32.to_nat(z), U32.shrn(pack, 19n),
+        U32{EI.wshr(19n, 32n, Arr.Arr.u32_word(pack))},
+        EI.shrn_wshr(19n, pack)),
+      Equal.cong(Word(32n), Nat, z => Word.to_nat(32n, EI.wshr(19n, 32n, z)),
+        Arr.Arr.u32_word(pack), wp, epw))
+  +eb : {Word.to_nat(32n, wp)
+         == Nat.add(EI.lowv(19n, 32n, wp),
+              EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp)))) : Nat} =
+    EI.to_nat_split(19n, 32n, wp)
+  +ec : {Word.to_nat(32n, wp)
+         == Nat.add(Word.to_nat(32n, x), Word.to_nat(32n, cw)) : Nat} =
+    EI.add_lz(19n, 32n, x, cw, hx, hcw)
+  +ed1 : {Word.to_nat(32n, x)
+          == Nat.add(EI.lowv(19n, 32n, x),
+               EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, x)))) : Nat} =
+    EI.to_nat_split(19n, 32n, x)
+  +ed2 : {Word.to_nat(32n, EI.wshr(19n, 32n, x)) == 0n : Nat} =
+    EI.wshr_zero(19n, 32n, x, hx)
+  +ed : {Word.to_nat(32n, x) == EI.lowv(19n, 32n, x) : Nat} =
+    Equal.trans(Nat, Word.to_nat(32n, x),
+      Nat.add(EI.lowv(19n, 32n, x),
+        EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, x)))),
+      EI.lowv(19n, 32n, x),
+      ed1,
+      Equal.trans(Nat,
+        Nat.add(EI.lowv(19n, 32n, x),
+          EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, x)))),
+        Nat.add(EI.lowv(19n, 32n, x), EI.dbln(19n, 0n)),
+        EI.lowv(19n, 32n, x),
+        Equal.cong(Nat, Nat,
+          z => Nat.add(EI.lowv(19n, 32n, x), EI.dbln(19n, z)),
+          Word.to_nat(32n, EI.wshr(19n, 32n, x)), 0n, ed2),
+        Equal.trans(Nat, Nat.add(EI.lowv(19n, 32n, x), EI.dbln(19n, 0n)),
+          Nat.add(EI.lowv(19n, 32n, x), 0n),
+          EI.lowv(19n, 32n, x),
+          Equal.cong(Nat, Nat, z => Nat.add(EI.lowv(19n, 32n, x), z),
+            EI.dbln(19n, 0n), 0n, EI.dbln_zero(19n)),
+          NatProof.NatPrf.add_zero(EI.lowv(19n, 32n, x)))))
+  +ecw : {Word.to_nat(32n, cw) == EI.dbln(19n, EI.lowv(13n, 32n, nw)) : Nat} =
+    EI.wshl_val(19n, 13n, 32n, nw, {==})
+  +ef1 : {Word.to_nat(32n, nw)
+          == Nat.add(EI.lowv(13n, 32n, nw),
+               EI.dbln(13n, Word.to_nat(32n, EI.wshr(13n, 32n, nw)))) : Nat} =
+    EI.to_nat_split(13n, 32n, nw)
+  +ef2 : {Word.to_nat(32n, EI.wshr(13n, 32n, nw)) == 0n : Nat} =
+    EI.wshr_zero(13n, 32n, nw, hnw)
+  +ef : {EI.lowv(13n, 32n, nw) == Word.to_nat(32n, nw) : Nat} =
+    Equal.sym(Nat, Word.to_nat(32n, nw), EI.lowv(13n, 32n, nw),
+      Equal.trans(Nat, Word.to_nat(32n, nw),
+        Nat.add(EI.lowv(13n, 32n, nw),
+          EI.dbln(13n, Word.to_nat(32n, EI.wshr(13n, 32n, nw)))),
+        EI.lowv(13n, 32n, nw), ef1,
+        Equal.trans(Nat,
+          Nat.add(EI.lowv(13n, 32n, nw),
+            EI.dbln(13n, Word.to_nat(32n, EI.wshr(13n, 32n, nw)))),
+          Nat.add(EI.lowv(13n, 32n, nw), EI.dbln(13n, 0n)),
+          EI.lowv(13n, 32n, nw),
+          Equal.cong(Nat, Nat,
+            z => Nat.add(EI.lowv(13n, 32n, nw), EI.dbln(13n, z)),
+            Word.to_nat(32n, EI.wshr(13n, 32n, nw)), 0n, ef2),
+          Equal.trans(Nat, Nat.add(EI.lowv(13n, 32n, nw), EI.dbln(13n, 0n)),
+            Nat.add(EI.lowv(13n, 32n, nw), 0n),
+            EI.lowv(13n, 32n, nw),
+            Equal.cong(Nat, Nat, z => Nat.add(EI.lowv(13n, 32n, nw), z),
+              EI.dbln(13n, 0n), 0n, EI.dbln_zero(13n)),
+            NatProof.NatPrf.add_zero(EI.lowv(13n, 32n, nw))))))
+  +eg : {EI.lowv(19n, 32n, wp) == EI.lowv(19n, 32n, x) : Nat} =
+    EI.lowv_add(19n, 32n, x, cw, hcw)
+  +er : {Nat.add(EI.lowv(19n, 32n, wp),
+             EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp))))
+         == Nat.add(EI.lowv(19n, 32n, x),
+              EI.dbln(19n, Word.to_nat(32n, nw))) : Nat} =
+    Equal.trans(Nat,
+      Nat.add(EI.lowv(19n, 32n, wp),
+        EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp)))),
+      Nat.add(Word.to_nat(32n, x), Word.to_nat(32n, cw)),
+      Nat.add(EI.lowv(19n, 32n, x), EI.dbln(19n, Word.to_nat(32n, nw))),
+      Equal.trans(Nat,
+        Nat.add(EI.lowv(19n, 32n, wp),
+          EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp)))),
+        Word.to_nat(32n, wp), Nat.add(Word.to_nat(32n, x), Word.to_nat(32n, cw)),
+        Equal.sym(Nat, Word.to_nat(32n, wp),
+          Nat.add(EI.lowv(19n, 32n, wp),
+            EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp)))), eb),
+        ec),
+      Equal.trans(Nat, Nat.add(Word.to_nat(32n, x), Word.to_nat(32n, cw)),
+        Nat.add(EI.lowv(19n, 32n, x), EI.dbln(19n, EI.lowv(13n, 32n, nw))),
+        Nat.add(EI.lowv(19n, 32n, x), EI.dbln(19n, Word.to_nat(32n, nw))),
+        Equal.trans(Nat, Nat.add(Word.to_nat(32n, x), Word.to_nat(32n, cw)),
+          Nat.add(EI.lowv(19n, 32n, x), Word.to_nat(32n, cw)),
+          Nat.add(EI.lowv(19n, 32n, x), EI.dbln(19n, EI.lowv(13n, 32n, nw))),
+          Equal.cong(Nat, Nat, z => Nat.add(z, Word.to_nat(32n, cw)),
+            Word.to_nat(32n, x), EI.lowv(19n, 32n, x), ed),
+          Equal.cong(Nat, Nat, z => Nat.add(EI.lowv(19n, 32n, x), z),
+            Word.to_nat(32n, cw), EI.dbln(19n, EI.lowv(13n, 32n, nw)), ecw)),
+        Equal.cong(Nat, Nat,
+          z => Nat.add(EI.lowv(19n, 32n, x), EI.dbln(19n, z)),
+          EI.lowv(13n, 32n, nw), Word.to_nat(32n, nw), ef)))
+  +er2 : {Nat.add(EI.lowv(19n, 32n, x),
+              EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp))))
+         == Nat.add(EI.lowv(19n, 32n, x),
+              EI.dbln(19n, Word.to_nat(32n, nw))) : Nat} =
+    Equal.trans(Nat,
+      Nat.add(EI.lowv(19n, 32n, x),
+        EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp)))),
+      Nat.add(EI.lowv(19n, 32n, wp),
+        EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp)))),
+      Nat.add(EI.lowv(19n, 32n, x), EI.dbln(19n, Word.to_nat(32n, nw))),
+      Equal.cong(Nat, Nat,
+        z => Nat.add(z,
+          EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp)))),
+        EI.lowv(19n, 32n, x), EI.lowv(19n, 32n, wp),
+        Equal.sym(Nat, EI.lowv(19n, 32n, wp), EI.lowv(19n, 32n, x), eg)),
+      er)
+  +ecancel : {EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp)))
+              == EI.dbln(19n, Word.to_nat(32n, nw)) : Nat} =
+    EI.add_cancel_l(EI.lowv(19n, 32n, x),
+      EI.dbln(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp))),
+      EI.dbln(19n, Word.to_nat(32n, nw)), er2)
+  Equal.trans(Nat, EP.EP.pk_n(pack),
+    Word.to_nat(32n, EI.wshr(19n, 32n, wp)), Word.to_nat(32n, nw),
+    ea,
+    EI.dbln_inj(19n, Word.to_nat(32n, EI.wshr(19n, 32n, wp)),
+      Word.to_nat(32n, nw), ecancel))
+
+# A value below 8192 has its top 19 bits clear.
+def EI.zf13(+u: U32, +h: {U32.is_lt(u, 8192) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(13n, u) == True{} : Bool}:
+  +epow : {U32.to_nat(8192) == FT.FT.pow2(13n) : Nat} =
+    EI.to_nat_pow2_u32(13n, {==})
+  +hnat : {Nat.is_lt(U32.to_nat(u), FT.FT.pow2(13n)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(u), FT.FT.pow2(13n)),
+      Nat.is_lt(U32.to_nat(u), U32.to_nat(8192)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(u), z),
+        FT.FT.pow2(13n), U32.to_nat(8192), Equal.sym(Nat, U32.to_nat(8192),
+          FT.FT.pow2(13n), epow)),
+      Equal.trans(Bool, Nat.is_lt(U32.to_nat(u), U32.to_nat(8192)),
+        U32.is_lt(u, 8192), True{}, Equal.sym(Bool, U32.is_lt(u, 8192),
+          Nat.is_lt(U32.to_nat(u), U32.to_nat(8192)),
+          FU.FU.u32_is_lt_nat(u, 8192)), h))
+  FT.FT.u32_zero_from_of_to_nat_lt(13n, u, hnat)
+
+# The size at bit 19 of a packed value: the low part is below `2^19` and the
+# size below `2^13`, so undoing the shift leaves exactly the size.
+def EI.pk_n_pack_bv(+ret: U32, +beta: U32, +n: U32, +bv: Bool,
+    +hbv: {A.lt01(ret, beta) == FA.FA.b01(bv) : U32},
+    +hn: {U32.is_lt(n, 8192) == True{} : Bool}) ->
+  {EP.EP.pk_n(E.pack_val(ret, beta, n)) == U32.to_nat(n) : Nat}:
+  match ret:
+    case U32{rw}:
+      match n:
+        case U32{nw}:
+          match bv:
+            case False{}:
+              +hnw : {Arr.Arr.word_zero_from(13n, 32n, nw) == True{} : Bool} =
+                EI.zf13(U32{nw}, hn)
+              +aw : Word(32n) = Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n))
+              +hzar : {Arr.Arr.word_zero_from(18n, 32n, aw) == True{} : Bool} =
+                EI.and_mask_zf(18n, 32n, rw)
+              +hza : {Arr.Arr.word_zero_from(19n, 32n, aw) == True{} : Bool} =
+                FM.FM.zero_from_weaken(18n, 32n, aw, hzar)
+              +han : {Nat.is_lt(Word.to_nat(32n, aw), FT.FT.pow2(18n)) == True{}
+                      : Bool} =
+                FT.FT.word_to_nat_zero_from(18n, 32n, aw, hzar)
+              +hd : {Nat.is_lt(18n, 31n) == True{} : Bool} = {==}
+              +bw : Word(32n) = Word.zero(32n)
+              +epw : {U32.mul(A.lt01(U32{rw}, beta), 262144) == U32{bw} : U32} =
+                Equal.trans(U32, U32.mul(A.lt01(U32{rw}, beta), 262144),
+                  U32.mul(FA.FA.b01(False{}), 262144), U32{bw},
+                  Equal.cong(U32, U32, z => U32.mul(z, 262144),
+                    A.lt01(U32{rw}, beta), FA.FA.b01(False{}), hbv),
+                  EI.mul_zero_left(262144))
+              +hzb : {Arr.Arr.word_zero_from(19n, 32n, bw) == True{} : Bool} =
+                FM.FM.zero_from_zero(19n, 32n)
+              +hbn : {Nat.is_le(Word.to_nat(32n, bw), FT.FT.pow2(18n))
+                      == True{} : Bool} =
+                Equal.trans(Bool,
+                  Nat.is_le(Word.to_nat(32n, bw), FT.FT.pow2(18n)),
+                  Nat.is_le(0n, FT.FT.pow2(18n)), True{},
+                  Equal.cong(Nat, Bool, z => Nat.is_le(z, FT.FT.pow2(18n)),
+                    Word.to_nat(32n, bw), 0n, FT.FT.word_to_nat_zero(32n)),
+                  NatProof.Nat.is_le_zero_l(FT.FT.pow2(18n)))
+              EI.pk_n_core(E.pack_val(ret, beta, n), nw, aw, bw,
+                EI.pack_word(rw, beta, nw, bw, epw),
+                EI.add_bound(18n, aw, bw, hza, hzb, hd, han, hbn), hnw)
+            case True{}:
+              +hnw : {Arr.Arr.word_zero_from(13n, 32n, nw) == True{} : Bool} =
+                EI.zf13(U32{nw}, hn)
+              +aw : Word(32n) = Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n))
+              +hzar : {Arr.Arr.word_zero_from(18n, 32n, aw) == True{} : Bool} =
+                EI.and_mask_zf(18n, 32n, rw)
+              +hza : {Arr.Arr.word_zero_from(19n, 32n, aw) == True{} : Bool} =
+                FM.FM.zero_from_weaken(18n, 32n, aw, hzar)
+              +han : {Nat.is_lt(Word.to_nat(32n, aw), FT.FT.pow2(18n)) == True{}
+                      : Bool} =
+                FT.FT.word_to_nat_zero_from(18n, 32n, aw, hzar)
+              +hd : {Nat.is_lt(18n, 31n) == True{} : Bool} = {==}
+              +bw : Word(32n) = Arr.Arr.pow2_word(18n, 32n)
+              +epw : {U32.mul(A.lt01(U32{rw}, beta), 262144) == U32{bw} : U32} =
+                Equal.trans(U32, U32.mul(A.lt01(U32{rw}, beta), 262144),
+                  U32.mul(FA.FA.b01(True{}), 262144), U32{bw},
+                  Equal.cong(U32, U32, z => U32.mul(z, 262144),
+                    A.lt01(U32{rw}, beta), FA.FA.b01(True{}), hbv),
+                  EI.mul_one_left(262144))
+              +hzb : {Arr.Arr.word_zero_from(19n, 32n, bw) == True{} : Bool} =
+                EI.pow2_zf(18n, 32n)
+              +hbn : {Nat.is_le(Word.to_nat(32n, bw), FT.FT.pow2(18n))
+                      == True{} : Bool} =
+                Equal.trans(Bool,
+                  Nat.is_le(Word.to_nat(32n, bw), FT.FT.pow2(18n)),
+                  Nat.is_le(FT.FT.pow2(18n), FT.FT.pow2(18n)), True{},
+                  Equal.cong(Nat, Bool, z => Nat.is_le(z, FT.FT.pow2(18n)),
+                    Word.to_nat(32n, bw), FT.FT.pow2(18n),
+                    EI.to_nat_pow2_word(18n, 32n, {==})),
+                  NatProof.Nat.is_le_refl(FT.FT.pow2(18n)))
+              EI.pk_n_core(E.pack_val(ret, beta, n), nw, aw, bw,
+                EI.pack_word(rw, beta, nw, bw, epw),
+                EI.add_bound(18n, aw, bw, hza, hzb, hd, han, hbn), hnw)
+
+# The size stored at bit 19 of a packed value is the size that went in.
+def EI.pk_n_pack(+ret: U32, +beta: U32, +n: U32,
+    +hn: {U32.is_lt(n, 8192) == True{} : Bool}) ->
+  {EP.EP.pk_n(E.pack_val(ret, beta, n)) == U32.to_nat(n) : Nat}:
+  EI.pk_n_pack_bv(ret, beta, n, EI.lt01_msb(ret, beta), EI.lt01_eq(ret, beta), hn)
