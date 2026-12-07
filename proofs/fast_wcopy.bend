@@ -5748,6 +5748,177 @@ def WC.fv(+m0: EV.EV.Tr, +src: U32, +n: U32, +hint: U32, +c: U32, +g: U32,
     case False{}:
       WC.nwv(m0, src, c, g, n, hint, cur)
 
+# The branch of the finished view as two values: the array view it starts from
+# and the cursor it copies at. Matching the wrap test once gives every post
+# below the same shape on both paths.
+def WC.bcur(+v: U32, +b: Bool) -> U32:
+  match b:
+    case True{}:
+      0
+    case False{}:
+      v
+
+def WC.fbm(+m0: EV.EV.Tr, +c: U32, +g: U32, +b: Bool) -> EV.EV.Tr:
+  match b:
+    case True{}:
+      WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g)))
+    case False{}:
+      m0
+
+def WC.fv_eq(+m0: EV.EV.Tr, +src: U32, +n: U32, +hint: U32, +c: U32,
+    +g: U32, +v: U32, +b: Bool) ->
+  {WC.fv(m0, src, n, hint, c, g, v, b)
+   == WC.nwv(WC.fbm(m0, c, g, b), src, c, g, n, hint, WC.bcur(v, b))
+   : EV.EV.Tr}:
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+# The depth of the branch's starting view.
+def WC.bdepth(+d: Nat, +m0: EV.EV.Tr, +c: U32, +g: U32, +b: Bool,
+    +hdm: EV.EV.TDepth(d, m0)) -> EV.EV.TDepth(d, WC.fbm(m0, c, g, b)):
+  match b:
+    case True{}:
+      WC.cwv_depth(d, m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g)), hdm)
+    case False{}:
+      hdm
+
+# The branch's cursor is below 2^30.
+def WC.bcur30(+v: U32, +b: Bool,
+    +hv: {U32.is_lt(v, 1073741824) == True{} : Bool}) ->
+  {U32.is_lt(WC.bcur(v, b), 1073741824) == True{} : Bool}:
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      hv
+
+# The branch's destination is below 2^30.
+def WC.bdst30(+c: U32, +g: U32, +v: U32, +b: Bool,
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hv30: {U32.is_lt(WC.dst(c, g, v), 1073741824) == True{} : Bool}) ->
+  {U32.is_lt(WC.dst(c, g, WC.bcur(v, b)), 1073741824) == True{} : Bool}:
+  match b:
+    case True{}:
+      WC.dst0_lt30(c, g, hlay, hwt, htot30)
+    case False{}:
+      hv30
+
+# The arena-fit tuple of the branch's destination.
+def WC.bpd(+d: Nat, +c: U32, +g: U32, +v: U32, +N: Nat, +b: Bool,
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, v)), N),
+                                  FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +pdw: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, 0)), N),
+                                   FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, 0)), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>)
+  -> Arr.Arr.DPair<
+       {Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, WC.bcur(v, b))), N),
+                  FT.FT.pow2(d)) == True{} : Bool},
+       {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, WC.bcur(v, b))), N),
+                          1n), U32.to_nat(G.total_size(c, g))) == True{}
+        : Bool}>:
+  match b:
+    case True{}:
+      pdw
+    case False{}:
+      pdN
+
+# `a < a + b` when `b` is positive.
+def WC.lt_add_pos(+a: Nat, +b: Nat,
+    +hb: {Nat.is_lt(0n, b) == True{} : Bool}) ->
+  {Nat.is_lt(a, Nat.add(a, b)) == True{} : Bool}:
+  match b:
+    case 0n:
+      Empty.absurd({Nat.is_lt(a, Nat.add(a, 0n)) == True{} : Bool},
+        NatProof.Nat.not_lt_zero(0n, hb))
+    case 1n++bp:
+      Equal.trans(Bool, Nat.is_lt(a, Nat.add(a, 1n+bp)),
+        Nat.is_lt(a, Nat.add(1n, Nat.add(a, bp))), True{},
+        Equal.cong(Nat, Bool, z => Nat.is_lt(a, z),
+          Nat.add(a, 1n+bp), Nat.add(1n, Nat.add(a, bp)),
+          NatProof.NatPrf.add_succ(a, bp)),
+        NatProof.Nat.is_lt_succ_of_le(a, Nat.add(a, bp),
+          FT.FT.nat_le_add_l(a, bp)))
+
+# The source run starts below the arena: it lies between the table and the qgen
+# block, and the qgen block is below `off_wit`.
+def WC.src_lt_offwit(+c: U32, +g: U32, +src: U32, +N: Nat,
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hNpos: {Nat.is_lt(0n, N) == True{} : Bool},
+    +hsq: {Nat.is_le(Nat.add(U32.to_nat(src), N),
+                     U32.to_nat(G.off_qgen(c, g))) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(src), U32.to_nat(G.off_wit(c, g))) == True{} : Bool}:
+  +h1 : {Nat.is_lt(U32.to_nat(src), Nat.add(U32.to_nat(src), N)) == True{}
+         : Bool} =
+    WC.lt_add_pos(U32.to_nat(src), N, hNpos)
+  +h2 : {Nat.is_lt(U32.to_nat(src), U32.to_nat(G.off_qgen(c, g))) == True{}
+         : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(src),
+      Nat.add(U32.to_nat(src), N), U32.to_nat(G.off_qgen(c, g)), h1, hsq)
+  +h3 : {Nat.is_le(U32.to_nat(G.off_qgen(c, g)),
+                   U32.to_nat(G.off_wit(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(U32.to_nat(G.off_qgen(c, g)),
+      Nat.add(U32.to_nat(G.off_qgen(c, g)), U32.to_nat(768)),
+      U32.to_nat(G.off_wit(c, g)),
+      FT.FT.nat_le_add_l(U32.to_nat(G.off_qgen(c, g)), U32.to_nat(768)),
+      WC.qgen_size_le_wit(c, g, hlay))
+  NatProof.Nat.is_lt_le_trans(U32.to_nat(src), U32.to_nat(G.off_qgen(c, g)),
+    U32.to_nat(G.off_wit(c, g)), h2, h3)
+
+# The source run starts at or below the destination, for any cursor.
+def WC.src_le_dst(+c: U32, +g: U32, +src: U32, +cur: U32,
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hcur30: {U32.is_lt(cur, 1073741824) == True{} : Bool},
+    +hsw: {Nat.is_lt(U32.to_nat(src), U32.to_nat(G.off_wit(c, g))) == True{}
+          : Bool}) ->
+  {Nat.is_le(U32.to_nat(src), U32.to_nat(WC.dst(c, g, cur))) == True{}
+   : Bool}:
+  +ho : {U32.is_lt(G.off_wit(c, g), 1073741824) == True{} : Bool} =
+    GL.GL.off_wit_lt(c, g, hlay)
+  +ed : {U32.to_nat(WC.dst(c, g, cur))
+         == Nat.add(U32.to_nat(G.off_wit(c, g)), U32.to_nat(cur)) : Nat} =
+    WC.dst_nat(c, g, cur, ho, hcur30)
+  +hltw : {Nat.is_lt(U32.to_nat(src),
+                     Nat.add(U32.to_nat(G.off_wit(c, g)),
+                             U32.to_nat(cur))) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(src),
+      U32.to_nat(G.off_wit(c, g)),
+      Nat.add(U32.to_nat(G.off_wit(c, g)), U32.to_nat(cur)), hsw,
+      FT.FT.nat_le_add_l(U32.to_nat(G.off_wit(c, g)), U32.to_nat(cur)))
+  +hlt : {Nat.is_lt(U32.to_nat(src), U32.to_nat(WC.dst(c, g, cur)))
+          == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(src), U32.to_nat(WC.dst(c, g, cur))),
+      Nat.is_lt(U32.to_nat(src),
+        Nat.add(U32.to_nat(G.off_wit(c, g)), U32.to_nat(cur))), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(src), z),
+        U32.to_nat(WC.dst(c, g, cur)),
+        Nat.add(U32.to_nat(G.off_wit(c, g)), U32.to_nat(cur)), ed),
+      hltw)
+  NatProof.Nat.is_le_of_lt(U32.to_nat(src), U32.to_nat(WC.dst(c, g, cur)),
+    hlt)
+
+# The same for the branch's cursor.
+def WC.bsd(+c: U32, +g: U32, +src: U32, +v: U32, +b: Bool,
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hsw: {Nat.is_lt(U32.to_nat(src), U32.to_nat(G.off_wit(c, g))) == True{}
+          : Bool}) ->
+  {Nat.is_le(U32.to_nat(src),
+             U32.to_nat(WC.dst(c, g, WC.bcur(v, b)))) == True{} : Bool}:
+  match b:
+    case True{}:
+      WC.src_le_dst(c, g, src, 0, hlay, {==}, hsw)
+    case False{}:
+      WC.src_le_dst(c, g, src, v, hlay, hcur30, hsw)
+
 def WC.PostR(-r: Array<U32>, +src: U32, +n: U32, +hint: U32, +c: U32,
     +g: U32, +m0: EV.EV.Tr, +cur: U32, +b: Bool) -> Data:
   {EV.EV.view(r) == WC.fv(m0, src, n, hint, c, g, cur, b) : EV.EV.Tr}
