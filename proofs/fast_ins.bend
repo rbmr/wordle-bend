@@ -1536,3 +1536,135 @@ def EI.bucket_mask22(+c: U32, +gg: U32, +x: U32,
         Geo.ttb(c), Arr.Arr.pow2_u32(22n), h),
       EI.and_mask_lt_pow2(22n, x, hk))
   Arr.DPair{hlt, {==}}
+
+# ---------------------------------------------------------------------------
+# Doubling a number `k` times
+# ---------------------------------------------------------------------------
+#
+# `dbln(k, x)` is `x * 2^k` written as `k` doublings, which avoids the
+# multiplication lemmas. The packed value keeps the set size at bit 19, so the
+# size read back is the number of doublings undone.
+
+def EI.dbln(k: Nat, x: Nat) -> Nat:
+  match k:
+    case 0n:
+      x
+    case 1n+kp:
+      Nat.double(EI.dbln(kp, x))
+
+def EI.dbln_zero(+k: Nat) -> {EI.dbln(k, 0n) == 0n : Nat}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+kp:
+      Equal.trans(Nat, Nat.double(EI.dbln(kp, 0n)), Nat.double(0n), 0n,
+        Equal.cong(Nat, Nat, z => Nat.double(z), EI.dbln(kp, 0n), 0n,
+          EI.dbln_zero(kp)),
+        {==})
+
+# Doubling `k` times distributes over addition.
+def EI.dbln_add(+k: Nat, +x: Nat, +y: Nat) ->
+  {EI.dbln(k, Nat.add(x, y))
+   == Nat.add(EI.dbln(k, x), EI.dbln(k, y)) : Nat}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+kp:
+      Equal.trans(Nat, EI.dbln(1n+kp, Nat.add(x, y)),
+        Nat.double(Nat.add(EI.dbln(kp, x), EI.dbln(kp, y))),
+        Nat.add(EI.dbln(1n+kp, x), EI.dbln(1n+kp, y)),
+        Equal.cong(Nat, Nat, z => Nat.double(z), EI.dbln(kp, Nat.add(x, y)),
+          Nat.add(EI.dbln(kp, x), EI.dbln(kp, y)), EI.dbln_add(kp, x, y)),
+        FU.FU.double_add(EI.dbln(kp, x), EI.dbln(kp, y)))
+
+# Doubling commutes with `k` doublings.
+def EI.dbln_two(+k: Nat, +x: Nat) ->
+  {EI.dbln(k, Nat.double(x)) == Nat.double(EI.dbln(k, x)) : Nat}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+kp:
+      Equal.trans(Nat, EI.dbln(1n+kp, Nat.double(x)),
+        Nat.double(Nat.double(EI.dbln(kp, x))),
+        Nat.double(EI.dbln(1n+kp, x)),
+        Equal.cong(Nat, Nat, z => Nat.double(z), EI.dbln(kp, Nat.double(x)),
+          Nat.double(EI.dbln(kp, x)), EI.dbln_two(kp, x)),
+        {==})
+
+# A value whose double is zero is zero.
+def EI.double_zero_r(+x: Nat, +h: {Nat.double(x) == 0n : Nat}) ->
+  {x == 0n : Nat}:
+  match x:
+    case 0n:
+      {==}
+    case 1n+xp:
+      Empty.absurd({1n+xp == 0n : Nat},
+        NatProof.NatPrf.zero_ne_succ(1n+Nat.double(xp),
+          Equal.sym(Nat, Nat.double(1n+xp), 0n, h)))
+
+# `2 + a` is the double of a successor.
+def EI.double_succ(+x: Nat) ->
+  {Nat.double(1n+x) == Nat.add(2n, Nat.double(x)) : Nat}:
+  {==}
+
+# `1 + (1 + a) == 1 + (1 + b)` gives `a == b`.
+def EI.pred_succ2(+a: Nat, +b: Nat,
+    +h: {Nat.add(2n, a) == Nat.add(2n, b) : Nat}) -> {a == b : Nat}:
+  NatProof.NatPrf.pred_succ(a, b,
+    NatProof.NatPrf.pred_succ(Nat.add(1n, a), Nat.add(1n, b), h))
+
+# A value that vanishes when doubled `k` times is zero.
+def EI.dbln_zero_r(+k: Nat, +x: Nat,
+    +h: {EI.dbln(k, x) == 0n : Nat}) -> {x == 0n : Nat}:
+  match k:
+    case 0n:
+      h
+    case 1n+kp:
+      EI.dbln_zero_r(kp, x, EI.double_zero_r(EI.dbln(kp, x), h))
+
+# Doubling is injective.
+def EI.double_inj(+x: Nat, +y: Nat,
+    +h: {Nat.double(x) == Nat.double(y) : Nat}) -> {x == y : Nat}:
+  match x:
+    case 0n:
+      +hy : {Nat.double(y) == 0n : Nat} =
+        Equal.sym(Nat, 0n, Nat.double(y), h)
+      Equal.sym(Nat, y, 0n, EI.double_zero_r(y, hy))
+    case 1n+xp:
+      match y:
+        case 0n:
+          Empty.absurd({1n+xp == 0n : Nat},
+            NatProof.NatPrf.zero_ne_succ(1n+Nat.double(xp),
+              Equal.sym(Nat, Nat.double(1n+xp), 0n, h)))
+        case 1n+yp:
+          +hp : {Nat.add(2n, Nat.double(xp)) == Nat.add(2n, Nat.double(yp))
+                 : Nat} =
+            Equal.trans(Nat, Nat.add(2n, Nat.double(xp)), Nat.double(1n+xp),
+              Nat.add(2n, Nat.double(yp)),
+              Equal.sym(Nat, Nat.double(1n+xp), Nat.add(2n, Nat.double(xp)),
+                EI.double_succ(xp)),
+              Equal.trans(Nat, Nat.double(1n+xp), Nat.double(1n+yp),
+                Nat.add(2n, Nat.double(yp)), h, EI.double_succ(yp)))
+          +ht : {xp == yp : Nat} =
+            EI.double_inj(xp, yp, EI.pred_succ2(Nat.double(xp), Nat.double(yp),
+              hp))
+          Equal.cong(Nat, Nat, z => 1n+z, xp, yp, ht)
+
+# Adding `a` to both sides is injective.
+def EI.add_cancel_l(a: Nat, +b: Nat, +c: Nat,
+    +h: {Nat.add(a, b) == Nat.add(a, c) : Nat}) -> {b == c : Nat}:
+  match a:
+    case 0n:
+      h
+    case 1n++ap:
+      EI.add_cancel_l(ap, b, c, NatProof.NatPrf.pred_succ(Nat.add(ap, b),
+        Nat.add(ap, c), h))
+
+# `dbln` is injective.
+def EI.dbln_inj(+k: Nat, +x: Nat, +y: Nat,
+    +h: {EI.dbln(k, x) == EI.dbln(k, y) : Nat}) -> {x == y : Nat}:
+  match k:
+    case 0n:
+      h
+    case 1n+kp:
+      EI.dbln_inj(kp, x, y, EI.double_inj(EI.dbln(kp, x), EI.dbln(kp, y), h))
