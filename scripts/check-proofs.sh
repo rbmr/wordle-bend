@@ -14,6 +14,13 @@ CDPATH=
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 
+# The checker recurses deeply on the whole proof program and overflows the
+# default JavaScript stack of its runtime once PROOF.bend imports enough
+# modules. 256 MiB is far above what the program needs today; the limit only
+# changes when the checker gives up, never what it accepts.
+BUN_JSC_maxPerThreadStackUsage=${BUN_JSC_maxPerThreadStackUsage:-268435456}
+export BUN_JSC_maxPerThreadStackUsage
+
 die() {
 	printf 'check-proofs: %s\n' "$*" >&2
 	exit 1
