@@ -7321,23 +7321,24 @@ def WC.wcopy_post(a: Array<U32>, a0: Array<U32>, +d: Nat,
            {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
                       U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
     +hNwit: {Nat.is_le(Nat.add(N, 1n), U32.to_nat(G.wit_size(c))) == True{}
-             : Bool},
-    +b: Bool,
-    +eb: {b == U32.is_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c)))
-          : Bool}) ->
+             : Bool}) ->
   Sigma<&1, &1, Array<U32>, r =>
     {r == W.wcopy(a, src, n, hint, c, g) : Array<U32>}
     & WC.P1(r, m0, src, hint, n, c, g, N) & WC.P2(r, m0, c, g, d)
-    & WC.P3(b, r, m0, c, g, v)>:
+    & WC.P3(U32.is_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))),
+        r, m0, c, g, v)>:
   +pdwN : Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, 0)), N),
                                   FT.FT.pow2(d)) == True{} : Bool},
            {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, 0)), N), 1n),
                       U32.to_nat(G.total_size(c, g))) == True{} : Bool}> =
     WC.pd_wrap(d, c, g, N, hlay, hfit, hNwit)
-  s : WC.RunP(a, src, n, hint, c, g, m0, v, b, d) =
+  s : WC.RunP(a, src, n, hint, c, g, m0, v,
+    U32.is_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))), d) =
     WC.wcopy_full(a, a0, d, src, n, hint, c, g, N, cur, a2, v, evc, eset, ep,
       ecall, m0, hdm0, ev0, ev2a, hwr0, hwc0, hlay, hlt, hfit, htot30, hsrc30,
-      hn30, hnN, hNpos, hcur30, hdst30, hwt, hsq, hst, pdN, psN, hNwit, b, eb)
-  WC.finish(a, d, src, n, hint, c, g, N, v, b, m0, s, hdm0, hlay, hlt, hfit,
+      hn30, hnN, hNpos, hcur30, hdst30, hwt, hsq, hst, pdN, psN, hNwit,
+      U32.is_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))), {==})
+  WC.finish(a, d, src, n, hint, c, g, N, v,
+    U32.is_ge(U32.add(U32.add(v, n), 1), U32.inc(G.wit_size(c))), m0, s, hdm0, hlay, hlt, hfit,
     htot30, hsrc30, hn30, hcur30, hdst30, hwt, hNpos, hsq, hst, hnN, pdwN,
     pdN, psN, hNwit)
