@@ -4940,3 +4940,17 @@ def EI.vset4_below(+d: Nat, +t: EV.EV.Tr, +s: U32, +x: U32,
     EI.u32_ne_of_gt(U32.add(s, 3), x, h3n)
   EI.vset4_get_diff(d, t, s, x, v1, v2, v3, v4, hd, hlt, z0, z1, z2, z3, zx,
     n0, n1, n2, n3)
+
+# `at(off, (1 + i) + j) == at(off, i + (1 + j))`: the cell at one step
+# further along, read with the index shifted by one.
+def EI.at_shift(+off: U32, +i: Nat, +j: Nat) ->
+  {EP.EP.at(off, Nat.add(1n+i, j)) == EP.EP.at(off, Nat.add(i, 1n+j))
+   : U32}:
+  Equal.cong(Nat, U32, z => EP.EP.at(off, z), Nat.add(1n+i, j),
+    Nat.add(i, 1n+j), EI.add_swap1(i, j))
+
+# `at(off, i + 0) == at(off, i)`: the cell is the same one.
+def EI.at_zero(+off: U32, +i: Nat) ->
+  {EP.EP.at(off, Nat.add(i, 0n)) == EP.EP.at(off, i) : U32}:
+  Equal.cong(Nat, U32, z => EP.EP.at(off, z), Nat.add(i, 0n), i,
+    NatProof.NatPrf.add_zero(i))
