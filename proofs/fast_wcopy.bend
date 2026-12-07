@@ -1627,6 +1627,320 @@ def WC.tclrv_depth(+d: Nat, +k: Nat, +t: EV.EV.Tr, +i: U32,
         EV.EV.tdepth_vset(d, t, i, 0, hd))
 
 # ---------------------------------------------------------------------------
+# The clear leaves cells outside its run alone and zeroes the cells inside it
+# ---------------------------------------------------------------------------
+#
+# `WC.tclrv(k, t, i)` writes the cells `i, inc i, ... , i + k - 1`. Both facts
+# below are inductions on `k` with the run measured in Nats: `i + k` stays below
+# `2^d`, so every written index has zero high bits and the view laws apply. The
+# successor of the index is the Nat successor because `i` itself is below `2^d`.
+
+# `a <= b` decides between equality and strict order.
+type WC.Cmp<+a: Nat, +b: Nat> is Data:
+  CmpEq{e: {a == b : Nat}}
+  CmpLt{e: {Nat.is_lt(a, b) == True{} : Bool}}
+
+def WC.cmp_succ(+a: Nat, +b: Nat, c: WC.Cmp<a, b>) -> WC.Cmp<1n+a, 1n+b>:
+  match c:
+    case CmpEq{e}:
+      CmpEq{Equal.cong(Nat, Nat, x => 1n+x, a, b, e)}
+    case CmpLt{e}:
+      CmpLt{e}
+
+def WC.cmp_le(a: Nat, b: Nat, +h: {Nat.is_le(a, b) == True{} : Bool}) ->
+  WC.Cmp<a, b>:
+  match a b:
+    case 0n 0n:
+      CmpEq{{==}}
+    case 0n 1n++bp:
+      CmpLt{{==}}
+    case 1n++ap 0n:
+      Empty.absurd(WC.Cmp<1n+ap, 0n>, Logic.Proof.false_ne_true(h))
+    case 1n++ap 1n++bp:
+      WC.cmp_succ(ap, bp, WC.cmp_le(ap, bp, h))
+
+# Eliminate a decision into two branches.
+def WC.cmp_elim(-T: Type, +a: Nat, +b: Nat, c: WC.Cmp<a, b>,
+    ke: {a == b : Nat} -> T,
+    kl: {Nat.is_lt(a, b) == True{} : Bool} -> T) -> T:
+  match c:
+    case CmpEq{e}:
+      ke(e)
+    case CmpLt{e}:
+      kl(e)
+
+# `a < a + k` for a positive run length `k`.
+def WC.lt_self_add(+a: Nat, +k: Nat,
+    +hk: {Nat.is_lt(0n, k) == True{} : Bool}) ->
+  {Nat.is_lt(a, Nat.add(a, k)) == True{} : Bool}:
+  +h0 : {Nat.is_lt(Nat.add(a, 0n), Nat.add(a, k)) == True{} : Bool} =
+    FT.FT.nat_lt_add_l(0n, k, a, hk)
+  %NatProof.NatPrf.add_zero(a) : {Nat.is_lt(_, Nat.add(a, k)) == True{} : Bool}
+  h0
+
+# `1 + k` is positive.
+def WC.zero_lt_succ(+k: Nat) -> {Nat.is_lt(0n, 1n+k) == True{} : Bool}:
+  NatProof.Nat.is_lt_succ_of_le(0n, k, NatProof.Nat.is_le_zero_l(k))
+
+# The step of the run, regrouped: `(1 + a) + j == a + (1 + j)`.
+def WC.add_succ_assoc(+a: Nat, +j: Nat) ->
+  {Nat.add(Nat.add(1n, a), j) == Nat.add(a, Nat.add(1n, j)) : Nat}:
+  Equal.trans(Nat, Nat.add(Nat.add(1n, a), j), Nat.add(1n, Nat.add(a, j)),
+    Nat.add(a, Nat.add(1n, j)),
+    NatProof.NatPrf.add_assoc(1n, a, j),
+    Equal.sym(Nat, Nat.add(a, Nat.add(1n, j)), Nat.add(1n, Nat.add(a, j)),
+      NatProof.NatPrf.add_succ(a, j)))
+
+# A cell outside the run is a different cell.
+def WC.ne_of_out(+i: U32, +x: U32, +k: Nat,
+    +hout: {Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(i)),
+                    Nat.is_le(Nat.add(U32.to_nat(i), k), U32.to_nat(x)))
+            == True{} : Bool},
+    +hpos: {Nat.is_lt(0n, k) == True{} : Bool}) ->
+  {U32.is_eq(i, x) == False{} : Bool}:
+  WC.or_elim({U32.is_eq(i, x) == False{} : Bool},
+    Nat.is_lt(U32.to_nat(x), U32.to_nat(i)),
+    Nat.is_le(Nat.add(U32.to_nat(i), k), U32.to_nat(x)), hout,
+    ha => GL.GL.ne_idx_sym(i, x, ha),
+    hb => GL.GL.ne_idx(i, x,
+      NatProof.Nat.is_lt_le_trans(U32.to_nat(i), Nat.add(U32.to_nat(i), k),
+        U32.to_nat(x), WC.lt_self_add(U32.to_nat(i), k, hpos), hb)))
+
+# The `to_nat` of the run start is below `2^d` and its successor is the Nat
+# successor.
+def WC.run_inc(+d: Nat, +i: U32,
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hzrun: {Nat.is_lt(U32.to_nat(i), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {U32.to_nat(U32.inc(i)) == Nat.add(1n, U32.to_nat(i)) : Nat}:
+  +hzi : {Arr.Arr.u32_zero_from(d, i) == True{} : Bool} =
+    FT.FT.u32_zero_from_of_to_nat_lt(d, i, hzrun)
+  FT.FT.u32_inc_to_nat(d, i, hlt, hzi)
+
+# A run that ends below the array starts below it too.
+def WC.run_start_lt(+d: Nat, +i: U32, +k: Nat,
+    +hrun: {Nat.is_lt(Nat.add(U32.to_nat(i), k), FT.FT.pow2(d)) == True{}
+            : Bool}) ->
+  {Nat.is_lt(U32.to_nat(i), FT.FT.pow2(d)) == True{} : Bool}:
+  NatProof.Nat.is_le_lt_trans(U32.to_nat(i), Nat.add(U32.to_nat(i), k),
+    FT.FT.pow2(d), FT.FT.nat_le_add_l(U32.to_nat(i), k), hrun)
+
+# The same bound one step later.
+def WC.run_next(+d: Nat, +i: U32, +j: Nat,
+    +hinc: {U32.to_nat(U32.inc(i)) == Nat.add(1n, U32.to_nat(i)) : Nat},
+    +hassoc: {Nat.add(Nat.add(1n, U32.to_nat(i)), j)
+              == Nat.add(U32.to_nat(i), Nat.add(1n, j)) : Nat},
+    +hrun: {Nat.is_lt(Nat.add(U32.to_nat(i), Nat.add(1n, j)), FT.FT.pow2(d))
+            == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(U32.to_nat(U32.inc(i)), j), FT.FT.pow2(d)) == True{} : Bool}:
+  Equal.trans(Bool,
+    Nat.is_lt(Nat.add(U32.to_nat(U32.inc(i)), j), FT.FT.pow2(d)),
+    Nat.is_lt(Nat.add(U32.to_nat(i), Nat.add(1n, j)), FT.FT.pow2(d)), True{},
+    Equal.trans(Bool,
+      Nat.is_lt(Nat.add(U32.to_nat(U32.inc(i)), j), FT.FT.pow2(d)),
+      Nat.is_lt(Nat.add(Nat.add(1n, U32.to_nat(i)), j), FT.FT.pow2(d)),
+      Nat.is_lt(Nat.add(U32.to_nat(i), Nat.add(1n, j)), FT.FT.pow2(d)),
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, FT.FT.pow2(d)),
+        Nat.add(U32.to_nat(U32.inc(i)), j), Nat.add(Nat.add(1n, U32.to_nat(i)), j),
+        Equal.cong(Nat, Nat, z => Nat.add(z, j), U32.to_nat(U32.inc(i)),
+          Nat.add(1n, U32.to_nat(i)), hinc)),
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, FT.FT.pow2(d)),
+        Nat.add(Nat.add(1n, U32.to_nat(i)), j),
+        Nat.add(U32.to_nat(i), Nat.add(1n, j)), hassoc)),
+    hrun)
+
+# The frame of the clear: a cell at or after the run, or below its start, keeps
+# its value.
+def WC.tclrv_frame(+d: Nat, +k: Nat, +t: EV.EV.Tr, +i: U32, +x: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hrun: {Nat.is_lt(Nat.add(U32.to_nat(i), k), FT.FT.pow2(d)) == True{} : Bool},
+    +hout: {Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(i)),
+                    Nat.is_le(Nat.add(U32.to_nat(i), k), U32.to_nat(x)))
+            == True{} : Bool},
+    +hxpow: {Nat.is_lt(U32.to_nat(x), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(WC.tclrv(k, t, i), x) == EV.EV.vget(t, x) : U32}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+j:
+      +a : Nat = U32.to_nat(i)
+      +hzrun : {Nat.is_lt(a, FT.FT.pow2(d)) == True{} : Bool} =
+        WC.run_start_lt(d, i, 1n+j, hrun)
+      +hzi : {Arr.Arr.u32_zero_from(d, i) == True{} : Bool} =
+        FT.FT.u32_zero_from_of_to_nat_lt(d, i, hzrun)
+      +hzx : {Arr.Arr.u32_zero_from(d, x) == True{} : Bool} =
+        FT.FT.u32_zero_from_of_to_nat_lt(d, x, hxpow)
+      +hpos : {Nat.is_lt(0n, 1n+j) == True{} : Bool} = WC.zero_lt_succ(j)
+      +hne : {U32.is_eq(i, x) == False{} : Bool} =
+        WC.ne_of_out(i, x, 1n+j, hout, hpos)
+      +ecell : {EV.EV.vget(EV.EV.vset(t, i, 0), x) == EV.EV.vget(t, x) : U32} =
+        EV.EV.vget_vset_diff(d, t, i, x, 0, hd, hlt, hzi, hzx, hne)
+      +hinc : {U32.to_nat(U32.inc(i)) == Nat.add(1n, a) : Nat} =
+        WC.run_inc(d, i, hlt, hzrun)
+      +hassoc : {Nat.add(Nat.add(1n, a), j) == Nat.add(a, Nat.add(1n, j)) : Nat} =
+        WC.add_succ_assoc(a, j)
+      +hrun2 : {Nat.is_lt(Nat.add(U32.to_nat(U32.inc(i)), j), FT.FT.pow2(d))
+                == True{} : Bool} =
+        WC.run_next(d, i, j, hinc, hassoc, hrun)
+      +hout2 : {Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.inc(i))),
+                        Nat.is_le(Nat.add(U32.to_nat(U32.inc(i)), j), U32.to_nat(x)))
+                == True{} : Bool} =
+        WC.or_elim(
+          {Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.inc(i))),
+                   Nat.is_le(Nat.add(U32.to_nat(U32.inc(i)), j), U32.to_nat(x)))
+           == True{} : Bool},
+          Nat.is_lt(U32.to_nat(x), U32.to_nat(i)),
+          Nat.is_le(Nat.add(U32.to_nat(i), 1n+j), U32.to_nat(x)), hout,
+          ha => WC.or_l(Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.inc(i))),
+            Nat.is_le(Nat.add(U32.to_nat(U32.inc(i)), j), U32.to_nat(x)),
+            Equal.trans(Bool, Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.inc(i))),
+              Nat.is_lt(U32.to_nat(x), Nat.add(1n, a)), True{},
+              Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(x), z),
+                U32.to_nat(U32.inc(i)), Nat.add(1n, a), hinc),
+              NatProof.Nat.is_lt_le_trans(U32.to_nat(x), a, Nat.add(1n, a), ha,
+                NatProof.Nat.is_le_of_lt(a, Nat.add(1n, a),
+                  NatProof.Nat.lt_succ(a))))),
+          hb => WC.or_r(Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.inc(i))),
+            Nat.is_le(Nat.add(U32.to_nat(U32.inc(i)), j), U32.to_nat(x)),
+            Equal.trans(Bool,
+              Nat.is_le(Nat.add(U32.to_nat(U32.inc(i)), j), U32.to_nat(x)),
+              Nat.is_le(Nat.add(Nat.add(1n, a), j), U32.to_nat(x)), True{},
+              Equal.cong(Nat, Bool, z => Nat.is_le(z, U32.to_nat(x)),
+                Nat.add(U32.to_nat(U32.inc(i)), j), Nat.add(Nat.add(1n, a), j),
+                Equal.cong(Nat, Nat, z => Nat.add(z, j),
+                  U32.to_nat(U32.inc(i)), Nat.add(1n, a), hinc)),
+              Equal.trans(Bool,
+                Nat.is_le(Nat.add(Nat.add(1n, a), j), U32.to_nat(x)),
+                Nat.is_le(Nat.add(a, Nat.add(1n, j)), U32.to_nat(x)), True{},
+                Equal.cong(Nat, Bool, z => Nat.is_le(z, U32.to_nat(x)),
+                  Nat.add(Nat.add(1n, a), j), Nat.add(a, Nat.add(1n, j)), hassoc),
+                hb))))
+      Equal.trans(U32, EV.EV.vget(WC.tclrv(1n+j, t, i), x),
+        EV.EV.vget(EV.EV.vset(t, i, 0), x), EV.EV.vget(t, x),
+        WC.tclrv_frame(d, j, EV.EV.vset(t, i, 0), U32.inc(i), x,
+          EV.EV.tdepth_vset(d, t, i, 0, hd), hlt, hrun2, hout2, hxpow),
+        ecell)
+
+# A cell inside the run is zero after the clear.
+def WC.tclrv_zero(+d: Nat, +k: Nat, +t: EV.EV.Tr, +i: U32, +y: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hrun: {Nat.is_lt(Nat.add(U32.to_nat(i), k), FT.FT.pow2(d)) == True{} : Bool},
+    +hlo: {Nat.is_le(U32.to_nat(i), U32.to_nat(y)) == True{} : Bool},
+    +hhi: {Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(i), k)) == True{} : Bool},
+    +hypow: {Nat.is_lt(U32.to_nat(y), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(WC.tclrv(k, t, i), y) == 0 : U32}:
+  match k:
+    case 0n:
+      +hhi0 : {Nat.is_lt(U32.to_nat(y), U32.to_nat(i)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(U32.to_nat(y), U32.to_nat(i)),
+          Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(i), 0n)), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(y), z),
+            U32.to_nat(i), Nat.add(U32.to_nat(i), 0n),
+            Equal.sym(Nat, Nat.add(U32.to_nat(i), 0n), U32.to_nat(i),
+              NatProof.NatPrf.add_zero(U32.to_nat(i)))),
+          hhi)
+      Empty.absurd({EV.EV.vget(WC.tclrv(0n, t, i), y) == 0 : U32},
+        NatProof.Nat.not_lt_self(U32.to_nat(i),
+          NatProof.Nat.is_le_lt_trans(U32.to_nat(i), U32.to_nat(y),
+            U32.to_nat(i), hlo, hhi0)))
+    case 1n+j:
+      +hzrun : {Nat.is_lt(U32.to_nat(i), FT.FT.pow2(d)) == True{} : Bool} =
+        WC.run_start_lt(d, i, 1n+j, hrun)
+      +hinc : {U32.to_nat(U32.inc(i)) == Nat.add(1n, U32.to_nat(i)) : Nat} =
+        WC.run_inc(d, i, hlt, hzrun)
+      +hassoc : {Nat.add(Nat.add(1n, U32.to_nat(i)), j)
+                 == Nat.add(U32.to_nat(i), Nat.add(1n, j)) : Nat} =
+        WC.add_succ_assoc(U32.to_nat(i), j)
+      +hrun2 : {Nat.is_lt(Nat.add(U32.to_nat(U32.inc(i)), j), FT.FT.pow2(d))
+                == True{} : Bool} =
+        WC.run_next(d, i, j, hinc, hassoc, hrun)
+      WC.cmp_elim(
+        {EV.EV.vget(WC.tclrv(1n+j, t, i), y) == 0 : U32},
+        U32.to_nat(i), U32.to_nat(y),
+        WC.cmp_le(U32.to_nat(i), U32.to_nat(y), hlo),
+        e => (
+          # `y` is the cell this step writes.
+          +enat : {U32.to_nat(y) == U32.to_nat(i) : Nat} =
+            Equal.sym(Nat, U32.to_nat(i), U32.to_nat(y), e)
+          +heq : {Nat.is_eq(U32.to_nat(y), U32.to_nat(i)) == True{} : Bool} =
+            Equal.trans(Bool, Nat.is_eq(U32.to_nat(y), U32.to_nat(i)),
+              Nat.is_eq(U32.to_nat(i), U32.to_nat(i)), True{},
+              Equal.cong(Nat, Bool, z => Nat.is_eq(z, U32.to_nat(i)),
+                U32.to_nat(y), U32.to_nat(i), enat),
+              NatProof.NatPrf.is_eq_refl(U32.to_nat(i)))
+          +hue : {U32.is_eq(y, i) == True{} : Bool} =
+            Equal.trans(Bool, U32.is_eq(y, i),
+              Nat.is_eq(U32.to_nat(y), U32.to_nat(i)), True{},
+              FU.FU.u32_is_eq_nat(y, i), heq)
+          +ey : {y == i : U32} = Arr.Arr.u32_is_eq_true(y, i, hue)
+          +evt : {EV.EV.vget(EV.EV.vset(t, i, 0), y) == 0 : U32} =
+            Equal.trans(U32, EV.EV.vget(EV.EV.vset(t, i, 0), y),
+              EV.EV.vget(EV.EV.vset(t, i, 0), i), 0,
+              Equal.cong(U32, U32, z => EV.EV.vget(EV.EV.vset(t, i, 0), z),
+                y, i, ey),
+              EV.EV.vget_vset_same(d, t, i, 0, hd))
+          +hi : {Nat.is_lt(U32.to_nat(y), U32.to_nat(U32.inc(i)))
+                 == True{} : Bool} =
+            Equal.trans(Bool, Nat.is_lt(U32.to_nat(y), U32.to_nat(U32.inc(i))),
+              Nat.is_lt(U32.to_nat(y), Nat.add(1n, U32.to_nat(i))), True{},
+              Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(y), z),
+                U32.to_nat(U32.inc(i)), Nat.add(1n, U32.to_nat(i)), hinc),
+              Equal.trans(Bool,
+                Nat.is_lt(U32.to_nat(y), Nat.add(1n, U32.to_nat(i))),
+                Nat.is_lt(U32.to_nat(i), Nat.add(1n, U32.to_nat(i))), True{},
+                Equal.cong(Nat, Bool,
+                  z => Nat.is_lt(z, Nat.add(1n, U32.to_nat(i))),
+                  U32.to_nat(y), U32.to_nat(i), enat),
+                NatProof.Nat.lt_succ(U32.to_nat(i))))
+          +hout : {Bool.or(Nat.is_lt(U32.to_nat(y), U32.to_nat(U32.inc(i))),
+                           Nat.is_le(Nat.add(U32.to_nat(U32.inc(i)), j),
+                             U32.to_nat(y)))
+                   == True{} : Bool} =
+            WC.or_l(Nat.is_lt(U32.to_nat(y), U32.to_nat(U32.inc(i))),
+              Nat.is_le(Nat.add(U32.to_nat(U32.inc(i)), j), U32.to_nat(y)), hi)
+          +efr : {EV.EV.vget(WC.tclrv(j, EV.EV.vset(t, i, 0), U32.inc(i)), y)
+                  == EV.EV.vget(EV.EV.vset(t, i, 0), y) : U32} =
+            WC.tclrv_frame(d, j, EV.EV.vset(t, i, 0), U32.inc(i), y,
+              EV.EV.tdepth_vset(d, t, i, 0, hd), hlt, hrun2, hout, hypow)
+          Equal.trans(U32, EV.EV.vget(WC.tclrv(1n+j, t, i), y),
+            EV.EV.vget(EV.EV.vset(t, i, 0), y), 0, efr, evt)),
+        e => (
+          # `y` is past this step, so the recursive walk reaches it.
+          +hge : {Nat.is_le(Nat.add(1n, U32.to_nat(i)), U32.to_nat(y))
+                  == True{} : Bool} =
+            WTT.TW.succ_le_of_lt(U32.to_nat(i), U32.to_nat(y), e)
+          +hlo2 : {Nat.is_le(U32.to_nat(U32.inc(i)), U32.to_nat(y))
+                   == True{} : Bool} =
+            Equal.trans(Bool, Nat.is_le(U32.to_nat(U32.inc(i)), U32.to_nat(y)),
+              Nat.is_le(Nat.add(1n, U32.to_nat(i)), U32.to_nat(y)), True{},
+              Equal.cong(Nat, Bool, z => Nat.is_le(z, U32.to_nat(y)),
+                U32.to_nat(U32.inc(i)), Nat.add(1n, U32.to_nat(i)), hinc),
+              hge)
+          +hhi2 : {Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(U32.inc(i)), j))
+                   == True{} : Bool} =
+            Equal.trans(Bool,
+              Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(U32.inc(i)), j)),
+              Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(i), Nat.add(1n, j))),
+              True{},
+              Equal.trans(Bool,
+                Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(U32.inc(i)), j)),
+                Nat.is_lt(U32.to_nat(y), Nat.add(Nat.add(1n, U32.to_nat(i)), j)),
+                Nat.is_lt(U32.to_nat(y), Nat.add(U32.to_nat(i), Nat.add(1n, j))),
+                Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(y), z),
+                  Nat.add(U32.to_nat(U32.inc(i)), j),
+                  Nat.add(Nat.add(1n, U32.to_nat(i)), j),
+                  Equal.cong(Nat, Nat, z => Nat.add(z, j),
+                    U32.to_nat(U32.inc(i)), Nat.add(1n, U32.to_nat(i)), hinc)),
+                Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(y), z),
+                  Nat.add(Nat.add(1n, U32.to_nat(i)), j),
+                  Nat.add(U32.to_nat(i), Nat.add(1n, j)), hassoc)),
+              hhi)
+          WC.tclrv_zero(d, j, EV.EV.vset(t, i, 0), U32.inc(i), y,
+            EV.EV.tdepth_vset(d, t, i, 0, hd), hlt, hrun2, hlo2, hhi2, hypow)))
+
+
+# ---------------------------------------------------------------------------
 # Standing facts about one no-wrap run
 # ---------------------------------------------------------------------------
 #
