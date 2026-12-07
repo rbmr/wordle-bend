@@ -4884,3 +4884,59 @@ def EI.run_off_inc(+c: U32, +g: U32, +w: U32,
       U32.add(Geo.off_wit(c, g), U32.inc(w)),
       U32.add(U32.add(Geo.off_wit(c, g), w), 1), e1),
     WCP.WC.add_sub_cancel_r(U32.add(Geo.off_wit(c, g), w), 1))
+
+# `to_nat(x) < to_nat(s)` puts `x` below `s + k` for a small `k`.
+def EI.lt_of_lt_add(+x: U32, +s: U32, +k: U32,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +hk: {U32.is_lt(k, 1073741824) == True{} : Bool},
+    +hxs: {Nat.is_lt(U32.to_nat(x), U32.to_nat(s)) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.add(s, k))) == True{} : Bool}:
+  +e : {U32.to_nat(U32.add(s, k)) == Nat.add(U32.to_nat(s), U32.to_nat(k))
+        : Nat} =
+    GL.GL.add_nat(s, k, hs30, hk)
+  +hle : {Nat.is_le(U32.to_nat(s), Nat.add(U32.to_nat(s), U32.to_nat(k)))
+          == True{} : Bool} =
+    FT.FT.nat_le_add_l(U32.to_nat(s), U32.to_nat(k))
+  NatProof.Nat.is_lt_le_trans(U32.to_nat(x), U32.to_nat(s),
+    U32.to_nat(U32.add(s, k)), hxs,
+    Equal.trans(Bool, Nat.is_le(U32.to_nat(s), U32.to_nat(U32.add(s, k))),
+      Nat.is_le(U32.to_nat(s), Nat.add(U32.to_nat(s), U32.to_nat(k))), True{},
+      Equal.cong(Nat, Bool,
+        z => Nat.is_le(U32.to_nat(s), z), U32.to_nat(U32.add(s, k)),
+        Nat.add(U32.to_nat(s), U32.to_nat(k)), e), hle))
+
+# The four writes of a slot leave a cell below the slot untouched. The caller
+# supplies the cell bounds; the single Nat order below the slot gives all four
+# apartness facts the write chain needs.
+def EI.vset4_below(+d: Nat, +t: EV.EV.Tr, +s: U32, +x: U32,
+    +v1: U32, +v2: U32, +v3: U32, +v4: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +zx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hxs: {Nat.is_lt(U32.to_nat(x), U32.to_nat(s)) == True{} : Bool}) ->
+  {EV.EV.vget(EI.vset4(t, s, v1, v2, v3, v4), x)
+   == EV.EV.vget(t, x) : U32}:
+  +n0 : {U32.is_eq(s, x) == False{} : Bool} =
+    EI.u32_ne_of_gt(s, x, hxs)
+  +h1n : {Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.add(s, 1))) == True{}
+          : Bool} =
+    EI.lt_of_lt_add(x, s, 1, hs30, {==}, hxs)
+  +n1 : {U32.is_eq(U32.add(s, 1), x) == False{} : Bool} =
+    EI.u32_ne_of_gt(U32.add(s, 1), x, h1n)
+  +h2n : {Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.add(s, 2))) == True{}
+          : Bool} =
+    EI.lt_of_lt_add(x, s, 2, hs30, {==}, hxs)
+  +n2 : {U32.is_eq(U32.add(s, 2), x) == False{} : Bool} =
+    EI.u32_ne_of_gt(U32.add(s, 2), x, h2n)
+  +h3n : {Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.add(s, 3))) == True{}
+          : Bool} =
+    EI.lt_of_lt_add(x, s, 3, hs30, {==}, hxs)
+  +n3 : {U32.is_eq(U32.add(s, 3), x) == False{} : Bool} =
+    EI.u32_ne_of_gt(U32.add(s, 3), x, h3n)
+  EI.vset4_get_diff(d, t, s, x, v1, v2, v3, v4, hd, hlt, z0, z1, z2, z3, zx,
+    n0, n1, n2, n3)
