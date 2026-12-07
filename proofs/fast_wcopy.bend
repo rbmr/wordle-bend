@@ -3271,3 +3271,190 @@ def WC.nwv_above_total(+d: Nat, +c: U32, +g: U32, +m: EV.EV.Tr, +src: U32,
     Equal.trans(U32, EV.EV.vget(WC.cpyv(m, m, src, dn, U32.to_nat(n)), x),
       EV.EV.vget(WC.cpyv(m, m, src, dn, N), x), EV.EV.vget(m, x), ecp, ecpyv))
 
+
+# The frame of the finished copy: below the arena or above the whole layout.
+def WC.nwv_frame(+d: Nat, +c: U32, +g: U32, +m: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +cur: U32, +N: Nat, +x: U32,
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(cur, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WC.dst(c, g, cur), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +hsd: {Nat.is_le(U32.to_nat(src), U32.to_nat(WC.dst(c, g, cur))) == True{}
+           : Bool},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, cur)), N),
+                                  FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, cur)), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                         == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +hout: {Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(G.off_wit(c, g))),
+                    Nat.is_le(U32.to_nat(G.total_size(c, g)), U32.to_nat(x)))
+            == True{} : Bool},
+    +hxpow: {Nat.is_lt(U32.to_nat(x), FT.FT.pow2(d)) == True{} : Bool},
+    +hneqc: {U32.is_eq(x, W.wcurcell(c, g)) == False{} : Bool},
+    +hneqr: {U32.is_eq(x, W.wrescell(c, g)) == False{} : Bool}) ->
+  {EV.EV.vget(WC.nwv(m, src, c, g, n, hint, cur), x) == EV.EV.vget(m, x)
+   : U32}:
+  WC.or_elim(
+    {EV.EV.vget(WC.nwv(m, src, c, g, n, hint, cur), x) == EV.EV.vget(m, x)
+     : U32},
+    Nat.is_lt(U32.to_nat(x), U32.to_nat(G.off_wit(c, g))),
+    Nat.is_le(U32.to_nat(G.total_size(c, g)), U32.to_nat(x)), hout,
+    hltx => WC.nwv_below_wit(d, c, g, m, src, n, hint, cur, N, x, hdm, hlay,
+      hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, hsd, pdN, psN,
+      hltx, hneqc, hneqr),
+    hgex => WC.nwv_above_total(d, c, g, m, src, n, hint, cur, N, x, hdm, hlay,
+      hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, hsd, pdN, psN,
+      hgex, hxpow))
+
+# The hint cell of the result, given the finished view.
+def WC.nw_hint(+d: Nat, +c: U32, +g: U32, +m: EV.EV.Tr, +src: U32, +n: U32,
+    +hint: U32, +cur: U32, +N: Nat, -r: Array<U32>,
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(cur, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WC.dst(c, g, cur), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, cur)), N),
+                                  FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, cur)), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +evn: {EV.EV.view(r) == WC.nwv(m, src, c, g, n, hint, cur) : EV.EV.Tr}) ->
+  {EV.EV.vget(EV.EV.view(r), U32.add(WC.dst(c, g, cur), n)) == hint : U32}:
+  Equal.trans(U32, EV.EV.vget(EV.EV.view(r), U32.add(WC.dst(c, g, cur), n)),
+    EV.EV.vget(WC.nwv(m, src, c, g, n, hint, cur),
+      U32.add(WC.dst(c, g, cur), n)), hint,
+    Equal.cong(EV.EV.Tr, U32,
+      z => EV.EV.vget(z, U32.add(WC.dst(c, g, cur), n)),
+      EV.EV.view(r), WC.nwv(m, src, c, g, n, hint, cur), evn),
+    WC.nwv_hint(d, c, g, m, src, n, hint, cur, N, hdm, hlay, hlt, hfit, hn30,
+      hcur30, hdst30, hwt, pdN, eN))
+
+# The cursor cell of the result, given the finished view.
+def WC.nw_cur(+d: Nat, +c: U32, +g: U32, +m: EV.EV.Tr, +src: U32, +n: U32,
+    +hint: U32, +cur: U32, +N: Nat, -r: Array<U32>,
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(cur, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WC.dst(c, g, cur), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, cur)), N),
+                                  FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, cur)), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +evn: {EV.EV.view(r) == WC.nwv(m, src, c, g, n, hint, cur) : EV.EV.Tr}) ->
+  {EV.EV.vget(EV.EV.view(r), W.wcurcell(c, g))
+   == U32.add(U32.add(cur, n), 1) : U32}:
+  Equal.trans(U32, EV.EV.vget(EV.EV.view(r), W.wcurcell(c, g)),
+    EV.EV.vget(WC.nwv(m, src, c, g, n, hint, cur), W.wcurcell(c, g)),
+    U32.add(U32.add(cur, n), 1),
+    Equal.cong(EV.EV.Tr, U32, z => EV.EV.vget(z, W.wcurcell(c, g)),
+      EV.EV.view(r), WC.nwv(m, src, c, g, n, hint, cur), evn),
+    WC.nwv_cur(d, c, g, m, src, n, hint, cur, N, hdm, hlay, hlt, hfit, hn30,
+      hcur30, hdst30, hwt, pdN, eN))
+
+# The copied cell of the result, given the finished view.
+def WC.nw_cell(+d: Nat, +c: U32, +g: U32, +m: EV.EV.Tr, +src: U32, +n: U32,
+    +hint: U32, +cur: U32, +N: Nat, +j: Nat, -r: Array<U32>,
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(cur, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WC.dst(c, g, cur), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +hsd: {Nat.is_le(U32.to_nat(src), U32.to_nat(WC.dst(c, g, cur))) == True{}
+           : Bool},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, cur)), N),
+                                  FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, cur)), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                         == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +hj: {Nat.is_lt(j, N) == True{} : Bool},
+    +evn: {EV.EV.view(r) == WC.nwv(m, src, c, g, n, hint, cur) : EV.EV.Tr}) ->
+  {EV.EV.vget(EV.EV.view(r), U32.add(WC.dst(c, g, cur), U32.from_nat(j)))
+   == EV.EV.vget(m, U32.add(src, U32.from_nat(j))) : U32}:
+  Equal.trans(U32,
+    EV.EV.vget(EV.EV.view(r), U32.add(WC.dst(c, g, cur), U32.from_nat(j))),
+    EV.EV.vget(WC.nwv(m, src, c, g, n, hint, cur),
+      U32.add(WC.dst(c, g, cur), U32.from_nat(j))),
+    EV.EV.vget(m, U32.add(src, U32.from_nat(j))),
+    Equal.cong(EV.EV.Tr, U32,
+      z => EV.EV.vget(z, U32.add(WC.dst(c, g, cur), U32.from_nat(j))),
+      EV.EV.view(r), WC.nwv(m, src, c, g, n, hint, cur), evn),
+    WC.nwv_cell(d, c, g, m, src, n, hint, cur, N, j, hdm, hlay, hlt, hfit,
+      htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, hsd, pdN, psN, hj))
+
+# The frame of the result, given the finished view.
+def WC.nw_frame_res(+d: Nat, +c: U32, +g: U32, +m: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +cur: U32, +N: Nat, +x: U32, -r: Array<U32>,
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(cur, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WC.dst(c, g, cur), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +hsd: {Nat.is_le(U32.to_nat(src), U32.to_nat(WC.dst(c, g, cur))) == True{}
+           : Bool},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g, cur)), N),
+                                  FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g, cur)), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                         == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +hout: {Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(G.off_wit(c, g))),
+                    Nat.is_le(U32.to_nat(G.total_size(c, g)), U32.to_nat(x)))
+            == True{} : Bool},
+    +hxpow: {Nat.is_lt(U32.to_nat(x), FT.FT.pow2(d)) == True{} : Bool},
+    +hneqc: {U32.is_eq(x, W.wcurcell(c, g)) == False{} : Bool},
+    +hneqr: {U32.is_eq(x, W.wrescell(c, g)) == False{} : Bool},
+    +evn: {EV.EV.view(r) == WC.nwv(m, src, c, g, n, hint, cur) : EV.EV.Tr}) ->
+  {EV.EV.vget(EV.EV.view(r), x) == EV.EV.vget(m, x) : U32}:
+  Equal.trans(U32, EV.EV.vget(EV.EV.view(r), x),
+    EV.EV.vget(WC.nwv(m, src, c, g, n, hint, cur), x), EV.EV.vget(m, x),
+    Equal.cong(EV.EV.Tr, U32, z => EV.EV.vget(z, x),
+      EV.EV.view(r), WC.nwv(m, src, c, g, n, hint, cur), evn),
+    WC.nwv_frame(d, c, g, m, src, n, hint, cur, N, x, hdm, hlay, hlt, hfit,
+      htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, hsd, pdN, psN, hout,
+      hxpow, hneqc, hneqr))
