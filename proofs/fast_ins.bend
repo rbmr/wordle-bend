@@ -1099,3 +1099,249 @@ def EI.lt01_eq(+a: U32, +b: U32) ->
         FA.FA.b01(FA.FA.msb(32n, False{}, Word.sub(32n, wa, wb))),
         FA.FA.shr31(Word.sub(32n, wa, wb)),
         FA.FA.bit01(FA.FA.msb(32n, False{}, Word.sub(32n, wa, wb))))
+
+
+# ---------------------------------------------------------------------------
+# The low 18 bits of a packed value
+# ---------------------------------------------------------------------------
+
+# The low-18-bit statement. `pw` is the word of the packed value and `bw` the
+# word of the exact flag's product, whose low 18 bits are false.
+def EI.pk_val_body(+rw: Word(32n), +nw: Word(32n), +beta: U32, +bw: Word(32n),
+    +pw: Word(32n),
+    +hzar: {Arr.Arr.word_zero_from(18n, 32n,
+              Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n))) == True{} : Bool},
+    +hlz: {EI.lz(18n, 32n, bw) == True{} : Bool},
+    +epack: {E.pack_val(U32{rw}, beta, U32{nw}) == U32{pw} : U32},
+    +epw: {pw == Word.add(32n,
+              Word.add(32n, Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)), bw),
+              EI.wshl(19n, 32n, nw)) : Word(32n)}) ->
+  {EP.EP.pk_val(E.pack_val(U32{rw}, beta, U32{nw}))
+   == U32.to_nat(U32.and(U32{rw}, 262143)) : Nat}:
+  +aw : Word(32n) = Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n))
+  +cw : Word(32n) = EI.wshl(19n, 32n, nw)
+  +hlzc : {EI.lz(18n, 32n, cw) == True{} : Bool} =
+    EI.lz_pred(18n, 32n, EI.wshl(19n, 32n, nw), EI.wshl_lz(19n, 32n, nw))
+  +e1 : {EP.EP.pk_val(E.pack_val(U32{rw}, beta, U32{nw}))
+         == EI.lowv(18n, 32n, pw) : Nat} =
+    Equal.trans(Nat, EP.EP.pk_val(E.pack_val(U32{rw}, beta, U32{nw})),
+      U32.to_nat(U32.and(U32{pw}, 262143)),
+      EI.lowv(18n, 32n, pw),
+      Equal.cong(U32, Nat, z => U32.to_nat(U32.and(z, 262143)),
+        E.pack_val(U32{rw}, beta, U32{nw}), U32{pw}, epack),
+      EI.to_nat_and_mask(18n, 32n, pw))
+  +e2 : {EI.lowv(18n, 32n, pw)
+         == EI.lowv(18n, 32n, Word.add(32n, Word.add(32n, aw, bw), cw)) : Nat} =
+    Equal.cong(Word(32n), Nat, z => EI.lowv(18n, 32n, z), pw,
+      Word.add(32n, Word.add(32n, aw, bw), cw), epw)
+  +e3 : {EI.lowv(18n, 32n, Word.add(32n, Word.add(32n, aw, bw), cw))
+         == EI.lowv(18n, 32n, Word.add(32n, aw, bw)) : Nat} =
+    EI.lowv_add(18n, 32n, Word.add(32n, aw, bw), cw, hlzc)
+  +e4 : {EI.lowv(18n, 32n, Word.add(32n, aw, bw))
+         == EI.lowv(18n, 32n, aw) : Nat} =
+    EI.lowv_add(18n, 32n, aw, bw, hlz)
+  +e41 : {U32.and(U32{aw}, 262143) == U32{aw} : U32} =
+    Arr.Arr.u32_and_mask(18n, U32{aw}, hzar)
+  +e42 : {Word.and(32n, aw, Arr.Arr.mask_word(18n, 32n)) == aw : Word(32n)} =
+    Equal.cong(U32, Word(32n), z => Arr.Arr.u32_word(z),
+      U32.and(U32{aw}, 262143), U32{aw}, e41)
+  +e43 : {EI.lowv(18n, 32n, aw)
+          == Word.to_nat(32n, Word.and(32n, aw, Arr.Arr.mask_word(18n, 32n)))
+          : Nat} =
+    Equal.sym(Nat, Word.to_nat(32n,
+        Word.and(32n, aw, Arr.Arr.mask_word(18n, 32n))), EI.lowv(18n, 32n, aw),
+      EI.to_nat_and_mask(18n, 32n, aw))
+  +e5 : {EI.lowv(18n, 32n, aw)
+         == U32.to_nat(U32.and(U32{rw}, 262143)) : Nat} =
+    Equal.trans(Nat, EI.lowv(18n, 32n, aw),
+      Word.to_nat(32n, Word.and(32n, aw, Arr.Arr.mask_word(18n, 32n))),
+      U32.to_nat(U32.and(U32{rw}, 262143)),
+      e43,
+      Equal.trans(Nat,
+        Word.to_nat(32n, Word.and(32n, aw, Arr.Arr.mask_word(18n, 32n))),
+        Word.to_nat(32n, aw),
+        U32.to_nat(U32.and(U32{rw}, 262143)),
+        Equal.cong(Word(32n), Nat, z => Word.to_nat(32n, z),
+          Word.and(32n, aw, Arr.Arr.mask_word(18n, 32n)), aw, e42),
+        {==}))
+  +e6 : {EI.lowv(18n, 32n, pw)
+         == EI.lowv(18n, 32n, Word.add(32n, Word.add(32n, aw, bw), cw)) : Nat} =
+    e2
+  +e7 : {EI.lowv(18n, 32n, Word.add(32n, Word.add(32n, aw, bw), cw))
+         == EI.lowv(18n, 32n, Word.add(32n, aw, bw)) : Nat} =
+    e3
+  +e8 : {EI.lowv(18n, 32n, Word.add(32n, Word.add(32n, aw, bw), cw))
+         == EI.lowv(18n, 32n, aw) : Nat} =
+    Equal.trans(Nat, EI.lowv(18n, 32n, Word.add(32n, Word.add(32n, aw, bw), cw)),
+      EI.lowv(18n, 32n, Word.add(32n, aw, bw)), EI.lowv(18n, 32n, aw), e7, e4)
+  Equal.trans(Nat, EP.EP.pk_val(E.pack_val(U32{rw}, beta, U32{nw})),
+    EI.lowv(18n, 32n, pw),
+    U32.to_nat(U32.and(U32{rw}, 262143)),
+    e1,
+    Equal.trans(Nat, EI.lowv(18n, 32n, pw),
+      EI.lowv(18n, 32n, Word.add(32n, Word.add(32n, aw, bw), cw)),
+      U32.to_nat(U32.and(U32{rw}, 262143)),
+      e6,
+      Equal.trans(Nat,
+        EI.lowv(18n, 32n, Word.add(32n, Word.add(32n, aw, bw), cw)),
+        EI.lowv(18n, 32n, aw),
+        U32.to_nat(U32.and(U32{rw}, 262143)), e8, e5)))
+
+# The packed value's low 18 bits are the value's low 18 bits, so the value the
+# lookup reads back is the one that was stored. The exact flag is `bv`.
+def EI.pk_val_pack(+ret: U32, +beta: U32, +n: U32, +bv: Bool,
+    +hbv: {A.lt01(ret, beta) == FA.FA.b01(bv) : U32}) ->
+  {EP.EP.pk_val(E.pack_val(ret, beta, n)) == U32.to_nat(U32.and(ret, 262143))
+   : Nat}:
+  match ret:
+    case U32{rw}:
+      match n:
+        case U32{nw}:
+          match bv:
+            case False{}:
+              +hzar : {Arr.Arr.word_zero_from(18n, 32n,
+                         Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)))
+                       == True{} : Bool} =
+                EI.and_mask_zf(18n, 32n, rw)
+              +esh : {U32.shln(U32{nw}, 19n) == U32{EI.wshl(19n, 32n, nw)}
+                      : U32} =
+                EI.shln_wshl(19n, U32{nw})
+              +eb : {U32.mul(A.lt01(U32{rw}, beta), 262144) == 0 : U32} =
+                Equal.trans(U32,
+                  U32.mul(A.lt01(U32{rw}, beta), 262144),
+                  U32.mul(FA.FA.b01(False{}), 262144), 0,
+                  Equal.cong(U32, U32, z => U32.mul(z, 262144),
+                    A.lt01(U32{rw}, beta), FA.FA.b01(False{}), hbv),
+                  EI.mul_zero_left(262144))
+              +eA : {U32.add(U32.add(U32.and(U32{rw}, 262143),
+                           U32.mul(A.lt01(U32{rw}, beta), 262144)),
+                       U32.shln(U32{nw}, 19n))
+                     == U32.add(U32.add(U32.and(U32{rw}, 262143), 0),
+                          U32.shln(U32{nw}, 19n)) : U32} =
+                Equal.cong(U32, U32,
+                  z => U32.add(U32.add(U32.and(U32{rw}, 262143), z),
+                    U32.shln(U32{nw}, 19n)),
+                  U32.mul(A.lt01(U32{rw}, beta), 262144), 0, eb)
+              +eC : {U32.add(U32.add(U32.and(U32{rw}, 262143), 0),
+                       U32.shln(U32{nw}, 19n))
+                     == U32.add(U32.add(U32.and(U32{rw}, 262143), 0),
+                          U32{EI.wshl(19n, 32n, nw)}) : U32} =
+                Equal.cong(U32, U32,
+                  z => U32.add(U32.add(U32.and(U32{rw}, 262143), 0), z),
+                  U32.shln(U32{nw}, 19n), U32{EI.wshl(19n, 32n, nw)}, esh)
+              +eR : {U32.add(U32.add(U32.and(U32{rw}, 262143), 0),
+                       U32{EI.wshl(19n, 32n, nw)})
+                     == U32{Word.add(32n,
+                          Word.add(32n,
+                            Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)),
+                            Word.zero(32n)), EI.wshl(19n, 32n, nw))}
+                     : U32} =
+                {==}
+              +epack : {E.pack_val(U32{rw}, beta, U32{nw})
+                        == U32{Word.add(32n,
+                             Word.add(32n,
+                               Word.and(32n, rw,
+                                 Arr.Arr.mask_word(18n, 32n)),
+                               Word.zero(32n)),
+                             EI.wshl(19n, 32n, nw))} : U32} =
+                Equal.trans(U32,
+                  E.pack_val(U32{rw}, beta, U32{nw}),
+                  U32.add(U32.add(U32.and(U32{rw}, 262143), 0),
+                    U32.shln(U32{nw}, 19n)),
+                  U32{Word.add(32n,
+                    Word.add(32n,
+                      Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)),
+                      Word.zero(32n)), EI.wshl(19n, 32n, nw))},
+                  eA,
+                  Equal.trans(U32,
+                    U32.add(U32.add(U32.and(U32{rw}, 262143), 0),
+                      U32.shln(U32{nw}, 19n)),
+                    U32.add(U32.add(U32.and(U32{rw}, 262143), 0),
+                      U32{EI.wshl(19n, 32n, nw)}),
+                    U32{Word.add(32n,
+                      Word.add(32n,
+                        Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)),
+                        Word.zero(32n)), EI.wshl(19n, 32n, nw))}, eC, eR))
+              EI.pk_val_body(rw, nw, beta, Word.zero(32n),
+                Word.add(32n,
+                  Word.add(32n, Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)),
+                    Word.zero(32n)), EI.wshl(19n, 32n, nw)),
+                hzar, EI.lz_zero(18n, 32n), epack, {==})
+            case True{}:
+              +hzar : {Arr.Arr.word_zero_from(18n, 32n,
+                         Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)))
+                       == True{} : Bool} =
+                EI.and_mask_zf(18n, 32n, rw)
+              +esh : {U32.shln(U32{nw}, 19n) == U32{EI.wshl(19n, 32n, nw)}
+                      : U32} =
+                EI.shln_wshl(19n, U32{nw})
+              +eb : {U32.mul(A.lt01(U32{rw}, beta), 262144) == 262144 : U32} =
+                Equal.trans(U32,
+                  U32.mul(A.lt01(U32{rw}, beta), 262144),
+                  U32.mul(FA.FA.b01(True{}), 262144), 262144,
+                  Equal.cong(U32, U32, z => U32.mul(z, 262144),
+                    A.lt01(U32{rw}, beta), FA.FA.b01(True{}), hbv),
+                  EI.mul_one_left(262144))
+              +eA : {U32.add(U32.add(U32.and(U32{rw}, 262143),
+                           U32.mul(A.lt01(U32{rw}, beta), 262144)),
+                       U32.shln(U32{nw}, 19n))
+                     == U32.add(U32.add(U32.and(U32{rw}, 262143), 262144),
+                          U32.shln(U32{nw}, 19n)) : U32} =
+                Equal.cong(U32, U32,
+                  z => U32.add(U32.add(U32.and(U32{rw}, 262143), z),
+                    U32.shln(U32{nw}, 19n)),
+                  U32.mul(A.lt01(U32{rw}, beta), 262144), 262144, eb)
+              +eC : {U32.add(U32.add(U32.and(U32{rw}, 262143), 262144),
+                       U32.shln(U32{nw}, 19n))
+                     == U32.add(U32.add(U32.and(U32{rw}, 262143), 262144),
+                          U32{EI.wshl(19n, 32n, nw)}) : U32} =
+                Equal.cong(U32, U32,
+                  z => U32.add(U32.add(U32.and(U32{rw}, 262143), 262144), z),
+                  U32.shln(U32{nw}, 19n), U32{EI.wshl(19n, 32n, nw)}, esh)
+              +eR : {U32.add(U32.add(U32.and(U32{rw}, 262143), 262144),
+                       U32{EI.wshl(19n, 32n, nw)})
+                     == U32{Word.add(32n,
+                          Word.add(32n,
+                            Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)),
+                            Arr.Arr.pow2_word(18n, 32n)),
+                          EI.wshl(19n, 32n, nw))}
+                     : U32} =
+                {==}
+              +epack : {E.pack_val(U32{rw}, beta, U32{nw})
+                        == U32{Word.add(32n,
+                             Word.add(32n,
+                               Word.and(32n, rw,
+                                 Arr.Arr.mask_word(18n, 32n)),
+                               Arr.Arr.pow2_word(18n, 32n)),
+                             EI.wshl(19n, 32n, nw))} : U32} =
+                Equal.trans(U32,
+                  E.pack_val(U32{rw}, beta, U32{nw}),
+                  U32.add(U32.add(U32.and(U32{rw}, 262143), 262144),
+                    U32.shln(U32{nw}, 19n)),
+                  U32{Word.add(32n,
+                    Word.add(32n,
+                      Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)),
+                      Arr.Arr.pow2_word(18n, 32n)),
+                    EI.wshl(19n, 32n, nw))},
+                  eA,
+                  Equal.trans(U32,
+                    U32.add(U32.add(U32.and(U32{rw}, 262143), 262144),
+                      U32.shln(U32{nw}, 19n)),
+                    U32.add(U32.add(U32.and(U32{rw}, 262143), 262144),
+                      U32{EI.wshl(19n, 32n, nw)}),
+                    U32{Word.add(32n,
+                      Word.add(32n,
+                        Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)),
+                        Arr.Arr.pow2_word(18n, 32n)),
+                      EI.wshl(19n, 32n, nw))}, eC, eR))
+              EI.pk_val_body(rw, nw, beta, Arr.Arr.pow2_word(18n, 32n),
+                Word.add(32n,
+                  Word.add(32n, Word.and(32n, rw, Arr.Arr.mask_word(18n, 32n)),
+                    Arr.Arr.pow2_word(18n, 32n)), EI.wshl(19n, 32n, nw)),
+                hzar, EI.pow2_lz(18n, 32n), epack, {==})
+
+# The value stored in a packed cell is the value the lookup reads back.
+def EI.pk_val_pack_low(+ret: U32, +beta: U32, +n: U32) ->
+  {EP.EP.pk_val(E.pack_val(ret, beta, n)) == U32.to_nat(U32.and(ret, 262143))
+   : Nat}:
+  EI.pk_val_pack(ret, beta, n, EI.lt01_msb(ret, beta), EI.lt01_eq(ret, beta))
