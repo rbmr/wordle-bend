@@ -19,6 +19,7 @@ import ./fast_arith.bend as FA
 import ./fast_tbl.bend as FT
 import ./fast_mul.bend as FM
 import ./fast_ep.bend as EP
+import ./fast_glue.bend as FG
 import ./fast_geo.bend as GL
 import ./fast_view.bend as EV
 import ../src/fast/geo.bend as Geo
@@ -4248,3 +4249,66 @@ def EI.copied_from(+a2: EV.EV.Tr, +a: EV.EV.Tr, +src: U32, +dst: U32,
            EV.EV.vget(a, EP.EP.at(src, i)), hl),
          h0),
        EI.copied_from(a2, a, src, dst, t, 1n+i, hr, ht))
+
+# A run's cell chain at the offset `run_off` names.
+def EI.cells_run(+a: EV.EV.Tr, +woff: U32, +wo: U32, +run: U32,
+    ids: +List<U32>, +e: {run == EP.EP.run_off(woff, wo) : U32},
+    cp: EP.EP.CellsFrom(a, run, 0n, ids)) ->
+  EP.EP.CellsFrom(a, EP.EP.run_off(woff, wo), 0n, ids):
+  %e : EP.EP.CellsFrom(a, _, 0n, ids)
+  cp
+
+# A lower bound at the value a packed cell decodes to.
+def EI.lb_val(-G: +List<+List<Nat>>, -S: +List<+List<Nat>>,
+    +x: Nat, +y: Nat, +e: {x == y : Nat},
+    hb: FG.FG.LB(G, S, x)) -> FG.FG.LB(G, S, y):
+  %e : FG.FG.LB(G, S, _)
+  hb
+
+# ---------------------------------------------------------------------------
+# The entry the insert writes
+# ---------------------------------------------------------------------------
+#
+# The four cells of a finished slot: the packed value decodes to the size and
+# the value the lookup reads back, and the copied run is the current set. The
+# two decoding facts are the conclusions of `EI.pk_n_pack` and
+# `EI.pk_val_pack_low` for the value that was written, so they stay outside
+# this lemma and the checker never unfolds the packed value.
+
+def EI.slotok_new(+a: EV.EV.Tr, +s: U32, +woff: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +n: U32, +ret: U32, +wo: U32, +run: U32,
+    +ids: +List<U32>, +S: +List<+List<Nat>>,
+    +hnp: {EP.EP.pk_n(EV.EV.vget(a, U32.add(s, 2))) == U32.to_nat(n) : Nat},
+    +hvp: {EP.EP.pk_val(EV.EV.vget(a, U32.add(s, 2)))
+           == U32.to_nat(U32.and(ret, 262143)) : Nat},
+    +pw: {EV.EV.vget(a, U32.add(s, 3)) == wo : U32},
+    +pr: {EP.EP.run_off(woff, wo) == run : U32},
+    cp: EP.EP.CellsFrom(a, run, 0n, ids),
+    +hl: {List.length(&2, U32, ids) == U32.to_nat(n) : Nat},
+    +hd: {EP.EP.decode(C, ids) == Some{S} : Maybe<&2, +List<+List<Nat>>>},
+    hb: FG.FG.LB(G, S, U32.to_nat(U32.and(ret, 262143)))) ->
+  EP.EP.SlotOk(a, s, woff, G, C):
+  hw =>
+    +e1 : {EP.EP.run_off(woff, EV.EV.vget(a, U32.add(s, 3))) == run : U32} =
+      Equal.trans(U32, EP.EP.run_off(woff, EV.EV.vget(a, U32.add(s, 3))),
+        EP.EP.run_off(woff, wo), run,
+        Equal.cong(U32, U32, z => EP.EP.run_off(woff, z),
+          EV.EV.vget(a, U32.add(s, 3)), wo, pw),
+        pr)
+    +e2 : {List.length(&2, U32, ids)
+           == EP.EP.pk_n(EV.EV.vget(a, U32.add(s, 2))) : Nat} =
+      Equal.trans(Nat, List.length(&2, U32, ids), U32.to_nat(n),
+        EP.EP.pk_n(EV.EV.vget(a, U32.add(s, 2))), hl,
+        Equal.sym(Nat, EP.EP.pk_n(EV.EV.vget(a, U32.add(s, 2))), U32.to_nat(n),
+          hnp))
+    +e3 : {U32.to_nat(U32.and(ret, 262143))
+           == EP.EP.pk_val(EV.EV.vget(a, U32.add(s, 2))) : Nat} =
+      Equal.sym(Nat, EP.EP.pk_val(EV.EV.vget(a, U32.add(s, 2))),
+        U32.to_nat(U32.and(ret, 262143)), hvp)
+    (ids,
+     (EI.cells_run(a, woff, EV.EV.vget(a, U32.add(s, 3)), run, ids,
+        Equal.sym(U32, EP.EP.run_off(woff, EV.EV.vget(a, U32.add(s, 3))), run,
+          e1), cp),
+      (e2, (S, (hd, EI.lb_val(G, S, U32.to_nat(U32.and(ret, 262143)),
+        EP.EP.pk_val(EV.EV.vget(a, U32.add(s, 2))), e3, hb))))))
