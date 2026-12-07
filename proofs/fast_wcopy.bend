@@ -3270,3 +3270,4 @@ def WC.nwv_above_total(+d: Nat, +c: U32, +g: U32, +m: EV.EV.Tr, +src: U32,
         EV.EV.vget(WC.cpyv(m, m, src, dn, U32.to_nat(n)), x), e2, e3)),
     Equal.trans(U32, EV.EV.vget(WC.cpyv(m, m, src, dn, U32.to_nat(n)), x),
       EV.EV.vget(WC.cpyv(m, m, src, dn, N), x), EV.EV.vget(m, x), ecp, ecpyv))
+
