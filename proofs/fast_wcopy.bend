@@ -8737,3 +8737,4 @@ def WC.fuel_eq(+n: U32) ->
             Nat.add(X, 2n), Nat.add(1n, Nat.add(X, 1n)), e3),
           Equal.cong(Nat, Nat, z => Nat.add(1n, Nat.add(1n, Nat.add(1n, z))),
             Nat.add(X, 1n), Nat.add(1n, X), e4)))))
+
