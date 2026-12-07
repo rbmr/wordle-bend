@@ -5271,3 +5271,313 @@ def EI.wr_cell_zero(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
     0, hcell,
     WCP.WC.fv_zero(d, c, g, m0, src, n, hint, v, N, y, hdm0, hlay, hlt, hfit,
       htot30, hsrc30, hn30, hwt, hNwit, eN, pd0, psN, hsd, hy1, hy2))
+
+# ---------------------------------------------------------------------------
+# Run cells of a kept slot
+# ---------------------------------------------------------------------------
+#
+# A slot's run lies in the arena below the cursor. Its cells are above the
+# table, inside the array, and apart from the two cursor cells, so the four
+# writes of the insert and the copy leave them as they were.
+
+# `j < k` and `run + k + 1 <= lim` put `run + j` below `lim`.
+def EI.lt_run(+run: Nat, +j: Nat, +k: Nat, +lim: Nat,
+    +hjk: {Nat.is_lt(j, k) == True{} : Bool},
+    +hle: {Nat.is_le(Nat.add(Nat.add(run, k), 1n), lim) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(run, j), lim) == True{} : Bool}:
+  +hs : {Nat.is_le(Nat.add(1n, j), k) == True{} : Bool} =
+    EI.is_le_succ_of_lt(j, k, hjk)
+  +hs2 : {Nat.is_le(Nat.add(j, 1n), k) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_le(Nat.add(j, 1n), k),
+      Nat.is_le(Nat.add(1n, j), k), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_le(z, k), Nat.add(j, 1n), Nat.add(1n, j),
+        NatProof.NatPrf.add_comm(j, 1n)), hs)
+  +hA : {Nat.is_le(Nat.add(run, Nat.add(j, 1n)), Nat.add(run, k)) == True{}
+         : Bool} =
+    NatProof.Nat.is_le_add_l(Nat.add(j, 1n), k, run, hs2)
+  +hB : {Nat.is_le(Nat.add(Nat.add(run, j), 1n), Nat.add(run, k)) == True{}
+         : Bool} =
+    Equal.trans(Bool,
+      Nat.is_le(Nat.add(Nat.add(run, j), 1n), Nat.add(run, k)),
+      Nat.is_le(Nat.add(run, Nat.add(j, 1n)), Nat.add(run, k)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_le(z, Nat.add(run, k)),
+        Nat.add(Nat.add(run, j), 1n), Nat.add(run, Nat.add(j, 1n)),
+        NatProof.NatPrf.add_assoc(run, j, 1n)), hA)
+  +hC : {Nat.is_le(Nat.add(Nat.add(run, j), 1n),
+                   Nat.add(Nat.add(run, k), 1n)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(Nat.add(run, j), 1n), Nat.add(run, k),
+      Nat.add(Nat.add(run, k), 1n), hB,
+      FT.FT.nat_le_add_l(Nat.add(run, k), 1n))
+  +hD : {Nat.is_le(Nat.add(Nat.add(run, j), 1n), lim) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(Nat.add(run, j), 1n),
+      Nat.add(Nat.add(run, k), 1n), lim, hC, hle)
+  NatProof.Nat.is_lt_le_trans(Nat.add(run, j), Nat.add(Nat.add(run, j), 1n),
+    lim, WCP.WC.lt_add_one(Nat.add(run, j)), hD)
+
+# The run length is a power-of-two bound: the run and its hint cell fit in the
+# arena, which fits in the array.
+def EI.k_lt_pow(+d: Nat, +c: U32, +g: U32, +run: U32, +k: Nat, +cur: U32,
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +hcw: {Nat.is_le(U32.to_nat(cur), U32.to_nat(Geo.wit_size(c))) == True{}
+           : Bool},
+    +hle: {Nat.is_le(Nat.add(Nat.add(U32.to_nat(run), k), 1n),
+                     Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)))
+           == True{} : Bool}) ->
+  {Nat.is_lt(k, FT.FT.pow2(d)) == True{} : Bool}:
+  +eW : {U32.to_nat(Geo.total_size(c, g))
+         == Nat.add(U32.to_nat(Geo.off_wit(c, g)),
+             U32.to_nat(Geo.wit_size(c))) : Nat} =
+    GL.GL.off_wit_nat(c, g, hlay)
+  +hT : {Nat.is_le(Nat.add(U32.to_nat(Geo.off_wit(c, g)),
+                           U32.to_nat(cur)),
+                   U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_le(Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)),
+        U32.to_nat(Geo.total_size(c, g))),
+      Nat.is_le(Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)),
+        Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(Geo.wit_size(c)))),
+      True{},
+      Equal.cong(Nat, Bool,
+        z => Nat.is_le(Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)),
+          z),
+        U32.to_nat(Geo.total_size(c, g)),
+        Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(Geo.wit_size(c))),
+        eW),
+      FT.FT.nat_add_le_add(U32.to_nat(Geo.off_wit(c, g)),
+        U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur),
+        U32.to_nat(Geo.wit_size(c)),
+        NatProof.Nat.is_le_refl(U32.to_nat(Geo.off_wit(c, g))), hcw))
+  +h1 : {Nat.is_le(Nat.add(Nat.add(U32.to_nat(run), k), 1n),
+                  U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(Nat.add(U32.to_nat(run), k), 1n),
+      Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)),
+      U32.to_nat(Geo.total_size(c, g)), hle, hT)
+  +h2 : {Nat.is_lt(Nat.add(U32.to_nat(run), k),
+                   U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(run), k),
+      Nat.add(Nat.add(U32.to_nat(run), k), 1n),
+      U32.to_nat(Geo.total_size(c, g)),
+      WCP.WC.lt_add_one(Nat.add(U32.to_nat(run), k)), h1)
+  +h3 : {Nat.is_lt(k, U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(k, Nat.add(U32.to_nat(run), k),
+      U32.to_nat(Geo.total_size(c, g)),
+      NatProof.Nat.is_le_add_self_l(U32.to_nat(run), k), h2)
+  NatProof.Nat.is_lt_le_trans(k, U32.to_nat(Geo.total_size(c, g)),
+    FT.FT.pow2(d), h3, NatProof.Nat.is_le_of_lt(U32.to_nat(Geo.total_size(c, g)),
+      FT.FT.pow2(d), hfit))
+
+# The cursor plus the table end stays inside the array.
+def EI.cur_le_total(+c: U32, +g: U32, +cur: U32,
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hcw: {Nat.is_le(U32.to_nat(cur), U32.to_nat(Geo.wit_size(c))) == True{}
+           : Bool}) ->
+  {Nat.is_le(Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)),
+             U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}:
+  Equal.trans(Bool,
+    Nat.is_le(Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)),
+      U32.to_nat(Geo.total_size(c, g))),
+    Nat.is_le(Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)),
+      Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(Geo.wit_size(c)))),
+    True{},
+    Equal.cong(Nat, Bool,
+      z => Nat.is_le(Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur)), z),
+      U32.to_nat(Geo.total_size(c, g)),
+      Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(Geo.wit_size(c))),
+      GL.GL.off_wit_nat(c, g, hlay)),
+    FT.FT.nat_add_le_add(U32.to_nat(Geo.off_wit(c, g)),
+      U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(cur),
+      U32.to_nat(Geo.wit_size(c)),
+      NatProof.Nat.is_le_refl(U32.to_nat(Geo.off_wit(c, g))), hcw))
+
+# A cell of a kept slot's run, in the view after the insert: the four writes are
+# above it and the copy left it as it was.
+def EI.run_cell(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +run: U32, +k: Nat, +i: Nat,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hs_end: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                        U32.to_nat(Geo.off_wit(c, g))) == True{} : Bool},
+    +hlo: {Nat.is_le(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(run)) == True{}
+           : Bool},
+    +hle: {Nat.is_le(Nat.add(Nat.add(U32.to_nat(run), k), 1n),
+                     Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)))
+           == True{} : Bool},
+    +hcw: {Nat.is_le(U32.to_nat(v), U32.to_nat(Geo.wit_size(c))) == True{}
+           : Bool},
+    +hik: {Nat.is_lt(i, k) == True{} : Bool}) ->
+  {EV.EV.vget(
+     EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+     EP.EP.at(run, i))
+   == EV.EV.vget(m0, EP.EP.at(run, i)) : U32}:
+  +x : U32 = EP.EP.at(run, i)
+  +woff : U32 = Geo.off_wit(c, g)
+  +hkpow : {Nat.is_lt(k, FT.FT.pow2(d)) == True{} : Bool} =
+    EI.k_lt_pow(d, c, g, run, k, v, hlay, hfit, hcw, hle)
+  +hT : {Nat.is_le(Nat.add(U32.to_nat(woff), U32.to_nat(v)),
+                   U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    EI.cur_le_total(c, g, v, hlay, hcw)
+  +hleT : {Nat.is_le(Nat.add(Nat.add(U32.to_nat(run), k), 1n),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(Nat.add(U32.to_nat(run), k), 1n),
+      Nat.add(U32.to_nat(woff), U32.to_nat(v)),
+      U32.to_nat(Geo.total_size(c, g)), hle, hT)
+  +hkT : {Nat.is_lt(Nat.add(U32.to_nat(run), k),
+                    U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(run), k),
+      Nat.add(Nat.add(U32.to_nat(run), k), 1n),
+      U32.to_nat(Geo.total_size(c, g)),
+      WCP.WC.lt_add_one(Nat.add(U32.to_nat(run), k)), hleT)
+  +hrunT : {Nat.is_lt(U32.to_nat(run), U32.to_nat(Geo.total_size(c, g)))
+            == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(U32.to_nat(run),
+      Nat.add(U32.to_nat(run), k), U32.to_nat(Geo.total_size(c, g)),
+      FT.FT.nat_le_add_l(U32.to_nat(run), k), hkT)
+  +hrun30 : {U32.is_lt(run, 1073741824) == True{} : Bool} =
+    GL.GL.lt_lt_trans(run, Geo.total_size(c, g), 1073741824,
+      WCP.WC.u32_lt_of_nat(run, Geo.total_size(c, g), hrunT), htot30)
+  +hjpow : {Nat.is_lt(i, FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(i, k, FT.FT.pow2(d), hik,
+      NatProof.Nat.is_le_of_lt(k, FT.FT.pow2(d), hkpow))
+  +hn : {U32.to_nat(U32.from_nat(i)) == i : Nat} =
+    FT.FT.u32_to_nat_from_nat(d, i, hlt, hjpow)
+  +hriT : {Nat.is_lt(Nat.add(U32.to_nat(run), i),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    EI.lt_run(U32.to_nat(run), i, k, U32.to_nat(Geo.total_size(c, g)), hik,
+      hleT)
+  +hiT : {Nat.is_lt(i, U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(i, Nat.add(U32.to_nat(run), i),
+      U32.to_nat(Geo.total_size(c, g)),
+      NatProof.Nat.is_le_add_self_l(U32.to_nat(run), i), hriT)
+  +hiT2 : {Nat.is_lt(U32.to_nat(U32.from_nat(i)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.from_nat(i)), U32.to_nat(Geo.total_size(c, g))),
+      Nat.is_lt(i, U32.to_nat(Geo.total_size(c, g))), True{},
+      Equal.cong(Nat, Bool,
+        z => Nat.is_lt(z, U32.to_nat(Geo.total_size(c, g))),
+        U32.to_nat(U32.from_nat(i)), i, hn),
+      hiT)
+  +hif : {U32.is_lt(U32.from_nat(i), 1073741824) == True{} : Bool} =
+    GL.GL.lt_lt_trans(U32.from_nat(i), Geo.total_size(c, g), 1073741824,
+      WCP.WC.u32_lt_of_nat(U32.from_nat(i), Geo.total_size(c, g), hiT2),
+      htot30)
+  +hxnat : {U32.to_nat(x) == Nat.add(U32.to_nat(run), i) : Nat} =
+    WCP.WC.add_from_nat(d, run, i, hlt, hrun30, hif, hjpow)
+  +hkpow2 : {Nat.is_lt(Nat.add(U32.to_nat(run), k), FT.FT.pow2(d)) == True{}
+             : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(run), k),
+      U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d), hkT,
+      NatProof.Nat.is_le_of_lt(U32.to_nat(Geo.total_size(c, g)),
+        FT.FT.pow2(d), hfit))
+  +zx : {Arr.Arr.u32_zero_from(d, x) == True{} : Bool} =
+    WCP.WC.zf_cell(d, run, i, k, hlt, hrun30, hif, hik, hkpow2)
+  +h1 : {Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(run)) == True{}
+         : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(s), 3n),
+      U32.to_nat(woff), U32.to_nat(run), hs_end, hlo)
+  +h2 : {Nat.is_lt(Nat.add(U32.to_nat(s), 3n), Nat.add(U32.to_nat(run), i))
+         == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(s), 3n),
+      U32.to_nat(run), Nat.add(U32.to_nat(run), i), h1,
+      FT.FT.nat_le_add_l(U32.to_nat(run), i))
+  +hxs : {Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(x)) == True{}
+          : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(x)),
+      Nat.is_lt(Nat.add(U32.to_nat(s), 3n), Nat.add(U32.to_nat(run), i)),
+      True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(Nat.add(U32.to_nat(s), 3n), z),
+        U32.to_nat(x), Nat.add(U32.to_nat(run), i), hxnat), h2)
+  +hri : {Nat.is_lt(Nat.add(U32.to_nat(run), i),
+                     Nat.add(U32.to_nat(woff), U32.to_nat(v))) == True{}
+           : Bool} =
+    EI.lt_run(U32.to_nat(run), i, k,
+      Nat.add(U32.to_nat(woff), U32.to_nat(v)), hik, hle)
+  +eD : {U32.to_nat(WCP.WC.dst(c, g, v))
+         == Nat.add(U32.to_nat(woff), U32.to_nat(v)) : Nat} =
+    WCP.WC.dst_nat(c, g, v, GL.GL.off_wit_lt(c, g, hlay), hcur30)
+  +hxlt : {Nat.is_lt(U32.to_nat(x), U32.to_nat(WCP.WC.dst(c, g, v))) == True{}
+           : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(x), U32.to_nat(WCP.WC.dst(c, g, v))),
+      Nat.is_lt(Nat.add(U32.to_nat(run), i),
+        Nat.add(U32.to_nat(woff), U32.to_nat(v))),
+      True{},
+      Equal.trans(Bool,
+        Nat.is_lt(U32.to_nat(x), U32.to_nat(WCP.WC.dst(c, g, v))),
+        Nat.is_lt(Nat.add(U32.to_nat(run), i),
+          U32.to_nat(WCP.WC.dst(c, g, v))),
+        Nat.is_lt(Nat.add(U32.to_nat(run), i),
+          Nat.add(U32.to_nat(woff), U32.to_nat(v))),
+        Equal.cong(Nat, Bool,
+          z => Nat.is_lt(z, U32.to_nat(WCP.WC.dst(c, g, v))),
+          U32.to_nat(x), Nat.add(U32.to_nat(run), i), hxnat),
+        Equal.cong(Nat, Bool,
+          z => Nat.is_lt(Nat.add(U32.to_nat(run), i), z),
+          U32.to_nat(WCP.WC.dst(c, g, v)),
+          Nat.add(U32.to_nat(woff), U32.to_nat(v)), eD)),
+      hri)
+  +hcn : {Nat.is_lt(U32.to_nat(W.wcurcell(c, g)), Nat.add(U32.to_nat(run), i))
+          == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(W.wcurcell(c, g)),
+      U32.to_nat(run), Nat.add(U32.to_nat(run), i),
+      NatProof.Nat.is_lt_le_trans(U32.to_nat(W.wcurcell(c, g)),
+        U32.to_nat(woff),
+        U32.to_nat(run), WCP.WC.wc_lt_wit(c, g, hlay), hlo),
+      FT.FT.nat_le_add_l(U32.to_nat(run), i))
+  +hneqc : {U32.is_eq(x, W.wcurcell(c, g)) == False{} : Bool} =
+    GL.GL.ne_idx_sym(x, W.wcurcell(c, g),
+      Equal.trans(Bool,
+        Nat.is_lt(U32.to_nat(W.wcurcell(c, g)), U32.to_nat(x)),
+        Nat.is_lt(U32.to_nat(W.wcurcell(c, g)),
+          Nat.add(U32.to_nat(run), i)), True{},
+        Equal.cong(Nat, Bool,
+          z => Nat.is_lt(U32.to_nat(W.wcurcell(c, g)), z),
+          U32.to_nat(x), Nat.add(U32.to_nat(run), i), hxnat), hcn))
+  +hrn : {Nat.is_lt(U32.to_nat(W.wrescell(c, g)), Nat.add(U32.to_nat(run), i))
+          == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(W.wrescell(c, g)),
+      U32.to_nat(run), Nat.add(U32.to_nat(run), i),
+      NatProof.Nat.is_lt_le_trans(U32.to_nat(W.wrescell(c, g)),
+        U32.to_nat(woff),
+        U32.to_nat(run), WCP.WC.wr_lt_wit(c, g, hlay), hlo),
+      FT.FT.nat_le_add_l(U32.to_nat(run), i))
+  +hneqr : {U32.is_eq(x, W.wrescell(c, g)) == False{} : Bool} =
+    GL.GL.ne_idx_sym(x, W.wrescell(c, g),
+      Equal.trans(Bool,
+        Nat.is_lt(U32.to_nat(W.wrescell(c, g)), U32.to_nat(x)),
+        Nat.is_lt(U32.to_nat(W.wrescell(c, g)),
+          Nat.add(U32.to_nat(run), i)), True{},
+        Equal.cong(Nat, Bool,
+          z => Nat.is_lt(U32.to_nat(W.wrescell(c, g)), z),
+          U32.to_nat(x), Nat.add(U32.to_nat(run), i), hxnat), hrn))
+  EI.nw_cell_above(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, x,
+    hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN,
+    psN, hs30, z0, z1, z2, z3, zx, hxs, hxlt, hneqc, hneqr)
