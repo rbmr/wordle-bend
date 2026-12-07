@@ -4425,3 +4425,92 @@ def EI.slotok_keep(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32, +woff: U32,
         hw2)
     EI.slotok_keep_go(m, m2, s0, woff, G, C, lim, d, hp, hw, hd30, hd, hoff,
       hlim, hlen, hkept, ok(hm))
+
+# ---------------------------------------------------------------------------
+# A slot's run stays below the cursor
+# ---------------------------------------------------------------------------
+#
+# The copy appends one run at the cursor, so after it every slot of every
+# bucket keeps its run below the new cursor: an untouched slot because its run
+# did not move and the cursor only grows, the written one because the copy
+# placed its ids and hint cell at the cursor and stopped inside the arena.
+
+# A slot's run body: its run and hint cell lie below the cursor, and the cursor
+# is inside the arena.
+def EI.WitBody(+a: EV.EV.Tr, +s: U32, +woff: U32, +wsz: U32, +cur: U32) ->
+  Type:
+  {Nat.is_le(Nat.add(Nat.add(
+     U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3)))),
+     EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2)))), 1n),
+   Nat.add(U32.to_nat(woff), U32.to_nat(cur))) == True{} : Bool} &
+  {Nat.is_le(U32.to_nat(cur), U32.to_nat(wsz)) == True{} : Bool}
+
+def EI.witslot_keep_go(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32, +woff: U32,
+    +wsz: U32, +cur0: U32, +cur1: U32,
+    +hp: {EV.EV.vget(m2, U32.add(s0, 2)) == EV.EV.vget(m, U32.add(s0, 2))
+          : U32},
+    +hw: {EV.EV.vget(m2, U32.add(s0, 3)) == EV.EV.vget(m, U32.add(s0, 3))
+          : U32},
+    +hcle: {Nat.is_le(U32.to_nat(cur0), U32.to_nat(cur1)) == True{} : Bool},
+    +hcw: {Nat.is_le(U32.to_nat(cur1), U32.to_nat(wsz)) == True{} : Bool},
+    res: EI.WitBody(m, s0, woff, wsz, cur0)) ->
+  EI.WitBody(m2, s0, woff, wsz, cur1):
+  (runb, curb) = res
+  +rm : U32 = EP.EP.run_off(woff, EV.EV.vget(m, U32.add(s0, 3)))
+  +nm : Nat = EP.EP.pk_n(EV.EV.vget(m, U32.add(s0, 2)))
+  +rm2 : U32 = EP.EP.run_off(woff, EV.EV.vget(m2, U32.add(s0, 3)))
+  +nm2 : Nat = EP.EP.pk_n(EV.EV.vget(m2, U32.add(s0, 2)))
+  +er2 : {U32.to_nat(rm2) == U32.to_nat(rm) : Nat} =
+    Equal.cong(U32, Nat, z => U32.to_nat(z), rm2, rm,
+      Equal.cong(U32, U32, z => EP.EP.run_off(woff, z),
+        EV.EV.vget(m2, U32.add(s0, 3)), EV.EV.vget(m, U32.add(s0, 3)), hw))
+  +en2 : {nm2 == nm : Nat} =
+    Equal.cong(U32, Nat, z => EP.EP.pk_n(z),
+      EV.EV.vget(m2, U32.add(s0, 2)), EV.EV.vget(m, U32.add(s0, 2)), hp)
+  +e12 : {Nat.add(U32.to_nat(rm2), nm2) == Nat.add(U32.to_nat(rm), nm) : Nat} =
+    Equal.trans(Nat, Nat.add(U32.to_nat(rm2), nm2),
+      Nat.add(U32.to_nat(rm), nm2), Nat.add(U32.to_nat(rm), nm),
+      Equal.cong(Nat, Nat, z => Nat.add(z, nm2), U32.to_nat(rm2),
+        U32.to_nat(rm), er2),
+      Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(rm), z), nm2, nm, en2))
+  +e1 : {Nat.add(Nat.add(U32.to_nat(rm2), nm2), 1n)
+         == Nat.add(Nat.add(U32.to_nat(rm), nm), 1n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, 1n), Nat.add(U32.to_nat(rm2), nm2),
+      Nat.add(U32.to_nat(rm), nm), e12)
+  +b1 : {Nat.is_le(Nat.add(Nat.add(U32.to_nat(rm2), nm2), 1n),
+                   Nat.add(U32.to_nat(woff), U32.to_nat(cur0))) == True{}
+         : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(U32.to_nat(woff), U32.to_nat(cur0)),
+      Nat.add(Nat.add(U32.to_nat(rm), nm), 1n),
+      Nat.add(Nat.add(U32.to_nat(rm2), nm2), 1n),
+      Equal.sym(Nat, Nat.add(Nat.add(U32.to_nat(rm2), nm2), 1n),
+        Nat.add(Nat.add(U32.to_nat(rm), nm), 1n), e1), runb)
+  (NatProof.Nat.is_le_trans(Nat.add(Nat.add(U32.to_nat(rm2), nm2), 1n),
+     Nat.add(U32.to_nat(woff), U32.to_nat(cur0)),
+     Nat.add(U32.to_nat(woff), U32.to_nat(cur1)), b1,
+     NatProof.Nat.is_le_add_l(U32.to_nat(cur0), U32.to_nat(cur1),
+       U32.to_nat(woff), hcle)),
+   hcw)
+
+def EI.witslot_keep(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32, +woff: U32,
+    +wsz: U32, +cur0: U32, +cur1: U32,
+    ws: EI.WitSlot(m, s0, woff, wsz, cur0),
+    +hp: {EV.EV.vget(m2, U32.add(s0, 2)) == EV.EV.vget(m, U32.add(s0, 2))
+          : U32},
+    +hw: {EV.EV.vget(m2, U32.add(s0, 3)) == EV.EV.vget(m, U32.add(s0, 3))
+          : U32},
+    +hcle: {Nat.is_le(U32.to_nat(cur0), U32.to_nat(cur1)) == True{} : Bool},
+    +hcw: {Nat.is_le(U32.to_nat(cur1), U32.to_nat(wsz)) == True{} : Bool}) ->
+  EI.WitSlot(m2, s0, woff, wsz, cur1):
+  hw2 =>
+    +hm : {U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0) == False{} : Bool} =
+      Equal.trans(Bool,
+        U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0),
+        U32.is_eq(EV.EV.vget(m2, U32.add(s0, 3)), 0), False{},
+        Equal.cong(U32, Bool, z => U32.is_eq(z, 0),
+          EV.EV.vget(m, U32.add(s0, 3)), EV.EV.vget(m2, U32.add(s0, 3)),
+          Equal.sym(U32, EV.EV.vget(m2, U32.add(s0, 3)),
+            EV.EV.vget(m, U32.add(s0, 3)), hw)),
+        hw2)
+    EI.witslot_keep_go(m, m2, s0, woff, wsz, cur0, cur1, hp, hw, hcle, hcw,
+      ws(hm))
