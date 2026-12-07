@@ -4041,3 +4041,210 @@ def EI.at_lt(+d: Nat, +off: U32, +j: Nat, +lim: U32,
       U32.to_nat(EP.EP.at(off, j)), Nat.add(U32.to_nat(off), j),
       EI.at_nat(d, off, j, hd30, hd, hoff, hj)),
     hlt)
+
+# ---------------------------------------------------------------------------
+# Writing one slot
+# ---------------------------------------------------------------------------
+#
+# The insert writes the four cells of a slot in order. `vset1` .. `vset4` are
+# the views after 1 .. 4 writes, so a caller can name the state the code builds
+# with four `Array.set`s.
+
+def EI.vset1(+t: EV.EV.Tr, +s: U32, +v1: U32) -> EV.EV.Tr:
+  EV.EV.vset(t, s, v1)
+
+def EI.vset2(+t: EV.EV.Tr, +s: U32, +v1: U32, +v2: U32) -> EV.EV.Tr:
+  EV.EV.vset(EI.vset1(t, s, v1), U32.add(s, 1), v2)
+
+def EI.vset3(+t: EV.EV.Tr, +s: U32, +v1: U32, +v2: U32, +v3: U32) ->
+  EV.EV.Tr:
+  EV.EV.vset(EI.vset2(t, s, v1, v2), U32.add(s, 2), v3)
+
+def EI.vset4(+t: EV.EV.Tr, +s: U32, +v1: U32, +v2: U32, +v3: U32, +v4: U32) ->
+  EV.EV.Tr:
+  EV.EV.vset(EI.vset3(t, s, v1, v2, v3), U32.add(s, 3), v4)
+
+# Writing the four cells of a slot leaves a cell outside them as it was. The
+# caller supplies the bit bounds of the five indexes and the four inequalities.
+def EI.vset4_get_diff(+d: Nat, +t: EV.EV.Tr, +s: U32, +j: U32,
+    +v1: U32, +v2: U32, +v3: U32, +v4: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +zj: {Arr.Arr.u32_zero_from(d, j) == True{} : Bool},
+    +n0: {U32.is_eq(s, j) == False{} : Bool},
+    +n1: {U32.is_eq(U32.add(s, 1), j) == False{} : Bool},
+    +n2: {U32.is_eq(U32.add(s, 2), j) == False{} : Bool},
+    +n3: {U32.is_eq(U32.add(s, 3), j) == False{} : Bool}) ->
+  {EV.EV.vget(EI.vset4(t, s, v1, v2, v3, v4), j) == EV.EV.vget(t, j) : U32}:
+  +hd1 : EV.EV.TDepth(d, EI.vset1(t, s, v1)) =
+    EV.EV.tdepth_vset(d, t, s, v1, hd)
+  +hd2 : EV.EV.TDepth(d, EI.vset2(t, s, v1, v2)) =
+    EV.EV.tdepth_vset(d, EI.vset1(t, s, v1), U32.add(s, 1), v2, hd1)
+  +hd3 : EV.EV.TDepth(d, EI.vset3(t, s, v1, v2, v3)) =
+    EV.EV.tdepth_vset(d, EI.vset2(t, s, v1, v2), U32.add(s, 2), v3, hd2)
+  Equal.trans(U32, EV.EV.vget(EI.vset4(t, s, v1, v2, v3, v4), j),
+    EV.EV.vget(EI.vset3(t, s, v1, v2, v3), j), EV.EV.vget(t, j),
+    EV.EV.vget_vset_diff(d, EI.vset3(t, s, v1, v2, v3), U32.add(s, 3), j, v4,
+      hd3, hlt, z3, zj, n3),
+    Equal.trans(U32, EV.EV.vget(EI.vset3(t, s, v1, v2, v3), j),
+      EV.EV.vget(EI.vset2(t, s, v1, v2), j), EV.EV.vget(t, j),
+      EV.EV.vget_vset_diff(d, EI.vset2(t, s, v1, v2), U32.add(s, 2), j, v3,
+        hd2, hlt, z2, zj, n2),
+      Equal.trans(U32, EV.EV.vget(EI.vset2(t, s, v1, v2), j),
+        EV.EV.vget(EI.vset1(t, s, v1), j), EV.EV.vget(t, j),
+        EV.EV.vget_vset_diff(d, EI.vset1(t, s, v1), U32.add(s, 1), j, v2,
+          hd1, hlt, z1, zj, n1),
+        EV.EV.vget_vset_diff(d, t, s, j, v1, hd, hlt, z0, zj, n0))))
+
+# ---------------------------------------------------------------------------
+# A block of cells equal in two views
+# ---------------------------------------------------------------------------
+#
+# A slot's run is a block of cells whose value the copy leaves alone. The facts
+# below carry such a block equality from one view to another and rebuild the
+# `CellsFrom` chain on top of it.
+
+# `off + j` up to `off + j + k - 1` have the same values in two views.
+def EI.CellsSame(+a2: EV.EV.Tr, +a: EV.EV.Tr, +off: U32, +j: Nat, k: Nat) ->
+  Type:
+  match k:
+    case 0n:
+      Unit
+    case 1n+kp:
+      {EV.EV.vget(a2, EP.EP.at(off, j)) == EV.EV.vget(a, EP.EP.at(off, j)) : U32}
+      & EI.CellsSame(a2, a, off, 1n+j, kp)
+
+# `a + b < c` from `a + (b + k) <= c`, for `k > 0`.
+def EI.lt_of_block(+a: Nat, +b: Nat, +k: Nat, +c: Nat,
+    +hk: {Nat.is_lt(0n, k) == True{} : Bool},
+    +h: {Nat.is_le(Nat.add(a, Nat.add(b, k)), c) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(a, b), c) == True{} : Bool}:
+  +hz : {Nat.add(Nat.add(a, b), 0n) == Nat.add(a, b) : Nat} =
+    NatProof.NatPrf.add_zero(Nat.add(a, b))
+  +hup0 : {Nat.is_lt(Nat.add(Nat.add(a, b), 0n), Nat.add(Nat.add(a, b), k))
+           == True{} : Bool} =
+    FT.FT.nat_lt_add_l(0n, k, Nat.add(a, b), hk)
+  +hup : {Nat.is_lt(Nat.add(a, b), Nat.add(Nat.add(a, b), k)) == True{}
+         : Bool} =
+    Equal.trans(Bool, Nat.is_lt(Nat.add(a, b), Nat.add(Nat.add(a, b), k)),
+      Nat.is_lt(Nat.add(Nat.add(a, b), 0n), Nat.add(Nat.add(a, b), k)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, Nat.add(Nat.add(a, b), k)),
+        Nat.add(a, b), Nat.add(Nat.add(a, b), 0n),
+        Equal.sym(Nat, Nat.add(Nat.add(a, b), 0n), Nat.add(a, b), hz)),
+      hup0)
+  +hass : {Nat.add(Nat.add(a, b), k) == Nat.add(a, Nat.add(b, k)) : Nat} =
+    NatProof.NatPrf.add_assoc(a, b, k)
+  +hup2 : {Nat.is_lt(Nat.add(a, b), Nat.add(a, Nat.add(b, k))) == True{}
+          : Bool} =
+    Equal.trans(Bool, Nat.is_lt(Nat.add(a, b), Nat.add(a, Nat.add(b, k))),
+      Nat.is_lt(Nat.add(a, b), Nat.add(Nat.add(a, b), k)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(Nat.add(a, b), z),
+        Nat.add(a, Nat.add(b, k)), Nat.add(Nat.add(a, b), k),
+        Equal.sym(Nat, Nat.add(Nat.add(a, b), k), Nat.add(a, Nat.add(b, k)),
+          hass)),
+      hup)
+  NatProof.Nat.is_lt_le_trans(Nat.add(a, b), Nat.add(a, Nat.add(b, k)), c,
+    hup2, h)
+
+# `(1 + j) + k == j + (1 + k)`.
+def EI.add_swap1(+j: Nat, +k: Nat) ->
+  {Nat.add(Nat.add(1n, j), k) == Nat.add(j, Nat.add(1n, k)) : Nat}:
+  Equal.trans(Nat, Nat.add(Nat.add(1n, j), k), Nat.add(1n, Nat.add(j, k)),
+    Nat.add(j, Nat.add(1n, k)), NatProof.NatPrf.add_assoc(1n, j, k),
+    Equal.sym(Nat, Nat.add(j, Nat.add(1n, k)), Nat.add(1n, Nat.add(j, k)),
+      NatProof.NatPrf.add_succ(j, k)))
+
+# The cell chain of a run, rebuilt on a block equality.
+def EI.cells_from_same(+a2: EV.EV.Tr, +a: EV.EV.Tr, +off: U32, xs: +List<U32>,
+    +j: Nat, cs: EI.CellsSame(a2, a, off, j, List.length(&2, U32, xs)),
+    hs: EP.EP.CellsFrom(a, off, j, xs)) -> EP.EP.CellsFrom(a2, off, j, xs):
+  match xs:
+    case Nil{}:
+      Unit{}
+    case Con{+x, +t}:
+      (e0, et) = cs
+      (h0, ht) = hs
+      (Equal.trans(U32, EV.EV.vget(a2, EP.EP.at(off, j)),
+         EV.EV.vget(a, EP.EP.at(off, j)), x, e0, h0),
+       EI.cells_from_same(a2, a, off, t, 1n+j, et, ht))
+
+# ---------------------------------------------------------------------------
+# Whole blocks of equal cells as a reusable fact
+# ---------------------------------------------------------------------------
+#
+# A fact about every cell of a block has to be usable at each of its indexes,
+# so it is stated as a Bool predicate over the two views and held once as a
+# `== True` hypothesis. `kept_same` and `copied_from` turn it into the cell
+# chain the slot claims are built from.
+
+# The cells `off + i` up to `off + i + k - 1` agree in two views.
+def EI.Kept(+a2: EV.EV.Tr, +a: EV.EV.Tr, +off: U32, k: Nat, +i: Nat) -> Bool:
+  match k:
+    case 0n:
+      True{}
+    case 1n+kp:
+      Bool.and(U32.is_eq(EV.EV.vget(a2, EP.EP.at(off, i)),
+        EV.EV.vget(a, EP.EP.at(off, i))), EI.Kept(a2, a, off, kp, 1n+i))
+
+# The block equality from the Bool fact.
+def EI.kept_same(+a2: EV.EV.Tr, +a: EV.EV.Tr, +off: U32, +k: Nat, +i: Nat,
+    +h: {EI.Kept(a2, a, off, k, i) == True{} : Bool}) ->
+  EI.CellsSame(a2, a, off, i, k):
+  match k:
+    case 0n:
+      Unit{}
+    case 1n+kp:
+      +hl : {U32.is_eq(EV.EV.vget(a2, EP.EP.at(off, i)),
+                       EV.EV.vget(a, EP.EP.at(off, i))) == True{} : Bool} =
+        Logic.Proof.and_true_l(U32.is_eq(EV.EV.vget(a2, EP.EP.at(off, i)),
+          EV.EV.vget(a, EP.EP.at(off, i))),
+          EI.Kept(a2, a, off, kp, 1n+i), h)
+      +hr : {EI.Kept(a2, a, off, kp, 1n+i) == True{} : Bool} =
+        Logic.Proof.and_true_r(U32.is_eq(EV.EV.vget(a2, EP.EP.at(off, i)),
+          EV.EV.vget(a, EP.EP.at(off, i))),
+          EI.Kept(a2, a, off, kp, 1n+i), h)
+      (Arr.Arr.u32_is_eq_true(EV.EV.vget(a2, EP.EP.at(off, i)),
+         EV.EV.vget(a, EP.EP.at(off, i)), hl),
+       EI.kept_same(a2, a, off, kp, 1n+i, hr))
+
+# The cells `dst + i` up to `dst + i + k - 1` hold the cells `src + i`.
+def EI.Copied(+a2: EV.EV.Tr, +a: EV.EV.Tr, +src: U32, +dst: U32, k: Nat,
+    +i: Nat) -> Bool:
+  match k:
+    case 0n:
+      True{}
+    case 1n+kp:
+      Bool.and(U32.is_eq(EV.EV.vget(a2, EP.EP.at(dst, i)),
+        EV.EV.vget(a, EP.EP.at(src, i))), EI.Copied(a2, a, src, dst, kp, 1n+i))
+
+# The copied cell chain from the Bool fact.
+def EI.copied_from(+a2: EV.EV.Tr, +a: EV.EV.Tr, +src: U32, +dst: U32,
+    xs: +List<U32>, +i: Nat,
+    +h: {EI.Copied(a2, a, src, dst, List.length(&2, U32, xs), i) == True{}
+        : Bool},
+    hs: EP.EP.CellsFrom(a, src, i, xs)) -> EP.EP.CellsFrom(a2, dst, i, xs):
+  match xs:
+    case Nil{}:
+      Unit{}
+    case Con{+x, +t}:
+      (h0, ht) = hs
+      +hl : {U32.is_eq(EV.EV.vget(a2, EP.EP.at(dst, i)),
+                       EV.EV.vget(a, EP.EP.at(src, i))) == True{} : Bool} =
+        Logic.Proof.and_true_l(U32.is_eq(EV.EV.vget(a2, EP.EP.at(dst, i)),
+          EV.EV.vget(a, EP.EP.at(src, i))),
+          EI.Copied(a2, a, src, dst, List.length(&2, U32, t), 1n+i), h)
+      +hr : {EI.Copied(a2, a, src, dst, List.length(&2, U32, t), 1n+i)
+             == True{} : Bool} =
+        Logic.Proof.and_true_r(U32.is_eq(EV.EV.vget(a2, EP.EP.at(dst, i)),
+          EV.EV.vget(a, EP.EP.at(src, i))),
+          EI.Copied(a2, a, src, dst, List.length(&2, U32, t), 1n+i), h)
+      (Equal.trans(U32, EV.EV.vget(a2, EP.EP.at(dst, i)),
+         EV.EV.vget(a, EP.EP.at(src, i)), x,
+         Arr.Arr.u32_is_eq_true(EV.EV.vget(a2, EP.EP.at(dst, i)),
+           EV.EV.vget(a, EP.EP.at(src, i)), hl),
+         h0),
+       EI.copied_from(a2, a, src, dst, t, 1n+i, hr, ht))
