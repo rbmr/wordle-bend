@@ -3159,3 +3159,28 @@ def EI.zf23_b(+c: U32, +b: U32,
   {Arr.Arr.u32_zero_from(23n, b) == True{} : Bool}:
   EI.zf23_of_lt(b, GL.GL.lt_lt_trans(b, Geo.ttb(c), 8388608, hb,
     EI.ttb_lt23(c, hc)))
+
+# The masked bucket index is a bucket number and names the bucket's first
+# cell, with no hypothesis on the bucket count: it is `2^20` or `2^22`, and
+# both are powers of two the mask keeps below.
+def EI.bucket_mask0_go(+c: U32, +gg: U32, +x: U32, +bv: Bool,
+    +hge: {A.ge01(c, 1025) == FA.FA.b01(bv) : U32}) ->
+  Arr.Arr.DPair<{U32.is_lt(U32.and(x, U32.sub(Geo.ttb(c), 1)), Geo.ttb(c))
+                 == True{} : Bool},
+    {U32.add(Geo.off_tt(c, gg),
+       U32.mul(U32.and(x, U32.sub(Geo.ttb(c), 1)), 8))
+     == EP.EP.bucket(c, gg, U32.and(x, U32.sub(Geo.ttb(c), 1))) : U32}>:
+  match bv:
+    case True{}:
+      EI.bucket_mask22(c, gg, x, EI.ttb_hi(c, hge), {==})
+    case False{}:
+      EI.bucket_mask(c, gg, x, EI.ttb_lo(c, hge), {==})
+
+def EI.bucket_mask0(+c: U32, +gg: U32, +x: U32,
+    +hc: {U32.is_lt(c, 2147483648) == True{} : Bool}) ->
+  Arr.Arr.DPair<{U32.is_lt(U32.and(x, U32.sub(Geo.ttb(c), 1)), Geo.ttb(c))
+                 == True{} : Bool},
+    {U32.add(Geo.off_tt(c, gg),
+       U32.mul(U32.and(x, U32.sub(Geo.ttb(c), 1)), 8))
+     == EP.EP.bucket(c, gg, U32.and(x, U32.sub(Geo.ttb(c), 1))) : U32}>:
+  EI.bucket_mask0_go(c, gg, x, U32.is_ge(c, 1025), EI.ge01_bv(c, hc))
