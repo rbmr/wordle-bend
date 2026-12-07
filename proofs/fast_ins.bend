@@ -19,6 +19,7 @@ import ./fast_arith.bend as FA
 import ./fast_tbl.bend as FT
 import ./fast_mul.bend as FM
 import ./fast_ep.bend as EP
+import ./fast_geo.bend as GL
 import ./fast_view.bend as EV
 import ../src/fast/geo.bend as Geo
 import ../src/fast/arith.bend as A
@@ -2856,3 +2857,203 @@ def EI.dbln_le(+k: Nat, +x: Nat, +y: Nat,
       h
     case 1n++kp:
       EI.double_le(EI.dbln(kp, x), EI.dbln(kp, y), EI.dbln_le(kp, x, y, h))
+
+# A power of two grows with its exponent.
+def EI.pow2_le_add(+k: Nat, +d: Nat) ->
+  {Nat.is_le(FT.FT.pow2(d), FT.FT.pow2(Nat.add(k, d))) == True{} : Bool}:
+  match k:
+    case 0n:
+      NatProof.Nat.is_le_refl(FT.FT.pow2(d))
+    case 1n++kp:
+      NatProof.Nat.is_le_trans(FT.FT.pow2(d), FT.FT.pow2(Nat.add(kp, d)),
+        FT.FT.pow2(Nat.add(1n+kp, d)),
+        EI.pow2_le_add(kp, d),
+        FT.FT.nat_le_add_l(FT.FT.pow2(Nat.add(kp, d)),
+          FT.FT.pow2(Nat.add(kp, d))))
+
+# Doubling a value below `2^l` stays below `2^(l+1)`.
+def EI.double_lt_pow2(+l: Nat, +x: Nat,
+    +h: {Nat.is_lt(x, FT.FT.pow2(l)) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.double(x), FT.FT.pow2(1n+l)) == True{} : Bool}:
+  +h1 : {Nat.is_le(Nat.add(1n, x), FT.FT.pow2(l)) == True{} : Bool} =
+    FT.FT.nat_le_succ_of_lt(x, FT.FT.pow2(l), h)
+  +h2 : {Nat.is_le(Nat.add(Nat.add(1n, x), Nat.add(1n, x)),
+           FT.FT.pow2(1n+l)) == True{} : Bool} =
+    FT.FT.nat_add_le_add(Nat.add(1n, x), FT.FT.pow2(l), Nat.add(1n, x),
+      FT.FT.pow2(l), h1, h1)
+  +e1 : {Nat.add(Nat.add(1n, x), Nat.add(1n, x))
+         == Nat.add(1n, Nat.add(1n, Nat.add(x, x))) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.add(1n, x), Nat.add(1n, x)),
+      Nat.add(1n, Nat.add(x, Nat.add(1n, x))),
+      Nat.add(1n, Nat.add(1n, Nat.add(x, x))),
+      NatProof.NatPrf.add_assoc(1n, x, Nat.add(1n, x)),
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+        Nat.add(x, Nat.add(1n, x)), Nat.add(1n, Nat.add(x, x)),
+        Equal.trans(Nat, Nat.add(x, Nat.add(1n, x)),
+          Nat.add(Nat.add(x, 1n), x), Nat.add(1n, Nat.add(x, x)),
+          Equal.sym(Nat, Nat.add(Nat.add(x, 1n), x),
+            Nat.add(x, Nat.add(1n, x)), NatProof.NatPrf.add_assoc(x, 1n, x)),
+          Equal.trans(Nat, Nat.add(Nat.add(x, 1n), x),
+            Nat.add(Nat.add(1n, x), x), Nat.add(1n, Nat.add(x, x)),
+            Equal.cong(Nat, Nat, z => Nat.add(z, x), Nat.add(x, 1n),
+              Nat.add(1n, x), NatProof.NatPrf.add_comm(x, 1n)),
+            NatProof.NatPrf.add_assoc(1n, x, x)))))
+  +h3 : {Nat.is_le(Nat.add(1n, Nat.add(1n, Nat.add(x, x))),
+           FT.FT.pow2(1n+l)) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_le(Nat.add(1n, Nat.add(1n, Nat.add(x, x))), FT.FT.pow2(1n+l)),
+      Nat.is_le(Nat.add(Nat.add(1n, x), Nat.add(1n, x)), FT.FT.pow2(1n+l)),
+      True{},
+      Equal.sym(Bool,
+        Nat.is_le(Nat.add(Nat.add(1n, x), Nat.add(1n, x)), FT.FT.pow2(1n+l)),
+        Nat.is_le(Nat.add(1n, Nat.add(1n, Nat.add(x, x))),
+          FT.FT.pow2(1n+l)),
+        Equal.cong(Nat, Bool, z => Nat.is_le(z, FT.FT.pow2(1n+l)),
+          Nat.add(Nat.add(1n, x), Nat.add(1n, x)),
+          Nat.add(1n, Nat.add(1n, Nat.add(x, x))), e1)),
+      h2)
+  +h4 : {Nat.is_le(Nat.add(1n, Nat.add(x, x)), FT.FT.pow2(1n+l)) == True{}
+         : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(1n, Nat.add(x, x)),
+      Nat.add(1n, Nat.add(1n, Nat.add(x, x))), FT.FT.pow2(1n+l),
+      NatProof.Nat.is_le_of_lt(Nat.add(1n, Nat.add(x, x)),
+        Nat.add(1n, Nat.add(1n, Nat.add(x, x))),
+        NatProof.Nat.is_lt_succ_self(Nat.add(1n, Nat.add(x, x)))),
+      h3)
+  +h5 : {Nat.is_lt(Nat.add(x, x), FT.FT.pow2(1n+l)) == True{} : Bool} =
+    EP.EP.lt_of_succ_le(Nat.add(x, x), FT.FT.pow2(1n+l), h4)
+  Equal.trans(Bool, Nat.is_lt(Nat.double(x), FT.FT.pow2(1n+l)),
+    Nat.is_lt(Nat.add(x, x), FT.FT.pow2(1n+l)), True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(z, FT.FT.pow2(1n+l)),
+      Nat.double(x), Nat.add(x, x), FT.FT.double_eq_add(x)),
+    h5)
+
+# `k` doublings stay below the power of two `k` steps up.
+def EI.dbln_lt_pow2(+k: Nat, +l: Nat, +x: Nat,
+    +h: {Nat.is_lt(x, FT.FT.pow2(l)) == True{} : Bool}) ->
+  {Nat.is_lt(EI.dbln(k, x), FT.FT.pow2(Nat.add(k, l))) == True{} : Bool}:
+  match k:
+    case 0n:
+      h
+    case 1n++kp:
+      EI.double_lt_pow2(Nat.add(kp, l), EI.dbln(kp, x),
+        EI.dbln_lt_pow2(kp, l, x, h))
+
+# A Nat bound below `2^d` and a U32 word naming `2^d` give the U32 comparison.
+def EI.lt_pow2_u32(+d: Nat, +u: U32, +p: U32,
+    +ep: {U32.to_nat(p) == FT.FT.pow2(d) : Nat},
+    +h: {Nat.is_lt(U32.to_nat(u), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {U32.is_lt(u, p) == True{} : Bool}:
+  Equal.trans(Bool, U32.is_lt(u, p), Nat.is_lt(U32.to_nat(u), U32.to_nat(p)),
+    True{},
+    FU.FU.u32_is_lt_nat(u, p),
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(u), U32.to_nat(p)),
+      Nat.is_lt(U32.to_nat(u), FT.FT.pow2(d)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(u), z),
+        U32.to_nat(p), FT.FT.pow2(d), ep),
+      h))
+
+# Eight in a U32 has four bits clear.
+def EI.zf8() -> {Arr.Arr.u32_zero_from(4n, 8) == True{} : Bool}:
+  {==}
+
+# A Nat bound below `2^d` from a U32 comparison against that power of two.
+def EI.nat_lt_of_u32(+d: Nat, +u: U32, +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +h: {U32.is_lt(u, Arr.Arr.pow2_u32(d)) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(u), FT.FT.pow2(d)) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_lt(U32.to_nat(u), FT.FT.pow2(d)),
+    Nat.is_lt(U32.to_nat(u), U32.to_nat(Arr.Arr.pow2_u32(d))), True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(u), z), FT.FT.pow2(d),
+      U32.to_nat(Arr.Arr.pow2_u32(d)),
+      Equal.sym(Nat, U32.to_nat(Arr.Arr.pow2_u32(d)), FT.FT.pow2(d),
+        EI.to_nat_pow2_u32(d, hd))),
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(u), U32.to_nat(Arr.Arr.pow2_u32(d))),
+      U32.is_lt(u, Arr.Arr.pow2_u32(d)), True{},
+      Equal.sym(Bool, U32.is_lt(u, Arr.Arr.pow2_u32(d)),
+        Nat.is_lt(U32.to_nat(u), U32.to_nat(Arr.Arr.pow2_u32(d))),
+        FU.FU.u32_is_lt_nat(u, Arr.Arr.pow2_u32(d))),
+      h))
+
+# `2^30` in the 32-bit form is the literal the layout bounds use.
+def EI.pow2_u32_30() -> {Arr.Arr.pow2_u32(30n) == 1073741824 : U32}:
+  {==}
+
+# A comparison below `2^30` written with the power of two is below the literal.
+def EI.lt30_f(+u: U32,
+    +h: {U32.is_lt(u, Arr.Arr.pow2_u32(30n)) == True{} : Bool}) ->
+  {U32.is_lt(u, 1073741824) == True{} : Bool}:
+  Equal.trans(Bool, U32.is_lt(u, 1073741824),
+    U32.is_lt(u, Arr.Arr.pow2_u32(30n)), True{},
+    Equal.cong(U32, Bool, z => U32.is_lt(u, z), Arr.Arr.pow2_u32(30n),
+      1073741824, EI.pow2_u32_30()),
+    h)
+
+# The value of eight times a bucket number.
+def EI.mul8_val(+b: U32, +hz: {Arr.Arr.u32_zero_from(23n, b) == True{} : Bool}) ->
+  {U32.to_nat(U32.mul(b, 8)) == EI.dbln(3n, U32.to_nat(b)) : Nat}:
+  +e : {U32.to_nat(U32.mul(b, 8))
+        == Nat.mul(U32.to_nat(b), U32.to_nat(8)) : Nat} =
+    FM.FM.u32_mul_nat(b, 8, 23n, 4n, hz, EI.zf8(), {==})
+  Equal.trans(Nat, U32.to_nat(U32.mul(b, 8)),
+    Nat.mul(U32.to_nat(b), 8n), EI.dbln(3n, U32.to_nat(b)),
+    Equal.trans(Nat, U32.to_nat(U32.mul(b, 8)),
+      Nat.mul(U32.to_nat(b), U32.to_nat(8)), Nat.mul(U32.to_nat(b), 8n), e,
+      {==}),
+    EI.mul8r(U32.to_nat(b)))
+
+# The table size is eight times the bucket count.
+def EI.tt_size_val(+c: U32,
+    +hzt: {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool}) ->
+  {U32.to_nat(Geo.tt_size(c)) == EI.dbln(3n, U32.to_nat(Geo.ttb(c))) : Nat}:
+  +e : {U32.to_nat(Geo.tt_size(c))
+        == Nat.mul(U32.to_nat(8), U32.to_nat(Geo.ttb(c))) : Nat} =
+    FM.FM.u32_mul_nat(8, Geo.ttb(c), 4n, 23n, EI.zf8(), hzt, {==})
+  Equal.trans(Nat, U32.to_nat(Geo.tt_size(c)),
+    Nat.mul(8n, U32.to_nat(Geo.ttb(c))),
+    EI.dbln(3n, U32.to_nat(Geo.ttb(c))),
+    Equal.trans(Nat, U32.to_nat(Geo.tt_size(c)),
+      Nat.mul(U32.to_nat(8), U32.to_nat(Geo.ttb(c))),
+      Nat.mul(8n, U32.to_nat(Geo.ttb(c))), e, {==}),
+    EI.mul8l(U32.to_nat(Geo.ttb(c))))
+
+# A bucket number is followed by at most eight cells before the table size.
+def EI.bucket_bound(+c: U32, +b: U32,
+    +hb: {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool},
+    +hzt: {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n),
+     EI.dbln(3n, U32.to_nat(Geo.ttb(c)))) == True{} : Bool}:
+  +hn : {Nat.is_lt(U32.to_nat(b), U32.to_nat(Geo.ttb(c))) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(b), U32.to_nat(Geo.ttb(c))),
+      U32.is_lt(b, Geo.ttb(c)), True{},
+      Equal.sym(Bool, U32.is_lt(b, Geo.ttb(c)),
+        Nat.is_lt(U32.to_nat(b), U32.to_nat(Geo.ttb(c))),
+        FU.FU.u32_is_lt_nat(b, Geo.ttb(c))),
+      hb)
+  +hs : {Nat.is_le(Nat.add(1n, U32.to_nat(b)), U32.to_nat(Geo.ttb(c)))
+         == True{} : Bool} =
+    FT.FT.nat_le_succ_of_lt(U32.to_nat(b), U32.to_nat(Geo.ttb(c)), hn)
+  +hd : {Nat.is_le(EI.dbln(3n, Nat.add(1n, U32.to_nat(b))),
+             EI.dbln(3n, U32.to_nat(Geo.ttb(c)))) == True{} : Bool} =
+    EI.dbln_le(3n, Nat.add(1n, U32.to_nat(b)), U32.to_nat(Geo.ttb(c)), hs)
+  Equal.trans(Bool,
+    Nat.is_le(Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n),
+      EI.dbln(3n, U32.to_nat(Geo.ttb(c)))),
+    Nat.is_le(EI.dbln(3n, Nat.add(1n, U32.to_nat(b))),
+      EI.dbln(3n, U32.to_nat(Geo.ttb(c)))),
+    True{},
+    Equal.sym(Bool,
+      Nat.is_le(EI.dbln(3n, Nat.add(1n, U32.to_nat(b))),
+        EI.dbln(3n, U32.to_nat(Geo.ttb(c)))),
+      Nat.is_le(Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n),
+        EI.dbln(3n, U32.to_nat(Geo.ttb(c)))),
+      Equal.cong(Nat, Bool,
+        z => Nat.is_le(z, EI.dbln(3n, U32.to_nat(Geo.ttb(c)))),
+        EI.dbln(3n, Nat.add(1n, U32.to_nat(b))),
+        Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n),
+        Equal.trans(Nat, EI.dbln(3n, Nat.add(1n, U32.to_nat(b))),
+          Nat.add(8n, EI.dbln(3n, U32.to_nat(b))),
+          Nat.add(EI.dbln(3n, U32.to_nat(b)), 8n),
+          EI.dbln3_succ(U32.to_nat(b)),
+          NatProof.NatPrf.add_comm(8n, EI.dbln(3n, U32.to_nat(b)))))),
+    hd)
+
