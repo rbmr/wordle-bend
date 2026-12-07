@@ -3057,3 +3057,105 @@ def EI.bucket_bound(+c: U32, +b: U32,
           NatProof.NatPrf.add_comm(8n, EI.dbln(3n, U32.to_nat(b)))))),
     hd)
 
+
+# ---------------------------------------------------------------------------
+# The bucket count and the table size
+# ---------------------------------------------------------------------------
+
+# `2^23` in the 32-bit form.
+def EI.pow2_u32_23() -> {Arr.Arr.pow2_u32(23n) == 8388608 : U32}:
+  {==}
+
+# A value below `2^23` has every bit from position 23 up clear.
+def EI.zf23_of_lt(+b: U32,
+    +h: {U32.is_lt(b, 8388608) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(23n, b) == True{} : Bool}:
+  +hp : {U32.is_lt(b, Arr.Arr.pow2_u32(23n)) == True{} : Bool} =
+    Equal.trans(Bool, U32.is_lt(b, Arr.Arr.pow2_u32(23n)),
+      U32.is_lt(b, 8388608), True{},
+      Equal.cong(U32, Bool, z => U32.is_lt(b, z), Arr.Arr.pow2_u32(23n),
+        8388608, EI.pow2_u32_23()),
+      h)
+  +hn : {Nat.is_lt(U32.to_nat(b), FT.FT.pow2(23n)) == True{} : Bool} =
+    EI.nat_lt_of_u32(23n, b, {==}, hp)
+  FT.FT.u32_zero_from_of_to_nat_lt(23n, b, hn)
+
+# The exact flag of the bucket-count choice: `A.ge01(c, 1025)` is 0 or 1.
+def EI.ge01_bv(+c: U32,
+    +hc: {U32.is_lt(c, 2147483648) == True{} : Bool}) ->
+  {A.ge01(c, 1025) == FA.FA.b01(U32.is_ge(c, 1025)) : U32}:
+  FA.FA.ge01_eq(c, 1025, hc, {==})
+
+# Above 1024 candidates the bucket count is `2^22`.
+def EI.ttb_hi(+c: U32, +hge: {A.ge01(c, 1025) == 1 : U32}) ->
+  {Geo.ttb(c) == 4194304 : U32}:
+  +e : {Geo.ttb(c) == A.sel(1, 4194304, 1048576) : U32} =
+    Equal.cong(U32, U32, z => A.sel(z, 4194304, 1048576), A.ge01(c, 1025), 1,
+      hge)
+  Equal.trans(U32, Geo.ttb(c), A.sel(1, 4194304, 1048576), 4194304, e,
+    FA.FA.sel_true(4194304, 1048576))
+
+# Up to 1024 candidates the bucket count is `2^20`.
+def EI.ttb_lo(+c: U32, +hge: {A.ge01(c, 1025) == 0 : U32}) ->
+  {Geo.ttb(c) == 1048576 : U32}:
+  +e : {Geo.ttb(c) == A.sel(0, 4194304, 1048576) : U32} =
+    Equal.cong(U32, U32, z => A.sel(z, 4194304, 1048576), A.ge01(c, 1025), 0,
+      hge)
+  Equal.trans(U32, Geo.ttb(c), A.sel(0, 4194304, 1048576), 1048576, e,
+    FA.FA.sel_false(4194304, 1048576))
+
+# The bucket count has every bit from 23 up clear, in either case.
+def EI.ttb_zf_go(+c: U32, +bv: Bool,
+    +hge: {A.ge01(c, 1025) == FA.FA.b01(bv) : U32}) ->
+  {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool}:
+  match bv:
+    case True{}:
+      +e : {Geo.ttb(c) == 4194304 : U32} = EI.ttb_hi(c, hge)
+      Equal.trans(Bool, Arr.Arr.u32_zero_from(23n, Geo.ttb(c)),
+        Arr.Arr.u32_zero_from(23n, 4194304), True{},
+        Equal.cong(U32, Bool, z => Arr.Arr.u32_zero_from(23n, z),
+          Geo.ttb(c), 4194304, e),
+        {==})
+    case False{}:
+      +e : {Geo.ttb(c) == 1048576 : U32} = EI.ttb_lo(c, hge)
+      Equal.trans(Bool, Arr.Arr.u32_zero_from(23n, Geo.ttb(c)),
+        Arr.Arr.u32_zero_from(23n, 1048576), True{},
+        Equal.cong(U32, Bool, z => Arr.Arr.u32_zero_from(23n, z),
+          Geo.ttb(c), 1048576, e),
+        {==})
+
+def EI.ttb_zf(+c: U32,
+    +hc: {U32.is_lt(c, 2147483648) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool}:
+  EI.ttb_zf_go(c, U32.is_ge(c, 1025), EI.ge01_bv(c, hc))
+
+# The bucket count is below `2^23`, in either case.
+def EI.ttb_lt23_go(+c: U32, +bv: Bool,
+    +hge: {A.ge01(c, 1025) == FA.FA.b01(bv) : U32}) ->
+  {U32.is_lt(Geo.ttb(c), 8388608) == True{} : Bool}:
+  match bv:
+    case True{}:
+      Equal.trans(Bool, U32.is_lt(Geo.ttb(c), 8388608),
+        U32.is_lt(4194304, 8388608), True{},
+        Equal.cong(U32, Bool, z => U32.is_lt(z, 8388608), Geo.ttb(c),
+          4194304, EI.ttb_hi(c, hge)),
+        {==})
+    case False{}:
+      Equal.trans(Bool, U32.is_lt(Geo.ttb(c), 8388608),
+        U32.is_lt(1048576, 8388608), True{},
+        Equal.cong(U32, Bool, z => U32.is_lt(z, 8388608), Geo.ttb(c),
+          1048576, EI.ttb_lo(c, hge)),
+        {==})
+
+def EI.ttb_lt23(+c: U32,
+    +hc: {U32.is_lt(c, 2147483648) == True{} : Bool}) ->
+  {U32.is_lt(Geo.ttb(c), 8388608) == True{} : Bool}:
+  EI.ttb_lt23_go(c, U32.is_ge(c, 1025), EI.ge01_bv(c, hc))
+
+# A bucket number is below `2^23`, so its bits from 23 up are clear.
+def EI.zf23_b(+c: U32, +b: U32,
+    +hc: {U32.is_lt(c, 2147483648) == True{} : Bool},
+    +hb: {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(23n, b) == True{} : Bool}:
+  EI.zf23_of_lt(b, GL.GL.lt_lt_trans(b, Geo.ttb(c), 8388608, hb,
+    EI.ttb_lt23(c, hc)))
