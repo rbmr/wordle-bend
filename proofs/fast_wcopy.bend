@@ -8597,3 +8597,143 @@ def WC.nw_fin_p0(+f: Nat, +src: U32, +n: U32, +hint: U32, +c: U32,
                   n, v, hint, c, g, (a2, w))), W.wrescell(c, g)),
               U32.inc(v), hres),
             WC.inc_ne_zero(v, hcur30))))
+
+# ---------------------------------------------------------------------------
+# The fuel `wcopy` passes, and the top-level nonzero result
+# ---------------------------------------------------------------------------
+#
+# `wcopy` runs with `16 * n + 64` steps. Rewritten as four successors over
+# `16 * n + 60`, each phase consumes exactly one, so the retry at cursor 0
+# starts its phase 0 with `16 * n + 60` and its copy loop with `16 * n + 59`.
+# The bounds below are stated on those shapes, so the fuel patterns of the run
+# are constructor terms and every phase reduces.
+
+def WC.le_mul16(N: Nat) -> {Nat.is_le(N, Nat.mul(N, 16n)) == True{} : Bool}:
+  match N:
+    case 0n:
+      {==}
+    case 1n++p:
+      +ih : {Nat.is_le(p, Nat.mul(p, 16n)) == True{} : Bool} = WC.le_mul16(p)
+      +h1 : {Nat.is_le(Nat.add(1n, p), Nat.add(1n, Nat.mul(p, 16n)))
+             == True{} : Bool} =
+        NatProof.Nat.is_le_succ(p, Nat.mul(p, 16n), ih)
+      +h2a : {Nat.is_le(Nat.add(1n, Nat.mul(p, 16n)),
+                        Nat.add(15n, Nat.add(1n, Nat.mul(p, 16n))))
+              == True{} : Bool} =
+        NatProof.Nat.is_le_add_self_l(15n, Nat.add(1n, Nat.mul(p, 16n)))
+      +eassoc : {Nat.add(15n, Nat.add(1n, Nat.mul(p, 16n)))
+                 == Nat.add(16n, Nat.mul(p, 16n)) : Nat} =
+        Equal.sym(Nat, Nat.add(16n, Nat.mul(p, 16n)),
+          Nat.add(15n, Nat.add(1n, Nat.mul(p, 16n))),
+          NatProof.NatPrf.add_assoc(15n, 1n, Nat.mul(p, 16n)))
+      +h2 : {Nat.is_le(Nat.add(1n, Nat.mul(p, 16n)),
+                       Nat.add(16n, Nat.mul(p, 16n))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.add(1n, Nat.mul(p, 16n)),
+          Nat.add(15n, Nat.add(1n, Nat.mul(p, 16n))),
+          Nat.add(16n, Nat.mul(p, 16n)), eassoc, h2a)
+      +e : {Nat.mul(1n+p, 16n) == Nat.add(16n, Nat.mul(p, 16n)) : Nat} =
+        FT.FT.nat_mul_succ(p, 16n)
+      NatProof.Nat.is_le_eq_r(Nat.add(1n, p),
+        Nat.add(16n, Nat.mul(p, 16n)), Nat.mul(1n+p, 16n),
+        Equal.sym(Nat, Nat.mul(1n+p, 16n),
+          Nat.add(16n, Nat.mul(p, 16n)), e),
+        NatProof.Nat.is_le_trans(Nat.add(1n, p),
+          Nat.add(1n, Nat.mul(p, 16n)),
+          Nat.add(16n, Nat.mul(p, 16n)), h1, h2))
+
+def WC.fuel_base(+N: Nat) ->
+  {Nat.is_le(Nat.add(N, 3n), Nat.add(Nat.mul(N, 16n), 60n)) == True{} : Bool}:
+  +h16 : {Nat.is_le(N, Nat.mul(N, 16n)) == True{} : Bool} = WC.le_mul16(N)
+  +h1 : {Nat.is_le(Nat.add(N, 3n), Nat.add(Nat.mul(N, 16n), 3n)) == True{}
+         : Bool} =
+    NatProof.Nat.is_le_add_r(N, Nat.mul(N, 16n), 3n, h16)
+  +h2 : {Nat.is_le(Nat.add(Nat.mul(N, 16n), 3n),
+                   Nat.add(Nat.mul(N, 16n), 60n)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(3n, 60n, Nat.mul(N, 16n), {==})
+  NatProof.Nat.is_le_trans(Nat.add(N, 3n), Nat.add(Nat.mul(N, 16n), 3n),
+    Nat.add(Nat.mul(N, 16n), 60n), h1, h2)
+
+def WC.fuel_wrap(+n: U32, +N: Nat, +hnN: {U32.to_nat(n) == N : Nat}) ->
+  {Nat.is_le(Nat.add(N, 3n), Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n))
+   == True{} : Bool}:
+  +h : {Nat.is_le(Nat.add(N, 3n), Nat.add(Nat.mul(N, 16n), 60n)) == True{}
+        : Bool} =
+    WC.fuel_base(N)
+  +e : {Nat.mul(N, 16n) == Nat.mul(U32.to_nat(n), 16n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.mul(z, 16n), N, U32.to_nat(n),
+      Equal.sym(Nat, U32.to_nat(n), N, hnN))
+  Equal.trans(Bool,
+    Nat.is_le(Nat.add(N, 3n), Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)),
+    Nat.is_le(Nat.add(N, 3n), Nat.add(Nat.mul(N, 16n), 60n)), True{},
+    Equal.sym(Bool,
+      Nat.is_le(Nat.add(N, 3n), Nat.add(Nat.mul(N, 16n), 60n)),
+      Nat.is_le(Nat.add(N, 3n), Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)),
+      Equal.cong(Nat, Bool, z => Nat.is_le(Nat.add(N, 3n), Nat.add(z, 60n)),
+        Nat.mul(N, 16n), Nat.mul(U32.to_nat(n), 16n), e)),
+    h)
+
+def WC.fuel_nw(+n: U32, +N: Nat, +hnN: {U32.to_nat(n) == N : Nat}) ->
+  {Nat.is_le(Nat.add(N, 3n),
+     Nat.add(1n, Nat.add(1n, Nat.add(1n,
+       Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n))))) == True{} : Bool}:
+  +M : Nat = Nat.mul(U32.to_nat(n), 16n)
+  +h : {Nat.is_le(Nat.add(N, 3n), Nat.add(M, 60n)) == True{} : Bool} =
+    WC.fuel_wrap(n, N, hnN)
+  +h1 : {Nat.is_le(Nat.add(M, 60n), Nat.add(1n, Nat.add(M, 60n)))
+         == True{} : Bool} =
+    NatProof.Nat.is_le_add_self_l(1n, Nat.add(M, 60n))
+  +h2 : {Nat.is_le(Nat.add(1n, Nat.add(M, 60n)),
+                   Nat.add(1n, Nat.add(1n, Nat.add(M, 60n))))
+         == True{} : Bool} =
+    NatProof.Nat.is_le_add_self_l(1n, Nat.add(1n, Nat.add(M, 60n)))
+  +h3 : {Nat.is_le(Nat.add(1n, Nat.add(1n, Nat.add(M, 60n))),
+                   Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(M, 60n)))))
+         == True{} : Bool} =
+    NatProof.Nat.is_le_add_self_l(1n,
+      Nat.add(1n, Nat.add(1n, Nat.add(M, 60n))))
+  NatProof.Nat.is_le_trans(Nat.add(N, 3n), Nat.add(M, 60n),
+    Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(M, 60n)))), h,
+    NatProof.Nat.is_le_trans(Nat.add(M, 60n), Nat.add(1n, Nat.add(M, 60n)),
+      Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(M, 60n)))), h1,
+      NatProof.Nat.is_le_trans(Nat.add(1n, Nat.add(M, 60n)),
+        Nat.add(1n, Nat.add(1n, Nat.add(M, 60n))),
+        Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(M, 60n)))), h2, h3)))
+
+# `16 * n + 64` as four successors over `16 * n + 60`.
+def WC.fuel_eq(+n: U32) ->
+  {Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n)
+   == Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(1n,
+        Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n))))) : Nat}:
+  +X : Nat = Nat.add(Nat.mul(U32.to_nat(n), 16n), 60n)
+  +e0 : {Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n) == Nat.add(X, 4n) : Nat} =
+    Equal.sym(Nat, Nat.add(X, 4n), Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n),
+      NatProof.NatPrf.add_assoc(Nat.mul(U32.to_nat(n), 16n), 60n, 4n))
+  +e1 : {Nat.add(X, 4n) == Nat.add(1n, Nat.add(X, 3n)) : Nat} =
+    NatProof.NatPrf.add_succ(X, 3n)
+  +e2 : {Nat.add(X, 3n) == Nat.add(1n, Nat.add(X, 2n)) : Nat} =
+    NatProof.NatPrf.add_succ(X, 2n)
+  +e3 : {Nat.add(X, 2n) == Nat.add(1n, Nat.add(X, 1n)) : Nat} =
+    NatProof.NatPrf.add_succ(X, 1n)
+  +e4 : {Nat.add(X, 1n) == Nat.add(1n, X) : Nat} =
+    Equal.trans(Nat, Nat.add(X, 1n), Nat.add(1n, Nat.add(X, 0n)),
+      Nat.add(1n, X), NatProof.NatPrf.add_succ(X, 0n),
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z), Nat.add(X, 0n), X,
+        NatProof.NatPrf.add_zero(X)))
+  Equal.trans(Nat, Nat.add(Nat.mul(U32.to_nat(n), 16n), 64n), Nat.add(X, 4n),
+    Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(1n, X)))),
+    e0,
+    Equal.trans(Nat, Nat.add(X, 4n), Nat.add(1n, Nat.add(X, 3n)),
+      Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(1n, X)))),
+      e1,
+      Equal.trans(Nat, Nat.add(1n, Nat.add(X, 3n)),
+        Nat.add(1n, Nat.add(1n, Nat.add(X, 2n))),
+        Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(1n, X)))),
+        Equal.cong(Nat, Nat, z => Nat.add(1n, z), Nat.add(X, 3n),
+          Nat.add(1n, Nat.add(X, 2n)), e2),
+        Equal.trans(Nat, Nat.add(1n, Nat.add(1n, Nat.add(X, 2n))),
+          Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(X, 1n)))),
+          Nat.add(1n, Nat.add(1n, Nat.add(1n, Nat.add(1n, X)))),
+          Equal.cong(Nat, Nat, z => Nat.add(1n, Nat.add(1n, z)),
+            Nat.add(X, 2n), Nat.add(1n, Nat.add(X, 1n)), e3),
+          Equal.cong(Nat, Nat, z => Nat.add(1n, Nat.add(1n, Nat.add(1n, z))),
+            Nat.add(X, 1n), Nat.add(1n, X), e4)))))
