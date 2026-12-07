@@ -22,6 +22,8 @@ import ./fast_ep.bend as EP
 import ./fast_glue.bend as FG
 import ./fast_geo.bend as GL
 import ./fast_view.bend as EV
+import ./fast_wcopy.bend as WCP
+import ../src/fast/ttw.bend as W
 import ../src/fast/geo.bend as Geo
 import ../src/fast/arith.bend as A
 import ../src/fast/engine.bend as E
@@ -4691,3 +4693,194 @@ def EI.vset4_get_above(+d: Nat, +t: EV.EV.Tr, +s: U32, +j: U32,
   EI.vset4_get_diff(d, t, s, j, v1, v2, v3, v4, hd, hlt, z0, z1, z2, z3, zj,
     GL.GL.ne_idx(s, j, h0), GL.GL.ne_idx(U32.add(s, 1), j, h1),
     GL.GL.ne_idx(U32.add(s, 2), j, h2), GL.GL.ne_idx(U32.add(s, 3), j, h3))
+
+# ---------------------------------------------------------------------------
+# The insert's view and its cell facts
+# ---------------------------------------------------------------------------
+#
+# The insert runs the witness copy, then writes the four cells of one slot. The
+# copy's view is `WCP.WC.fv`: the finished copy at the branch's cursor, over the
+# branch's starting view (`WCP.WC.fbm` is the cleared table on the wrap branch and
+# the view it was handed otherwise). The facts below read single cells of that
+# view, so every later step of the insert sees Data.
+
+# A Nat inequality gives a Nat apartness, decided by matching the `is_eq`.
+def EI.nat_ne_of_lt(+a: Nat, +b: Nat,
+    +hlt: {Nat.is_lt(a, b) == True{} : Bool},
+    eq: Bool, +eeq: {eq == Nat.is_eq(a, b) : Bool}) ->
+  {Nat.is_eq(a, b) == False{} : Bool}:
+  match eq:
+    case False{}:
+      Equal.sym(Bool, False{}, Nat.is_eq(a, b), eeq)
+    case True{}:
+      +eab : {a == b : Nat} =
+        NatProof.NatPrf.is_eq_true(a, b,
+          Equal.sym(Bool, True{}, Nat.is_eq(a, b), eeq))
+      +hself : {Nat.is_lt(b, b) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(b, b), Nat.is_lt(a, b), True{},
+          Equal.cong(Nat, Bool, x => Nat.is_lt(x, b), b, a,
+            Equal.sym(Nat, a, b, eab)), hlt)
+      Empty.absurd({Nat.is_eq(a, b) == False{} : Bool},
+        NatProof.Nat.not_lt_self(b, hself))
+
+# Two 32-bit cells are apart when their Nat indexes are apart.
+def EI.u32_ne_of_nat_ne(+x: U32, +y: U32,
+    +h: {Nat.is_eq(U32.to_nat(x), U32.to_nat(y)) == False{} : Bool}) ->
+  {U32.is_eq(x, y) == False{} : Bool}:
+  Equal.trans(Bool, U32.is_eq(x, y),
+    Nat.is_eq(U32.to_nat(x), U32.to_nat(y)), False{}, FU.FU.u32_is_eq_nat(x, y),
+    h)
+
+# Cells in increasing Nat order are different cells.
+def EI.u32_ne_of_lt(+x: U32, +y: U32,
+    +h: {Nat.is_lt(U32.to_nat(x), U32.to_nat(y)) == True{} : Bool}) ->
+  {U32.is_eq(x, y) == False{} : Bool}:
+  EI.u32_ne_of_nat_ne(x, y,
+    EI.nat_ne_of_lt(U32.to_nat(x), U32.to_nat(y), h, Nat.is_eq(U32.to_nat(x),
+      U32.to_nat(y)), {==}))
+
+# A Nat apartness from an order in the other direction.
+def EI.nat_ne_of_gt(+a: Nat, +b: Nat,
+    +hlt: {Nat.is_lt(b, a) == True{} : Bool},
+    eq: Bool, +eeq: {eq == Nat.is_eq(a, b) : Bool}) ->
+  {Nat.is_eq(a, b) == False{} : Bool}:
+  match eq:
+    case False{}:
+      Equal.sym(Bool, False{}, Nat.is_eq(a, b), eeq)
+    case True{}:
+      +eab : {a == b : Nat} =
+        NatProof.NatPrf.is_eq_true(a, b,
+          Equal.sym(Bool, True{}, Nat.is_eq(a, b), eeq))
+      +hself : {Nat.is_lt(b, b) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(b, b), Nat.is_lt(b, a), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(b, z), b, a,
+            Equal.sym(Nat, a, b, eab)), hlt)
+      Empty.absurd({Nat.is_eq(a, b) == False{} : Bool},
+        NatProof.Nat.not_lt_self(b, hself))
+
+# The same for the order the other way.
+def EI.u32_ne_of_gt(+x: U32, +y: U32,
+    +h: {Nat.is_lt(U32.to_nat(y), U32.to_nat(x)) == True{} : Bool}) ->
+  {U32.is_eq(x, y) == False{} : Bool}:
+  EI.u32_ne_of_nat_ne(x, y,
+    EI.nat_ne_of_gt(U32.to_nat(x), U32.to_nat(y), h, Nat.is_eq(U32.to_nat(x),
+      U32.to_nat(y)), {==}))
+
+# The copy's result cell holds `inc` of the branch's cursor.
+def EI.fv_res(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32, +n: U32,
+    +hint: U32, +v: U32, +b: Bool,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool}) ->
+  {EV.EV.vget(WCP.WC.fv(m0, src, n, hint, c, g, v, b), W.wrescell(c, g))
+   == U32.inc(WCP.WC.bcur(v, b)) : U32}:
+  Equal.trans(U32,
+    EV.EV.vget(WCP.WC.fv(m0, src, n, hint, c, g, v, b), W.wrescell(c, g)),
+    EV.EV.vget(WCP.WC.nwv(WCP.WC.fbm(m0, c, g, b), src, c, g, n, hint,
+      WCP.WC.bcur(v, b)), W.wrescell(c, g)),
+    U32.inc(WCP.WC.bcur(v, b)),
+    Equal.cong(EV.EV.Tr, U32, z => EV.EV.vget(z, W.wrescell(c, g)),
+      WCP.WC.fv(m0, src, n, hint, c, g, v, b),
+      WCP.WC.nwv(WCP.WC.fbm(m0, c, g, b), src, c, g, n, hint, WCP.WC.bcur(v, b)),
+      WCP.WC.fv_eq(m0, src, n, hint, c, g, v, b)),
+    WCP.WC.nwv_wr(d, WCP.WC.fbm(m0, c, g, b), src, c, g, n, hint, WCP.WC.bcur(v, b),
+      WCP.WC.bdepth(d, m0, c, g, b, hdm0), hlt))
+
+# ---------------------------------------------------------------------------
+# 32-bit equalities from Nat equalities
+# ---------------------------------------------------------------------------
+#
+# Every offset the layout produces is below `2^30`, so the 32-bit sums the
+# insert manipulates never wrap. An equality of the Nat values the cells name
+# is then an equality of the cells: `U32.is_eq` reads the Nat comparison, and
+# a true `is_eq` gives the cell equality.
+
+def EI.u32_eq_of_nat_eq(+x: U32, +y: U32,
+    +h: {U32.to_nat(x) == U32.to_nat(y) : Nat}) -> {x == y : U32}:
+  +hi : {Nat.is_eq(U32.to_nat(x), U32.to_nat(y)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_eq(U32.to_nat(x), U32.to_nat(y)),
+      Nat.is_eq(U32.to_nat(y), U32.to_nat(y)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_eq(z, U32.to_nat(y)),
+        U32.to_nat(x), U32.to_nat(y), h),
+      NatProof.NatPrf.is_eq_refl(U32.to_nat(y)))
+  Arr.Arr.u32_is_eq_true(x, y,
+    Equal.trans(Bool, U32.is_eq(x, y),
+      Nat.is_eq(U32.to_nat(x), U32.to_nat(y)), True{},
+      FU.FU.u32_is_eq_nat(x, y), hi))
+
+# `a + (b + 1) == (a + b) + 1` for offsets that stay below `2^30`.
+def EI.add_inc_r(+a: U32, +b: U32,
+    +ha: {U32.is_lt(a, 1073741824) == True{} : Bool},
+    +hb: {U32.is_lt(b, 1073741824) == True{} : Bool},
+    +hbi: {U32.is_lt(U32.inc(b), 1073741824) == True{} : Bool},
+    +hab: {U32.is_lt(U32.add(a, b), 1073741824) == True{} : Bool}) ->
+  {U32.add(a, U32.inc(b)) == U32.inc(U32.add(a, b)) : U32}:
+  +hbn : {U32.to_nat(U32.inc(b)) == Nat.add(1n, U32.to_nat(b)) : Nat} =
+    WCP.WC.inc_nat(b, hb)
+  +han : {U32.to_nat(U32.add(a, U32.inc(b)))
+          == Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))) : Nat} =
+    Equal.trans(Nat, U32.to_nat(U32.add(a, U32.inc(b))),
+      Nat.add(U32.to_nat(a), U32.to_nat(U32.inc(b))),
+      Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))),
+      GL.GL.add_nat(a, U32.inc(b), ha, hbi),
+      Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(a), z),
+        U32.to_nat(U32.inc(b)), Nat.add(1n, U32.to_nat(b)), hbn))
+  +hay : {U32.to_nat(U32.inc(U32.add(a, b)))
+          == Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))) : Nat} =
+    Equal.trans(Nat, U32.to_nat(U32.inc(U32.add(a, b))),
+      Nat.add(1n, U32.to_nat(U32.add(a, b))),
+      Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))),
+      WCP.WC.inc_nat(U32.add(a, b), hab),
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z), U32.to_nat(U32.add(a, b)),
+        Nat.add(U32.to_nat(a), U32.to_nat(b)),
+        GL.GL.add_nat(a, b, ha, hb)))
+  +hmid : {Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b)))
+           == Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))) : Nat} =
+    Equal.trans(Nat, Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))),
+      Nat.add(Nat.add(U32.to_nat(a), 1n), U32.to_nat(b)),
+      Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))),
+      Equal.sym(Nat, Nat.add(Nat.add(U32.to_nat(a), 1n), U32.to_nat(b)),
+        Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))),
+        NatProof.NatPrf.add_assoc(U32.to_nat(a), 1n, U32.to_nat(b))),
+      Equal.trans(Nat, Nat.add(Nat.add(U32.to_nat(a), 1n), U32.to_nat(b)),
+        Nat.add(Nat.add(1n, U32.to_nat(a)), U32.to_nat(b)),
+        Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))),
+        Equal.cong(Nat, Nat, z => Nat.add(z, U32.to_nat(b)),
+          Nat.add(U32.to_nat(a), 1n), Nat.add(1n, U32.to_nat(a)),
+          NatProof.NatPrf.add_comm(U32.to_nat(a), 1n)),
+        NatProof.NatPrf.add_assoc(1n, U32.to_nat(a), U32.to_nat(b))))
+  EI.u32_eq_of_nat_eq(U32.add(a, U32.inc(b)), U32.inc(U32.add(a, b)),
+    Equal.trans(Nat, U32.to_nat(U32.add(a, U32.inc(b))),
+      Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))),
+      U32.to_nat(U32.inc(U32.add(a, b))), han,
+      Equal.trans(Nat, Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))),
+        Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))),
+        U32.to_nat(U32.inc(U32.add(a, b))), hmid,
+        Equal.sym(Nat, U32.to_nat(U32.inc(U32.add(a, b))),
+          Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))), hay))))
+
+# The run the insert's witness word names starts at the copy's destination.
+def EI.run_off_inc(+c: U32, +g: U32, +w: U32,
+    +ho: {U32.is_lt(Geo.off_wit(c, g), 1073741824) == True{} : Bool},
+    +hw: {U32.is_lt(w, 1073741824) == True{} : Bool},
+    +hwi: {U32.is_lt(U32.inc(w), 1073741824) == True{} : Bool},
+    +hs: {U32.is_lt(U32.add(Geo.off_wit(c, g), w), 1073741824) == True{}
+         : Bool}) ->
+  {EP.EP.run_off(Geo.off_wit(c, g), U32.inc(w)) == WCP.WC.dst(c, g, w) : U32}:
+  +einc : {U32.add(Geo.off_wit(c, g), U32.inc(w))
+           == U32.inc(U32.add(Geo.off_wit(c, g), w)) : U32} =
+    EI.add_inc_r(Geo.off_wit(c, g), w, ho, hw, hwi, hs)
+  +e1 : {U32.add(Geo.off_wit(c, g), U32.inc(w))
+         == U32.add(U32.add(Geo.off_wit(c, g), w), 1) : U32} =
+    Equal.trans(U32, U32.add(Geo.off_wit(c, g), U32.inc(w)),
+      U32.inc(U32.add(Geo.off_wit(c, g), w)),
+      U32.add(U32.add(Geo.off_wit(c, g), w), 1), einc,
+      Equal.sym(U32, U32.add(U32.add(Geo.off_wit(c, g), w), 1),
+        U32.inc(U32.add(Geo.off_wit(c, g), w)),
+        WCP.WC.add_one(U32.add(Geo.off_wit(c, g), w))))
+  Equal.trans(U32, EP.EP.run_off(Geo.off_wit(c, g), U32.inc(w)),
+    U32.sub(U32.add(U32.add(Geo.off_wit(c, g), w), 1), 1),
+    WCP.WC.dst(c, g, w),
+    Equal.cong(U32, U32, z => U32.sub(z, 1),
+      U32.add(Geo.off_wit(c, g), U32.inc(w)),
+      U32.add(U32.add(Geo.off_wit(c, g), w), 1), e1),
+    WCP.WC.add_sub_cancel_r(U32.add(Geo.off_wit(c, g), w), 1))
