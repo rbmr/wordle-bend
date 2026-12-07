@@ -10061,3 +10061,103 @@ def WC.wcopy_view2(a: Array<U32>, a0: Array<U32>, +d: Nat,
       htot30, hsrc30, hn30, hnN, hNpos, hcur30, hwt, hsq, hst, psN, hNwit,
       {==}),
     {==})
+
+# The finished view, cell by cell: the two `WC.nwv` reads at the branch's own
+# cursor and array, so a caller that has the view equation can name a cell of
+# `W.wcopy` directly.
+def WC.fv_cell(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32, +n: U32,
+    +hint: U32, +v: U32, +b: Bool, +N: Nat, +j: Nat,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(WC.bcur(v, b), 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WC.dst(c, g, WC.bcur(v, b)), 1073741824) == True{}
+              : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +hsd: {Nat.is_le(U32.to_nat(src),
+                     U32.to_nat(WC.dst(c, g, WC.bcur(v, b)))) == True{}
+           : Bool},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g,
+                                WC.bcur(v, b))), N), FT.FT.pow2(d)) == True{}
+                         : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g,
+                                WC.bcur(v, b))), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                         == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +hj: {Nat.is_lt(j, N) == True{} : Bool}) ->
+  {EV.EV.vget(WC.fv(m0, src, n, hint, c, g, v, b),
+              U32.add(WC.dst(c, g, WC.bcur(v, b)), U32.from_nat(j)))
+   == EV.EV.vget(WC.fbm(m0, c, g, b), U32.add(src, U32.from_nat(j)))
+   : U32}:
+  Equal.trans(U32,
+    EV.EV.vget(WC.fv(m0, src, n, hint, c, g, v, b),
+      U32.add(WC.dst(c, g, WC.bcur(v, b)), U32.from_nat(j))),
+    EV.EV.vget(WC.nwv(WC.fbm(m0, c, g, b), src, c, g, n, hint,
+        WC.bcur(v, b)),
+      U32.add(WC.dst(c, g, WC.bcur(v, b)), U32.from_nat(j))),
+    EV.EV.vget(WC.fbm(m0, c, g, b), U32.add(src, U32.from_nat(j))),
+    Equal.cong(EV.EV.Tr, U32, z => EV.EV.vget(z,
+        U32.add(WC.dst(c, g, WC.bcur(v, b)), U32.from_nat(j))),
+      WC.fv(m0, src, n, hint, c, g, v, b),
+      WC.nwv(WC.fbm(m0, c, g, b), src, c, g, n, hint, WC.bcur(v, b)),
+      WC.fv_eq(m0, src, n, hint, c, g, v, b)),
+    WC.nwv_cell(d, c, g, WC.fbm(m0, c, g, b), src, n, hint, WC.bcur(v, b), N,
+      j, WC.bdepth(d, m0, c, g, b, hdm0), hlay, hlt, hfit, htot30, hsrc30,
+      hn30, hcur30, hdst30, hwt, eN, hsd, pdN, psN, hj))
+
+# The finished view keeps a cell below the destination, apart from the two
+# result cells: the finished copy at the branch's cursor does not reach it.
+def WC.fv_below(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32, +n: U32,
+    +hint: U32, +v: U32, +b: Bool, +N: Nat, +x: U32,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {G.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(G.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(WC.bcur(v, b), 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WC.dst(c, g, WC.bcur(v, b)), 1073741824) == True{}
+              : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(G.off_wit(c, g)),
+                     U32.to_nat(G.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WC.dst(c, g,
+                                WC.bcur(v, b))), N), FT.FT.pow2(d)) == True{}
+                         : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WC.dst(c, g,
+                                WC.bcur(v, b))), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                         == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(G.total_size(c, g))) == True{} : Bool}>,
+    +hxlt: {Nat.is_lt(U32.to_nat(x), U32.to_nat(WC.dst(c, g, WC.bcur(v, b))))
+            == True{} : Bool},
+    +hneqc: {U32.is_eq(x, W.wcurcell(c, g)) == False{} : Bool},
+    +hneqr: {U32.is_eq(x, W.wrescell(c, g)) == False{} : Bool}) ->
+  {EV.EV.vget(WC.fv(m0, src, n, hint, c, g, v, b), x)
+   == EV.EV.vget(WC.fbm(m0, c, g, b), x) : U32}:
+  Equal.trans(U32, EV.EV.vget(WC.fv(m0, src, n, hint, c, g, v, b), x),
+    EV.EV.vget(WC.nwv(WC.fbm(m0, c, g, b), src, c, g, n, hint,
+      WC.bcur(v, b)), x),
+    EV.EV.vget(WC.fbm(m0, c, g, b), x),
+    Equal.cong(EV.EV.Tr, U32, z => EV.EV.vget(z, x),
+      WC.fv(m0, src, n, hint, c, g, v, b),
+      WC.nwv(WC.fbm(m0, c, g, b), src, c, g, n, hint, WC.bcur(v, b)),
+      WC.fv_eq(m0, src, n, hint, c, g, v, b)),
+    WC.nwv_below_dst(d, c, g, WC.fbm(m0, c, g, b), src, n, hint,
+      WC.bcur(v, b), N, x, WC.bdepth(d, m0, c, g, b, hdm0), hlay, hlt, hfit,
+      htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN, hxlt, hneqc,
+      hneqr))
