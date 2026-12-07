@@ -299,6 +299,161 @@ def EI.lt_succ_l(+a: Nat, +b: Nat,
   NatProof.Nat.is_lt_le_trans(a, 1n+a, b, NatProof.Nat.is_lt_succ_self(a),
     NatProof.Nat.is_le_of_lt(1n+a, b, h))
 
+# Left shift by `k` positions.
+def EI.wshl(k: Nat, +m: Nat, +w: Word(m)) -> Word(m):
+  match k:
+    case 0n:
+      w
+    case 1n++kp:
+      Word.shl(m, EI.wshl(kp, m, w))
+
+# Right shift by `k` positions.
+def EI.wshr(k: Nat, +m: Nat, +w: Word(m)) -> Word(m):
+  match k:
+    case 0n:
+      w
+    case 1n++kp:
+      EI.wshr(kp, m, Word.shr(m, w))
+
+# `U32.shln` is the word-level iteration.
+def EI.shln_wshl(+k: Nat, u: U32) ->
+  {U32.shln(u, k) == U32{EI.wshl(k, 32n, Arr.Arr.u32_word(u))} : U32}:
+  match k u:
+    case 0n U32{+w}:
+      {==}
+    case 1n++kp U32{+w}:
+      Equal.cong(U32, U32, x => U32.shl(x), U32.shln(U32{w}, kp),
+        U32{EI.wshl(kp, 32n, w)}, EI.shln_wshl(kp, U32{w}))
+
+# A right shift commutes with the iteration.
+def EI.wshr_shr(+k: Nat, +m: Nat, +w: Word(m)) ->
+  {Word.shr(m, EI.wshr(k, m, w)) == EI.wshr(k, m, Word.shr(m, w)) : Word(m)}:
+  match k:
+    case 0n:
+      {==}
+    case 1n++kp:
+      EI.wshr_shr(kp, m, Word.shr(m, w))
+
+# `U32.shrn` is the word-level iteration.
+def EI.shrn_wshr(+k: Nat, u: U32) ->
+  {U32.shrn(u, k) == U32{EI.wshr(k, 32n, Arr.Arr.u32_word(u))} : U32}:
+  match k u:
+    case 0n U32{+w}:
+      {==}
+    case 1n++kp U32{+w}:
+      Equal.trans(U32, U32.shrn(U32{w}, 1n+kp),
+        U32{Word.shr(32n, EI.wshr(kp, 32n, w))},
+        U32{EI.wshr(1n+kp, 32n, w)},
+        Equal.cong(U32, U32, x => U32.shr(x), U32.shrn(U32{w}, kp),
+          U32{EI.wshr(kp, 32n, w)}, EI.shrn_wshr(kp, U32{w})),
+        Equal.cong(Word(32n), U32, z => U32{z},
+          Word.shr(32n, EI.wshr(kp, 32n, w)),
+          EI.wshr(kp, 32n, Word.shr(32n, w)),
+          EI.wshr_shr(kp, 32n, w)))
+
+# Bit `k + j` of a left shift by `k` is bit `j` of the word.
+def EI.bit_wshl(+k: Nat, +j: Nat, +m: Nat, +w: Word(m),
+    +hj: {Nat.is_lt(Nat.add(k, j), m) == True{} : Bool}) ->
+  {Arr.Arr.word_bit(Nat.add(k, j), m, EI.wshl(k, m, w))
+   == Arr.Arr.word_bit(j, m, w) : Bool}:
+  match k:
+    case 0n:
+      {==}
+    case 1n++kp:
+      Equal.trans(Bool,
+        Arr.Arr.word_bit(Nat.add(1n+kp, j), m, EI.wshl(1n+kp, m, w)),
+        Arr.Arr.word_bit(Nat.add(kp, j), m, EI.wshl(kp, m, w)),
+        Arr.Arr.word_bit(j, m, w),
+        EI.bit_shl_succ(m, EI.wshl(kp, m, w), Nat.add(kp, j), hj),
+        EI.bit_wshl(kp, j, m, w, EI.lt_succ_l(Nat.add(kp, j), m, hj)))
+
+# Bit `i` of a left shift by more than `i` is the padding zero.
+def EI.bit_wshl_low(+k: Nat, +i: Nat, +m: Nat, +w: Word(m),
+    +hi: {Nat.is_lt(i, k) == True{} : Bool},
+    +hm: {Nat.is_lt(1n+i, m) == True{} : Bool}) ->
+  {Arr.Arr.word_bit(i, m, EI.wshl(k, m, w)) == False{} : Bool}:
+  match k i:
+    case 0n 0n:
+      Empty.absurd(
+        {Arr.Arr.word_bit(0n, m, EI.wshl(0n, m, w)) == False{} : Bool},
+        EI.contra(Nat.is_lt(0n, 0n), hi, FT.FT.nat_lt_zero_false(0n)))
+    case 0n 1n++ip:
+      Empty.absurd(
+        {Arr.Arr.word_bit(1n+ip, m, EI.wshl(0n, m, w)) == False{} : Bool},
+        EI.contra(Nat.is_lt(1n+ip, 0n), hi, FT.FT.nat_lt_zero_false(1n+ip)))
+    case 1n++kp 0n:
+      EI.bit_shl0(m, EI.wshl(kp, m, w))
+    case 1n++kp 1n++ip:
+      Equal.trans(Bool,
+        Arr.Arr.word_bit(1n+ip, m, EI.wshl(1n+kp, m, w)),
+        Arr.Arr.word_bit(ip, m, EI.wshl(kp, m, w)),
+        False{},
+        EI.bit_shl_succ(m, EI.wshl(kp, m, w), ip,
+          EI.lt_succ_l(1n+ip, m, hm)),
+        EI.bit_wshl_low(kp, ip, m, w, hi, EI.lt_succ_l(1n+ip, m, hm)))
+
+# Bit `j` of a right shift by `k` is bit `k + j` of the word.
+def EI.bit_wshr(+k: Nat, +j: Nat, +m: Nat, +w: Word(m),
+    +hj: {Nat.is_lt(Nat.add(k, j), m) == True{} : Bool}) ->
+  {Arr.Arr.word_bit(j, m, EI.wshr(k, m, w))
+   == Arr.Arr.word_bit(Nat.add(k, j), m, w) : Bool}:
+  match k:
+    case 0n:
+      {==}
+    case 1n++kp:
+      Equal.trans(Bool,
+        Arr.Arr.word_bit(j, m, EI.wshr(1n+kp, m, w)),
+        Arr.Arr.word_bit(Nat.add(kp, j), m, Word.shr(m, w)),
+        Arr.Arr.word_bit(Nat.add(1n+kp, j), m, w),
+        EI.bit_wshr(kp, j, m, Word.shr(m, w),
+          EI.lt_succ_l(Nat.add(kp, j), m, hj)),
+        EI.bit_shr(m, w, Nat.add(kp, j)))
+
+# The same without an index bound: bits past the word are false on both sides.
+def EI.bit_wshr_u(+k: Nat, +i: Nat, +m: Nat, +w: Word(m)) ->
+  {Arr.Arr.word_bit(i, m, EI.wshr(k, m, w))
+   == Arr.Arr.word_bit(Nat.add(k, i), m, w) : Bool}:
+  match k:
+    case 0n:
+      {==}
+    case 1n++kp:
+      Equal.trans(Bool,
+        Arr.Arr.word_bit(i, m, EI.wshr(1n+kp, m, w)),
+        Arr.Arr.word_bit(Nat.add(kp, i), m, Word.shr(m, w)),
+        Arr.Arr.word_bit(Nat.add(1n+kp, i), m, w),
+        EI.bit_wshr_u(kp, i, m, Word.shr(m, w)),
+        EI.bit_shr(m, w, Nat.add(kp, i)))
+
+# A bit at or past the word's length is false.
+def EI.bit_oob(+i: Nat, +m: Nat, +w: Word(m),
+    +h: {Nat.is_lt(i, m) == False{} : Bool}) ->
+  {Arr.Arr.word_bit(i, m, w) == False{} : Bool}:
+  match i m:
+    case 0n 0n:
+      {==}
+    case 0n 1n++mp:
+      Empty.absurd({Arr.Arr.word_bit(0n, 1n+mp, w) == False{} : Bool},
+        Logic.Proof.true_ne_false(h))
+    case 1n++ip 0n:
+      {==}
+    case 1n++ip 1n++mp:
+      match w:
+        case WCon{b, t}:
+          EI.bit_oob(ip, mp, t, h)
+
+# Bits past `k` positions of a right shift by `k` are the padding zeros.
+def EI.bit_wshr_high(+k: Nat, +i: Nat, +m: Nat, +w: Word(m),
+    +hi: {Nat.is_le(m, Nat.add(k, i)) == True{} : Bool}) ->
+  {Arr.Arr.word_bit(i, m, EI.wshr(k, m, w)) == False{} : Bool}:
+  +hlt : {Nat.is_lt(Nat.add(k, i), m) == False{} : Bool} =
+    FT.FT.nat_lt_false_of_le(Nat.add(k, i), m, hi)
+  +eb : {Arr.Arr.word_bit(i, m, EI.wshr(k, m, w))
+         == Arr.Arr.word_bit(Nat.add(k, i), m, w) : Bool} =
+    EI.bit_wshr_u(k, i, m, w)
+  Equal.trans(Bool, Arr.Arr.word_bit(i, m, EI.wshr(k, m, w)),
+    Arr.Arr.word_bit(Nat.add(k, i), m, w), False{}, eb,
+    EI.bit_oob(Nat.add(k, i), m, w, hlt))
+
 # ---------------------------------------------------------------------------
 # Low bits zero
 # ---------------------------------------------------------------------------
@@ -324,6 +479,29 @@ def EI.lz_zero(+k: Nat, +m: Nat) ->
       {==}
     case 1n++kp 1n++mp:
       EI.lz_zero(kp, mp)
+
+# Dropping the lowest required bit of a low-zero bound.
+def EI.lz_pred(+k: Nat, +m: Nat, +w: Word(m),
+    +h: {EI.lz(1n+k, m, w) == True{} : Bool}) ->
+  {EI.lz(k, m, w) == True{} : Bool}:
+  match k:
+    case 0n:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          {==}
+    case 1n++kq:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          match w:
+            case WCon{b, +t}:
+              Logic.Proof.and_intro(Bool.not(b), EI.lz(kq, mp, t),
+                Logic.Proof.and_true_l(Bool.not(b), EI.lz(1n+kq, mp, t), h),
+                EI.lz_pred(kq, mp, t,
+                  Logic.Proof.and_true_r(Bool.not(b), EI.lz(1n+kq, mp, t), h)))
 
 # A false bit below the bound.
 def EI.bit_lz(+m: Nat, +w: Word(m), +k: Nat, +i: Nat,
@@ -633,3 +811,291 @@ def EI.bit_add_hi(+k: Nat, +m: Nat, +x: Word(m), +y: Word(m), +d: Nat,
                   WCon{xb, Word.add(mp, xt, yt)}, esum),
                 EI.bit_add_hi(kp, mp, xt, yt, d, hx,
                   Logic.Proof.and_true_r(Bool.not(yb), EI.lz(kp, mp, yt), hz)))
+
+# ---------------------------------------------------------------------------
+# The value of the low bits
+# ---------------------------------------------------------------------------
+
+# `to_nat` of a non-empty word in terms of its 0/1 head.
+def EI.to_nat_con(+b: Bool, +p: Nat, +t: Word(p)) ->
+  {Word.to_nat(1n+p, WCon{b, t})
+   == Nat.add(FU.FU.b2n(b), Nat.double(Word.to_nat(p, t))) : Nat}:
+  match b:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
+
+# The number the low `k` bits of `w` name.
+def EI.lowv(k: Nat, m: Nat, +w: Word(m)) -> Nat:
+  match k m:
+    case _ 0n:
+      0n
+    case 0n 1n++mp:
+      0n
+    case 1n++kp 1n++mp:
+      match w:
+        case WCon{b, t}:
+          Nat.add(FU.FU.b2n(b), Nat.double(EI.lowv(kp, mp, t)))
+
+# Truncating with the mask gives the value of the low bits.
+def EI.to_nat_and_mask(+k: Nat, +m: Nat, +w: Word(m)) ->
+  {Word.to_nat(m, Word.and(m, w, Arr.Arr.mask_word(k, m))) == EI.lowv(k, m, w)
+   : Nat}:
+  match k m:
+    case _ 0n:
+      match w:
+        case WNil{}:
+          {==}
+    case 0n 1n++mp:
+      match w:
+        case WCon{b, +t}:
+          +e1 : {Word.and(1n+mp, WCon{b, t}, Arr.Arr.mask_word(0n, 1n+mp))
+                 == WCon{False{}, Word.and(mp, t, Word.zero(mp))}
+                 : Word(1n+mp)} =
+            Equal.cong(Bool, Word(1n+mp),
+              z => WCon{z, Word.and(mp, t, Word.zero(mp))},
+              Bool.and(b, False{}), False{}, Arr.Arr.bool_and_false_r(b))
+          +e2 : {Word.and(mp, t, Word.zero(mp)) == Word.zero(mp) : Word(mp)} =
+            Arr.Arr.word_and_zero_r(mp, t)
+          Equal.trans(Nat,
+            Word.to_nat(1n+mp,
+              Word.and(1n+mp, WCon{b, t}, Arr.Arr.mask_word(0n, 1n+mp))),
+            Word.to_nat(1n+mp, WCon{False{}, Word.zero(mp)}),
+            0n,
+            Equal.cong(Word(1n+mp), Nat, z => Word.to_nat(1n+mp, z),
+              Word.and(1n+mp, WCon{b, t}, Arr.Arr.mask_word(0n, 1n+mp)),
+              WCon{False{}, Word.zero(mp)},
+              Equal.trans(Word(1n+mp),
+                Word.and(1n+mp, WCon{b, t}, Arr.Arr.mask_word(0n, 1n+mp)),
+                WCon{False{}, Word.and(mp, t, Word.zero(mp))},
+                WCon{False{}, Word.zero(mp)}, e1,
+                Equal.cong(Word(mp), Word(1n+mp), z => WCon{False{}, z},
+                  Word.and(mp, t, Word.zero(mp)), Word.zero(mp), e2))),
+            Equal.cong(Nat, Nat, z => Nat.double(z),
+              Word.to_nat(mp, Word.zero(mp)), 0n, FT.FT.word_to_nat_zero(mp)))
+    case 1n++kp 1n++mp:
+      match w:
+        case WCon{b, +t}:
+          +e1 : {Word.and(1n+mp, WCon{b, t}, Arr.Arr.mask_word(1n+kp, 1n+mp))
+                 == WCon{b, Word.and(mp, t, Arr.Arr.mask_word(kp, mp))}
+                 : Word(1n+mp)} =
+            Equal.cong(Bool, Word(1n+mp),
+              z => WCon{z, Word.and(mp, t, Arr.Arr.mask_word(kp, mp))},
+              Bool.and(b, True{}), b, Arr.Arr.bool_and_true_r(b))
+          +ih : {Word.to_nat(mp, Word.and(mp, t, Arr.Arr.mask_word(kp, mp)))
+                 == EI.lowv(kp, mp, t) : Nat} =
+            EI.to_nat_and_mask(kp, mp, t)
+          Equal.trans(Nat,
+            Word.to_nat(1n+mp,
+              Word.and(1n+mp, WCon{b, t}, Arr.Arr.mask_word(1n+kp, 1n+mp))),
+            Word.to_nat(1n+mp, WCon{b, Word.and(mp, t, Arr.Arr.mask_word(kp, mp))}),
+            Nat.add(FU.FU.b2n(b), Nat.double(EI.lowv(kp, mp, t))),
+            Equal.cong(Word(1n+mp), Nat, z => Word.to_nat(1n+mp, z),
+              Word.and(1n+mp, WCon{b, t}, Arr.Arr.mask_word(1n+kp, 1n+mp)),
+              WCon{b, Word.and(mp, t, Arr.Arr.mask_word(kp, mp))}, e1),
+            Equal.trans(Nat,
+              Word.to_nat(1n+mp, WCon{b, Word.and(mp, t, Arr.Arr.mask_word(kp, mp))}),
+              Nat.add(FU.FU.b2n(b),
+                Nat.double(Word.to_nat(mp, Word.and(mp, t, Arr.Arr.mask_word(kp, mp))))),
+              Nat.add(FU.FU.b2n(b), Nat.double(EI.lowv(kp, mp, t))),
+              EI.to_nat_con(b, mp, Word.and(mp, t, Arr.Arr.mask_word(kp, mp))),
+              Equal.cong(Nat, Nat, z => Nat.add(FU.FU.b2n(b), Nat.double(z)),
+                Word.to_nat(mp, Word.and(mp, t, Arr.Arr.mask_word(kp, mp))),
+                EI.lowv(kp, mp, t), ih)))
+
+# Adding a value whose low `k` bits are zero leaves the low value alone.
+def EI.lowv_add(+k: Nat, +m: Nat, +x: Word(m), +y: Word(m),
+    +hz: {EI.lz(k, m, y) == True{} : Bool}) ->
+  {EI.lowv(k, m, Word.add(m, x, y)) == EI.lowv(k, m, x) : Nat}:
+  match k:
+    case 0n:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          {==}
+    case 1n++kp:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          match x y:
+            case WCon{xb, +xt} WCon{yb, +yt}:
+              +eyb : {yb == False{} : Bool} =
+                Arr.Arr.bool_not_true(yb,
+                  Logic.Proof.and_true_l(Bool.not(yb), EI.lz(kp, mp, yt), hz))
+              +e1 : {Word.add(1n+mp, WCon{xb, xt}, WCon{yb, yt})
+                     == Word.add(1n+mp, WCon{xb, xt}, WCon{False{}, yt})
+                     : Word(1n+mp)} =
+                Equal.cong(Bool, Word(1n+mp),
+                  z => Word.add(1n+mp, WCon{xb, xt}, WCon{z, yt}), yb, False{},
+                  eyb)
+              +e2 : {Word.add(1n+mp, WCon{xb, xt}, WCon{False{}, yt})
+                     == WCon{xb, Word.add(mp, xt, yt)} : Word(1n+mp)} =
+                EI.add_head_false(mp, xb, xt, yt)
+              +esum : {Word.add(1n+mp, WCon{xb, xt}, WCon{yb, yt})
+                       == WCon{xb, Word.add(mp, xt, yt)} : Word(1n+mp)} =
+                Equal.trans(Word(1n+mp),
+                  Word.add(1n+mp, WCon{xb, xt}, WCon{yb, yt}),
+                  Word.add(1n+mp, WCon{xb, xt}, WCon{False{}, yt}),
+                  WCon{xb, Word.add(mp, xt, yt)}, e1, e2)
+              +ih : {EI.lowv(kp, mp, Word.add(mp, xt, yt))
+                     == EI.lowv(kp, mp, xt) : Nat} =
+                EI.lowv_add(kp, mp, xt, yt,
+                  Logic.Proof.and_true_r(Bool.not(yb), EI.lz(kp, mp, yt), hz))
+              Equal.trans(Nat,
+                EI.lowv(1n+kp, 1n+mp,
+                  Word.add(1n+mp, WCon{xb, xt}, WCon{yb, yt})),
+                EI.lowv(1n+kp, 1n+mp, WCon{xb, Word.add(mp, xt, yt)}),
+                EI.lowv(1n+kp, 1n+mp, WCon{xb, xt}),
+                Equal.cong(Word(1n+mp), Nat,
+                  z => EI.lowv(1n+kp, 1n+mp, z),
+                  Word.add(1n+mp, WCon{xb, xt}, WCon{yb, yt}),
+                  WCon{xb, Word.add(mp, xt, yt)}, esum),
+                Equal.trans(Nat,
+                  EI.lowv(1n+kp, 1n+mp, WCon{xb, Word.add(mp, xt, yt)}),
+                  Nat.add(FU.FU.b2n(xb),
+                    Nat.double(EI.lowv(kp, mp, Word.add(mp, xt, yt)))),
+                  EI.lowv(1n+kp, 1n+mp, WCon{xb, xt}),
+                  {==},
+                  Equal.trans(Nat,
+                    Nat.add(FU.FU.b2n(xb),
+                      Nat.double(EI.lowv(kp, mp, Word.add(mp, xt, yt)))),
+                    Nat.add(FU.FU.b2n(xb), Nat.double(EI.lowv(kp, mp, xt))),
+                    EI.lowv(1n+kp, 1n+mp, WCon{xb, xt}),
+                    Equal.cong(Nat, Nat,
+                      z => Nat.add(FU.FU.b2n(xb), Nat.double(z)),
+                      EI.lowv(kp, mp, Word.add(mp, xt, yt)),
+                      EI.lowv(kp, mp, xt), ih),
+                    {==})))
+
+# ---------------------------------------------------------------------------
+# Shifting left keeps the low bits zero
+# ---------------------------------------------------------------------------
+
+# The shifted word keeps the low bits of the word it was built from.
+def EI.shlput_lz(+p: Nat, +m: Nat, +b: Bool, +t: Word(m),
+    +hz: {EI.lz(p, 1n+m, WCon{b, t}) == True{} : Bool}) ->
+  {EI.lz(p, m, Word.shl.put(m, b, t)) == True{} : Bool}:
+  match p:
+    case 0n:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          {==}
+    case 1n++pp:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          match t:
+            case WCon{tb, +tt}:
+              Logic.Proof.and_intro(Bool.not(b), EI.lz(pp, mp, Word.shl.put(mp, tb, tt)),
+                Logic.Proof.and_true_l(Bool.not(b), EI.lz(pp, 1n+mp, WCon{tb, tt}),
+                  hz),
+                EI.shlput_lz(pp, mp, tb, tt,
+                  Logic.Proof.and_true_r(Bool.not(b),
+                    EI.lz(pp, 1n+mp, WCon{tb, tt}), hz)))
+
+# The empty low-zero bound always holds.
+def EI.lz0(+m: Nat, +w: Word(m)) -> {EI.lz(0n, m, w) == True{} : Bool}:
+  match m:
+    case 0n:
+      {==}
+    case 1n++mp:
+      {==}
+
+# Shifting left grows a low-zero bound by one.
+def EI.shl_lz(+p: Nat, +m: Nat, +y: Word(m),
+    +hy: {EI.lz(p, m, y) == True{} : Bool}) ->
+  {EI.lz(1n+p, m, Word.shl(m, y)) == True{} : Bool}:
+  match p:
+    case 0n:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          match y:
+            case WCon{yb, +yt}:
+              EI.lz0(mp, Word.shl.put(mp, yb, yt))
+    case 1n++pp:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          match y:
+            case WCon{yb, +yt}:
+              EI.shlput_lz(1n+pp, mp, yb, yt, hy)
+
+# A left shift by `k` has its low `k` bits false.
+def EI.wshl_lz(+k: Nat, +m: Nat, +w: Word(m)) ->
+  {EI.lz(k, m, EI.wshl(k, m, w)) == True{} : Bool}:
+  match k:
+    case 0n:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          {==}
+    case 1n++kp:
+      match m:
+        case 0n:
+          {==}
+        case 1n++mp:
+          EI.shl_lz(kp, 1n+mp, EI.wshl(kp, 1n+mp, w),
+            EI.wshl_lz(kp, 1n+mp, w))
+
+# ---------------------------------------------------------------------------
+# Multiplication by the one-bit exact flag and by 2^18
+# ---------------------------------------------------------------------------
+
+# Multiplying by zero from the left is zero.
+def EI.mul_go_zero(+n: Nat, +m: Nat, +b: Word(n), +acc: Word(n)) ->
+  {Word.mul.go(n, m, Word.zero(m), b, acc) == acc : Word(n)}:
+  match m:
+    case 0n:
+      {==}
+    case 1n++mp:
+      EI.mul_go_zero(n, mp, Word.shl(n, b), acc)
+
+def EI.mul_zero_left(+b: U32) -> {U32.mul(0, b) == 0 : U32}:
+  match b:
+    case U32{w}:
+      Equal.cong(Word(32n), U32, z => U32{z},
+        Word.mul(32n, Word.zero(32n), w), Word.zero(32n),
+        EI.mul_go_zero(32n, 32n, w, Word.zero(32n)))
+
+def EI.mul_one_left(+b: U32) -> {U32.mul(1, b) == b : U32}:
+  match b:
+    case U32{w}:
+      +eg : {Word.mul(32n, WCon{True{}, Word.zero(31n)}, w)
+             == Word.add(32n, Word.zero(32n), w) : Word(32n)} =
+        EI.mul_go_zero(32n, 31n, Word.shl(32n, w),
+          Word.add(32n, Word.zero(32n), w))
+      +ea : {Word.add(32n, Word.zero(32n), w) == w : Word(32n)} =
+        FT.FT.word_adc_zero_l(32n, w)
+      Equal.trans(U32, U32.mul(1, U32{w}),
+        U32{Word.add(32n, Word.zero(32n), w)}, U32{w},
+        Equal.cong(Word(32n), U32, z => U32{z},
+          Word.mul(32n, WCon{True{}, Word.zero(31n)}, w),
+          Word.add(32n, Word.zero(32n), w), eg),
+        Equal.cong(Word(32n), U32, z => U32{z},
+          Word.add(32n, Word.zero(32n), w), w, ea))
+
+# The top bit of a wrapping difference, which `lt01` reads.
+def EI.lt01_msb(+a: U32, +b: U32) -> Bool:
+  FA.FA.msb(32n, False{}, Word.sub(32n, Arr.Arr.u32_word(a), Arr.Arr.u32_word(b)))
+
+# `lt01` is the 0/1 encoding of that bit.
+def EI.lt01_eq(+a: U32, +b: U32) ->
+  {A.lt01(a, b) == FA.FA.b01(EI.lt01_msb(a, b)) : U32}:
+  match a b:
+    case U32{wa} U32{wb}:
+      Equal.trans(U32, A.lt01(U32{wa}, U32{wb}),
+        U32{WCon{FA.FA.msb(32n, False{}, Word.sub(32n, wa, wb)),
+             Word.zero(31n)}},
+        FA.FA.b01(FA.FA.msb(32n, False{}, Word.sub(32n, wa, wb))),
+        FA.FA.shr31(Word.sub(32n, wa, wb)),
+        FA.FA.bit01(FA.FA.msb(32n, False{}, Word.sub(32n, wa, wb))))
