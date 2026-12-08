@@ -6108,3 +6108,32 @@ def EI.add2_3(+s0: U32,
         U32.to_nat(U32.add(s0, 3)), Nat.add(U32.to_nat(s0), 3n), e3)),
     h)
 
+# A slot entirely below the target slot, or entirely above it: its first read
+# cell is outside the written cells.
+def EI.side2(+s: U32, +s0: U32,
+    +hs30: {U32.is_lt(s0, 1073741824) == True{} : Bool},
+    +h: {Bool.or(
+           Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+           Nat.is_lt(U32.to_nat(U32.add(s0, 3)), U32.to_nat(s))) == True{}
+        : Bool}) ->
+  {Bool.or(
+     Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+     Nat.is_lt(U32.to_nat(U32.add(s0, 2)), U32.to_nat(s))) == True{} : Bool}:
+  +hle : {Nat.is_le(U32.to_nat(U32.add(s0, 2)), U32.to_nat(U32.add(s0, 3)))
+          == True{} : Bool} =
+    EI.add2_3(s0, hs30)
+  WCP.WC.or_elim(
+    {Bool.or(
+       Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+       Nat.is_lt(U32.to_nat(U32.add(s0, 2)), U32.to_nat(s))) == True{} : Bool},
+    Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+    Nat.is_lt(U32.to_nat(U32.add(s0, 3)), U32.to_nat(s)), h,
+    ha => WCP.WC.or_l(
+      Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+      Nat.is_lt(U32.to_nat(U32.add(s0, 2)), U32.to_nat(s)), ha),
+    hb => WCP.WC.or_r(
+      Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+      Nat.is_lt(U32.to_nat(U32.add(s0, 2)), U32.to_nat(s)),
+      NatProof.Nat.is_le_lt_trans(U32.to_nat(U32.add(s0, 2)),
+        U32.to_nat(U32.add(s0, 3)), U32.to_nat(s), hle, hb)))
+
