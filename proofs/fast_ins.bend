@@ -5655,3 +5655,208 @@ def EI.kept_fold(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
             NatProof.NatPrf.add_succ(i, rp)), e)
       (EI.run_cell(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, run, k, i, hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0, z1, z2, z3, hs_end, hlo, hle, hcw, hik),
        EI.kept_fold(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, run, k, hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0, z1, z2, z3, hs_end, hlo, hle, hcw, rp, 1n+i, e2))
+
+# ---------------------------------------------------------------------------
+# Run cells of the copied run
+# ---------------------------------------------------------------------------
+#
+# The copy appends the current set's ids at the destination, so the cells
+# `dst + i` of the view after the insert hold the cells `src + i` of the view
+# before it. The block is stated cell by cell and folded over the count, with
+# the destination cell of each step taken from the finished copy.
+
+# The cells `dst + i` up to `dst + i + k - 1` hold the cells `src + i`.
+def EI.CellsCopied(+a2: EV.EV.Tr, +a: EV.EV.Tr, +src: U32, +dst: U32, +i: Nat,
+    k: Nat) -> Type:
+  match k:
+    case 0n:
+      Unit
+    case 1n+kp:
+      {EV.EV.vget(a2, EP.EP.at(dst, i)) == EV.EV.vget(a, EP.EP.at(src, i))
+       : U32}
+      & EI.CellsCopied(a2, a, src, dst, 1n+i, kp)
+
+# A cell of the copied run in the view after the insert: the four writes of the
+# slot are below it and the copy put the source cell there.
+def EI.copied_cell(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +i: Nat,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hsd: {Nat.is_le(U32.to_nat(src),
+                     U32.to_nat(WCP.WC.dst(c, g, v))) == True{} : Bool},
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hs_end: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                        U32.to_nat(Geo.off_wit(c, g))) == True{} : Bool},
+    +hj: {Nat.is_lt(i, N) == True{} : Bool}) ->
+  {EV.EV.vget(
+     EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+     EP.EP.at(WCP.WC.dst(c, g, v), i))
+   == EV.EV.vget(m0, EP.EP.at(src, i)) : U32}:
+  Arr.DPair{+pd1, +pd2} = pdN
+  +dstv : U32 = WCP.WC.dst(c, g, v)
+  +x : U32 = EP.EP.at(dstv, i)
+  +hNpow : {Nat.is_lt(N, FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(N, Nat.add(U32.to_nat(dstv), N),
+      FT.FT.pow2(d), NatProof.Nat.is_le_add_self_l(U32.to_nat(dstv), N), pd1)
+  +hjpow : {Nat.is_lt(i, FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(i, N, FT.FT.pow2(d), hj,
+      NatProof.Nat.is_le_of_lt(N, FT.FT.pow2(d), hNpow))
+  +a1 : {Nat.is_lt(Nat.add(U32.to_nat(dstv), N),
+                   U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(dstv), N),
+      Nat.add(Nat.add(U32.to_nat(dstv), N), 1n),
+      U32.to_nat(Geo.total_size(c, g)),
+      WCP.WC.lt_add_one(Nat.add(U32.to_nat(dstv), N)), pd2)
+  +hNtot : {Nat.is_lt(N, U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(N, Nat.add(U32.to_nat(dstv), N),
+      U32.to_nat(Geo.total_size(c, g)),
+      NatProof.Nat.is_le_add_self_l(U32.to_nat(dstv), N), a1)
+  +hiT : {Nat.is_lt(i, U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(i, N, U32.to_nat(Geo.total_size(c, g)), hj,
+      NatProof.Nat.is_le_of_lt(N, U32.to_nat(Geo.total_size(c, g)), hNtot))
+  +hn : {U32.to_nat(U32.from_nat(i)) == i : Nat} =
+    FT.FT.u32_to_nat_from_nat(d, i, hlt, hjpow)
+  +hiT2 : {Nat.is_lt(U32.to_nat(U32.from_nat(i)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.from_nat(i)), U32.to_nat(Geo.total_size(c, g))),
+      Nat.is_lt(i, U32.to_nat(Geo.total_size(c, g))), True{},
+      Equal.cong(Nat, Bool,
+        z => Nat.is_lt(z, U32.to_nat(Geo.total_size(c, g))),
+        U32.to_nat(U32.from_nat(i)), i, hn),
+      hiT)
+  +hif : {U32.is_lt(U32.from_nat(i), 1073741824) == True{} : Bool} =
+    GL.GL.lt_lt_trans(U32.from_nat(i), Geo.total_size(c, g), 1073741824,
+      WCP.WC.u32_lt_of_nat(U32.from_nat(i), Geo.total_size(c, g), hiT2),
+      htot30)
+  +hxnat : {U32.to_nat(x) == Nat.add(U32.to_nat(dstv), i) : Nat} =
+    WCP.WC.add_from_nat(d, dstv, i, hlt, hdst30, hif, hjpow)
+  +hlo : {Nat.is_le(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(dstv)) == True{}
+          : Bool} =
+    WCP.WC.dst_le_wit(c, g, v, GL.GL.off_wit_lt(c, g, hlay), hcur30)
+  +h1 : {Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(dstv)) == True{}
+         : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(s), 3n),
+      U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(dstv), hs_end, hlo)
+  +h2 : {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                   Nat.add(U32.to_nat(dstv), i)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(s), 3n), U32.to_nat(dstv),
+      Nat.add(U32.to_nat(dstv), i), h1,
+      FT.FT.nat_le_add_l(U32.to_nat(dstv), i))
+  +hxs : {Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(x)) == True{}
+          : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(x)),
+      Nat.is_lt(Nat.add(U32.to_nat(s), 3n), Nat.add(U32.to_nat(dstv), i)),
+      True{},
+      Equal.cong(Nat, Bool,
+        z => Nat.is_lt(Nat.add(U32.to_nat(s), 3n), z), U32.to_nat(x),
+        Nat.add(U32.to_nat(dstv), i), hxnat), h2)
+  +zx : {Arr.Arr.u32_zero_from(d, x) == True{} : Bool} =
+    WCP.WC.zf_cell(d, dstv, i, N, hlt, hdst30, hif, hj, pd1)
+  +hdnw : EV.EV.TDepth(d, WCP.WC.nwv(m0, src, c, g, n, hint, v)) =
+    WCP.WC.nwv_depth(d, m0, src, c, g, n, hint, v, hdm0)
+  Equal.trans(U32,
+    EV.EV.vget(
+      EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), x),
+    EV.EV.vget(WCP.WC.nwv(m0, src, c, g, n, hint, v), x),
+    EV.EV.vget(m0, EP.EP.at(src, i)),
+    EI.vset4_get_above(d, WCP.WC.nwv(m0, src, c, g, n, hint, v), s, x, k1, k2,
+      k3, k4, hdnw, hlt, hs30, z0, z1, z2, z3, zx, hxs),
+    WCP.WC.nwv_cell(d, c, g, m0, src, n, hint, v, N, i, hdm0, hlay, hlt, hfit,
+      htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, hsd, pdN, psN, hj))
+
+# The copied cells, folded over the count with the invariant `i + r == N`.
+def EI.copied_run(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hsd: {Nat.is_le(U32.to_nat(src),
+                     U32.to_nat(WCP.WC.dst(c, g, v))) == True{} : Bool},
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hs_end: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                        U32.to_nat(Geo.off_wit(c, g))) == True{} : Bool},
+    +r: Nat, +i: Nat, +e: {Nat.add(i, r) == N : Nat}) ->
+  EI.CellsCopied(
+    EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), m0,
+    src, WCP.WC.dst(c, g, v), i, r):
+  match r:
+    case 0n:
+      Unit{}
+    case 1n+rp:
+      +hik : {Nat.is_lt(i, N) == True{} : Bool} =
+        (%e : {Nat.is_lt(i, _) == True{} : Bool}
+         EI.lt_add_succ(i, rp))
+      +e2 : {Nat.add(1n+i, rp) == N : Nat} =
+        Equal.trans(Nat, 1n+Nat.add(i, rp), Nat.add(i, 1n+rp), N,
+          Equal.sym(Nat, Nat.add(i, 1n+rp), 1n+Nat.add(i, rp),
+            NatProof.NatPrf.add_succ(i, rp)), e)
+      (EI.copied_cell(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, i,
+         hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN,
+         pdN, psN, hsd, hs30, z0, z1, z2, z3, hs_end, hik),
+       EI.copied_run(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+         hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN,
+         pdN, psN, hsd, hs30, z0, z1, z2, z3, hs_end, rp, 1n+i, e2))
+
+# The copied block, rebuilt as the cell chain of the run it names.
+def EI.cells_copied_from(+a2: EV.EV.Tr, +a: EV.EV.Tr, +src: U32, +dst: U32,
+    xs: +List<U32>, +i: Nat,
+    cs: EI.CellsCopied(a2, a, src, dst, i, List.length(&2, U32, xs)),
+    hs: EP.EP.CellsFrom(a, src, i, xs)) -> EP.EP.CellsFrom(a2, dst, i, xs):
+  match xs:
+    case Nil{}:
+      Unit{}
+    case Con{+x, +t}:
+      (e0, et) = cs
+      (h0, ht) = hs
+      (Equal.trans(U32, EV.EV.vget(a2, EP.EP.at(dst, i)),
+         EV.EV.vget(a, EP.EP.at(src, i)), x, e0, h0),
+       EI.cells_copied_from(a2, a, src, dst, t, 1n+i, et, ht))
