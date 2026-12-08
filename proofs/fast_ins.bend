@@ -6072,3 +6072,39 @@ def EI.slot_keep(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32, +woff: U32,
         hw2)
     EI.slot_keep_go(m, m2, s0, woff, G, C, ok(hm), hp, hw, cs)
 
+# ---------------------------------------------------------------------------
+# The two read cells of a kept slot
+# ---------------------------------------------------------------------------
+#
+# A slot is read through its packed cell `s0 + 2` and its witness cell
+# `s0 + 3`. Both are inside the table, and a slot that is not the target slot
+# lies either entirely below its four cells or entirely above them.
+
+# The two read cells keep their order.
+def EI.add2_3(+s0: U32,
+    +hs30: {U32.is_lt(s0, 1073741824) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(U32.add(s0, 2)), U32.to_nat(U32.add(s0, 3)))
+   == True{} : Bool}:
+  +e2 : {U32.to_nat(U32.add(s0, 2)) == Nat.add(U32.to_nat(s0), 2n) : Nat} =
+    GL.GL.add_nat(s0, 2, hs30, {==})
+  +e3 : {U32.to_nat(U32.add(s0, 3)) == Nat.add(U32.to_nat(s0), 3n) : Nat} =
+    GL.GL.add_nat(s0, 3, hs30, {==})
+  +h : {Nat.is_le(Nat.add(U32.to_nat(s0), 2n), Nat.add(U32.to_nat(s0), 3n))
+        == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(2n, 3n, U32.to_nat(s0), {==})
+  Equal.trans(Bool,
+    Nat.is_le(U32.to_nat(U32.add(s0, 2)), U32.to_nat(U32.add(s0, 3))),
+    Nat.is_le(Nat.add(U32.to_nat(s0), 2n), Nat.add(U32.to_nat(s0), 3n)),
+    True{},
+    Equal.trans(Bool,
+      Nat.is_le(U32.to_nat(U32.add(s0, 2)), U32.to_nat(U32.add(s0, 3))),
+      Nat.is_le(Nat.add(U32.to_nat(s0), 2n), U32.to_nat(U32.add(s0, 3))),
+      Nat.is_le(Nat.add(U32.to_nat(s0), 2n), Nat.add(U32.to_nat(s0), 3n)),
+      Equal.cong(Nat, Bool,
+        z => Nat.is_le(z, U32.to_nat(U32.add(s0, 3))),
+        U32.to_nat(U32.add(s0, 2)), Nat.add(U32.to_nat(s0), 2n), e2),
+      Equal.cong(Nat, Bool,
+        z => Nat.is_le(Nat.add(U32.to_nat(s0), 2n), z),
+        U32.to_nat(U32.add(s0, 3)), Nat.add(U32.to_nat(s0), 3n), e3)),
+    h)
+
