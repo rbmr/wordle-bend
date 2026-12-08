@@ -6493,16 +6493,22 @@ def EI.slot3_lt_hi(+o: Nat, +m1: Nat, +m2: Nat, +hh: Nat, +h: U32, +k: U32,
 # one bucket at a time) gives the joint form, and `EI.inv_get` reads the joint
 # form at a bucket.
 
+# One slot: its claim and its run, both under the one hypothesis that the slot
+# holds a witness. Keeping the slot needs the run's bounds, which only the run
+# half carries, so the two halves are claimed together under that hypothesis
+# rather than one after the other.
+def EI.JSlot(+a: EV.EV.Tr, -s: U32, -woff: U32, -wsz: U32, -cur: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>) -> Type:
+  @hw: {U32.is_eq(EP.EP.rd(a, U32.add(s, 3)), 0) == False{} : Bool} ->
+    EI.SlotBody(a, s, woff, G, C) & EI.WitBody(a, s, woff, wsz, cur)
+
 # Both slots of a bucket: their claims and their runs.
 def EI.BucketOk(+a: EV.EV.Tr, -c: U32, -gg: U32, +b: U32,
     -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, -cur: Nat) -> Type:
-  (EP.EP.SlotOk(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), G, C)
-   & EP.EP.SlotOk(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
-       G, C))
-  & (EI.WitSlot(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg),
-       Geo.wit_size(c), cur)
-     & EI.WitSlot(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
-         Geo.wit_size(c), cur))
+  EI.JSlot(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), Geo.wit_size(c), cur,
+    G, C)
+  & EI.JSlot(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+      Geo.wit_size(c), cur, G, C)
 
 # Every bucket of the table.
 def EI.InvJ(+a: EV.EV.Tr, -c: U32, -gg: U32,
@@ -6510,7 +6516,15 @@ def EI.InvJ(+a: EV.EV.Tr, -c: U32, -gg: U32,
   @b: U32 -> {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool} ->
     EI.BucketOk(a, c, gg, b, G, C, cur)
 
-# The two halves of a bucket, each taken apart once and put back as one claim.
+# One slot's claim and its run, paired under its witness hypothesis.
+def EI.jslot_of(+a: EV.EV.Tr, +s: U32, +woff: U32, +wsz: U32, +cur: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    ok: EP.EP.SlotOk(a, s, woff, G, C),
+    ws: EI.WitSlot(a, s, woff, wsz, cur)) ->
+  EI.JSlot(a, s, woff, wsz, cur, G, C):
+  +hw => (ok(hw), ws(hw))
+
+# The two halves of a bucket, each taken apart once and put back as one slot.
 def EI.bucket_ok_join(+a: EV.EV.Tr, +c: U32, +gg: U32, +b: U32,
     -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, +cur: Nat,
     p: EP.EP.SlotOk(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), G, C)
@@ -6522,7 +6536,10 @@ def EI.bucket_ok_join(+a: EV.EV.Tr, +c: U32, +gg: U32, +b: U32,
           Geo.wit_size(c), cur)) -> EI.BucketOk(a, c, gg, b, G, C, cur):
   (x, y) = p
   (u, v) = q
-  ((x, y), (u, v))
+  (EI.jslot_of(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), Geo.wit_size(c),
+     cur, G, C, x, u),
+   EI.jslot_of(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+     Geo.wit_size(c), cur, G, C, y, v))
 
 # The split invariant gives the joint one.
 def EI.inv_to_joint(+a: EV.EV.Tr, +c: U32, +gg: U32,
