@@ -6539,3 +6539,37 @@ def EI.inv_get(+a: EV.EV.Tr, +c: U32, +gg: U32,
     inv: EI.InvJ(a, c, gg, G, C, cur)) ->
   EI.BucketOk(a, c, gg, b, G, C, cur):
   inv(b)(hb)
+
+# ---------------------------------------------------------------------------
+# One slot's claim and run, both at once
+# ---------------------------------------------------------------------------
+#
+# A slot that kept its cells and its run keeps both halves of its credit: the
+# claim, because the run cells did not move, and the run, because the run only
+# has to stay below the cursor, which grew. A slot whose witness cell is zero
+# claims nothing, and both halves are vacuous.
+
+def EI.keep_pair(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32, +woff: U32,
+    +wsz: U32, +cur0: Nat, +cur1: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +hp: {EV.EV.vget(m2, U32.add(s0, 2)) == EV.EV.vget(m, U32.add(s0, 2))
+          : U32},
+    +hw: {EV.EV.vget(m2, U32.add(s0, 3)) == EV.EV.vget(m, U32.add(s0, 3))
+          : U32},
+    cs: EI.CellsSame(m2, m,
+      EP.EP.run_off(woff, EV.EV.vget(m, U32.add(s0, 3))), 0n,
+      EP.EP.pk_n(EV.EV.vget(m, U32.add(s0, 2)))),
+    ok: EP.EP.SlotOk(m, s0, woff, G, C),
+    ws: EI.WitSlot(m, s0, woff, wsz, cur0),
+    +hcle: {Nat.is_le(cur0, cur1) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(wsz)) == True{} : Bool}) ->
+  EP.EP.SlotOk(m2, s0, woff, G, C) & EI.WitSlot(m2, s0, woff, wsz, cur1):
+  (EI.slot_keep(m, m2, s0, woff, G, C, cs, ok, hp, hw),
+   EI.witslot_keep(m, m2, s0, woff, wsz, cur0, cur1, ws, hp, hw, hcle, hcw))
+
+def EI.zero_pair(+m: EV.EV.Tr, +s0: U32, +woff: U32, +wsz: U32, +cur: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +hz: {EV.EV.vget(m, U32.add(s0, 3)) == 0 : U32}) ->
+  EP.EP.SlotOk(m, s0, woff, G, C) & EI.WitSlot(m, s0, woff, wsz, cur):
+  (EI.slotok_zero(m, s0, woff, G, C, hz),
+   EI.witslot_zero(m, s0, woff, wsz, cur, hz))
