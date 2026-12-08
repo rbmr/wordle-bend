@@ -6476,3 +6476,66 @@ def EI.slot3_lt_hi(+o: Nat, +m1: Nat, +m2: Nat, +hh: Nat, +h: U32, +k: U32,
   NatProof.Nat.is_lt_le_trans(Nat.add(Nat.add(Nat.add(o, m1), hh), 3n),
     Nat.add(o, m2),
     Nat.add(Nat.add(Nat.add(o, m2), U32.to_nat(h)), U32.to_nat(k)), hAB, hC)
+
+# ---------------------------------------------------------------------------
+# The invariant as one claim per bucket
+# ---------------------------------------------------------------------------
+#
+# The table invariant is a statement about every bucket: both slots of every
+# bucket keep their claim and their run. The two halves are one claim per
+# bucket, because keeping a slot's claim needs that slot's run bounds: the run
+# cells lie below the copy's destination only because the run ends below the
+# cursor, and that is the witness half. A proof that quantifies over the
+# buckets twice would consume the witness half twice, so the invariant is
+# stated once per bucket, carrying both halves.
+#
+# `EI.inv_to_joint` shows that the split form `EI.Inv` (which the lookup reads
+# one bucket at a time) gives the joint form, and `EI.inv_get` reads the joint
+# form at a bucket.
+
+# Both slots of a bucket: their claims and their runs.
+def EI.BucketOk(+a: EV.EV.Tr, -c: U32, -gg: U32, +b: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, -cur: Nat) -> Type:
+  (EP.EP.SlotOk(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), G, C)
+   & EP.EP.SlotOk(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+       G, C))
+  & (EI.WitSlot(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg),
+       Geo.wit_size(c), cur)
+     & EI.WitSlot(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+         Geo.wit_size(c), cur))
+
+# Every bucket of the table.
+def EI.InvJ(+a: EV.EV.Tr, -c: U32, -gg: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, -cur: Nat) -> Type:
+  @b: U32 -> {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool} ->
+    EI.BucketOk(a, c, gg, b, G, C, cur)
+
+# The two halves of a bucket, each taken apart once and put back as one claim.
+def EI.bucket_ok_join(+a: EV.EV.Tr, +c: U32, +gg: U32, +b: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, +cur: Nat,
+    p: EP.EP.SlotOk(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), G, C)
+      & EP.EP.SlotOk(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg), G,
+          C),
+    q: EI.WitSlot(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg),
+        Geo.wit_size(c), cur)
+      & EI.WitSlot(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+          Geo.wit_size(c), cur)) -> EI.BucketOk(a, c, gg, b, G, C, cur):
+  (x, y) = p
+  (u, v) = q
+  ((x, y), (u, v))
+
+# The split invariant gives the joint one.
+def EI.inv_to_joint(+a: EV.EV.Tr, +c: U32, +gg: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, +cur: Nat,
+    inv: EI.Inv(a, c, gg, G, C, cur)) -> EI.InvJ(a, c, gg, G, C, cur):
+  (tt, wb) = inv
+  +b => +hb =>
+    EI.bucket_ok_join(a, c, gg, b, G, C, cur, tt(b)(hb), wb(b)(hb))
+
+# The joint invariant read at one bucket.
+def EI.inv_get(+a: EV.EV.Tr, +c: U32, +gg: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, +cur: Nat, +b: U32,
+    +hb: {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool},
+    inv: EI.InvJ(a, c, gg, G, C, cur)) ->
+  EI.BucketOk(a, c, gg, b, G, C, cur):
+  inv(b)(hb)
