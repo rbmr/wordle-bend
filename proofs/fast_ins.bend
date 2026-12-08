@@ -5919,3 +5919,156 @@ def EI.same_kept(+a2: EV.EV.Tr, +a: EV.EV.Tr, +off: U32, +k: Nat, +i: Nat,
         EI.u32_eq_is_eq(EV.EV.vget(a2, EP.EP.at(off, i)),
           EV.EV.vget(a, EP.EP.at(off, i)), e0),
         EI.same_kept(a2, a, off, kp, 1n+i, et))
+
+# ---------------------------------------------------------------------------
+# A table cell outside the target slot
+# ---------------------------------------------------------------------------
+#
+# The insert writes the four cells of one slot. A cell of another slot is
+# either below the written cells or above them, so the four writes leave it
+# alone; the copy leaves it alone too, in the no-wrap branch because it lies
+# below the destination.
+
+def EI.nw_cell_off(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +x: U32,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hx: {Nat.is_lt(U32.to_nat(x), Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                                           U32.to_nat(Geo.tt_size(c)))) == True{}
+          : Bool},
+    +hyt: {Bool.or(Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(x)),
+                   Nat.is_lt(U32.to_nat(x), U32.to_nat(s))) == True{} : Bool}) ->
+  {EV.EV.vget(
+     EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), x)
+   == EV.EV.vget(m0, x) : U32}:
+  +hxlt : {Nat.is_lt(U32.to_nat(x), U32.to_nat(WCP.WC.dst(c, g, v))) == True{}
+           : Bool} =
+    EI.tbl_lt_dst(c, g, x, v, hlay, hwt, hcur30, hx)
+  +zx : {Arr.Arr.u32_zero_from(d, x) == True{} : Bool} =
+    EI.tbl_zf(d, c, g, x, hlay, hfit, hwt, hx)
+  +hnc : {U32.is_eq(x, W.wcurcell(c, g)) == False{} : Bool} =
+    EI.tbl_ne_qgen(c, g, x, 614, hlay, {==}, hx)
+  +hnr : {U32.is_eq(x, W.wrescell(c, g)) == False{} : Bool} =
+    EI.tbl_ne_qgen(c, g, x, 615, hlay, {==}, hx)
+  WCP.WC.or_elim(
+    {EV.EV.vget(
+       EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), x)
+     == EV.EV.vget(m0, x) : U32},
+    Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(x)),
+    Nat.is_lt(U32.to_nat(x), U32.to_nat(s)), hyt,
+    ha => EI.nw_cell_above(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+      x, hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN,
+      pdN, psN, hs30, z0, z1, z2, z3, zx, ha, hxlt, hnc, hnr),
+    hb => EI.nw_cell_below(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+      x, hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN,
+      pdN, psN, hs30, z0, z1, z2, z3, zx, hb, hxlt, hnc, hnr))
+
+# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# A slot whose cells and run did not move
+# ---------------------------------------------------------------------------
+#
+# The block fold hands the run's cell equalities over as data, so the slot
+# lemma takes them directly: the packed and the witness cell still hold what
+# they held, and the cells of the run below `lim` did not move.
+
+def EI.slot_keep_go(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32, +woff: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    res: EI.SlotBody(m, s0, woff, G, C),
+    +hp: {EV.EV.vget(m2, U32.add(s0, 2)) == EV.EV.vget(m, U32.add(s0, 2))
+          : U32},
+    +hw: {EV.EV.vget(m2, U32.add(s0, 3)) == EV.EV.vget(m, U32.add(s0, 3))
+          : U32},
+    cs: EI.CellsSame(m2, m,
+      EP.EP.run_off(woff, EV.EV.vget(m, U32.add(s0, 3))), 0n,
+      EP.EP.pk_n(EV.EV.vget(m, U32.add(s0, 2))))) ->
+  EI.SlotBody(m2, s0, woff, G, C):
+  (+ids, rest) = res
+  (cells, rest2) = rest
+  (+hlenm, rest3) = rest2
+  (+W, rest4) = rest3
+  (hdecm, lbm) = rest4
+  +rm : U32 = EP.EP.run_off(woff, EV.EV.vget(m, U32.add(s0, 3)))
+  +nm : Nat = EP.EP.pk_n(EV.EV.vget(m, U32.add(s0, 2)))
+  +er2 : {EP.EP.run_off(woff, EV.EV.vget(m2, U32.add(s0, 3))) == rm : U32} =
+    Equal.cong(U32, U32, z => EP.EP.run_off(woff, z),
+      EV.EV.vget(m2, U32.add(s0, 3)), EV.EV.vget(m, U32.add(s0, 3)), hw)
+  +ecs : {EP.EP.pk_n(EV.EV.vget(m, U32.add(s0, 2)))
+          == List.length(&2, U32, ids) : Nat} =
+    Equal.sym(Nat, List.length(&2, U32, ids),
+      EP.EP.pk_n(EV.EV.vget(m, U32.add(s0, 2))), hlenm)
+  cs2 : EI.CellsSame(m2, m, rm, 0n, List.length(&2, U32, ids)) =
+    %ecs : EI.CellsSame(m2, m, rm, 0n, _)
+    cs
+  cells2 : EP.EP.CellsFrom(m2, rm, 0n, ids) =
+    EI.cells_from_same(m2, m, rm, ids, 0n, cs2, cells)
+  +e2 : {List.length(&2, U32, ids)
+         == EP.EP.pk_n(EV.EV.vget(m2, U32.add(s0, 2))) : Nat} =
+    Equal.trans(Nat, List.length(&2, U32, ids), nm,
+      EP.EP.pk_n(EV.EV.vget(m2, U32.add(s0, 2))), hlenm,
+      Equal.sym(Nat, EP.EP.pk_n(EV.EV.vget(m2, U32.add(s0, 2))), nm,
+        Equal.cong(U32, Nat, z => EP.EP.pk_n(z),
+          EV.EV.vget(m2, U32.add(s0, 2)), EV.EV.vget(m, U32.add(s0, 2)), hp)))
+  +ev2 : {EP.EP.pk_val(EV.EV.vget(m, U32.add(s0, 2)))
+          == EP.EP.pk_val(EV.EV.vget(m2, U32.add(s0, 2))) : Nat} =
+    Equal.cong(U32, Nat, z => EP.EP.pk_val(z),
+      EV.EV.vget(m, U32.add(s0, 2)), EV.EV.vget(m2, U32.add(s0, 2)),
+      Equal.sym(U32, EV.EV.vget(m2, U32.add(s0, 2)),
+        EV.EV.vget(m, U32.add(s0, 2)), hp))
+  (ids,
+   (EI.cells_run(m2, woff, EV.EV.vget(m2, U32.add(s0, 3)), rm, ids,
+      Equal.sym(U32, EP.EP.run_off(woff, EV.EV.vget(m2, U32.add(s0, 3))), rm,
+        er2), cells2),
+    (e2, (W, (hdecm,
+      EI.lb_val(G, W, EP.EP.pk_val(EV.EV.vget(m, U32.add(s0, 2))),
+        EP.EP.pk_val(EV.EV.vget(m2, U32.add(s0, 2))), ev2, lbm))))))
+
+def EI.slot_keep(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32, +woff: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    cs: EI.CellsSame(m2, m,
+      EP.EP.run_off(woff, EV.EV.vget(m, U32.add(s0, 3))), 0n,
+      EP.EP.pk_n(EV.EV.vget(m, U32.add(s0, 2)))),
+    ok: EP.EP.SlotOk(m, s0, woff, G, C),
+    +hp: {EV.EV.vget(m2, U32.add(s0, 2)) == EV.EV.vget(m, U32.add(s0, 2))
+          : U32},
+    +hw: {EV.EV.vget(m2, U32.add(s0, 3)) == EV.EV.vget(m, U32.add(s0, 3))
+          : U32}) ->
+  EP.EP.SlotOk(m2, s0, woff, G, C):
+  hw2 =>
+    +hm : {U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0) == False{} : Bool} =
+      Equal.trans(Bool,
+        U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0),
+        U32.is_eq(EV.EV.vget(m2, U32.add(s0, 3)), 0), False{},
+        Equal.cong(U32, Bool, z => U32.is_eq(z, 0),
+          EV.EV.vget(m, U32.add(s0, 3)), EV.EV.vget(m2, U32.add(s0, 3)),
+          Equal.sym(U32, EV.EV.vget(m2, U32.add(s0, 3)),
+            EV.EV.vget(m, U32.add(s0, 3)), hw)),
+        hw2)
+    EI.slot_keep_go(m, m2, s0, woff, G, C, ok(hm), hp, hw, cs)
+
