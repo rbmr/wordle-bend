@@ -5860,3 +5860,62 @@ def EI.cells_copied_from(+a2: EV.EV.Tr, +a: EV.EV.Tr, +src: U32, +dst: U32,
       (Equal.trans(U32, EV.EV.vget(a2, EP.EP.at(dst, i)),
          EV.EV.vget(a, EP.EP.at(src, i)), x, e0, h0),
        EI.cells_copied_from(a2, a, src, dst, t, 1n+i, et, ht))
+
+# ---------------------------------------------------------------------------
+# A slot whose witness cell is zero
+# ---------------------------------------------------------------------------
+#
+# After a wrapping copy every table cell is zero, so no old slot of the table
+# has a claim left: a claim starts from a nonzero witness cell, and the witness
+# cell of every old slot is zero there.
+
+def EI.wit_eq_true(+x: U32, +e: {x == 0 : U32}) ->
+  {U32.is_eq(x, 0) == True{} : Bool}:
+  Equal.trans(Bool, U32.is_eq(x, 0), U32.is_eq(0, 0), True{},
+    Equal.cong(U32, Bool, z => U32.is_eq(z, 0), x, 0, e),
+    Arr.Arr.u32_is_eq_refl(0))
+
+def EI.slotok_zero(+m: EV.EV.Tr, +s0: U32, +woff: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +hz: {EV.EV.vget(m, U32.add(s0, 3)) == 0 : U32}) ->
+  EP.EP.SlotOk(m, s0, woff, G, C):
+  hw =>
+    Empty.absurd(EI.SlotBody(m, s0, woff, G, C),
+      EI.contra(U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0),
+        EI.wit_eq_true(EV.EV.vget(m, U32.add(s0, 3)), hz), hw))
+
+def EI.witslot_zero(+m: EV.EV.Tr, +s0: U32, +woff: U32, +wsz: U32, +cur: U32,
+    +hz: {EV.EV.vget(m, U32.add(s0, 3)) == 0 : U32}) ->
+  EI.WitSlot(m, s0, woff, wsz, cur):
+  hw =>
+    Empty.absurd(EI.WitBody(m, s0, woff, wsz, cur),
+      EI.contra(U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0),
+        EI.wit_eq_true(EV.EV.vget(m, U32.add(s0, 3)), hz), hw))
+
+# ---------------------------------------------------------------------------
+# A block of equal cells as the reusable Bool fact
+# ---------------------------------------------------------------------------
+
+# Cell equality gives the comparison the block fact is built from.
+def EI.u32_eq_is_eq(+a: U32, +b: U32, +e: {a == b : U32}) ->
+  {U32.is_eq(a, b) == True{} : Bool}:
+  Equal.trans(Bool, U32.is_eq(a, b), U32.is_eq(b, b), True{},
+    Equal.cong(U32, Bool, z => U32.is_eq(z, b), a, b, e),
+    Arr.Arr.u32_is_eq_refl(b))
+
+# The block equality in the form the slot lemmas take it.
+def EI.same_kept(+a2: EV.EV.Tr, +a: EV.EV.Tr, +off: U32, +k: Nat, +i: Nat,
+    cs: EI.CellsSame(a2, a, off, i, k)) ->
+  {EI.Kept(a2, a, off, k, i) == True{} : Bool}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+kp:
+      (e0, et) = cs
+      Logic.Proof.and_intro(
+        U32.is_eq(EV.EV.vget(a2, EP.EP.at(off, i)),
+          EV.EV.vget(a, EP.EP.at(off, i))),
+        EI.Kept(a2, a, off, kp, 1n+i),
+        EI.u32_eq_is_eq(EV.EV.vget(a2, EP.EP.at(off, i)),
+          EV.EV.vget(a, EP.EP.at(off, i)), e0),
+        EI.same_kept(a2, a, off, kp, 1n+i, et))
