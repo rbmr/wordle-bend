@@ -5581,3 +5581,77 @@ def EI.run_cell(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
   EI.nw_cell_above(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, x,
     hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN,
     psN, hs30, z0, z1, z2, z3, zx, hxs, hxlt, hneqc, hneqr)
+
+# ---------------------------------------------------------------------------
+# Run cells of a kept slot, folded
+# ---------------------------------------------------------------------------
+#
+# The per-cell lemma above, folded over the run with the index as the loop
+# variable: the remaining count `r` falls by one each step and the invariant
+# `i + r == k` names the cell the step lemma is applied to.
+
+# n < m and m = n + (1 + r) style bound, by induction on n.
+def EI.lt_add_succ(+n: Nat, +r: Nat) ->
+  {Nat.is_lt(n, Nat.add(n, 1n+r)) == True{} : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      EI.lt_add_succ(p, r)
+
+# The run cells i .. i+r-1 of a kept slot are unchanged by the insert, as a
+# Data record (EI.CellsSame), folded over r with the invariant i + r == k.
+def EI.kept_fold(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +run: U32, +k: Nat,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hs_end: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                        U32.to_nat(Geo.off_wit(c, g))) == True{} : Bool},
+    +hlo: {Nat.is_le(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(run)) == True{}
+           : Bool},
+    +hle: {Nat.is_le(Nat.add(Nat.add(U32.to_nat(run), k), 1n),
+                     Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)))
+           == True{} : Bool},
+    +hcw: {Nat.is_le(U32.to_nat(v), U32.to_nat(Geo.wit_size(c))) == True{}
+           : Bool},
+    +r: Nat, +i: Nat, +e: {Nat.add(i, r) == k : Nat}) ->
+  EI.CellsSame(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+    m0, run, i, r):
+  match r:
+    case 0n:
+      Unit{}
+    case 1n+rp:
+      +hik : {Nat.is_lt(i, k) == True{} : Bool} =
+        (%e : {Nat.is_lt(i, _) == True{} : Bool}
+         EI.lt_add_succ(i, rp))
+      +e2 : {Nat.add(1n+i, rp) == k : Nat} =
+        Equal.trans(Nat, 1n+Nat.add(i, rp), Nat.add(i, 1n+rp), k,
+          Equal.sym(Nat, Nat.add(i, 1n+rp), 1n+Nat.add(i, rp),
+            NatProof.NatPrf.add_succ(i, rp)), e)
+      (EI.run_cell(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, run, k, i, hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0, z1, z2, z3, hs_end, hlo, hle, hcw, hik),
+       EI.kept_fold(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, run, k, hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0, z1, z2, z3, hs_end, hlo, hle, hcw, rp, 1n+i, e2))
