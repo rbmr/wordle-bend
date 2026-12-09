@@ -2231,3 +2231,457 @@ def CT.cap_fill_at(+d: Nat, +maxk: U32, +c: U32, +gg: U32, a: Array<U32>,
       CT.cap_fill_view(maxk, c, gg, a, m, evm)),
     CT.capv_fill_cell_at(d, maxk, c, gg, m, k, n, hdm, hlay, hd, hfit, hmk, hc,
       hklo, hkhi, hn))
+
+# ---------------------------------------------------------------------------
+# Exact U32 roundtrip of `B.capacity_bound` (Part 4)
+# ---------------------------------------------------------------------------
+
+def CT.nat_sub_le(+a: Nat, +b: Nat) ->
+  {Nat.is_le(Nat.sub(a, b), a) == True{} : Bool}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+ap:
+      match b:
+        case 0n:
+          NatProof.Nat.is_le_refl(1n+ap)
+        case 1n+bp:
+          NatProof.Nat.is_le_trans(Nat.sub(ap, bp), ap, 1n+ap,
+            CT.nat_sub_le(ap, bp),
+            NatProof.Nat.is_le_of_lt(ap, 1n+ap,
+              NatProof.Nat.is_lt_succ_self(ap)))
+
+def CT.nat_add_sub_of_le(+a: Nat, +b: Nat,
+    +hle: {Nat.is_le(b, a) == True{} : Bool}) ->
+  {Nat.add(b, Nat.sub(a, b)) == a : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 1n+ap 0n:
+      {==}
+    case 0n 1n+bp:
+      Empty.absurd({Nat.add(1n+bp, Nat.sub(0n, 1n+bp)) == 0n : Nat},
+        Logic.Proof.false_ne_true(hle))
+    case 1n+ap 1n+bp:
+      Equal.cong(Nat, Nat, z => 1n+z, Nat.add(bp, Nat.sub(ap, bp)), ap,
+        CT.nat_add_sub_of_le(ap, bp, hle))
+
+def CT.nat_min_le_l(+a: Nat, +b: Nat) ->
+  {Nat.is_le(B.nat_min(a, b), a) == True{} : Bool}:
+  CT.nat_sub_le(a, Nat.sub(a, b))
+
+# Every step of `B.all_fill_go` pays at most `depth + fuel` per remaining item.
+def CT.all_fill_go_le(+fuel: Nat, +rem: Nat, +depth: Nat, +cap: Nat,
+    +cost: Nat, +k: Nat, le: Bool,
+    +ele: {le == Nat.is_le(rem, cap) : Bool}) ->
+  {Nat.is_le(B.all_fill_go(fuel, rem, depth, cap, cost, k, le),
+             Nat.add(cost, Nat.mul(rem, Nat.add(depth, fuel)))) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      FT.FT.nat_le_add_l(cost, Nat.mul(rem, Nat.add(depth, 0n)))
+    case 1n+f:
+      match le:
+        case True{}:
+          NatProof.Nat.is_le_add_l(
+            Nat.mul(rem, depth),
+            Nat.mul(rem, Nat.add(depth, 1n+f)),
+            cost,
+            CB.CB.is_le_mul_r(depth, Nat.add(depth, 1n+f), rem,
+              FT.FT.nat_le_add_l(depth, 1n+f)))
+        case False{}:
+          +rem2 : Nat = Nat.sub(rem, cap)
+          +cap2 : Nat = Nat.mul(cap, Nat.sub(k, 1n))
+          +D : Nat = Nat.add(depth, 1n+f)
+          +D2 : Nat = Nat.add(Nat.add(depth, 1n), f)
+          +hcap : {Nat.is_le(cap, rem) == True{} : Bool} =
+            NatProof.NatPrf.is_le_swap_of_false(rem, cap,
+              Equal.sym(Bool, False{}, Nat.is_le(rem, cap), ele))
+          +esum : {Nat.add(cap, rem2) == rem : Nat} =
+            CT.nat_add_sub_of_le(rem, cap, hcap)
+          +eD : {D2 == D : Nat} = NatProof.NatPrf.add_assoc(depth, 1n, f)
+          +ih : {Nat.is_le(
+                   B.all_fill_go(f, rem2, Nat.add(depth, 1n), cap2,
+                     Nat.add(cost, Nat.mul(cap, depth)), k,
+                     Nat.is_le(rem2, cap2)),
+                   Nat.add(Nat.add(cost, Nat.mul(cap, depth)),
+                     Nat.mul(rem2, D2))) == True{} : Bool} =
+            CT.all_fill_go_le(f, rem2, Nat.add(depth, 1n), cap2,
+              Nat.add(cost, Nat.mul(cap, depth)), k, Nat.is_le(rem2, cap2), {==})
+          +h1 : {Nat.is_le(
+                   B.all_fill_go(f, rem2, Nat.add(depth, 1n), cap2,
+                     Nat.add(cost, Nat.mul(cap, depth)), k,
+                     Nat.is_le(rem2, cap2)),
+                   Nat.add(Nat.add(cost, Nat.mul(cap, depth)),
+                     Nat.mul(rem2, D))) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_r(
+              B.all_fill_go(f, rem2, Nat.add(depth, 1n), cap2,
+                Nat.add(cost, Nat.mul(cap, depth)), k, Nat.is_le(rem2, cap2)),
+              Nat.add(Nat.add(cost, Nat.mul(cap, depth)), Nat.mul(rem2, D2)),
+              Nat.add(Nat.add(cost, Nat.mul(cap, depth)), Nat.mul(rem2, D)),
+              Equal.cong(Nat, Nat,
+                z => Nat.add(Nat.add(cost, Nat.mul(cap, depth)),
+                       Nat.mul(rem2, z)),
+                D2, D, eD),
+              ih)
+          +h2 : {Nat.is_le(
+                   Nat.add(Nat.add(cost, Nat.mul(cap, depth)), Nat.mul(rem2, D)),
+                   Nat.add(Nat.add(cost, Nat.mul(cap, D)), Nat.mul(rem2, D)))
+                 == True{} : Bool} =
+            NatProof.Nat.is_le_add_r(
+              Nat.add(cost, Nat.mul(cap, depth)),
+              Nat.add(cost, Nat.mul(cap, D)),
+              Nat.mul(rem2, D),
+              NatProof.Nat.is_le_add_l(
+                Nat.mul(cap, depth), Nat.mul(cap, D), cost,
+                CB.CB.is_le_mul_r(depth, D, cap, FT.FT.nat_le_add_l(depth, 1n+f))))
+          +e3 : {Nat.add(Nat.add(cost, Nat.mul(cap, D)), Nat.mul(rem2, D))
+                 == Nat.add(cost, Nat.mul(rem, D)) : Nat} =
+            Equal.trans(Nat,
+              Nat.add(Nat.add(cost, Nat.mul(cap, D)), Nat.mul(rem2, D)),
+              Nat.add(cost, Nat.add(Nat.mul(cap, D), Nat.mul(rem2, D))),
+              Nat.add(cost, Nat.mul(rem, D)),
+              NatProof.NatPrf.add_assoc(cost, Nat.mul(cap, D), Nat.mul(rem2, D)),
+              Equal.cong(Nat, Nat, z => Nat.add(cost, z),
+                Nat.add(Nat.mul(cap, D), Nat.mul(rem2, D)),
+                Nat.mul(rem, D),
+                Equal.trans(Nat,
+                  Nat.add(Nat.mul(cap, D), Nat.mul(rem2, D)),
+                  Nat.mul(Nat.add(cap, rem2), D),
+                  Nat.mul(rem, D),
+                  Equal.sym(Nat, Nat.mul(Nat.add(cap, rem2), D),
+                    Nat.add(Nat.mul(cap, D), Nat.mul(rem2, D)),
+                    CB.CB.mul_add_l(cap, rem2, D)),
+                  Equal.cong(Nat, Nat, z => Nat.mul(z, D),
+                    Nat.add(cap, rem2), rem, esum))))
+          NatProof.Nat.is_le_eq_r(
+            B.all_fill_go(f, rem2, Nat.add(depth, 1n), cap2,
+              Nat.add(cost, Nat.mul(cap, depth)), k, Nat.is_le(rem2, cap2)),
+            Nat.add(Nat.add(cost, Nat.mul(cap, D)), Nat.mul(rem2, D)),
+            Nat.add(cost, Nat.mul(rem, D)),
+            e3,
+            NatProof.Nat.is_le_trans(
+              B.all_fill_go(f, rem2, Nat.add(depth, 1n), cap2,
+                Nat.add(cost, Nat.mul(cap, depth)), k, Nat.is_le(rem2, cap2)),
+              Nat.add(Nat.add(cost, Nat.mul(cap, depth)), Nat.mul(rem2, D)),
+              Nat.add(Nat.add(cost, Nat.mul(cap, D)), Nat.mul(rem2, D)),
+              h1, h2))
+
+def CT.all_candidates_fill_le(+m: Nat, +roots: Nat, +k: Nat) ->
+  {Nat.is_le(B.all_candidates_fill(m, roots, k), Nat.mul(33n, m)) == True{} : Bool}:
+  NatProof.Nat.is_le_eq_r(B.all_candidates_fill(m, roots, k),
+    Nat.mul(m, 33n), Nat.mul(33n, m), CB.CB.mul_comm(m, 33n),
+    CT.all_fill_go_le(32n, m, 1n, roots, 0n, k, Nat.is_le(m, roots), {==}))
+
+# Each step of `B.forest_g_go` adds at most `m`.
+def CT.forest_g_go_le(+fuel: Nat, +m: Nat, +roots: Nat, +k: Nat, +a1: Nat,
+    +pow: Nat, +cost: Nat, done: Bool) ->
+  {Nat.is_le(B.forest_g_go(fuel, m, roots, k, a1, pow, cost, done),
+             Nat.add(cost, Nat.mul(fuel, m))) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      FT.FT.nat_le_add_l(cost, 0n)
+    case 1n+f:
+      match done:
+        case True{}:
+          FT.FT.nat_le_add_l(cost, Nat.mul(1n+f, m))
+        case False{}:
+          +cap : Nat = Nat.mul(roots, Nat.mul(pow, k))
+          +used : Nat = Nat.mul(Nat.sub(pow, 1n), a1)
+          +reach : Nat = Nat.sub(cap, used)
+          +pow2 : Nat = Nat.mul(pow, k)
+          +cap2 : Nat = Nat.mul(roots, Nat.mul(pow2, k))
+          +used2 : Nat = Nat.mul(Nat.sub(pow2, 1n), a1)
+          +ih : {Nat.is_le(
+                   B.forest_g_go(f, m, roots, k, a1, pow2,
+                     Nat.add(cost, Nat.sub(m, reach)),
+                     Nat.is_le(m, Nat.sub(cap2, used2))),
+                   Nat.add(Nat.add(cost, Nat.sub(m, reach)), Nat.mul(f, m)))
+                 == True{} : Bool} =
+            CT.forest_g_go_le(f, m, roots, k, a1, pow2,
+              Nat.add(cost, Nat.sub(m, reach)),
+              Nat.is_le(m, Nat.sub(cap2, used2)))
+          +hstep : {Nat.is_le(
+                      Nat.add(Nat.add(cost, Nat.sub(m, reach)), Nat.mul(f, m)),
+                      Nat.add(Nat.add(cost, m), Nat.mul(f, m))) == True{} : Bool} =
+            NatProof.Nat.is_le_add_r(
+              Nat.add(cost, Nat.sub(m, reach)),
+              Nat.add(cost, m),
+              Nat.mul(f, m),
+              NatProof.Nat.is_le_add_l(Nat.sub(m, reach), m, cost,
+                CT.nat_sub_le(m, reach)))
+          NatProof.Nat.is_le_eq_r(
+            B.forest_g_go(f, m, roots, k, a1, pow2,
+              Nat.add(cost, Nat.sub(m, reach)),
+              Nat.is_le(m, Nat.sub(cap2, used2))),
+            Nat.add(Nat.add(cost, m), Nat.mul(f, m)),
+            Nat.add(cost, Nat.add(m, Nat.mul(f, m))),
+            NatProof.NatPrf.add_assoc(cost, m, Nat.mul(f, m)),
+            NatProof.Nat.is_le_trans(
+              B.forest_g_go(f, m, roots, k, a1, pow2,
+                Nat.add(cost, Nat.sub(m, reach)),
+                Nat.is_le(m, Nat.sub(cap2, used2))),
+              Nat.add(Nat.add(cost, Nat.sub(m, reach)), Nat.mul(f, m)),
+              Nat.add(Nat.add(cost, m), Nat.mul(f, m)),
+              ih, hstep))
+
+def CT.forest_g_zero_le(+m: Nat, +roots: Nat, +k: Nat) ->
+  {Nat.is_le(B.forest_g(m, roots, k, 0n), Nat.mul(33n, m)) == True{} : Bool}:
+  +h1 : {Nat.is_le(B.forest_g(m, roots, k, 0n),
+                   Nat.add(Nat.add(m, Nat.sub(m, 0n)), Nat.mul(24n, m)))
+         == True{} : Bool} =
+    CT.forest_g_go_le(24n, m, roots, k, 0n, 1n, Nat.add(m, Nat.sub(m, 0n)),
+      Nat.is_le(m, Nat.mul(roots, k)))
+  +e1 : {Nat.add(Nat.add(m, Nat.sub(m, 0n)), Nat.mul(24n, m))
+         == Nat.mul(26n, m) : Nat} =
+    Equal.trans(Nat,
+      Nat.add(Nat.add(m, Nat.sub(m, 0n)), Nat.mul(24n, m)),
+      Nat.add(Nat.add(m, m), Nat.mul(24n, m)),
+      Nat.mul(26n, m),
+      Equal.cong(Nat, Nat, z => Nat.add(Nat.add(m, z), Nat.mul(24n, m)),
+        Nat.sub(m, 0n), m, FT.FT.nat_sub_zero(m)),
+      NatProof.NatPrf.add_assoc(m, m, Nat.mul(24n, m)))
+  NatProof.Nat.is_le_trans(B.forest_g(m, roots, k, 0n), Nat.mul(26n, m),
+    Nat.mul(33n, m),
+    NatProof.Nat.is_le_eq_r(B.forest_g(m, roots, k, 0n),
+      Nat.add(Nat.add(m, Nat.sub(m, 0n)), Nat.mul(24n, m)),
+      Nat.mul(26n, m), e1, h1),
+    CB.CB.is_le_mul_l(26n, 33n, m, {==}))
+
+# `B.forest_kinks` only lowers its `best` accumulator.
+def CT.forest_kinks_le(+fuel: Nat, +m: Nat, +roots: Nat, +k: Nat, +hi: Nat,
+    +pow: Nat, +best: Nat, done: Bool, cap_lt: Bool, kink_le_hi: Bool,
+    +kink: Nat) ->
+  {Nat.is_le(B.forest_kinks(fuel, m, roots, k, hi, pow, best, done, cap_lt,
+                            kink_le_hi, kink),
+             best) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      NatProof.Nat.is_le_refl(best)
+    case 1n+f:
+      match done:
+        case True{}:
+          NatProof.Nat.is_le_refl(best)
+        case False{}:
+          match cap_lt:
+            case True{}:
+              +pow2 : Nat = Nat.mul(pow, k)
+              +coeff2 : Nat = Nat.sub(pow2, 1n)
+              +cap2 : Nat = Nat.mul(roots, Nat.mul(pow2, k))
+              +kink2 : Nat = Nat.div(Nat.sub(cap2, m), coeff2)
+              CT.forest_kinks_le(f, m, roots, k, hi, pow2, best,
+                Nat.is_le(m, Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                Nat.is_lt(cap2, m), Nat.is_le(Nat.add(kink2, 1n), hi), kink2)
+            case False{}:
+              match kink_le_hi:
+                case True{}:
+                  +pow2 : Nat = Nat.mul(pow, k)
+                  +coeff2 : Nat = Nat.sub(pow2, 1n)
+                  +cap2 : Nat = Nat.mul(roots, Nat.mul(pow2, k))
+                  +kink2 : Nat = Nat.div(Nat.sub(cap2, m), coeff2)
+                  +b1 : Nat = B.nat_min(best, B.forest_g(m, roots, k, kink))
+                  +b2 : Nat = B.nat_min(b1, B.forest_g(m, roots, k, Nat.add(kink, 1n)))
+                  +hb2 : {Nat.is_le(b2, best) == True{} : Bool} =
+                    NatProof.Nat.is_le_trans(b2, b1, best,
+                      CT.nat_min_le_l(b1, B.forest_g(m, roots, k, Nat.add(kink, 1n))),
+                      CT.nat_min_le_l(best, B.forest_g(m, roots, k, kink)))
+                  NatProof.Nat.is_le_trans(
+                    B.forest_kinks(f, m, roots, k, hi, pow2, b2,
+                      Nat.is_le(m, Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                      Nat.is_lt(cap2, m), Nat.is_le(Nat.add(kink2, 1n), hi), kink2),
+                    b2, best,
+                    CT.forest_kinks_le(f, m, roots, k, hi, pow2, b2,
+                      Nat.is_le(m, Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                      Nat.is_lt(cap2, m), Nat.is_le(Nat.add(kink2, 1n), hi), kink2),
+                    hb2)
+                case False{}:
+                  +pow2 : Nat = Nat.mul(pow, k)
+                  +coeff2 : Nat = Nat.sub(pow2, 1n)
+                  +cap2 : Nat = Nat.mul(roots, Nat.mul(pow2, k))
+                  +kink2 : Nat = Nat.div(Nat.sub(cap2, m), coeff2)
+                  +b1 : Nat = B.nat_min(best, B.forest_g(m, roots, k, kink))
+                  NatProof.Nat.is_le_trans(
+                    B.forest_kinks(f, m, roots, k, hi, pow2, b1,
+                      Nat.is_le(m, Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                      Nat.is_lt(cap2, m), Nat.is_le(Nat.add(kink2, 1n), hi), kink2),
+                    b1, best,
+                    CT.forest_kinks_le(f, m, roots, k, hi, pow2, b1,
+                      Nat.is_le(m, Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                      Nat.is_lt(cap2, m), Nat.is_le(Nat.add(kink2, 1n), hi), kink2),
+                    CT.nat_min_le_l(best, B.forest_g(m, roots, k, kink)))
+
+def CT.forest_bound_b_le(+m: Nat, +roots: Nat, +k: Nat,
+    mle_roots: Bool, mle_thresh: Bool) ->
+  {Nat.is_le(B.forest_bound_b(m, roots, k, mle_roots, mle_thresh),
+             Nat.mul(33n, m)) == True{} : Bool}:
+  match mle_roots:
+    case True{}:
+      NatProof.Nat.is_le_eq_l(Nat.mul(33n, m), Nat.mul(1n, m), m,
+        CB.CB.mul_one_l(m), CB.CB.is_le_mul_l(1n, 33n, m, {==}))
+    case False{}:
+      match mle_thresh:
+        case True{}:
+          CT.all_candidates_fill_le(m, roots, k)
+        case False{}:
+          +hi : Nat = B.nat_min(roots, m)
+          +b0 : Nat = B.forest_g(m, roots, k, 0n)
+          +bh : Nat = B.forest_g(m, roots, k, hi)
+          +best : Nat = B.nat_min(b0, bh)
+          +cap : Nat = Nat.mul(roots, Nat.mul(k, k))
+          +coeff : Nat = Nat.sub(k, 1n)
+          +kink : Nat = Nat.div(Nat.sub(cap, m), coeff)
+          +hk : {Nat.is_le(
+                   B.forest_kinks(24n, m, roots, k, hi, k, best,
+                     Nat.is_le(m, Nat.sub(cap, Nat.mul(coeff, hi))),
+                     Nat.is_lt(cap, m), Nat.is_le(Nat.add(kink, 1n), hi), kink),
+                   best) == True{} : Bool} =
+            CT.forest_kinks_le(24n, m, roots, k, hi, k, best,
+              Nat.is_le(m, Nat.sub(cap, Nat.mul(coeff, hi))),
+              Nat.is_lt(cap, m), Nat.is_le(Nat.add(kink, 1n), hi), kink)
+          NatProof.Nat.is_le_trans(
+            B.forest_kinks(24n, m, roots, k, hi, k, best,
+              Nat.is_le(m, Nat.sub(cap, Nat.mul(coeff, hi))),
+              Nat.is_lt(cap, m), Nat.is_le(Nat.add(kink, 1n), hi), kink),
+            best, Nat.mul(33n, m), hk,
+            NatProof.Nat.is_le_trans(best, b0, Nat.mul(33n, m),
+              CT.nat_min_le_l(b0, bh), CT.forest_g_zero_le(m, roots, k)))
+
+# Unconditional linear upper bound: `B.capacity_bound(n, k) <= 33 * n`.
+def CT.capacity_bound_le(+n: Nat, +k: Nat) ->
+  {Nat.is_le(B.capacity_bound(n, k), Nat.mul(33n, n)) == True{} : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n:
+      {==}
+    case 2n:
+      {==}
+    case 3n+np:
+      match k:
+        case 0n:
+          NatProof.Nat.is_le_zero_l(Nat.mul(33n, 3n+np))
+        case 1n:
+          NatProof.Nat.is_le_zero_l(Nat.mul(33n, 3n+np))
+        case 2n+kp:
+          +thresh : Nat = Nat.add(
+            Nat.mul(1n, Nat.add(Nat.sub(Nat.mul(2n+kp, 2n+kp), 2n+kp), 1n)), 1n)
+          CT.forest_bound_b_le(3n+np, 1n, 2n+kp, Nat.is_le(3n+np, 1n),
+            Nat.is_le(3n+np, thresh))
+
+def CT.pow2_add(+a: Nat, +b: Nat) ->
+  {FT.FT.pow2(Nat.add(a, b)) == Nat.mul(FT.FT.pow2(a), FT.FT.pow2(b)) : Nat}:
+  match a:
+    case 0n:
+      Equal.sym(Nat, Nat.mul(1n, FT.FT.pow2(b)), FT.FT.pow2(b),
+        CB.CB.mul_one_l(FT.FT.pow2(b)))
+    case 1n+ap:
+      +ih : {FT.FT.pow2(Nat.add(ap, b))
+             == Nat.mul(FT.FT.pow2(ap), FT.FT.pow2(b)) : Nat} =
+        CT.pow2_add(ap, b)
+      Equal.trans(Nat,
+        Nat.add(FT.FT.pow2(Nat.add(ap, b)), FT.FT.pow2(Nat.add(ap, b))),
+        Nat.add(Nat.mul(FT.FT.pow2(ap), FT.FT.pow2(b)),
+                Nat.mul(FT.FT.pow2(ap), FT.FT.pow2(b))),
+        Nat.mul(Nat.add(FT.FT.pow2(ap), FT.FT.pow2(ap)), FT.FT.pow2(b)),
+        Equal.cong(Nat, Nat, z => Nat.add(z, z),
+          FT.FT.pow2(Nat.add(ap, b)),
+          Nat.mul(FT.FT.pow2(ap), FT.FT.pow2(b)), ih),
+        Equal.sym(Nat,
+          Nat.mul(Nat.add(FT.FT.pow2(ap), FT.FT.pow2(ap)), FT.FT.pow2(b)),
+          Nat.add(Nat.mul(FT.FT.pow2(ap), FT.FT.pow2(b)),
+                  Nat.mul(FT.FT.pow2(ap), FT.FT.pow2(b))),
+          CB.CB.mul_add_l(FT.FT.pow2(ap), FT.FT.pow2(ap), FT.FT.pow2(b))))
+
+def CT.nat_lt_mul_l(+p: Nat, +x: Nat, +y: Nat,
+    +hp: {Nat.is_le(1n, p) == True{} : Bool},
+    +hxy: {Nat.is_lt(x, y) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.mul(p, x), Nat.mul(p, y)) == True{} : Bool}:
+  match p:
+    case 0n:
+      Empty.absurd({Nat.is_lt(0n, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(hp))
+    case 1n+pp:
+      NatProof.Nat.is_lt_le_trans(
+        Nat.add(x, Nat.mul(pp, x)),
+        Nat.add(y, Nat.mul(pp, x)),
+        Nat.add(y, Nat.mul(pp, y)),
+        FT.FT.nat_lt_add_r(x, y, Nat.mul(pp, x), hxy),
+        NatProof.Nat.is_le_add_l(Nat.mul(pp, x), Nat.mul(pp, y), y,
+          CB.CB.is_le_mul_r(x, y, pp, NatProof.Nat.is_le_of_lt(x, y, hxy))))
+
+def CT.from_nat_exact_mul(+a: Nat, +b: Nat, +m: Nat, +n: U32, +v: Nat,
+    +hab: {Nat.is_lt(Nat.add(a, b), 32n) == True{} : Bool},
+    +hm: {Nat.is_le(m, FT.FT.pow2(a)) == True{} : Bool},
+    +hzn: {Arr.Arr.u32_zero_from(b, n) == True{} : Bool},
+    +hv: {Nat.is_le(v, Nat.mul(m, U32.to_nat(n))) == True{} : Bool}) ->
+  {U32.to_nat(U32.from_nat(v)) == v : Nat}:
+  +hx : {Nat.is_lt(U32.to_nat(n), FT.FT.pow2(b)) == True{} : Bool} =
+    FT.FT.u32_to_nat_zero_from(b, n, hzn)
+  +h1 : {Nat.is_lt(Nat.mul(m, U32.to_nat(n)),
+                   Nat.mul(FT.FT.pow2(a), FT.FT.pow2(b))) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(
+      Nat.mul(m, U32.to_nat(n)),
+      Nat.mul(FT.FT.pow2(a), U32.to_nat(n)),
+      Nat.mul(FT.FT.pow2(a), FT.FT.pow2(b)),
+      CB.CB.is_le_mul_l(m, FT.FT.pow2(a), U32.to_nat(n), hm),
+      CT.nat_lt_mul_l(FT.FT.pow2(a), U32.to_nat(n), FT.FT.pow2(b),
+        FT.FT.pow2_pos(a), hx))
+  +h2 : {Nat.is_lt(Nat.mul(m, U32.to_nat(n)), FT.FT.pow2(Nat.add(a, b)))
+         == True{} : Bool} =
+    CB.CB.lt_eq_r(Nat.mul(m, U32.to_nat(n)),
+      Nat.mul(FT.FT.pow2(a), FT.FT.pow2(b)), FT.FT.pow2(Nat.add(a, b)),
+      Equal.sym(Nat, FT.FT.pow2(Nat.add(a, b)),
+        Nat.mul(FT.FT.pow2(a), FT.FT.pow2(b)), CT.pow2_add(a, b)),
+      h1)
+  FT.FT.u32_to_nat_from_nat(Nat.add(a, b), v, hab,
+    NatProof.Nat.is_le_lt_trans(v, Nat.mul(m, U32.to_nat(n)),
+      FT.FT.pow2(Nat.add(a, b)), hv, h2))
+
+def CT.capacity_bound_to_nat_zf(+n: U32, +k: U32,
+    +hzn: {Arr.Arr.u32_zero_from(16n, n) == True{} : Bool}) ->
+  {U32.to_nat(U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k))))
+   == B.capacity_bound(U32.to_nat(n), U32.to_nat(k)) : Nat}:
+  CT.from_nat_exact_mul(6n, 16n, 33n, n,
+    B.capacity_bound(U32.to_nat(n), U32.to_nat(k)),
+    {==}, {==}, hzn, CT.capacity_bound_le(U32.to_nat(n), U32.to_nat(k)))
+
+# Part 4a: for `n < 65536`, `U32.from_nat(B.capacity_bound(to_nat n, to_nat k))`
+# does not wrap.
+def CT.capacity_bound_to_nat(+n: U32, +k: U32,
+    +hn: {U32.is_lt(n, 65536) == True{} : Bool}) ->
+  {U32.to_nat(U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k))))
+   == B.capacity_bound(U32.to_nat(n), U32.to_nat(k)) : Nat}:
+  CT.capacity_bound_to_nat_zf(n, k,
+    CT.u32_zero_from_of_lt_pow2(16n, n, {==}, hn))
+
+# Part 4b: reading `S.cap_at(k, n, c, gg)` from the filled view and converting
+# with `U32.to_nat` gives `B.capacity_bound(U32.to_nat(n), U32.to_nat(k))`.
+def CT.cap_fill_at_nat(+d: Nat, +maxk: U32, +c: U32, +gg: U32, a: Array<U32>,
+    +m: EV.EV.Tr, +k: U32, +n: U32,
+    +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hklo: {U32.is_le(2, k) == True{} : Bool},
+    +hkhi: {U32.is_le(k, maxk) == True{} : Bool},
+    +hn: {U32.is_le(n, c) == True{} : Bool}) ->
+  {U32.to_nat(EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)),
+                         S.cap_at(k, n, c, gg)))
+   == B.capacity_bound(U32.to_nat(n), U32.to_nat(k)) : Nat}:
+  +hzc : {Arr.Arr.u32_zero_from(16n, c) == True{} : Bool} =
+    CT.u32_zero_from_of_lt_pow2(16n, c, {==}, hc)
+  +hzn : {Arr.Arr.u32_zero_from(16n, n) == True{} : Bool} =
+    CT.u32_zf_of_le(16n, n, c, hn, hzc)
+  Equal.trans(Nat,
+    U32.to_nat(EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)),
+                          S.cap_at(k, n, c, gg))),
+    U32.to_nat(U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k)))),
+    B.capacity_bound(U32.to_nat(n), U32.to_nat(k)),
+    Equal.cong(U32, Nat, z => U32.to_nat(z),
+      EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)), S.cap_at(k, n, c, gg)),
+      U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k))),
+      CT.cap_fill_at(d, maxk, c, gg, a, m, k, n, evm, hdm, hlay, hd, hfit, hmk,
+        hc, hklo, hkhi, hn)),
+    CT.capacity_bound_to_nat_zf(n, k, hzn))
