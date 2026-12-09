@@ -8437,3 +8437,263 @@ def EI.u32_eq_of_cmp_eq(+x: U32, +y: U32, c: Cmp,
     +h: {Cmp.is_eq(c) == True{} : Bool}) -> {x == y : U32}:
   EI.u32_eq_of_nat_eq(x, y,
     EI.eq_of_cmp_is_eq(U32.to_nat(x), U32.to_nat(y), c, ec, h))
+
+
+# ---------------------------------------------------------------------------
+# The invariant of an equal view
+# ---------------------------------------------------------------------------
+#
+# The steps above rebuild the invariant on the copy's own view `WC.nwv`. The
+# code's view after the copy is the array view `EV.view` of the copied array,
+# which is equal to `WC.nwv` by the copy's soundness but not the same term. So
+# the invariant has to move along that equality. Every lemma below is generic in
+# the two views, so the kernel never unfolds a claim on a concrete view: the
+# concrete views are only substituted at the call site.
+#
+# A joint claim is a function of the slot's witness test, so it is applied once
+# and both of its halves are carried inside that one application.
+
+# A cell read at the same index in an equal view.
+def EI.rd_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +i: U32,
+    +e: {a == a2 : EV.EV.Tr}) ->
+  {EP.EP.rd(a2, i) == EP.EP.rd(a, i) : U32}:
+  Equal.sym(U32, EP.EP.rd(a, i), EP.EP.rd(a2, i),
+    Equal.cong(EV.EV.Tr, U32, z => EP.EP.rd(z, i), a, a2, e))
+
+# A cell chain carried into an equal view.
+def EI.cells_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +off: U32, xs: +List<U32>,
+    +j: Nat, +e: {a == a2 : EV.EV.Tr},
+    hs: EP.EP.CellsFrom(a, off, j, xs)) -> EP.EP.CellsFrom(a2, off, j, xs):
+  match xs:
+    case Nil{}:
+      Unit{}
+    case Con{+x, +t}:
+      (h0, ht) = hs
+      (Equal.trans(U32, EP.EP.rd(a2, EP.EP.at(off, j)),
+         EP.EP.rd(a, EP.EP.at(off, j)), x,
+         EI.rd_via(a, a2, EP.EP.at(off, j), e), h0),
+       EI.cells_via(a, a2, off, t, 1n+j, e, ht))
+
+# The claim body carried into an equal view, from the body in the old view.
+def EI.slotok_via_go(+a: EV.EV.Tr, +a2: EV.EV.Tr, +s: U32, +woff: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +e: {a == a2 : EV.EV.Tr},
+    +hwn: {U32.is_eq(EP.EP.rd(a, U32.add(s, 3)), 0) == False{} : Bool},
+    res: EI.SlotBody(a, s, woff, G, C)) ->
+  EI.SlotBody(a2, s, woff, G, C):
+  (+ids, rest) = res
+  (cells, rest2) = rest
+  (+hlenm, rest3) = rest2
+  (+W, rest4) = rest3
+  (hdecm, lbm) = rest4
+  +erm : {EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))
+          == EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3))) : U32} =
+    Equal.cong(U32, U32, z => EP.EP.run_off(woff, z),
+      EP.EP.rd(a2, U32.add(s, 3)), EP.EP.rd(a, U32.add(s, 3)),
+      EI.rd_via(a, a2, U32.add(s, 3), e))
+  cells0 : EP.EP.CellsFrom(a2,
+      EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3))), 0n, ids) =
+    EI.cells_via(a, a2, EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3))),
+      ids, 0n, e, cells)
+  cells2 : EP.EP.CellsFrom(a2,
+      EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3))), 0n, ids) =
+    EI.cells_run(a2, woff, EP.EP.rd(a2, U32.add(s, 3)),
+      EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3))), ids,
+      Equal.sym(U32, EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3))),
+        EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3))), erm), cells0)
+  +epn : {EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2)))
+          == EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2))) : Nat} =
+    Equal.cong(U32, Nat, z => EP.EP.pk_n(z),
+      EP.EP.rd(a2, U32.add(s, 2)), EP.EP.rd(a, U32.add(s, 2)),
+      EI.rd_via(a, a2, U32.add(s, 2), e))
+  +elen : {List.length(&2, U32, ids)
+           == EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2))) : Nat} =
+    Equal.trans(Nat, List.length(&2, U32, ids),
+      EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2))),
+      EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2))), hlenm,
+      Equal.sym(Nat, EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2))),
+        EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2))), epn))
+  +evp : {EP.EP.pk_val(EP.EP.rd(a2, U32.add(s, 2)))
+          == EP.EP.pk_val(EP.EP.rd(a, U32.add(s, 2))) : Nat} =
+    Equal.cong(U32, Nat, z => EP.EP.pk_val(z),
+      EP.EP.rd(a2, U32.add(s, 2)), EP.EP.rd(a, U32.add(s, 2)),
+      EI.rd_via(a, a2, U32.add(s, 2), e))
+  (ids,
+   (cells2,
+    (elen,
+     (W, (hdecm,
+       EI.lb_val(G, W, EP.EP.pk_val(EP.EP.rd(a, U32.add(s, 2))),
+         EP.EP.pk_val(EP.EP.rd(a2, U32.add(s, 2))),
+         Equal.sym(Nat, EP.EP.pk_val(EP.EP.rd(a2, U32.add(s, 2))),
+           EP.EP.pk_val(EP.EP.rd(a, U32.add(s, 2))), evp), lbm))))))
+
+def EI.slotok_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +s: U32, +woff: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +e: {a == a2 : EV.EV.Tr}, ok: EP.EP.SlotOk(a, s, woff, G, C)) ->
+  EP.EP.SlotOk(a2, s, woff, G, C):
+  +hw =>
+    +hwn : {U32.is_eq(EP.EP.rd(a, U32.add(s, 3)), 0) == False{} : Bool} =
+      Equal.trans(Bool, U32.is_eq(EP.EP.rd(a, U32.add(s, 3)), 0),
+        U32.is_eq(EP.EP.rd(a2, U32.add(s, 3)), 0), False{},
+        Equal.cong(U32, Bool, z => U32.is_eq(z, 0),
+          EP.EP.rd(a, U32.add(s, 3)), EP.EP.rd(a2, U32.add(s, 3)),
+          Equal.sym(U32, EP.EP.rd(a2, U32.add(s, 3)),
+            EP.EP.rd(a, U32.add(s, 3)), EI.rd_via(a, a2, U32.add(s, 3), e))),
+        hw)
+    EI.slotok_via_go(a, a2, s, woff, G, C, e, hwn, ok(hwn))
+
+# The run body carried into an equal view.
+def EI.witbody_via_go(+a: EV.EV.Tr, +a2: EV.EV.Tr, +s: U32, +woff: U32,
+    +wsz: U32, +cur: Nat, +e: {a == a2 : EV.EV.Tr},
+    res: EI.WitBody(a, s, woff, wsz, cur)) ->
+  EI.WitBody(a2, s, woff, wsz, cur):
+  (runb, rest) = res
+  (curb, lowb) = rest
+  +erm : {U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3))))
+          == U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3))))
+          : Nat} =
+    Equal.cong(U32, Nat, z => U32.to_nat(z),
+      EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3))),
+      EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3))),
+      Equal.cong(U32, U32, z => EP.EP.run_off(woff, z),
+        EP.EP.rd(a2, U32.add(s, 3)), EP.EP.rd(a, U32.add(s, 3)),
+        EI.rd_via(a, a2, U32.add(s, 3), e)))
+  +epn : {EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2)))
+          == EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2))) : Nat} =
+    Equal.cong(U32, Nat, z => EP.EP.pk_n(z),
+      EP.EP.rd(a2, U32.add(s, 2)), EP.EP.rd(a, U32.add(s, 2)),
+      EI.rd_via(a, a2, U32.add(s, 2), e))
+  +es1 : {Nat.add(
+              U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+              EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2))))
+           == Nat.add(
+              U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+              EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2)))) : Nat} =
+    Equal.cong(Nat, Nat,
+      z => Nat.add(
+        U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))), z),
+      EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2))),
+      EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2))), epn)
+  +es2 : {Nat.add(
+              U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+              EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2))))
+           == Nat.add(
+              U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3)))),
+              EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2)))) : Nat} =
+    Equal.cong(Nat, Nat,
+      z => Nat.add(z, EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2)))),
+      U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+      U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3)))), erm)
+  +esum : {Nat.add(Nat.add(
+              U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+              EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2)))), 1n)
+           == Nat.add(Nat.add(
+              U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3)))),
+              EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2)))), 1n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, 1n),
+      Nat.add(
+        U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+        EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2)))),
+      Nat.add(
+        U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3)))),
+        EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2)))),
+      Equal.trans(Nat,
+        Nat.add(
+          U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+          EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2)))),
+        Nat.add(
+          U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+          EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2)))),
+        Nat.add(
+          U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3)))),
+          EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2)))),
+        es1, es2))
+  +run2 : {Nat.is_le(Nat.add(Nat.add(
+              U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+              EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2)))), 1n),
+             Nat.add(U32.to_nat(woff), cur)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(U32.to_nat(woff), cur),
+      Nat.add(Nat.add(
+        U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3)))),
+        EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2)))), 1n),
+      Nat.add(Nat.add(
+        U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+        EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2)))), 1n),
+      Equal.sym(Nat,
+        Nat.add(Nat.add(
+          U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+          EP.EP.pk_n(EP.EP.rd(a2, U32.add(s, 2)))), 1n),
+        Nat.add(Nat.add(
+          U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3)))),
+          EP.EP.pk_n(EP.EP.rd(a, U32.add(s, 2)))), 1n), esum), runb)
+  (run2,
+   (curb,
+    NatProof.Nat.is_le_eq_r(U32.to_nat(woff),
+      U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3)))),
+      U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+      Equal.sym(Nat,
+        U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a2, U32.add(s, 3)))),
+        U32.to_nat(EP.EP.run_off(woff, EP.EP.rd(a, U32.add(s, 3)))), erm),
+      lowb)))
+
+def EI.witbody_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +s: U32, +woff: U32,
+    +wsz: U32, +cur: Nat, +e: {a == a2 : EV.EV.Tr},
+    ws: EI.WitSlot(a, s, woff, wsz, cur)) ->
+  EI.WitSlot(a2, s, woff, wsz, cur):
+  +hw =>
+    +hwn : {U32.is_eq(EP.EP.rd(a, U32.add(s, 3)), 0) == False{} : Bool} =
+      Equal.trans(Bool, U32.is_eq(EP.EP.rd(a, U32.add(s, 3)), 0),
+        U32.is_eq(EP.EP.rd(a2, U32.add(s, 3)), 0), False{},
+        Equal.cong(U32, Bool, z => U32.is_eq(z, 0),
+          EP.EP.rd(a, U32.add(s, 3)), EP.EP.rd(a2, U32.add(s, 3)),
+          Equal.sym(U32, EP.EP.rd(a2, U32.add(s, 3)),
+            EP.EP.rd(a, U32.add(s, 3)), EI.rd_via(a, a2, U32.add(s, 3), e))),
+        hw)
+    EI.witbody_via_go(a, a2, s, woff, wsz, cur, e, ws(hwn))
+
+# Both halves of a joint claim at the new view, from one application of the
+# claim at the old view.
+def EI.jslot_via_go(+a: EV.EV.Tr, +a2: EV.EV.Tr, +s: U32, +woff: U32,
+    +wsz: U32, +cur: Nat, -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +e: {a == a2 : EV.EV.Tr},
+    +hwn: {U32.is_eq(EP.EP.rd(a, U32.add(s, 3)), 0) == False{} : Bool},
+    res: EI.SlotBody(a, s, woff, G, C) & EI.WitBody(a, s, woff, wsz, cur)) ->
+  EI.SlotBody(a2, s, woff, G, C) & EI.WitBody(a2, s, woff, wsz, cur):
+  (body, wit) = res
+  (EI.slotok_via_go(a, a2, s, woff, G, C, e, hwn, body),
+   EI.witbody_via_go(a, a2, s, woff, wsz, cur, e, wit))
+
+def EI.jslot_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +s: U32, +woff: U32,
+    +wsz: U32, +cur: Nat, -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +e: {a == a2 : EV.EV.Tr}, j: EI.JSlot(a, s, woff, wsz, cur, G, C)) ->
+  EI.JSlot(a2, s, woff, wsz, cur, G, C):
+  +hw =>
+    +hwn : {U32.is_eq(EP.EP.rd(a, U32.add(s, 3)), 0) == False{} : Bool} =
+      Equal.trans(Bool, U32.is_eq(EP.EP.rd(a, U32.add(s, 3)), 0),
+        U32.is_eq(EP.EP.rd(a2, U32.add(s, 3)), 0), False{},
+        Equal.cong(U32, Bool, z => U32.is_eq(z, 0),
+          EP.EP.rd(a, U32.add(s, 3)), EP.EP.rd(a2, U32.add(s, 3)),
+          Equal.sym(U32, EP.EP.rd(a2, U32.add(s, 3)),
+            EP.EP.rd(a, U32.add(s, 3)), EI.rd_via(a, a2, U32.add(s, 3), e))),
+        hw)
+    EI.jslot_via_go(a, a2, s, woff, wsz, cur, G, C, e, hwn, j(hwn))
+
+# One bucket carried into an equal view.
+def EI.bucketok_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +c: U32, +gg: U32,
+    +b: U32, -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, +cur: Nat,
+    +e: {a == a2 : EV.EV.Tr},
+    bk: EI.BucketOk(a, c, gg, b, G, C, cur)) ->
+  EI.BucketOk(a2, c, gg, b, G, C, cur):
+  (j0, j4) = bk
+  (EI.jslot_via(a, a2, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg),
+     Geo.wit_size(c), cur, G, C, e, j0),
+   EI.jslot_via(a, a2, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+     Geo.wit_size(c), cur, G, C, e, j4))
+
+# The joint table carried into an equal view.
+def EI.invj_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +c: U32, +gg: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, +cur: Nat,
+    +e: {a == a2 : EV.EV.Tr}, inv: EI.InvJ(a, c, gg, G, C, cur)) ->
+  EI.InvJ(a2, c, gg, G, C, cur):
+  +b => +hb =>
+    EI.bucketok_via(a, a2, c, gg, b, G, C, cur, e, inv(b)(hb))
