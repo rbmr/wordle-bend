@@ -314,3 +314,41 @@ def EL.eqfrom_go(+t: EV.EV.Tr, +flag: U32, +d: Nat,
          hssd, hrund, hssN, hflagd, hrunN, kp, 1n+j,
          Equal.trans(Nat, Nat.add(1n+j, kp), 1n+Nat.add(j, kp), N, {==},
            hsuccN)))
+
+# The flag test of phases 125/126 read as cell equality on the claim's view:
+# `W.wcmp(a, ss, run, n, c, gg)` set the flag to 1 only if the `n` cells at
+# `ss` and at `run` agree, and `a`'s view is the claim's view `m`.
+def EL.wcmp_eq(a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +ss: U32, +run: U32, +n: U32, +c: U32, +gg: U32, +N: Nat,
+    +en: {n == U32.from_nat(N) : U32},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +hn: {U32.is_lt(n, 2147483648) == True{} : Bool},
+    +hflag: {TW.TW.rd(W.wcmp(a, ss, run, n, c, gg), W.wflagcell(c, gg)) == 1
+             : U32},
+    +m: EV.EV.Tr, +em: {EV.EV.view(a) == m : EV.EV.Tr},
+    +hdv: EV.EV.TDepth(d, m),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hss: {Nat.is_lt(U32.to_nat(ss), FT.FT.pow2(d)) == True{} : Bool},
+    +hrun: {Nat.is_lt(U32.to_nat(run), FT.FT.pow2(d)) == True{} : Bool},
+    +hssd: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), FT.FT.pow2(d)) == True{}
+            : Bool},
+    +hrund: {Nat.is_lt(Nat.add(U32.to_nat(run), N), FT.FT.pow2(d)) == True{}
+             : Bool},
+    +hssN: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), U32.to_nat(W.wflagcell(c, gg)))
+            == True{} : Bool},
+    +hflagd: {Nat.is_lt(U32.to_nat(W.wflagcell(c, gg)), FT.FT.pow2(d)) == True{}
+              : Bool},
+    +hrunN: {Nat.is_lt(U32.to_nat(W.wflagcell(c, gg)), U32.to_nat(run))
+             == True{} : Bool}) ->
+  EP.EP.EqFrom(m, ss, run, 0n, N):
+  fin : TW.TW.Fin(a, ss, run, c, gg, N) =
+    TW.TW.wcmp_sound(a, d, hd, ss, run, n, c, gg, N, en, eN, hn, hflag)
+  +hp : {TW.TW.pe(EV.EV.vset(m, W.wflagcell(c, gg), 0), ss, run, N)
+         == True{} : Bool} =
+    %Equal.cong(EV.EV.Tr, EV.EV.Tr,
+      z => EV.EV.vset(z, W.wflagcell(c, gg), 0), EV.EV.view(a), m, em)
+      : {TW.TW.pe(_, ss, run, N) == True{} : Bool}
+    fin
+  EL.eqfrom_go(m, W.wflagcell(c, gg), d, hdv, hlt, hd30, ss, run, N, hp, hss,
+    hrun, hssd, hrund, hssN, hflagd, hrunN, N, 0n, {==})
