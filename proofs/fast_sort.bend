@@ -265,3 +265,344 @@ def PS.llex_swap(xs: +List<Nat>, ys: +List<Nat>) ->
             x => PS.cmpp(PS.cswap(Nat.cmp(h, k)), x, EQ{}),
             PS.llex(u, t), PS.cswap(PS.llex(t, u)), e2)),
         PS.cmpp_swap(Nat.cmp(h, k), PS.llex(t, u), EQ{}))
+
+# `cmpp` with an `EQ` head and an `EQ` filler is the identity.
+def PS.cmpp_id(d: Cmp) -> {PS.cmpp(EQ{}, d, EQ{}) == d : Cmp}:
+  match d:
+    case LT{}:
+      {==}
+    case GT{}:
+      {==}
+    case EQ{}:
+      {==}
+
+# The first key of a list, zero for the empty list.
+def PS.hd(xs: +List<Nat>) -> Nat:
+  match xs:
+    case Nil{}:
+      0n
+    case Con{h, t}:
+      h
+
+# `a < b` from the comparison value and its flag.
+def PS.nlt_val(+a: Nat, +b: Nat, c: Cmp, +e: {Nat.cmp(a, b) == c : Cmp},
+    +h: {Cmp.is_lt(c) == True{} : Bool}) -> {Nat.is_lt(a, b) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_lt(a, b), Cmp.is_lt(c), True{},
+    Equal.cong(Cmp, Bool, Cmp.is_lt, Nat.cmp(a, b), c, e), h)
+
+# `a <= b` from the comparison value and its flag.
+def PS.nle_val(+a: Nat, +b: Nat, c: Cmp, +e: {Nat.cmp(a, b) == c : Cmp},
+    +h: {Cmp.is_le(c) == True{} : Bool}) -> {Nat.is_le(a, b) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_le(a, b), Cmp.is_le(c), True{},
+    Equal.cong(Cmp, Bool, Cmp.is_le, Nat.cmp(a, b), c, e), h)
+
+# `a == b` from the comparison value and its flag.
+def PS.neq_val(+a: Nat, +b: Nat, c: Cmp, +e: {Nat.cmp(a, b) == c : Cmp},
+    +h: {Cmp.is_eq(c) == True{} : Bool}) -> {a == b : Nat}:
+  PS.ncmp_eq(a, b,
+    Equal.trans(Bool, Cmp.is_eq(Nat.cmp(a, b)), Cmp.is_eq(c), True{},
+      Equal.cong(Cmp, Bool, Cmp.is_eq, Nat.cmp(a, b), c, e), h))
+
+# `a < c` from `a < b` and `b == c`.
+def PS.nlt_snd(+a: Nat, +b: Nat, +c: Nat, +e: {b == c : Nat},
+    +h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_lt(a, c) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_lt(a, c), Nat.is_lt(a, b), True{},
+    Equal.sym(Bool, Nat.is_lt(a, b), Nat.is_lt(a, c),
+      Equal.cong(Nat, Bool, x => Nat.is_lt(a, x), b, c, e)), h)
+
+# `a < c` from `a == b` and `b < c`.
+def PS.nlt_fst(+a: Nat, +b: Nat, +c: Nat, +e: {a == b : Nat},
+    +h: {Nat.is_lt(b, c) == True{} : Bool}) ->
+  {Nat.is_lt(a, c) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_lt(a, c), Nat.is_lt(b, c), True{},
+    Equal.cong(Nat, Bool, x => Nat.is_lt(x, c), a, b, e), h)
+
+# `cmp(a, b) == EQ` from `a == b`.
+def PS.ncmp_eq_of(+a: Nat, +b: Nat, +e: {a == b : Nat}) ->
+  {Nat.cmp(a, b) == EQ{} : Cmp}:
+  Equal.trans(Cmp, Nat.cmp(a, b), Nat.cmp(a, a), EQ{},
+    Equal.cong(Nat, Cmp, x => Nat.cmp(a, x), b, a, Equal.sym(Nat, a, b, e)),
+    PS.ncmp_self(a))
+
+# A comparison already in the head is the whole decision.
+def PS.le_cmpp_fst(ab: Cmp, c: Cmp, +e: {ab == c : Cmp}, d: Cmp, f: Cmp,
+    +h: {Cmp.is_le(PS.cmpp(ab, d, f)) == True{} : Bool}) ->
+  {Cmp.is_le(PS.cmpp(c, d, f)) == True{} : Bool}:
+  Equal.trans(Bool, Cmp.is_le(PS.cmpp(c, d, f)),
+    Cmp.is_le(PS.cmpp(ab, d, f)), True{},
+    Equal.sym(Bool, Cmp.is_le(PS.cmpp(ab, d, f)),
+      Cmp.is_le(PS.cmpp(c, d, f)),
+      Equal.cong(Cmp, Bool, x => Cmp.is_le(PS.cmpp(x, d, f)), ab, c, e)), h)
+
+# The strict-order leaf: `cmp(h, z) == LT` from the two head facts.
+def PS.lt_leaf(+h: Nat, +z: Nat, +t: +List<Nat>, +w: +List<Nat>,
+    g: Cmp, +eg: {Nat.cmp(h, z) == g : Cmp},
+    +hz: {Nat.is_lt(h, z) == True{} : Bool}) ->
+  {Cmp.is_le(PS.cmpp(Nat.cmp(h, z), PS.llex(t, w), EQ{})) == True{} : Bool}:
+  +gl : {Cmp.is_lt(g) == True{} : Bool} =
+    Equal.trans(Bool, Cmp.is_lt(g), Nat.is_lt(h, z), True{},
+      Equal.sym(Bool, Nat.is_lt(h, z), Cmp.is_lt(g),
+        Equal.cong(Cmp, Bool, Cmp.is_lt, Nat.cmp(h, z), g, eg)), hz)
+  +gv : {Nat.cmp(h, z) == LT{} : Cmp} =
+    Equal.trans(Cmp, Nat.cmp(h, z), g, LT{}, eg, PS.cmp_lt_val(g, gl))
+  Equal.trans(Bool, Cmp.is_le(PS.cmpp(Nat.cmp(h, z), PS.llex(t, w), EQ{})),
+    Cmp.is_le(PS.cmpp(LT{}, PS.llex(t, w), EQ{})), True{},
+    Equal.cong(Cmp, Bool, x => Cmp.is_le(PS.cmpp(x, PS.llex(t, w), EQ{})),
+      Nat.cmp(h, z), LT{}, gv),
+    {==})
+
+# Lexicographic `<=` is transitive. The three head comparisons are parameters,
+# so the `Nat` components can be matched as constructors and the leaves reduce.
+def PS.llex_le_trans(xs: +List<Nat>, ys: +List<Nat>, zs: +List<Nat>,
+    c: Cmp, +ec: {Nat.cmp(PS.hd(xs), PS.hd(ys)) == c : Cmp},
+    f: Cmp, +ef: {Nat.cmp(PS.hd(ys), PS.hd(zs)) == f : Cmp},
+    g: Cmp, +eg: {Nat.cmp(PS.hd(xs), PS.hd(zs)) == g : Cmp},
+    +h1: {Cmp.is_le(PS.llex(xs, ys)) == True{} : Bool},
+    +h2: {Cmp.is_le(PS.llex(ys, zs)) == True{} : Bool}) ->
+  {Cmp.is_le(PS.llex(xs, zs)) == True{} : Bool}:
+  match xs ys zs:
+    case Nil{} Nil{} Nil{}:
+      {==}
+    case Nil{} Nil{} Con{z, w}:
+      {==}
+    case Nil{} Con{k, u} Nil{}:
+      {==}
+    case Nil{} Con{k, u} Con{z, w}:
+      {==}
+    case Con{h, t} Nil{} Nil{}:
+      Empty.absurd({Cmp.is_le(PS.llex(Con{h, t}, Nil{})) == True{} : Bool},
+        Logic.Proof.false_ne_true(h1))
+    case Con{h, t} Nil{} Con{z, w}:
+      Empty.absurd({Cmp.is_le(PS.llex(Con{h, t}, Con{z, w})) == True{} : Bool},
+        Logic.Proof.false_ne_true(h1))
+    case Con{h, t} Con{k, u} Nil{}:
+      Empty.absurd({Cmp.is_le(PS.llex(Con{h, t}, Nil{})) == True{} : Bool},
+        Logic.Proof.false_ne_true(h2))
+    case Con{+h, +t} Con{+k, +u} Con{+z, +w}:
+      match c:
+        case GT{}:
+          Empty.absurd(
+            {Cmp.is_le(PS.cmpp(Nat.cmp(h, z), PS.llex(t, w), EQ{})) == True{}
+             : Bool},
+            Logic.Proof.false_ne_true(
+              PS.le_cmpp_fst(Nat.cmp(h, k), c, ec, PS.llex(t, u), EQ{}, h1)))
+        case LT{}:
+          match f:
+            case GT{}:
+              Empty.absurd(
+                {Cmp.is_le(PS.cmpp(Nat.cmp(h, z), PS.llex(t, w), EQ{})) == True{}
+                 : Bool},
+                Logic.Proof.false_ne_true(
+                  PS.le_cmpp_fst(Nat.cmp(k, z), f, ef, PS.llex(u, w), EQ{}, h2)))
+            case LT{}:
+              PS.lt_leaf(h, z, t, w, g, eg,
+                NatProof.Nat.is_lt_le_trans(h, k, z,
+                  PS.nlt_val(h, k, c, ec, {==}),
+                  NatProof.Nat.is_le_of_lt(k, z,
+                    PS.nlt_val(k, z, f, ef, {==}))))
+            case EQ{}:
+              PS.lt_leaf(h, z, t, w, g, eg,
+                PS.nlt_snd(h, k, z, PS.neq_val(k, z, f, ef, {==}),
+                  PS.nlt_val(h, k, c, ec, {==})))
+        case EQ{}:
+          match f:
+            case GT{}:
+              Empty.absurd(
+                {Cmp.is_le(PS.cmpp(Nat.cmp(h, z), PS.llex(t, w), EQ{})) == True{}
+                 : Bool},
+                Logic.Proof.false_ne_true(
+                  PS.le_cmpp_fst(Nat.cmp(k, z), f, ef, PS.llex(u, w), EQ{}, h2)))
+            case LT{}:
+              PS.lt_leaf(h, z, t, w, g, eg,
+                PS.nlt_fst(h, k, z, PS.neq_val(h, k, c, ec, {==}),
+                  PS.nlt_val(k, z, f, ef, {==})))
+            case EQ{}:
+              +ehk : {h == k : Nat} = PS.neq_val(h, k, c, ec, {==})
+              +ekz : {k == z : Nat} = PS.neq_val(k, z, f, ef, {==})
+              +ehz : {h == z : Nat} = Equal.trans(Nat, h, k, z, ehk, ekz)
+              +hz0 : {Nat.cmp(h, z) == EQ{} : Cmp} =
+                PS.ncmp_eq_of(h, z, ehz)
+              +h1r : {Cmp.is_le(PS.cmpp(EQ{}, PS.llex(t, u), EQ{})) == True{}
+                      : Bool} =
+                PS.le_cmpp_fst(Nat.cmp(h, k), c, ec, PS.llex(t, u), EQ{}, h1)
+              +h2r : {Cmp.is_le(PS.cmpp(EQ{}, PS.llex(u, w), EQ{})) == True{}
+                      : Bool} =
+                PS.le_cmpp_fst(Nat.cmp(k, z), f, ef, PS.llex(u, w), EQ{}, h2)
+              +h1x : {Cmp.is_le(PS.llex(t, u)) == True{} : Bool} =
+                Equal.trans(Bool, Cmp.is_le(PS.llex(t, u)),
+                  Cmp.is_le(PS.cmpp(EQ{}, PS.llex(t, u), EQ{})), True{},
+                  Equal.sym(Bool, Cmp.is_le(PS.cmpp(EQ{}, PS.llex(t, u), EQ{})),
+                    Cmp.is_le(PS.llex(t, u)), Equal.cong(Cmp, Bool, Cmp.is_le,
+                      PS.cmpp(EQ{}, PS.llex(t, u), EQ{}), PS.llex(t, u),
+                      PS.cmpp_id(PS.llex(t, u)))),
+                  h1r)
+              +h2x : {Cmp.is_le(PS.llex(u, w)) == True{} : Bool} =
+                Equal.trans(Bool, Cmp.is_le(PS.llex(u, w)),
+                  Cmp.is_le(PS.cmpp(EQ{}, PS.llex(u, w), EQ{})), True{},
+                  Equal.sym(Bool, Cmp.is_le(PS.cmpp(EQ{}, PS.llex(u, w), EQ{})),
+                    Cmp.is_le(PS.llex(u, w)), Equal.cong(Cmp, Bool, Cmp.is_le,
+                      PS.cmpp(EQ{}, PS.llex(u, w), EQ{}), PS.llex(u, w),
+                      PS.cmpp_id(PS.llex(u, w)))),
+                  h2r)
+              Equal.trans(Bool,
+                Cmp.is_le(PS.cmpp(Nat.cmp(h, z), PS.llex(t, w), EQ{})),
+                Cmp.is_le(PS.cmpp(EQ{}, PS.llex(t, w), EQ{})), True{},
+                Equal.cong(Cmp, Bool,
+                  x => Cmp.is_le(PS.cmpp(x, PS.llex(t, w), EQ{})),
+                  Nat.cmp(h, z), EQ{}, hz0),
+                Equal.trans(Bool,
+                  Cmp.is_le(PS.cmpp(EQ{}, PS.llex(t, w), EQ{})),
+                  Cmp.is_le(PS.llex(t, w)), True{},
+                  Equal.cong(Cmp, Bool, Cmp.is_le,
+                    PS.cmpp(EQ{}, PS.llex(t, w), EQ{}), PS.llex(t, w),
+                    PS.cmpp_id(PS.llex(t, w))),
+                  PS.llex_le_trans(t, u, w,
+                    Nat.cmp(PS.hd(t), PS.hd(u)), {==},
+                    Nat.cmp(PS.hd(u), PS.hd(w)), {==},
+                    Nat.cmp(PS.hd(t), PS.hd(w)), {==}, h1x, h2x)))
+
+# ---------------------------------------------------------------------------
+# The order on triples
+# ---------------------------------------------------------------------------
+
+# `a < c` from `a < b` and `b <= c` on the key lists.
+def PS.le_trans(+a: PS.Tri, +b: PS.Tri, +d: PS.Tri,
+    +h1: {PS.le(a, b) == True{} : Bool},
+    +h2: {PS.le(b, d) == True{} : Bool}) ->
+  {PS.le(a, d) == True{} : Bool}:
+  PS.llex_le_trans(PS.keys(a), PS.keys(b), PS.keys(d),
+    Nat.cmp(PS.hd(PS.keys(a)), PS.hd(PS.keys(b))), {==},
+    Nat.cmp(PS.hd(PS.keys(b)), PS.hd(PS.keys(d))), {==},
+    Nat.cmp(PS.hd(PS.keys(a)), PS.hd(PS.keys(d))), {==}, h1, h2)
+
+# `is_gt` of the swapped decision is `is_lt`.
+def PS.is_gt_swap(c: Cmp) -> {Cmp.is_gt(PS.cswap(c)) == Cmp.is_lt(c) : Bool}:
+  match c:
+    case LT{}:
+      {==}
+    case EQ{}:
+      {==}
+    case GT{}:
+      {==}
+
+# A decision that is `GT` is not `LT`.
+def PS.is_lt_false_of_gt(c: Cmp, +h: {Cmp.is_gt(c) == True{} : Bool}) ->
+  {Cmp.is_lt(c) == False{} : Bool}:
+  match c:
+    case LT{}:
+      Empty.absurd({Cmp.is_lt(LT{}) == False{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case EQ{}:
+      Empty.absurd({Cmp.is_lt(EQ{}) == False{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case GT{}:
+      {==}
+
+# Two tuples compare the same way as their swapped key lists.
+def PS.tgt_swap_false(+x: PS.Tri, +y: PS.Tri,
+    +h: {PS.tgt_b(x, y) == True{} : Bool}) ->
+  {PS.tgt_b(y, x) == False{} : Bool}:
+  +c0 : Cmp = PS.llex(PS.keys(x), PS.keys(y))
+  Equal.trans(Bool, PS.tgt_b(y, x),
+    Cmp.is_gt(PS.cswap(c0)), False{},
+    Equal.cong(Cmp, Bool, Cmp.is_gt, PS.llex(PS.keys(y), PS.keys(x)),
+      PS.cswap(c0), PS.llex_swap(PS.keys(x), PS.keys(y))),
+    Equal.trans(Bool, Cmp.is_gt(PS.cswap(c0)), Cmp.is_lt(c0), False{},
+      PS.is_gt_swap(c0),
+      PS.is_lt_false_of_gt(c0,
+        Equal.trans(Bool, Cmp.is_gt(c0), PS.tgt_b(x, y), True{},
+          Equal.cong(Cmp, Bool, Cmp.is_gt, c0,
+            PS.llex(PS.keys(x), PS.keys(y)), {==}),
+          h))))
+
+# A tuple below another is at most it.
+def PS.le_of_tgt(+x: PS.Tri, +y: PS.Tri,
+    +h: {PS.tgt_b(y, x) == True{} : Bool}) -> {PS.le(x, y) == True{} : Bool}:
+  PS.le_of_not_gt(PS.llex(PS.keys(x), PS.keys(y)),
+    Equal.trans(Bool, Cmp.is_gt(PS.llex(PS.keys(x), PS.keys(y))),
+      PS.tgt_b(x, y), False{},
+      {==}, PS.tgt_swap_false(y, x, h)))
+
+# ---------------------------------------------------------------------------
+# Sortedness, counting and the pure insertion sort
+# ---------------------------------------------------------------------------
+
+# No adjacent pair is out of order.
+def PS.SortedT(t: +List<PS.Tri>, h: PS.Tri) -> Bool:
+  match t:
+    case Nil{}:
+      True{}
+    case Con{+k, u}:
+      Bool.and(PS.le(h, k), PS.SortedT(u, k))
+
+def PS.Sorted(xs: +List<PS.Tri>) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case Con{h, t}:
+      PS.SortedT(t, h)
+
+# Equality of two tuples.
+def PS.eq3(x: PS.Tri, y: PS.Tri) -> Bool:
+  Cmp.is_eq(PS.llex(PS.keys(x), PS.keys(y)))
+
+# The head decision of an insertion, `False` for the empty list.
+def PS.gt_hd(xs: +List<PS.Tri>, x: PS.Tri) -> Bool:
+  match xs:
+    case Nil{}:
+      False{}
+    case Con{h, t}:
+      PS.tgt_b(h, x)
+
+# A list conditional, so the insertion can branch on a computed decision.
+def PS.ifl(x: +List<PS.Tri>, b: Bool, y: +List<PS.Tri>) -> +List<PS.Tri>:
+  match b:
+    case True{}:
+      x
+    case False{}:
+      y
+
+# Insert x into xs, moving left while the previous tuple is greater.
+def PS.ins(+x: PS.Tri, xs: +List<PS.Tri>) -> +List<PS.Tri>:
+  match xs:
+    case Nil{}:
+      x <> Nil{}
+    case Con{+h, +t}:
+      PS.ifl(x <> (h <> t), PS.tgt_b(h, x), h <> PS.ins(x, t))
+
+# The one-step unfolding of `PS.ins` at a head decision.
+def PS.ins_step(+x: PS.Tri, +h: PS.Tri, +t: +List<PS.Tri>, b: Bool,
+    +eb: {PS.tgt_b(h, x) == b : Bool}) ->
+  {PS.ins(x, Con{h, t})
+   == PS.ifl(x <> (h <> t), b, h <> PS.ins(x, t)) : +List<PS.Tri>}:
+  Equal.cong(Bool, +List<PS.Tri>,
+    y => PS.ifl(x <> (h <> t), y, h <> PS.ins(x, t)),
+    PS.tgt_b(h, x), b, eb)
+
+# Number of occurrences of x.
+def PS.cnt(+x: PS.Tri, xs: +List<PS.Tri>) -> Nat:
+  match xs:
+    case Nil{}:
+      0n
+    case Con{h, +t}:
+      Nat.add(FU.FU.b2n(PS.eq3(h, x)), PS.cnt(x, t))
+
+# Length.
+def PS.len(xs: +List<PS.Tri>) -> Nat:
+  match xs:
+    case Nil{}:
+      0n
+    case Con{h, t}:
+      Nat.add(1n, PS.len(t))
+
+# Left fold of the insertion: the pure sort.
+def PS.fold(xs: +List<PS.Tri>, acc: +List<PS.Tri>) -> +List<PS.Tri>:
+  match xs:
+    case Nil{}:
+      acc
+    case Con{h, t}:
+      PS.fold(t, PS.ins(h, acc))
+
+def PS.isort(xs: +List<PS.Tri>) -> +List<PS.Tri>:
+  PS.fold(xs, Nil{})
