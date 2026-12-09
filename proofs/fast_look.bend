@@ -352,3 +352,149 @@ def EL.wcmp_eq(a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
     fin
   EL.eqfrom_go(m, W.wflagcell(c, gg), d, hdv, hlt, hd30, ss, run, N, hp, hss,
     hrun, hssd, hrund, hssN, hflagd, hrunN, N, 0n, {==})
+
+# ---------------------------------------------------------------------------
+# A lookup hit gives a lower bound
+# ---------------------------------------------------------------------------
+#
+# The slot `s` of the bucket holds a run of the current set's ids: its packed
+# size is `|S|` and its value is a lower bound for the run's words. The
+# comparison flag says the run equals the current set cell by cell, so the
+# value is a lower bound for `S` as well.
+
+# `s` is a slot of the table, its packed cell and witness cell are read into
+# `v` and `w`, and the comparison flag of `W.wcmp` at `run` reads 1.
+def EL.hit_lb_go(+m: EV.EV.Tr, +s: U32, +woff: U32, +ss: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    -S: +List<+List<Nat>>, +ids: +List<U32>, +n: U32, +N: Nat,
+    +c: U32, +gg: U32,
+    sl: EP.EP.SlotOk(m, s, woff, G, C),
+    hs: EP.EP.CellsFrom(m, ss, 0n, ids),
+    +hlen: {List.length(&2, U32, ids) == U32.to_nat(n) : Nat},
+    +hds: {EP.EP.decode(C, ids) == Some{S} : Maybe<&2, +List<+List<Nat>>>},
+    +v: U32, +w: U32, +run: U32,
+    +hv: {v == EP.EP.rd(m, U32.add(s, 2)) : U32},
+    +hw: {w == EP.EP.rd(m, U32.add(s, 3)) : U32},
+    +hshrn: {U32.shrn(v, 19n) == n : U32},
+    +hw0: {U32.is_eq(w, 0) == False{} : Bool},
+    +hrun: {EP.EP.run_off(woff, w) == run : U32},
+    a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +em: {EV.EV.view(a) == m : EV.EV.Tr},
+    +hdv: EV.EV.TDepth(d, m),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +en: {n == U32.from_nat(N) : U32},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +hn: {U32.is_lt(n, 2147483648) == True{} : Bool},
+    +hflag: {TW.TW.rd(W.wcmp(a, ss, run, n, c, gg), W.wflagcell(c, gg)) == 1
+             : U32},
+    +hss: {Nat.is_lt(U32.to_nat(ss), FT.FT.pow2(d)) == True{} : Bool},
+    +hrunD: {Nat.is_lt(U32.to_nat(run), FT.FT.pow2(d)) == True{} : Bool},
+    +hssd: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), FT.FT.pow2(d)) == True{}
+            : Bool},
+    +hrund: {Nat.is_lt(Nat.add(U32.to_nat(run), N), FT.FT.pow2(d)) == True{}
+             : Bool},
+    +hssN: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), U32.to_nat(W.wflagcell(c, gg)))
+            == True{} : Bool},
+    +hflagd: {Nat.is_lt(U32.to_nat(W.wflagcell(c, gg)), FT.FT.pow2(d)) == True{}
+              : Bool},
+    +hrunN: {Nat.is_lt(U32.to_nat(W.wflagcell(c, gg)), U32.to_nat(run))
+             == True{} : Bool}) ->
+  FG.FG.LB(G, S, U32.to_nat(U32.and(v, 262143))):
+  +hpn : {EP.EP.pk_n(v) == U32.to_nat(n) : Nat} = EL.pk_n_of_shr(v, n, hshrn)
+  +hpn2 : {EP.EP.pk_n(EP.EP.rd(m, U32.add(s, 2))) == U32.to_nat(n) : Nat} =
+    %hv : {EP.EP.pk_n(_) == U32.to_nat(n) : Nat}
+    hpn
+  +hls : {List.length(&2, U32, ids) == EP.EP.pk_n(EP.EP.rd(m, U32.add(s, 2)))
+          : Nat} =
+    Equal.trans(Nat, List.length(&2, U32, ids), U32.to_nat(n),
+      EP.EP.pk_n(EP.EP.rd(m, U32.add(s, 2))), hlen,
+      Equal.sym(Nat, EP.EP.pk_n(EP.EP.rd(m, U32.add(s, 2))), U32.to_nat(n),
+        hpn2))
+  +hwsl : {U32.is_eq(EP.EP.rd(m, U32.add(s, 3)), 0) == False{} : Bool} =
+    Equal.trans(Bool, U32.is_eq(EP.EP.rd(m, U32.add(s, 3)), 0),
+      U32.is_eq(w, 0), False{},
+      Equal.cong(U32, Bool, z => U32.is_eq(z, 0), EP.EP.rd(m, U32.add(s, 3)), w,
+        Equal.sym(U32, w, EP.EP.rd(m, U32.add(s, 3)), hw)),
+      hw0)
+  +epk : {EP.EP.pk_n(EP.EP.rd(m, U32.add(s, 2))) == N : Nat} =
+    Equal.trans(Nat, EP.EP.pk_n(EP.EP.rd(m, U32.add(s, 2))), U32.to_nat(n), N,
+      hpn2, eN)
+  +erun : {EP.EP.run_off(woff, EP.EP.rd(m, U32.add(s, 3))) == run : U32} =
+    Equal.trans(U32, EP.EP.run_off(woff, EP.EP.rd(m, U32.add(s, 3))),
+      EP.EP.run_off(woff, w), run,
+      Equal.cong(U32, U32, z => EP.EP.run_off(woff, z),
+        EP.EP.rd(m, U32.add(s, 3)), w,
+        Equal.sym(U32, w, EP.EP.rd(m, U32.add(s, 3)), hw)),
+      hrun)
+  eqf : EP.EP.EqFrom(m, ss, run, 0n, N) =
+    EL.wcmp_eq(a, d, hd, ss, run, n, c, gg, N, en, eN, hn, hflag, m, em, hdv,
+      hlt, hd30, hss, hrunD, hssd, hrund, hssN, hflagd, hrunN)
+  heA : EP.EP.EqFrom(m, ss, run, 0n, EP.EP.pk_n(EP.EP.rd(m, U32.add(s, 2)))) =
+    %Equal.sym(Nat, EP.EP.pk_n(EP.EP.rd(m, U32.add(s, 2))), N, epk)
+      : EP.EP.EqFrom(m, ss, run, 0n, _)
+    eqf
+  heB : EP.EP.EqFrom(m, ss, EP.EP.run_off(woff, EP.EP.rd(m, U32.add(s, 3))),
+           0n, EP.EP.pk_n(EP.EP.rd(m, U32.add(s, 2)))) =
+    %Equal.sym(U32, EP.EP.run_off(woff, EP.EP.rd(m, U32.add(s, 3))), run, erun)
+      : EP.EP.EqFrom(m, ss, _, 0n,
+          EP.EP.pk_n(EP.EP.rd(m, U32.add(s, 2))))
+    heA
+  +ev : {EP.EP.pk_val(EP.EP.rd(m, U32.add(s, 2)))
+         == U32.to_nat(U32.and(v, 262143)) : Nat} =
+    Equal.trans(Nat, EP.EP.pk_val(EP.EP.rd(m, U32.add(s, 2))),
+      EP.EP.pk_val(v), U32.to_nat(U32.and(v, 262143)),
+      Equal.cong(U32, Nat, z => EP.EP.pk_val(z), EP.EP.rd(m, U32.add(s, 2)), v,
+        Equal.sym(U32, v, EP.EP.rd(m, U32.add(s, 2)), hv)),
+      EL.pk_val_of_and(v))
+  %ev : FG.FG.LB(G, S, _)
+  EP.EP.slot_hit(m, s, woff, ss, G, C, S, ids, sl, hwsl, hs, hls, hds, heB)
+
+def EL.hit_lb(+m: EV.EV.Tr, +s: U32, +woff: U32, +ss: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    -S: +List<+List<Nat>>, +ids: +List<U32>, +n: U32, +N: Nat,
+    +c: U32, +gg: U32,
+    sl: EP.EP.SlotOk(m, s, woff, G, C),
+    hs: EP.EP.CellsFrom(m, ss, 0n, ids),
+    +hlen: {List.length(&2, U32, ids) == U32.to_nat(n) : Nat},
+    +hds: {EP.EP.decode(C, ids) == Some{S} : Maybe<&2, +List<+List<Nat>>>},
+    +v: U32, +w: U32, +run: U32,
+    +hv: {v == EP.EP.rd(m, U32.add(s, 2)) : U32},
+    +hw: {w == EP.EP.rd(m, U32.add(s, 3)) : U32},
+    +hokw: {U32.is_eq(U32.mul(A.eq01(U32.shrn(v, 19n), n), A.nz(w)), 0)
+            == False{} : Bool},
+    +hrun: {EP.EP.run_off(woff, w) == run : U32},
+    a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +em: {EV.EV.view(a) == m : EV.EV.Tr},
+    +hdv: EV.EV.TDepth(d, m),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +en: {n == U32.from_nat(N) : U32},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +hn: {U32.is_lt(n, 2147483648) == True{} : Bool},
+    +hflag: {TW.TW.rd(W.wcmp(a, ss, run, n, c, gg), W.wflagcell(c, gg)) == 1
+             : U32},
+    +hss: {Nat.is_lt(U32.to_nat(ss), FT.FT.pow2(d)) == True{} : Bool},
+    +hrunD: {Nat.is_lt(U32.to_nat(run), FT.FT.pow2(d)) == True{} : Bool},
+    +hssd: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), FT.FT.pow2(d)) == True{}
+            : Bool},
+    +hrund: {Nat.is_lt(Nat.add(U32.to_nat(run), N), FT.FT.pow2(d)) == True{}
+             : Bool},
+    +hssN: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), U32.to_nat(W.wflagcell(c, gg)))
+            == True{} : Bool},
+    +hflagd: {Nat.is_lt(U32.to_nat(W.wflagcell(c, gg)), FT.FT.pow2(d)) == True{}
+              : Bool},
+    +hrunN: {Nat.is_lt(U32.to_nat(W.wflagcell(c, gg)), U32.to_nat(run))
+             == True{} : Bool}) ->
+  FG.FG.LB(G, S, U32.to_nat(U32.and(v, 262143))):
+  +hshrn : {U32.shrn(v, 19n) == n : U32} =
+    Arr.Arr.dpair_l({U32.shrn(v, 19n) == n : U32},
+      {U32.is_eq(w, 0) == False{} : Bool}, EL.okw_split(v, n, w, hokw))
+  +hw0 : {U32.is_eq(w, 0) == False{} : Bool} =
+    Arr.Arr.dpair_r({U32.shrn(v, 19n) == n : U32},
+      {U32.is_eq(w, 0) == False{} : Bool}, EL.okw_split(v, n, w, hokw))
+
+  EL.hit_lb_go(m, s, woff, ss, G, C, S, ids, n, N, c, gg, sl, hs, hlen, hds,
+    v, w, run, hv, hw, hshrn, hw0, hrun, a, d, hd, em, hdv, hlt, hd30, en,
+    eN, hn, hflag, hss, hrunD, hssd, hrund, hssN, hflagd, hrunN)
+
