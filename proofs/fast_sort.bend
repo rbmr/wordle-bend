@@ -28,7 +28,7 @@ type PS.Tri is Data:
 # The three keys as a list, so one lexicographic recursion covers the whole
 # tuple and the componentwise case analysis rests on Nat comparisons, which
 # reduce on their constructors.
-def PS.keys(x: PS.Tri) -> List<Nat>:
+def PS.keys(x: PS.Tri) -> +List<Nat>:
   match x:
     case T{p, e, g}:
       U32.to_nat(p) <> (U32.to_nat(e) <> (U32.to_nat(g) <> Nil{}))
@@ -51,7 +51,7 @@ def PS.cmpp(c: Cmp, d: Cmp, e: Cmp) -> Cmp:
 
 # Lexicographic compare of two key lists. A shorter list is smaller; the code
 # always compares lists of the same length.
-def PS.llex(xs: List<Nat>, ys: List<Nat>) -> Cmp:
+def PS.llex(xs: +List<Nat>, ys: +List<Nat>) -> Cmp:
   match xs ys:
     case Nil{} Nil{}:
       EQ{}
@@ -122,7 +122,7 @@ def PS.not_le_of_gt(c: Cmp, +h: {Cmp.is_gt(c) == True{} : Bool}) ->
       {==}
 
 # The comparison of the tails of two lists.
-def PS.llex_tail(xs: List<Nat>, ys: List<Nat>) -> Cmp:
+def PS.llex_tail(xs: +List<Nat>, ys: +List<Nat>) -> Cmp:
   match xs ys:
     case Nil{} Nil{}:
       EQ{}
@@ -196,3 +196,72 @@ def PS.ncmp_self(a: Nat) -> {Nat.cmp(a, a) == EQ{} : Cmp}:
       {==}
     case 1n+ap:
       PS.ncmp_self(ap)
+
+# The comparison with its arguments swapped.
+def PS.cswap(c: Cmp) -> Cmp:
+  match c:
+    case LT{}:
+      GT{}
+    case EQ{}:
+      EQ{}
+    case GT{}:
+      LT{}
+
+def PS.ncmp_swap(a: Nat, b: Nat) ->
+  {Nat.cmp(b, a) == PS.cswap(Nat.cmp(a, b)) : Cmp}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      PS.ncmp_swap(ap, bp)
+
+def PS.cmpp_swap(c: Cmp, d: Cmp, e: Cmp) ->
+  {PS.cmpp(PS.cswap(c), PS.cswap(d), PS.cswap(e))
+   == PS.cswap(PS.cmpp(c, d, e)) : Cmp}:
+  match c:
+    case LT{}:
+      {==}
+    case GT{}:
+      {==}
+    case EQ{}:
+      match d:
+        case LT{}:
+          {==}
+        case GT{}:
+          {==}
+        case EQ{}:
+          {==}
+
+# Swapping the two lists swaps the decision.
+def PS.llex_swap(xs: +List<Nat>, ys: +List<Nat>) ->
+  {PS.llex(ys, xs) == PS.cswap(PS.llex(xs, ys)) : Cmp}:
+  match xs ys:
+    case Nil{} Nil{}:
+      {==}
+    case Nil{} Con{k, u}:
+      {==}
+    case Con{h, t} Nil{}:
+      {==}
+    case Con{+h, +t} Con{+k, +u}:
+      +e1 : {Nat.cmp(k, h) == PS.cswap(Nat.cmp(h, k)) : Cmp} =
+        PS.ncmp_swap(h, k)
+      +e2 : {PS.llex(u, t) == PS.cswap(PS.llex(t, u)) : Cmp} =
+        PS.llex_swap(t, u)
+      Equal.trans(Cmp,
+        PS.cmpp(Nat.cmp(k, h), PS.llex(u, t), EQ{}),
+        PS.cmpp(PS.cswap(Nat.cmp(h, k)), PS.cswap(PS.llex(t, u)), EQ{}),
+        PS.cswap(PS.cmpp(Nat.cmp(h, k), PS.llex(t, u), EQ{})),
+        Equal.trans(Cmp,
+          PS.cmpp(Nat.cmp(k, h), PS.llex(u, t), EQ{}),
+          PS.cmpp(PS.cswap(Nat.cmp(h, k)), PS.llex(u, t), EQ{}),
+          PS.cmpp(PS.cswap(Nat.cmp(h, k)), PS.cswap(PS.llex(t, u)), EQ{}),
+          Equal.cong(Cmp, Cmp, x => PS.cmpp(x, PS.llex(u, t), EQ{}),
+            Nat.cmp(k, h), PS.cswap(Nat.cmp(h, k)), e1),
+          Equal.cong(Cmp, Cmp,
+            x => PS.cmpp(PS.cswap(Nat.cmp(h, k)), x, EQ{}),
+            PS.llex(u, t), PS.cswap(PS.llex(t, u)), e2)),
+        PS.cmpp_swap(Nat.cmp(h, k), PS.llex(t, u), EQ{}))
