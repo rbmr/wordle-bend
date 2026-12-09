@@ -14,6 +14,14 @@
 # view the table claim is stated on; `EL.hit_lb` combines that with the slot
 # claim through `EP.slot_hit`; and `EL.probe_*`/`EL.lookup_ok` name the cells
 # that phase 92 computes and phases 93-99 read.
+#
+# The comparison runs on the whole array, so the lemmas that read the flag
+# take the two compared ranges as lying inside the array and away from the
+# flag cell. Those are the region-order facts of the layout: the set range is
+# below the flag cell (`hssN`), the run range is above it (`hrunN`), and both
+# ranges end below `2^d` (`hssd`, `hrund`). They are parameters because the
+# base of the set region is a property of the caller's state, not of this
+# module; `GL.order_*` supplies the offset part of them.
 import Base
 import ./logic.bend as Logic
 import ./nat.bend as NatProof
