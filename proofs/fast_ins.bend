@@ -6935,3 +6935,78 @@ def EI.ord_sib_lo(+c: U32, +gg: U32, +b: U32, +tb: U32, +s: U32, +k: U32,
         U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, gg, b), 4), k)),
         Nat.add(Nat.add(Nat.add(o, m), 4n), U32.to_nat(k)), e6)),
     hidx)
+
+# ---------------------------------------------------------------------------
+# One slot's two halves, kept or vacuous
+# ---------------------------------------------------------------------------
+#
+# The invariant carries a slot's claim and its run in one value, so a slot step
+# takes that value apart once and puts the new halves back together. The step
+# for a slot that did not move and the step for a slot whose witness is zero
+# are both written at that level.
+
+# The two halves of the written slot, from the pair the four cells and the
+# copy's run give.
+def EI.new_jslot(+a: EV.EV.Tr, +s: U32, +woff: U32, +wsz: U32, +cur1: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    p: EP.EP.SlotOk(a, s, woff, G, C) & EI.WitSlot(a, s, woff, wsz, cur1)) ->
+  EI.JSlot(a, s, woff, wsz, cur1, G, C):
+  (ok, ws) = p
+  +hw => (ok(hw), ws(hw))
+
+# A slot whose claim and run did not move keeps both halves.
+def EI.keep_jslot_go(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32, +woff: U32,
+    +wsz: U32, +cur0: Nat, +cur1: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    res: EI.SlotBody(m, s0, woff, G, C) & EI.WitBody(m, s0, woff, wsz, cur0),
+    +hp: {EV.EV.vget(m2, U32.add(s0, 2)) == EV.EV.vget(m, U32.add(s0, 2))
+          : U32},
+    +hw: {EV.EV.vget(m2, U32.add(s0, 3)) == EV.EV.vget(m, U32.add(s0, 3))
+          : U32},
+    cs: EI.CellsSame(m2, m,
+      EP.EP.run_off(woff, EV.EV.vget(m, U32.add(s0, 3))), 0n,
+      EP.EP.pk_n(EV.EV.vget(m, U32.add(s0, 2)))),
+    +hcle: {Nat.is_le(cur0, cur1) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(wsz)) == True{} : Bool}) ->
+  EI.SlotBody(m2, s0, woff, G, C) & EI.WitBody(m2, s0, woff, wsz, cur1):
+  (body, wb) = res
+  (EI.slot_keep_go(m, m2, s0, woff, G, C, body, hp, hw, cs),
+   EI.witslot_keep_go(m, m2, s0, woff, wsz, cur0, cur1, hp, hw, hcle, hcw, wb))
+
+def EI.keep_jslot(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32, +woff: U32,
+    +wsz: U32, +cur0: Nat, +cur1: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    j: EI.JSlot(m, s0, woff, wsz, cur0, G, C),
+    +hp: {EV.EV.vget(m2, U32.add(s0, 2)) == EV.EV.vget(m, U32.add(s0, 2))
+          : U32},
+    +hw: {EV.EV.vget(m2, U32.add(s0, 3)) == EV.EV.vget(m, U32.add(s0, 3))
+          : U32},
+    cs: EI.CellsSame(m2, m,
+      EP.EP.run_off(woff, EV.EV.vget(m, U32.add(s0, 3))), 0n,
+      EP.EP.pk_n(EV.EV.vget(m, U32.add(s0, 2)))),
+    +hcle: {Nat.is_le(cur0, cur1) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(wsz)) == True{} : Bool}) ->
+  EI.JSlot(m2, s0, woff, wsz, cur1, G, C):
+  +hwn =>
+    +hm : {U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0) == False{} : Bool} =
+      Equal.trans(Bool,
+        U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0),
+        U32.is_eq(EV.EV.vget(m2, U32.add(s0, 3)), 0), False{},
+        Equal.cong(U32, Bool, z => U32.is_eq(z, 0),
+          EV.EV.vget(m, U32.add(s0, 3)), EV.EV.vget(m2, U32.add(s0, 3)),
+          Equal.sym(U32, EV.EV.vget(m2, U32.add(s0, 3)),
+            EV.EV.vget(m, U32.add(s0, 3)), hw)),
+        hwn)
+    EI.keep_jslot_go(m, m2, s0, woff, wsz, cur0, cur1, G, C, j(hm), hp, hw,
+      cs, hcle, hcw)
+
+# A slot whose witness cell is zero claims nothing and needs no run.
+def EI.zero_jslot(+m: EV.EV.Tr, +s0: U32, +woff: U32, +wsz: U32, +cur: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +hz: {EV.EV.vget(m, U32.add(s0, 3)) == 0 : U32}) ->
+  EI.JSlot(m, s0, woff, wsz, cur, G, C):
+  +hwn =>
+    Empty.absurd(
+      EI.SlotBody(m, s0, woff, G, C) & EI.WitBody(m, s0, woff, wsz, cur),
+      EI.contra(U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0),
+        EI.wit_eq_true(EV.EV.vget(m, U32.add(s0, 3)), hz), hwn))
