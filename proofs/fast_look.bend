@@ -153,3 +153,164 @@ def EL.okw_split(+v: U32, +n: U32, +w: U32,
     EL.mul01_r(U32.is_eq(U32.shrn(v, 19n), n), Bool.not(U32.is_eq(w, 0)), h3)
   Arr.DPair{Arr.Arr.u32_is_eq_true(U32.shrn(v, 19n), n, hb1),
     EL.not_true(U32.is_eq(w, 0), hb2)}
+
+# ---------------------------------------------------------------------------
+# From the comparison flag to cell equality
+# ---------------------------------------------------------------------------
+#
+# `W.wcmp` clears the flag cell and then compares `ss + j` with `run + j` for
+# `j = 0 .. n-1`; `TW.Fin` reads the flag-1 case as the cell agreement
+# `TW.pe` on the view with the flag cleared. A cell of the set or of the run
+# is not the flag cell (the flag sits between the two regions), so the
+# agreement holds on the view the table claim is stated on.
+
+# One compared cell agrees on the claim's view. The index `j` is bounded by
+# the region size (`zi`, `zj` put it inside the array) and by `N`.
+def EL.pe_cell(+t: EV.EV.Tr, +flag: U32, +d: Nat,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hzf: {Arr.Arr.u32_zero_from(d, flag) == True{} : Bool},
+    +from: U32, +to: U32, +N: Nat, +j: Nat,
+    +hpe: {TW.TW.pe(EV.EV.vset(t, flag, 0), from, to, N) == True{} : Bool},
+    +hj: {Nat.is_lt(j, N) == True{} : Bool},
+    +zi: {Arr.Arr.u32_zero_from(d, U32.add(from, U32.from_nat(j))) == True{}
+          : Bool},
+    +zj: {Arr.Arr.u32_zero_from(d, U32.add(to, U32.from_nat(j))) == True{}
+          : Bool},
+    +nei: {U32.is_eq(flag, U32.add(from, U32.from_nat(j))) == False{} : Bool},
+    +nej: {U32.is_eq(flag, U32.add(to, U32.from_nat(j))) == False{} : Bool}) ->
+  {EV.EV.vget(t, U32.add(from, U32.from_nat(j)))
+   == EV.EV.vget(t, U32.add(to, U32.from_nat(j))) : U32}:
+  +ev : {EV.EV.vget(EV.EV.vset(t, flag, 0), U32.add(from, U32.from_nat(j)))
+         == EV.EV.vget(EV.EV.vset(t, flag, 0), U32.add(to, U32.from_nat(j)))
+         : U32} =
+    TW.TW.pe_true(EV.EV.vset(t, flag, 0), from, to, N, j, hpe, hj)
+  +ei : {EV.EV.vget(EV.EV.vset(t, flag, 0), U32.add(from, U32.from_nat(j)))
+         == EV.EV.vget(t, U32.add(from, U32.from_nat(j))) : U32} =
+    EV.EV.vget_vset_diff(d, t, flag, U32.add(from, U32.from_nat(j)), 0, hd,
+      hlt, hzf, zi, nei)
+  +ej : {EV.EV.vget(EV.EV.vset(t, flag, 0), U32.add(to, U32.from_nat(j)))
+         == EV.EV.vget(t, U32.add(to, U32.from_nat(j))) : U32} =
+    EV.EV.vget_vset_diff(d, t, flag, U32.add(to, U32.from_nat(j)), 0, hd,
+      hlt, hzf, zj, nej)
+  Equal.trans(U32, EV.EV.vget(t, U32.add(from, U32.from_nat(j))),
+    EV.EV.vget(EV.EV.vset(t, flag, 0), U32.add(from, U32.from_nat(j))),
+    EV.EV.vget(t, U32.add(to, U32.from_nat(j))),
+    Equal.sym(U32, EV.EV.vget(EV.EV.vset(t, flag, 0), U32.add(from, U32.from_nat(j))),
+      EV.EV.vget(t, U32.add(from, U32.from_nat(j))), ei),
+    Equal.trans(U32,
+      EV.EV.vget(EV.EV.vset(t, flag, 0), U32.add(from, U32.from_nat(j))),
+      EV.EV.vget(EV.EV.vset(t, flag, 0), U32.add(to, U32.from_nat(j))),
+      EV.EV.vget(t, U32.add(to, U32.from_nat(j))), ev, ej))
+
+# Every compared cell agrees on the claim's view, so the cells `ss + j` and
+# `run + j` agree for `j = 0 .. N-1`. The flag cell lies above the set range
+# (`hssN`) and below the run range (`hrunN`), and both ranges lie inside the
+# array of depth `d` (`hssd`, `hrund`).
+def EL.eqfrom_go(+t: EV.EV.Tr, +flag: U32, +d: Nat,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +ss: U32, +run: U32, +N: Nat,
+    +hpe: {TW.TW.pe(EV.EV.vset(t, flag, 0), ss, run, N) == True{} : Bool},
+    +hss: {Nat.is_lt(U32.to_nat(ss), FT.FT.pow2(d)) == True{} : Bool},
+    +hrun: {Nat.is_lt(U32.to_nat(run), FT.FT.pow2(d)) == True{} : Bool},
+    +hssd: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), FT.FT.pow2(d)) == True{}
+            : Bool},
+    +hrund: {Nat.is_lt(Nat.add(U32.to_nat(run), N), FT.FT.pow2(d)) == True{}
+             : Bool},
+    +hssN: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), U32.to_nat(flag)) == True{}
+            : Bool},
+    +hflagd: {Nat.is_lt(U32.to_nat(flag), FT.FT.pow2(d)) == True{} : Bool},
+    +hrunN: {Nat.is_lt(U32.to_nat(flag), U32.to_nat(run)) == True{} : Bool},
+    +k: Nat, +j: Nat, +heq: {Nat.add(j, k) == N : Nat}) ->
+  EP.EP.EqFrom(t, ss, run, j, k):
+  match k:
+    case 0n:
+      Unit{}
+    case 1n+kp:
+      +hzf : {Arr.Arr.u32_zero_from(d, flag) == True{} : Bool} =
+        FT.FT.u32_zero_from_of_to_nat_lt(d, flag, hflagd)
+      +hsucc : {Nat.add(j, 1n+kp) == 1n+Nat.add(j, kp) : Nat} =
+        NatProof.NatPrf.add_succ(j, kp)
+      +hjs : {Nat.is_lt(j, 1n+Nat.add(j, kp)) == True{} : Bool} =
+        NatProof.Nat.is_lt_succ_of_le(j, Nat.add(j, kp),
+          FT.FT.nat_le_add_l(j, kp))
+      +hjN : {Nat.is_lt(j, N) == True{} : Bool} =
+        %heq : {Nat.is_lt(j, _) == True{} : Bool}
+        %Equal.sym(Nat, Nat.add(j, 1n+kp), 1n+Nat.add(j, kp), hsucc)
+          : {Nat.is_lt(j, _) == True{} : Bool}
+        hjs
+      +hsuccN : {1n+Nat.add(j, kp) == N : Nat} =
+        Equal.trans(Nat, 1n+Nat.add(j, kp), Nat.add(j, 1n+kp), N,
+          Equal.sym(Nat, Nat.add(j, 1n+kp), 1n+Nat.add(j, kp), hsucc), heq)
+      +hNle : {Nat.is_le(N, FT.FT.pow2(d)) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(N, Nat.add(U32.to_nat(ss), N),
+          FT.FT.pow2(d), FT.FT.nat_le_add_r(U32.to_nat(ss), N),
+          NatProof.Nat.is_le_of_lt(Nat.add(U32.to_nat(ss), N),
+            FT.FT.pow2(d), hssd))
+      +hj2d : {Nat.is_lt(j, FT.FT.pow2(d)) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(j, N, FT.FT.pow2(d), hjN, hNle)
+      +eass : {U32.to_nat(U32.add(ss, U32.from_nat(j)))
+               == Nat.add(U32.to_nat(ss), j) : Nat} =
+        EI.EI.at_nat(d, ss, j, hd30, hlt, hss, hj2d)
+      +earn : {U32.to_nat(U32.add(run, U32.from_nat(j)))
+               == Nat.add(U32.to_nat(run), j) : Nat} =
+        EI.EI.at_nat(d, run, j, hd30, hlt, hrun, hj2d)
+      +hleJ : {Nat.is_le(j, N) == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt(j, N, hjN)
+      +hssJ : {Nat.is_le(Nat.add(U32.to_nat(ss), j),
+                         Nat.add(U32.to_nat(ss), N)) == True{} : Bool} =
+        NatProof.Nat.is_le_add_l(j, N, U32.to_nat(ss), hleJ)
+      +hrunJ : {Nat.is_le(Nat.add(U32.to_nat(run), j),
+                          Nat.add(U32.to_nat(run), N)) == True{} : Bool} =
+        NatProof.Nat.is_le_add_l(j, N, U32.to_nat(run), hleJ)
+      +hssjD : {Nat.is_lt(Nat.add(U32.to_nat(ss), j), FT.FT.pow2(d))
+                == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(Nat.add(U32.to_nat(ss), j),
+          Nat.add(U32.to_nat(ss), N), FT.FT.pow2(d), hssJ, hssd)
+      +hrunjD : {Nat.is_lt(Nat.add(U32.to_nat(run), j), FT.FT.pow2(d))
+                 == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(Nat.add(U32.to_nat(run), j),
+          Nat.add(U32.to_nat(run), N), FT.FT.pow2(d), hrunJ, hrund)
+      +hssj_flag : {Nat.is_lt(Nat.add(U32.to_nat(ss), j), U32.to_nat(flag))
+                    == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(Nat.add(U32.to_nat(ss), j),
+          Nat.add(U32.to_nat(ss), N), U32.to_nat(flag), hssJ, hssN)
+      +hflag_runj : {Nat.is_lt(U32.to_nat(flag), Nat.add(U32.to_nat(run), j))
+                     == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(U32.to_nat(flag), U32.to_nat(run),
+          Nat.add(U32.to_nat(run), j), hrunN,
+          FT.FT.nat_le_add_l(U32.to_nat(run), j))
+      +sf : {Nat.add(U32.to_nat(ss), j)
+             == U32.to_nat(U32.add(ss, U32.from_nat(j))) : Nat} =
+        Equal.sym(Nat, U32.to_nat(U32.add(ss, U32.from_nat(j))),
+          Nat.add(U32.to_nat(ss), j), eass)
+      +sr : {Nat.add(U32.to_nat(run), j)
+             == U32.to_nat(U32.add(run, U32.from_nat(j))) : Nat} =
+        Equal.sym(Nat, U32.to_nat(U32.add(run, U32.from_nat(j))),
+          Nat.add(U32.to_nat(run), j), earn)
+      +zss : {Arr.Arr.u32_zero_from(d, U32.add(ss, U32.from_nat(j))) == True{}
+             : Bool} =
+        FT.FT.u32_zero_from_of_to_nat_lt(d, U32.add(ss, U32.from_nat(j)),
+          %sf : {Nat.is_lt(_, FT.FT.pow2(d)) == True{} : Bool}
+          hssjD)
+      +zrun : {Arr.Arr.u32_zero_from(d, U32.add(run, U32.from_nat(j)))
+               == True{} : Bool} =
+        FT.FT.u32_zero_from_of_to_nat_lt(d, U32.add(run, U32.from_nat(j)),
+          %sr : {Nat.is_lt(_, FT.FT.pow2(d)) == True{} : Bool}
+          hrunjD)
+      +nei : {U32.is_eq(flag, U32.add(ss, U32.from_nat(j))) == False{} : Bool} =
+        GL.GL.ne_idx_sym(flag, U32.add(ss, U32.from_nat(j)),
+          %sf : {Nat.is_lt(_, U32.to_nat(flag)) == True{} : Bool}
+          hssj_flag)
+      +nej : {U32.is_eq(flag, U32.add(run, U32.from_nat(j))) == False{} : Bool} =
+        GL.GL.ne_idx(flag, U32.add(run, U32.from_nat(j)),
+          %sr : {Nat.is_lt(U32.to_nat(flag), _) == True{} : Bool}
+          hflag_runj)
+      (EL.pe_cell(t, flag, d, hd, hlt, hzf, ss, run, N, j, hpe, hjN, zss,
+         zrun, nei, nej),
+       EL.eqfrom_go(t, flag, d, hd, hlt, hd30, ss, run, N, hpe, hss, hrun,
+         hssd, hrund, hssN, hflagd, hrunN, kp, 1n+j,
+         Equal.trans(Nat, Nat.add(1n+j, kp), 1n+Nat.add(j, kp), N, {==},
+           hsuccN)))
