@@ -10176,7 +10176,6 @@ def EI.wr_wb_lo(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
     case LT{}:
       +hcmp : {Nat.is_lt(U32.to_nat(b2), U32.to_nat(tb)) == True{} : Bool} =
         EI.lt_of_cmp_is_lt(U32.to_nat(b2), U32.to_nat(tb), oc, eoc, {==})
-      +es0 : {s == U32.add(EP.EP.bucket(c, g, tb), 0) : U32} = es
       (EI.wslot_at(
          EI.vset4(WCP.WC.nwv(
              WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c,
@@ -10414,3 +10413,115 @@ def EI.wr_wbt_lo(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
       tb, Nat.cmp(U32.to_nat(b2), U32.to_nat(tb)), {==}, jw, es, hb2, htb, hzt,
       hbz, htbz, hoff, hsize, hoffs, hoffs_nat, hdm0, hlay, hlt, hfit, htot30,
       hsrc30, hn30, hwt, hNwit, eN, psN, hsd, hs30, z0, z1, z2, z3)
+
+# The written slot's run: the packed cell decodes to the count and the witness
+# word names the copy's destination, so the run's end is the new cursor.
+def EI.nw_new_wslot(+d: Nat, +c: U32, +g: U32, +mv: EV.EV.Tr,
+    +hdmv: EV.EV.TDepth(d, mv), +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +ret: U32, +beta: U32,
+    +cur1: Nat,
+    +hn: {U32.is_lt(n, 8192) == True{} : Bool},
+    +hk3: {k3 == E.pack_val(ret, beta, n) : U32},
+    +hk4: {k4 == U32.inc(v) : U32},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +eD: {U32.to_nat(WCP.WC.dst(c, g, v))
+         == Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)) : Nat},
+    +hrun: {Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n)
+            == Nat.add(U32.to_nat(Geo.off_wit(c, g)), cur1) : Nat},
+    +ho: {U32.is_lt(Geo.off_wit(c, g), 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hvi30: {U32.is_lt(U32.inc(v), 1073741824) == True{} : Bool},
+    +hsd: {U32.is_lt(U32.add(Geo.off_wit(c, g), v), 1073741824) == True{}
+           : Bool},
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(Geo.wit_size(c))) == True{} : Bool}) ->
+  EI.WitSlot(EI.vset4(mv, s, k1, k2, k3, k4), s, Geo.off_wit(c, g),
+    Geo.wit_size(c), cur1):
+  +hd1 : EV.EV.TDepth(d, EI.vset1(mv, s, k1)) =
+    EV.EV.tdepth_vset(d, mv, s, k1, hdmv)
+  +hd2 : EV.EV.TDepth(d, EI.vset2(mv, s, k1, k2)) =
+    EV.EV.tdepth_vset(d, EI.vset1(mv, s, k1), U32.add(s, 1), k2, hd1)
+  +hd3 : EV.EV.TDepth(d, EI.vset3(mv, s, k1, k2, k3)) =
+    EV.EV.tdepth_vset(d, EI.vset2(mv, s, k1, k2), U32.add(s, 2), k3, hd2)
+  +hn2 : {EP.EP.pk_n(EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4),
+              U32.add(s, 2))) == U32.to_nat(n) : Nat} =
+    Equal.trans(Nat,
+      EP.EP.pk_n(EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4),
+        U32.add(s, 2))),
+      EP.EP.pk_n(k3), U32.to_nat(n),
+      Equal.cong(U32, Nat, z => EP.EP.pk_n(z),
+        EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4), U32.add(s, 2)), k3,
+        EI.vset4_at2(d, mv, s, k1, k2, k3, k4, hdmv, hlt, hs30, z2, z3)),
+      Equal.trans(Nat, EP.EP.pk_n(k3), EP.EP.pk_n(E.pack_val(ret, beta, n)),
+        U32.to_nat(n),
+        Equal.cong(U32, Nat, z => EP.EP.pk_n(z), k3, E.pack_val(ret, beta, n),
+          hk3),
+        EI.pk_n_pack(ret, beta, n, hn)))
+  +hnp2 : {EP.EP.pk_n(EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4),
+               U32.add(s, 2))) == N : Nat} =
+    Equal.trans(Nat,
+      EP.EP.pk_n(EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4),
+        U32.add(s, 2))),
+      U32.to_nat(n), N, hn2, eN)
+  +pw2 : {EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4), U32.add(s, 3)) == k4
+          : U32} =
+    EI.vset4_at3(d, mv, s, k1, k2, k3, k4, hdmv, hlt)
+  +pr2 : {EP.EP.run_off(Geo.off_wit(c, g), k4) == WCP.WC.dst(c, g, v) : U32} =
+    Equal.trans(U32, EP.EP.run_off(Geo.off_wit(c, g), k4),
+      EP.EP.run_off(Geo.off_wit(c, g), U32.inc(v)), WCP.WC.dst(c, g, v),
+      Equal.cong(U32, U32, z => EP.EP.run_off(Geo.off_wit(c, g), z), k4,
+        U32.inc(v), hk4),
+      EI.run_off_inc(c, g, v, ho, hcur30, hvi30, hsd))
+  +hlow : {Nat.is_le(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(WCP.WC.dst(c, g, v))) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(U32.to_nat(Geo.off_wit(c, g)),
+      Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)),
+      U32.to_nat(WCP.WC.dst(c, g, v)),
+      Equal.sym(Nat, U32.to_nat(WCP.WC.dst(c, g, v)),
+        Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)), eD),
+      FT.FT.nat_le_add_l(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)))
+  EI.witslot_new(EI.vset4(mv, s, k1, k2, k3, k4), s, Geo.off_wit(c, g),
+    Geo.wit_size(c), cur1, WCP.WC.dst(c, g, v), k4, N, hnp2, pw2, pr2, hrun,
+    hlow, hcw)
+
+# The half of the bucket the insert writes: its second slot or its first.
+def EI.hhval(+h: Bool) -> U32:
+  match h:
+    case True{}:
+      4
+    case False{}:
+      0
+
+# One bucket's joint claim after a no-wrap copy, from the old bucket: the
+# target's own bucket keeps the slot the insert did not write and takes the new
+# one, so the bucket step needs the new slot's joint claim instead of a whole
+# bucket built outside. The sibling's cells lie on one side of the written slot,
+# so its two side facts are read off the bucket order here.
+# The witness half of one bucket carried into an equal view.
+def EI.wb_pair_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +c: U32, +gg: U32, +b: U32,
+    +cur: Nat, +e: {a == a2 : EV.EV.Tr},
+    p: EI.WitSlot(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg),
+        Geo.wit_size(c), cur)
+      & EI.WitSlot(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+          Geo.wit_size(c), cur)) ->
+  (EI.WitSlot(a2, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg),
+     Geo.wit_size(c), cur)
+   & EI.WitSlot(a2, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+       Geo.wit_size(c), cur)):
+  (p0, p4) = p
+  (EI.witbody_via(a, a2, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg),
+     Geo.wit_size(c), cur, e, p0),
+   EI.witbody_via(a, a2, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+     Geo.wit_size(c), cur, e, p4))
+
+# The witness half of the whole table carried into an equal view.
+def EI.wb_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +c: U32, +gg: U32, +cur: Nat,
+    +e: {a == a2 : EV.EV.Tr}, w: EI.WitBelow(a, c, gg, cur)) ->
+  EI.WitBelow(a2, c, gg, cur):
+  +b => +hb =>
+    EI.wb_pair_via(a, a2, c, gg, b, cur, e, w(b)(hb))
