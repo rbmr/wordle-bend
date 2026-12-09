@@ -7158,3 +7158,63 @@ def EI.nw_keep_jslot(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
       s0, cur1, G, C, j(hm), hp, hw, hdm0, hlay, hlt, hfit, htot30, hsrc30,
       hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0, z1, z2, z3, hs_end,
       hcle, hcw)
+
+# ---------------------------------------------------------------------------
+# Slot disjointness from the cell order
+# ---------------------------------------------------------------------------
+#
+# A slot that is not the target slot lies entirely below or entirely above the
+# target's four cells, so one of the two disjuncts of the disjointness fact
+# holds and the disjunction is true.
+
+def EI.or_true_r(+a: Bool) -> {Bool.or(a, True{}) == True{} : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def EI.or_true_l(+b: Bool) -> {Bool.or(True{}, b) == True{} : Bool}:
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+# A slot below the target slot is disjoint from it.
+def EI.side_below(+s: U32, +s0: U32,
+    +h: {Nat.is_lt(U32.to_nat(U32.add(s0, 3)), U32.to_nat(s)) == True{} : Bool}) ->
+  {Bool.or(
+     Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+     Nat.is_lt(U32.to_nat(U32.add(s0, 3)), U32.to_nat(s))) == True{} : Bool}:
+  Equal.trans(Bool,
+    Bool.or(Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+      Nat.is_lt(U32.to_nat(U32.add(s0, 3)), U32.to_nat(s))),
+    Bool.or(Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+      True{}),
+    True{},
+    Equal.cong(Bool, Bool,
+      z => Bool.or(Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+        U32.to_nat(U32.add(s0, 2))), z),
+      Nat.is_lt(U32.to_nat(U32.add(s0, 3)), U32.to_nat(s)), True{}, h),
+    EI.or_true_r(Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+      U32.to_nat(U32.add(s0, 2)))))
+
+# A slot above the target slot is disjoint from it.
+def EI.side_above(+s: U32, +s0: U32,
+    +h: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                   U32.to_nat(U32.add(s0, 2))) == True{} : Bool}) ->
+  {Bool.or(
+     Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+     Nat.is_lt(U32.to_nat(U32.add(s0, 3)), U32.to_nat(s))) == True{} : Bool}:
+  Equal.trans(Bool,
+    Bool.or(Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+      Nat.is_lt(U32.to_nat(U32.add(s0, 3)), U32.to_nat(s))),
+    Bool.or(True{},
+      Nat.is_lt(U32.to_nat(U32.add(s0, 3)), U32.to_nat(s))),
+    True{},
+    Equal.cong(Bool, Bool,
+      z => Bool.or(z, Nat.is_lt(U32.to_nat(U32.add(s0, 3)), U32.to_nat(s))),
+      Nat.is_lt(Nat.add(U32.to_nat(s), 3n), U32.to_nat(U32.add(s0, 2))),
+      True{}, h),
+    EI.or_true_l(Nat.is_lt(U32.to_nat(U32.add(s0, 3)), U32.to_nat(s))))
