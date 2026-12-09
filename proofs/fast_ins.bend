@@ -10649,3 +10649,219 @@ def EI.inv_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +c: U32, +gg: U32,
   (tt, wb) = inv
   (EI.tt_via(a, a2, c, gg, G, C, e, tt),
    EI.wb_via(a, a2, c, gg, cur, e, wb))
+
+# The invariant after a no-wrap insert with the chosen slot written. The copy's
+# view is the finished copy at the cursor; the four writes land in one bucket,
+# and the copied run is read off the finished copy's cells.
+def EI.insert_nw(+d: Nat, +c: U32, +g: U32, +src: U32, +n: U32, +hint: U32,
+    +v: U32, +N: Nat, +m0: EV.EV.Tr, +hdm0: EV.EV.TDepth(d, m0),
+    +s: U32, +k1: U32, +k2: U32, +k3: U32, +k4: U32, +tb: U32, +hh: U32,
+    +h: Bool, +ehh: {hh == EI.hhval(h) : U32}, +cur1: Nat,
+    +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +ids: +List<U32>, +S: +List<+List<Nat>>, +ret: U32, +beta: U32,
+    cp0: EP.EP.CellsFrom(m0, src, 0n, ids),
+    inv: EI.InvJ(m0, c, g, G, C, U32.to_nat(v)),
+    invg: EI.BucketOk(m0, c, g, tb, G, C, U32.to_nat(v)),
+    wbm: EI.WitBelow(m0, c, g, U32.to_nat(v)),
+    +hl: {List.length(&2, U32, ids) == U32.to_nat(n) : Nat},
+    +hd: {EP.EP.decode(C, ids) == Some{S} : Maybe<&2, +List<+List<Nat>>>},
+    hb: FG.FG.LB(G, S, U32.to_nat(U32.and(ret, 262143))),
+    +hn: {U32.is_lt(n, 8192) == True{} : Bool},
+    +hk3: {k3 == E.pack_val(ret, beta, n) : U32},
+    +hk4: {k4 == U32.inc(v) : U32},
+    +hc: {U32.is_lt(c, 2147483648) == True{} : Bool},
+    +htb: {U32.is_lt(tb, Geo.ttb(c)) == True{} : Bool},
+    +hzt: {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool},
+    +htbz: {Arr.Arr.u32_zero_from(23n, tb) == True{} : Bool},
+    +hoff: {U32.is_lt(Geo.off_tt(c, g), 1073741824) == True{} : Bool},
+    +hsize: {U32.is_lt(Geo.tt_size(c), 1073741824) == True{} : Bool},
+    +hoffs: {U32.is_lt(U32.add(Geo.off_tt(c, g), Geo.tt_size(c)), 1073741824)
+             == True{} : Bool},
+    +hoffs_nat: {U32.to_nat(U32.add(Geo.off_tt(c, g), Geo.tt_size(c)))
+                 == Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                     U32.to_nat(Geo.tt_size(c))) : Nat},
+    +hhh4: {Nat.is_le(U32.to_nat(hh), 4n) == True{} : Bool},
+    +hhh30: {U32.is_lt(hh, 1073741824) == True{} : Bool},
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hs_end: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                        U32.to_nat(Geo.off_wit(c, g))) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hvi30: {U32.is_lt(U32.inc(v), 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hcle: {Nat.is_le(U32.to_nat(v), cur1) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(Geo.wit_size(c))) == True{} : Bool},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hsd: {Nat.is_le(U32.to_nat(src),
+                     U32.to_nat(WCP.WC.dst(c, g, v))) == True{} : Bool},
+    +hrun: {Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n)
+            == Nat.add(U32.to_nat(Geo.off_wit(c, g)), cur1) : Nat},
+    +hside: {Bool.or(
+        Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+          U32.to_nat(U32.add(EI.hsib(EP.EP.bucket(c, g, tb), h), 2))),
+        Nat.is_lt(U32.to_nat(U32.add(EI.hsib(EP.EP.bucket(c, g, tb), h), 3)),
+          U32.to_nat(s))) == True{} : Bool},
+    +hx3: {Nat.is_lt(U32.to_nat(U32.add(EI.hsib(EP.EP.bucket(c, g, tb), h), 3)),
+              Nat.add(U32.to_nat(Geo.off_tt(c, g)), U32.to_nat(Geo.tt_size(c))))
+           == True{} : Bool},
+    +hsib30: {U32.is_lt(EI.hsib(EP.EP.bucket(c, g, tb), h), 1073741824)
+              == True{} : Bool},
+    +es: {s == U32.add(EP.EP.bucket(c, g, tb), hh) : U32},
+    +esj: {s == EI.hslot(EP.EP.bucket(c, g, tb), h) : U32}) ->
+  EI.Inv(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), c,
+    g, G, C, cur1):
+  match h:
+    case True{}:
+      +ho : {U32.is_lt(Geo.off_wit(c, g), 1073741824) == True{} : Bool} =
+        GL.GL.off_wit_lt(c, g, hlay)
+      +eD : {U32.to_nat(WCP.WC.dst(c, g, v))
+             == Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)) : Nat} =
+        WCP.WC.dst_nat(c, g, v, ho, hcur30)
+      +e0 : {List.length(&2, U32, ids) == N : Nat} =
+        Equal.trans(Nat, List.length(&2, U32, ids), U32.to_nat(n), N, hl, eN)
+      cs : EI.CellsCopied(
+        EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), m0,
+        src, WCP.WC.dst(c, g, v), 0n, List.length(&2, U32, ids)) =
+        EI.copied_run(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+          hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN,
+          pdN, psN, hsd, hs30, z0, z1, z2, z3, hs_end, List.length(&2, U32, ids),
+          0n, e0)
+      +hdnw : EV.EV.TDepth(d, WCP.WC.nwv(m0, src, c, g, n, hint, v)) =
+        WCP.WC.nwv_depth(d, m0, src, c, g, n, hint, v, hdm0)
+      cp : EP.EP.CellsFrom(
+        EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+        WCP.WC.dst(c, g, v), 0n, ids) =
+        EI.cells_copied_from(
+          EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+          m0, src, WCP.WC.dst(c, g, v), ids, 0n, cs, cp0)
+      jn0 =
+        EI.nw_new_jslot(d, c, g, WCP.WC.nwv(m0, src, c, g, n, hint, v), hdnw,
+          src, n, hint, v, N, s, k1, k2, k3, k4, ret, beta, cur1, G, C, ids, S,
+          cp, hl, hd, hb, hn, hk3, hk4, eN, eD, hrun, ho, hcur30, hvi30,
+          hdst30, hlay, hlt, hs30, z2, z3, hcw)
+      jw0 =
+        EI.nw_new_wslot(d, c, g, WCP.WC.nwv(m0, src, c, g, n, hint, v), hdnw,
+          src, n, hint, v, N, s, k1, k2, k3, k4, ret, beta, cur1, hn, hk3, hk4,
+          eN, eD, hrun, ho, hcur30, hvi30, hdst30, hlay, hlt, hs30, z2, z3,
+          hcw)
+      jn =
+        EI.jslot_at(
+          EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+          s, EI.hslot(EP.EP.bucket(c, g, tb), True{}), Geo.off_wit(c, g),
+          Geo.wit_size(c), cur1, G, C, esj, jn0)
+      jw =
+        EI.wslot_at(
+          EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+          s, EI.hslot(EP.EP.bucket(c, g, tb), True{}), Geo.off_wit(c, g),
+          Geo.wit_size(c), cur1, esj, jw0)
+      eqbk =
+        EI.nw_bucket_new(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+          tb, cur1, True{}, G, C, invg, jn, hside, hx3, hsib30, hdm0, hlay,
+          hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN,
+          hs30, z0, z1, z2, z3, hs_end, hcle, hcw)
+      ij =
+        EI.nw_joint(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, tb,
+          hh, cur1, G, C, eqbk, inv, es, hc, htb, hzt, htbz, hoff, hsize,
+          hoffs, hoffs_nat, hhh4, hhh30, hdm0, hlay, hlt, hfit, htot30, hsrc30,
+          hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0, z1, z2, z3,
+          hs_end, hcle, hcw)
+      +es4 : {s == U32.add(EP.EP.bucket(c, g, tb), 4) : U32} =
+        Equal.trans(U32, s, U32.add(EP.EP.bucket(c, g, tb), hh),
+          U32.add(EP.EP.bucket(c, g, tb), 4), es,
+          Equal.cong(U32, U32, z => U32.add(EP.EP.bucket(c, g, tb), z), hh,
+            4, ehh))
+      wb =
+        EI.nw_wbt_hi(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, tb,
+          cur1, hc, htb, hzt, htbz, hoff, hsize, hoffs, hoffs_nat, hdm0, hlay,
+          hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN,
+          hs30, z0, z1, z2, z3, hs_end, hcle, hcw, wbm, jw, es4)
+      EI.inv_of_parts(
+        EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+        c, g, G, C, cur1, (ij, wb))
+    case False{}:
+      +ho : {U32.is_lt(Geo.off_wit(c, g), 1073741824) == True{} : Bool} =
+        GL.GL.off_wit_lt(c, g, hlay)
+      +eD : {U32.to_nat(WCP.WC.dst(c, g, v))
+             == Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)) : Nat} =
+        WCP.WC.dst_nat(c, g, v, ho, hcur30)
+      +e0 : {List.length(&2, U32, ids) == N : Nat} =
+        Equal.trans(Nat, List.length(&2, U32, ids), U32.to_nat(n), N, hl, eN)
+      cs : EI.CellsCopied(
+        EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), m0,
+        src, WCP.WC.dst(c, g, v), 0n, List.length(&2, U32, ids)) =
+        EI.copied_run(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+          hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN,
+          pdN, psN, hsd, hs30, z0, z1, z2, z3, hs_end, List.length(&2, U32, ids),
+          0n, e0)
+      +hdnw : EV.EV.TDepth(d, WCP.WC.nwv(m0, src, c, g, n, hint, v)) =
+        WCP.WC.nwv_depth(d, m0, src, c, g, n, hint, v, hdm0)
+      cp : EP.EP.CellsFrom(
+        EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+        WCP.WC.dst(c, g, v), 0n, ids) =
+        EI.cells_copied_from(
+          EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+          m0, src, WCP.WC.dst(c, g, v), ids, 0n, cs, cp0)
+      jn0 =
+        EI.nw_new_jslot(d, c, g, WCP.WC.nwv(m0, src, c, g, n, hint, v), hdnw,
+          src, n, hint, v, N, s, k1, k2, k3, k4, ret, beta, cur1, G, C, ids, S,
+          cp, hl, hd, hb, hn, hk3, hk4, eN, eD, hrun, ho, hcur30, hvi30,
+          hdst30, hlay, hlt, hs30, z2, z3, hcw)
+      jw0 =
+        EI.nw_new_wslot(d, c, g, WCP.WC.nwv(m0, src, c, g, n, hint, v), hdnw,
+          src, n, hint, v, N, s, k1, k2, k3, k4, ret, beta, cur1, hn, hk3, hk4,
+          eN, eD, hrun, ho, hcur30, hvi30, hdst30, hlay, hlt, hs30, z2, z3,
+          hcw)
+      jn =
+        EI.jslot_at(
+          EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+          s, EI.hslot(EP.EP.bucket(c, g, tb), False{}), Geo.off_wit(c, g),
+          Geo.wit_size(c), cur1, G, C, esj, jn0)
+      jw =
+        EI.wslot_at(
+          EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+          s, EI.hslot(EP.EP.bucket(c, g, tb), False{}), Geo.off_wit(c, g),
+          Geo.wit_size(c), cur1, esj, jw0)
+      eqbk =
+        EI.nw_bucket_new(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+          tb, cur1, False{}, G, C, invg, jn, hside, hx3, hsib30, hdm0, hlay,
+          hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN,
+          hs30, z0, z1, z2, z3, hs_end, hcle, hcw)
+      ij =
+        EI.nw_joint(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, tb,
+          hh, cur1, G, C, eqbk, inv, es, hc, htb, hzt, htbz, hoff, hsize,
+          hoffs, hoffs_nat, hhh4, hhh30, hdm0, hlay, hlt, hfit, htot30, hsrc30,
+          hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0, z1, z2, z3,
+          hs_end, hcle, hcw)
+      +es0 : {s == U32.add(EP.EP.bucket(c, g, tb), 0) : U32} =
+        Equal.trans(U32, s, U32.add(EP.EP.bucket(c, g, tb), hh),
+          U32.add(EP.EP.bucket(c, g, tb), 0), es,
+          Equal.cong(U32, U32, z => U32.add(EP.EP.bucket(c, g, tb), z), hh,
+            0, ehh))
+      wb =
+        EI.nw_wbt_lo(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, tb,
+          cur1, hc, htb, hzt, htbz, hoff, hsize, hoffs, hoffs_nat, hdm0, hlay,
+          hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN,
+          hs30, z0, z1, z2, z3, hs_end, hcle, hcw, wbm, jw, es0)
+      EI.inv_of_parts(
+        EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+        c, g, G, C, cur1, (ij, wb))
