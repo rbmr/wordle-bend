@@ -10,6 +10,7 @@ import ./array.bend as Arr
 import ./fast_u32.bend as FU
 import ./fast_arith.bend as FA
 import ./fast_tbl.bend as FT
+import ../src/feedback.bend as Feedback
 import ../src/fast/tab.bend as T
 import ../src/fast/arith.bend as A
 
@@ -508,3 +509,310 @@ def TB.fld_pack5_4(+l0: U32, +l1: U32, +l2: U32, +l3: U32, +l4: U32,
       TB.fld_pack_w_0(TB.b5_of(l0), TB.b5_of(l1), TB.b5_of(l2), TB.b5_of(l3), TB.b5_of(l4)),
       Equal.sym(U32, l4, TB.b5_u32(TB.b5_of(l4)),
         TB.u32_eq_b5(l4, TB.u32_lt32_zf(l4, h4)))))
+
+# ---------------------------------------------------------------------------
+# Section 2: Letter-count arithmetic for `Feedback.feedback`
+# ---------------------------------------------------------------------------
+
+def TB.nat_eq_refl(a: Nat) -> {Nat.is_eq(a, a) == True{} : Bool}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+p:
+      TB.nat_eq_refl(p)
+
+def TB.nat_eq_sym(+a: Nat, +b: Nat) ->
+  {Nat.is_eq(a, b) == Nat.is_eq(b, a) : Bool}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      TB.nat_eq_sym(ap, bp)
+
+def TB.nat_eq_true(+a: Nat, +b: Nat,
+    +h: {Nat.is_eq(a, b) == True{} : Bool}) -> {a == b : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      Empty.absurd({0n == 1n+bp : Nat}, Logic.Proof.false_ne_true(h))
+    case 1n+ap 0n:
+      Empty.absurd({1n+ap == 0n : Nat}, Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      Equal.cong(Nat, Nat, x => 1n+x, ap, bp, TB.nat_eq_true(ap, bp, h))
+
+def TB.nat_sub_zero_l(b: Nat) -> {Nat.sub(0n, b) == 0n : Nat}:
+  match b:
+    case 0n:
+      {==}
+    case 1n+bp:
+      {==}
+
+def TB.nat_sub_b2n_add(b: Bool, +k: Nat) ->
+  {Nat.sub(Nat.add(FU.FU.b2n(b), k), FU.FU.b2n(b)) == k : Nat}:
+  match b:
+    case True{}:
+      FT.FT.nat_sub_zero(k)
+    case False{}:
+      FT.FT.nat_sub_zero(k)
+
+def TB.gt_zero_sub(+a: Nat, +b: Nat) ->
+  {Nat.is_lt(0n, Nat.sub(a, b)) == Nat.is_lt(b, a) : Bool}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      TB.gt_zero_sub(ap, bp)
+
+def TB.count(+x: Nat, xs: +List<Nat>) -> Nat:
+  match xs:
+    case Nil{}:
+      0n
+    case Con{h, t}:
+      Nat.add(FU.FU.b2n(Nat.is_eq(x, h)), TB.count(x, t))
+
+def TB.c_list(+x: Nat, gs: +List<Nat>, ss: +List<Nat>) -> Nat:
+  match gs ss:
+    case Con{g, gt} Con{s, st}:
+      Nat.add(FU.FU.b2n(Nat.is_eq(s, x)), TB.c_list(x, gt, st))
+    case _ _:
+      0n
+
+def TB.gc_list(+x: Nat, gs: +List<Nat>, ss: +List<Nat>) -> Nat:
+  match gs ss:
+    case Con{+g, gt} Con{s, st}:
+      Nat.add(FU.FU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(x, g))),
+              TB.gc_list(x, gt, st))
+    case _ _:
+      0n
+
+def TB.count_ng1(+x: Nat, +g: Nat, +s: Nat) -> Nat:
+  Feedback.Bool.case(Nat, Nat.is_eq(g, s), 0n, FU.FU.b2n(Nat.is_eq(x, s)))
+
+def TB.ng1_add_case(+x: Nat, +g: Nat, +s: Nat, eq: Bool,
+    +heq: {eq == Nat.is_eq(g, s) : Bool}) ->
+  {Nat.add(FU.FU.b2n(Bool.and(eq, Nat.is_eq(x, g))),
+           Feedback.Bool.case(Nat, eq, 0n, FU.FU.b2n(Nat.is_eq(x, s))))
+   == FU.FU.b2n(Nat.is_eq(s, x)) : Nat}:
+  match eq:
+    case True{}:
+      +egs : {g == s : Nat} =
+        TB.nat_eq_true(g, s, Equal.sym(Bool, True{}, Nat.is_eq(g, s), heq))
+      Equal.trans(Nat,
+        Nat.add(FU.FU.b2n(Nat.is_eq(x, g)), 0n),
+        FU.FU.b2n(Nat.is_eq(x, g)),
+        FU.FU.b2n(Nat.is_eq(s, x)),
+        NatProof.NatPrf.add_zero(FU.FU.b2n(Nat.is_eq(x, g))),
+        Equal.trans(Nat,
+          FU.FU.b2n(Nat.is_eq(x, g)),
+          FU.FU.b2n(Nat.is_eq(x, s)),
+          FU.FU.b2n(Nat.is_eq(s, x)),
+          Equal.cong(Nat, Nat, z => FU.FU.b2n(Nat.is_eq(x, z)), g, s, egs),
+          Equal.cong(Bool, Nat, b => FU.FU.b2n(b),
+            Nat.is_eq(x, s), Nat.is_eq(s, x), TB.nat_eq_sym(x, s))))
+    case False{}:
+      Equal.cong(Bool, Nat, b => FU.FU.b2n(b),
+        Nat.is_eq(x, s), Nat.is_eq(s, x), TB.nat_eq_sym(x, s))
+
+def TB.count_ng_cons(+x: Nat, +g: Nat, +s: Nat, +rest: +List<Nat>, eq: Bool) ->
+  {TB.count(x, Feedback.Bool.case(+List<Nat>, eq, rest, s <> rest))
+   == Nat.add(Feedback.Bool.case(Nat, eq, 0n, FU.FU.b2n(Nat.is_eq(x, s))),
+              TB.count(x, rest)) : Nat}:
+  match eq:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def TB.count_non_green_add(+x: Nat, gs: +List<Nat>, ss: +List<Nat>) ->
+  {Nat.add(TB.gc_list(x, gs, ss), TB.count(x, Feedback.non_green(gs, ss)))
+   == TB.c_list(x, gs, ss) : Nat}:
+  match gs ss:
+    case Nil{} _:
+      {==}
+    case Con{_, _} Nil{}:
+      {==}
+    case Con{+g, +gt} Con{+s, +st}:
+      +a : Nat = FU.FU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(x, g)))
+      +b : Nat = TB.gc_list(x, gt, st)
+      +c : Nat = TB.count_ng1(x, g, s)
+      +d : Nat = TB.count(x, Feedback.non_green(gt, st))
+      +ec : {TB.count(x, Feedback.non_green(g <> gt, s <> st))
+             == Nat.add(c, d) : Nat} =
+        TB.count_ng_cons(x, g, s, Feedback.non_green(gt, st), Nat.is_eq(g, s))
+      +eh : {Nat.add(a, c) == FU.FU.b2n(Nat.is_eq(s, x)) : Nat} =
+        TB.ng1_add_case(x, g, s, Nat.is_eq(g, s), {==})
+      +et : {Nat.add(b, d) == TB.c_list(x, gt, st) : Nat} =
+        TB.count_non_green_add(x, gt, st)
+      Equal.trans(Nat,
+        Nat.add(Nat.add(a, b), TB.count(x, Feedback.non_green(g <> gt, s <> st))),
+        Nat.add(Nat.add(a, b), Nat.add(c, d)),
+        Nat.add(FU.FU.b2n(Nat.is_eq(s, x)), TB.c_list(x, gt, st)),
+        Equal.cong(Nat, Nat, z => Nat.add(Nat.add(a, b), z),
+          TB.count(x, Feedback.non_green(g <> gt, s <> st)), Nat.add(c, d), ec),
+        Equal.trans(Nat,
+          Nat.add(Nat.add(a, b), Nat.add(c, d)),
+          Nat.add(Nat.add(a, c), Nat.add(b, d)),
+          Nat.add(FU.FU.b2n(Nat.is_eq(s, x)), TB.c_list(x, gt, st)),
+          NatProof.NatPrf.add4(a, b, c, d),
+          Equal.trans(Nat,
+            Nat.add(Nat.add(a, c), Nat.add(b, d)),
+            Nat.add(FU.FU.b2n(Nat.is_eq(s, x)), Nat.add(b, d)),
+            Nat.add(FU.FU.b2n(Nat.is_eq(s, x)), TB.c_list(x, gt, st)),
+            Equal.cong(Nat, Nat, z => Nat.add(z, Nat.add(b, d)),
+              Nat.add(a, c), FU.FU.b2n(Nat.is_eq(s, x)), eh),
+            Equal.cong(Nat, Nat, z => Nat.add(FU.FU.b2n(Nat.is_eq(s, x)), z),
+              Nat.add(b, d), TB.c_list(x, gt, st), et))))
+
+def TB.consume_color_spec(+x: Nat, +pool: +List<Nat>, same: Bool,
+    +es: {same == Feedback.next_letter_same(x, pool) : Bool}) ->
+  {Feedback.consume_color(x, pool, same)
+   == Feedback.Bool.case(Feedback.Color, Nat.is_lt(0n, TB.count(x, pool)),
+        Feedback.Yellow{}, Feedback.Gray{}) : Feedback.Color}:
+  match pool:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      match same:
+        case True{}:
+          +eh : {Nat.is_eq(x, h) == True{} : Bool} =
+            Equal.sym(Bool, True{}, Nat.is_eq(x, h), es)
+          +ec : {TB.count(x, h <> t) == 1n+TB.count(x, t) : Nat} =
+            Equal.cong(Bool, Nat, b => Nat.add(FU.FU.b2n(b), TB.count(x, t)),
+              Nat.is_eq(x, h), True{}, eh)
+          Equal.cong(Nat, Feedback.Color,
+            n => Feedback.Bool.case(Feedback.Color, Nat.is_lt(0n, n),
+                   Feedback.Yellow{}, Feedback.Gray{}),
+            1n+TB.count(x, t), TB.count(x, h <> t),
+            Equal.sym(Nat, TB.count(x, h <> t), 1n+TB.count(x, t), ec))
+        case False{}:
+          +eh : {Nat.is_eq(x, h) == False{} : Bool} =
+            Equal.sym(Bool, False{}, Nat.is_eq(x, h), es)
+          +ec : {TB.count(x, h <> t) == TB.count(x, t) : Nat} =
+            Equal.cong(Bool, Nat, b => Nat.add(FU.FU.b2n(b), TB.count(x, t)),
+              Nat.is_eq(x, h), False{}, eh)
+          Equal.trans(Feedback.Color,
+            Feedback.consume_color(x, t, Feedback.next_letter_same(x, t)),
+            Feedback.Bool.case(Feedback.Color, Nat.is_lt(0n, TB.count(x, t)),
+              Feedback.Yellow{}, Feedback.Gray{}),
+            Feedback.Bool.case(Feedback.Color, Nat.is_lt(0n, TB.count(x, h <> t)),
+              Feedback.Yellow{}, Feedback.Gray{}),
+            TB.consume_color_spec(x, t, Feedback.next_letter_same(x, t), {==}),
+            Equal.cong(Nat, Feedback.Color,
+              n => Feedback.Bool.case(Feedback.Color, Nat.is_lt(0n, n),
+                     Feedback.Yellow{}, Feedback.Gray{}),
+              TB.count(x, t), TB.count(x, h <> t),
+              Equal.sym(Nat, TB.count(x, h <> t), TB.count(x, t), ec)))
+
+def TB.count_cp_false(+x: Nat, +y: Nat, +h: Nat, +ct: Nat, +cp: Nat, eqyx: Bool,
+    +hxh: {Nat.is_eq(x, h) == False{} : Bool},
+    +hyx: {eqyx == Nat.is_eq(y, x) : Bool},
+    +ih: {cp == Nat.sub(ct, FU.FU.b2n(eqyx)) : Nat}) ->
+  {Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), cp)
+   == Nat.sub(Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), ct), FU.FU.b2n(eqyx)) : Nat}:
+  match eqyx:
+    case True{}:
+      +eyx : {y == x : Nat} =
+        TB.nat_eq_true(y, x, Equal.sym(Bool, True{}, Nat.is_eq(y, x), hyx))
+      +eyh : {Nat.is_eq(y, h) == False{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(y, h), Nat.is_eq(x, h), False{},
+          Equal.cong(Nat, Bool, z => Nat.is_eq(z, h), y, x, eyx), hxh)
+      Equal.trans(Nat,
+        Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), cp),
+        cp,
+        Nat.sub(Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), ct), 1n),
+        Equal.cong(Bool, Nat, b => Nat.add(FU.FU.b2n(b), cp),
+          Nat.is_eq(y, h), False{}, eyh),
+        Equal.trans(Nat,
+          cp,
+          Nat.sub(ct, 1n),
+          Nat.sub(Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), ct), 1n),
+          ih,
+          Equal.cong(Bool, Nat, b => Nat.sub(Nat.add(FU.FU.b2n(b), ct), 1n),
+            False{}, Nat.is_eq(y, h),
+            Equal.sym(Bool, Nat.is_eq(y, h), False{}, eyh))))
+    case False{}:
+      +ecp : {cp == ct : Nat} =
+        Equal.trans(Nat, cp, Nat.sub(ct, 0n), ct, ih, FT.FT.nat_sub_zero(ct))
+      Equal.trans(Nat,
+        Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), cp),
+        Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), ct),
+        Nat.sub(Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), ct), 0n),
+        Equal.cong(Nat, Nat, z => Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), z),
+          cp, ct, ecp),
+        Equal.sym(Nat, Nat.sub(Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), ct), 0n),
+          Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), ct),
+          FT.FT.nat_sub_zero(Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), ct))))
+
+def TB.count_consume_pool(+x: Nat, +y: Nat, +pool: +List<Nat>, same: Bool,
+    +es: {same == Feedback.next_letter_same(x, pool) : Bool}) ->
+  {TB.count(y, Feedback.consume_pool(x, pool, same))
+   == Nat.sub(TB.count(y, pool), FU.FU.b2n(Nat.is_eq(y, x))) : Nat}:
+  match pool:
+    case Nil{}:
+      Equal.sym(Nat, Nat.sub(0n, FU.FU.b2n(Nat.is_eq(y, x))), 0n,
+        TB.nat_sub_zero_l(FU.FU.b2n(Nat.is_eq(y, x))))
+    case Con{+h, +t}:
+      match same:
+        case True{}:
+          +exh : {x == h : Nat} =
+            TB.nat_eq_true(x, h, Equal.sym(Bool, True{}, Nat.is_eq(x, h), es))
+          Equal.trans(Nat,
+            TB.count(y, t),
+            Nat.sub(Nat.add(FU.FU.b2n(Nat.is_eq(y, x)), TB.count(y, t)),
+                    FU.FU.b2n(Nat.is_eq(y, x))),
+            Nat.sub(Nat.add(FU.FU.b2n(Nat.is_eq(y, h)), TB.count(y, t)),
+                    FU.FU.b2n(Nat.is_eq(y, x))),
+            Equal.sym(Nat,
+              Nat.sub(Nat.add(FU.FU.b2n(Nat.is_eq(y, x)), TB.count(y, t)),
+                      FU.FU.b2n(Nat.is_eq(y, x))),
+              TB.count(y, t),
+              TB.nat_sub_b2n_add(Nat.is_eq(y, x), TB.count(y, t))),
+            Equal.cong(Nat, Nat,
+              z => Nat.sub(Nat.add(FU.FU.b2n(Nat.is_eq(y, z)), TB.count(y, t)),
+                           FU.FU.b2n(Nat.is_eq(y, x))),
+              x, h, exh))
+        case False{}:
+          +hxh : {Nat.is_eq(x, h) == False{} : Bool} =
+            Equal.sym(Bool, False{}, Nat.is_eq(x, h), es)
+          TB.count_cp_false(x, y, h, TB.count(y, t),
+            TB.count(y, Feedback.consume_pool(x, t, Feedback.next_letter_same(x, t))),
+            Nat.is_eq(y, x), hxh, {==},
+            TB.count_consume_pool(x, y, t, Feedback.next_letter_same(x, t), {==}))
+
+def TB.step_pool(+g: Nat, +s: Nat, +pool: +List<Nat>) -> +List<Nat>:
+  Feedback.Bool.case(+List<Nat>, Nat.is_eq(g, s),
+    pool, Feedback.consume_pool(g, pool, Feedback.next_letter_same(g, pool)))
+
+def TB.step_pool_count_case(+y: Nat, +g: Nat, +s: Nat, +pool: +List<Nat>, eq: Bool,
+    +heq: {eq == Nat.is_eq(g, s) : Bool}) ->
+  {TB.count(y, Feedback.Bool.case(+List<Nat>, eq, pool,
+       Feedback.consume_pool(g, pool, Feedback.next_letter_same(g, pool))))
+   == Nat.sub(TB.count(y, pool),
+              FU.FU.b2n(Bool.and(Bool.not(eq), Nat.is_eq(g, y)))) : Nat}:
+  match eq:
+    case True{}:
+      Equal.sym(Nat, Nat.sub(TB.count(y, pool), 0n), TB.count(y, pool),
+        FT.FT.nat_sub_zero(TB.count(y, pool)))
+    case False{}:
+      Equal.trans(Nat,
+        TB.count(y, Feedback.consume_pool(g, pool, Feedback.next_letter_same(g, pool))),
+        Nat.sub(TB.count(y, pool), FU.FU.b2n(Nat.is_eq(y, g))),
+        Nat.sub(TB.count(y, pool), FU.FU.b2n(Nat.is_eq(g, y))),
+        TB.count_consume_pool(g, y, pool, Feedback.next_letter_same(g, pool), {==}),
+        Equal.cong(Bool, Nat, b => Nat.sub(TB.count(y, pool), FU.FU.b2n(b)),
+          Nat.is_eq(y, g), Nat.is_eq(g, y), TB.nat_eq_sym(y, g)))
+
+def TB.step_pool_count(+y: Nat, +g: Nat, +s: Nat, +pool: +List<Nat>) ->
+  {TB.count(y, TB.step_pool(g, s, pool))
+   == Nat.sub(TB.count(y, pool),
+              FU.FU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, y)))) : Nat}:
+  TB.step_pool_count_case(y, g, s, pool, Nat.is_eq(g, s), {==})
