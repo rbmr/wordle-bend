@@ -705,3 +705,70 @@ def PS.fold_sorted(+xs: +List<PS.Tri>, +acc: +List<PS.Tri>,
 def PS.isort_sorted(+xs: +List<PS.Tri>) ->
   {PS.Sorted(PS.isort(xs)) == True{} : Bool}:
   PS.fold_sorted(xs, Nil{}, {==})
+
+# ---------------------------------------------------------------------------
+# The pure sort: length and element counts
+# ---------------------------------------------------------------------------
+
+def PS.ins_len_c(x: PS.Tri, k: PS.Tri, t: +List<PS.Tri>, b: Bool,
+    +eb: {PS.tgt_b(k, x) == b : Bool},
+    +ih: {PS.len(PS.ins(x, t)) == Nat.add(1n, PS.len(t)) : Nat}) ->
+  {PS.len(PS.ins(x, Con{k, t})) == Nat.add(1n, PS.len(Con{k, t})) : Nat}:
+  match b:
+    case True{}:
+      Equal.cong(+List<PS.Tri>, Nat, y => PS.len(y), PS.ins(x, Con{k, t}),
+        PS.ifl(x <> (k <> t), True{}, k <> PS.ins(x, t)),
+        PS.ins_step(x, k, t, True{}, eb))
+    case False{}:
+      Equal.trans(Nat, PS.len(PS.ins(x, Con{k, t})),
+        PS.len(PS.ifl(x <> (k <> t), False{}, k <> PS.ins(x, t))),
+        Nat.add(1n, PS.len(Con{k, t})),
+        Equal.cong(+List<PS.Tri>, Nat, y => PS.len(y), PS.ins(x, Con{k, t}),
+          PS.ifl(x <> (k <> t), False{}, k <> PS.ins(x, t)),
+          PS.ins_step(x, k, t, False{}, eb)),
+        Equal.trans(Nat, PS.len(k <> PS.ins(x, t)), Nat.add(1n, PS.len(PS.ins(x, t))),
+          Nat.add(1n, PS.len(Con{k, t})),
+          {==},
+          Equal.cong(Nat, Nat, z => Nat.add(1n, z), PS.len(PS.ins(x, t)),
+            Nat.add(1n, PS.len(t)), ih)))
+
+def PS.ins_len(+xs: +List<PS.Tri>, +x: PS.Tri) ->
+  {PS.len(PS.ins(x, xs)) == Nat.add(1n, PS.len(xs)) : Nat}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{k, t}:
+      PS.ins_len_c(x, k, t, PS.tgt_b(k, x), {==}, PS.ins_len(t, x))
+
+def PS.fold_len(+xs: +List<PS.Tri>, +acc: +List<PS.Tri>) ->
+  {PS.len(PS.fold(xs, acc)) == Nat.add(PS.len(acc), PS.len(xs)) : Nat}:
+  match xs:
+    case Nil{}:
+      Equal.sym(Nat, Nat.add(PS.len(acc), 0n), PS.len(acc),
+        NatProof.NatPrf.add_zero(PS.len(acc)))
+    case Con{h, t}:
+      +ih : {PS.len(PS.fold(t, PS.ins(h, acc)))
+             == Nat.add(PS.len(PS.ins(h, acc)), PS.len(t)) : Nat} =
+        PS.fold_len(t, PS.ins(h, acc))
+      +e1 : {Nat.add(PS.len(PS.ins(h, acc)), PS.len(t))
+             == Nat.add(Nat.add(PS.len(acc), 1n), PS.len(t)) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(z, PS.len(t)),
+          PS.len(PS.ins(h, acc)), Nat.add(PS.len(acc), 1n),
+          Equal.trans(Nat, PS.len(PS.ins(h, acc)), Nat.add(1n, PS.len(acc)),
+            Nat.add(PS.len(acc), 1n), PS.ins_len(acc, h),
+            NatProof.NatPrf.add_comm(1n, PS.len(acc))))
+      +e2 : {Nat.add(Nat.add(PS.len(acc), 1n), PS.len(t))
+             == Nat.add(PS.len(acc), Nat.add(1n, PS.len(t))) : Nat} =
+        NatProof.NatPrf.add_assoc(PS.len(acc), 1n, PS.len(t))
+      Equal.trans(Nat, PS.len(PS.fold(t, PS.ins(h, acc))),
+        Nat.add(PS.len(PS.ins(h, acc)), PS.len(t)),
+        Nat.add(PS.len(acc), Nat.add(1n, PS.len(t))),
+        ih, Equal.trans(Nat, Nat.add(PS.len(PS.ins(h, acc)), PS.len(t)),
+          Nat.add(Nat.add(PS.len(acc), 1n), PS.len(t)),
+          Nat.add(PS.len(acc), Nat.add(1n, PS.len(t))), e1, e2))
+
+def PS.isort_len(+xs: +List<PS.Tri>) ->
+  {PS.len(PS.isort(xs)) == PS.len(xs) : Nat}:
+  Equal.trans(Nat, PS.len(PS.fold(xs, Nil{})),
+    Nat.add(PS.len(Nil{}), PS.len(xs)), PS.len(xs),
+    PS.fold_len(xs, Nil{}), {==})
