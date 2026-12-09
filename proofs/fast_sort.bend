@@ -606,3 +606,102 @@ def PS.fold(xs: +List<PS.Tri>, acc: +List<PS.Tri>) -> +List<PS.Tri>:
 
 def PS.isort(xs: +List<PS.Tri>) -> +List<PS.Tri>:
   PS.fold(xs, Nil{})
+
+# ---------------------------------------------------------------------------
+# The pure sort: sortedness
+# ---------------------------------------------------------------------------
+
+# Inserting below the prefix keeps the prefix's sortedness. `b` is the decision
+# at the head of the tail, passed as a parameter so it can be cased.
+def PS.ins_pre(xs: +List<PS.Tri>, +x: PS.Tri, +h: PS.Tri, b: Bool,
+    +eb: {PS.gt_hd(xs, x) == b : Bool},
+    +hl: {PS.SortedT(xs, h) == True{} : Bool},
+    +hx: {PS.le(h, x) == True{} : Bool}) ->
+  {PS.SortedT(PS.ins(x, xs), h) == True{} : Bool}:
+  match xs b:
+    case Nil{} _:
+      Logic.Proof.and_intro(PS.le(h, x), True{}, hx, {==})
+    case Con{+k, +u} True{}:
+      +e0 : {PS.ins(x, Con{k, u})
+             == PS.ifl(x <> (k <> u), True{}, k <> PS.ins(x, u))
+             : +List<PS.Tri>} =
+        PS.ins_step(x, k, u, True{}, eb)
+      Equal.trans(Bool, PS.SortedT(PS.ins(x, Con{k, u}), h),
+        PS.SortedT(x <> (k <> u), h), True{},
+        Equal.cong(+List<PS.Tri>, Bool, y => PS.SortedT(y, h),
+          PS.ins(x, Con{k, u}),
+          PS.ifl(x <> (k <> u), True{}, k <> PS.ins(x, u)), e0),
+        Logic.Proof.and_intro(PS.le(h, x), PS.SortedT(Con{k, u}, x), hx,
+          Logic.Proof.and_intro(PS.le(x, k), PS.SortedT(u, k),
+            PS.le_of_tgt(x, k, eb),
+            Logic.Proof.and_true_r(PS.le(h, k), PS.SortedT(u, k), hl))))
+    case Con{+k, +u} False{}:
+      +e0 : {PS.ins(x, Con{k, u})
+             == PS.ifl(x <> (k <> u), False{}, k <> PS.ins(x, u))
+             : +List<PS.Tri>} =
+        PS.ins_step(x, k, u, False{}, eb)
+      Equal.trans(Bool, PS.SortedT(PS.ins(x, Con{k, u}), h),
+        PS.SortedT(k <> PS.ins(x, u), h), True{},
+        Equal.cong(+List<PS.Tri>, Bool, y => PS.SortedT(y, h),
+          PS.ins(x, Con{k, u}),
+          PS.ifl(x <> (k <> u), False{}, k <> PS.ins(x, u)), e0),
+        Logic.Proof.and_intro(PS.le(h, k), PS.SortedT(PS.ins(x, u), k),
+          Logic.Proof.and_true_l(PS.le(h, k), PS.SortedT(u, k), hl),
+          PS.ins_pre(u, x, k, PS.gt_hd(u, x), {==},
+            Logic.Proof.and_true_r(PS.le(h, k), PS.SortedT(u, k), hl),
+            PS.le_of_not_gt(PS.llex(PS.keys(k), PS.keys(x)), eb))))
+
+# Sortedness of one insertion at the head of a list.
+def PS.ins_top(+x: PS.Tri, +k: PS.Tri, +t: +List<PS.Tri>, b: Bool,
+    +eb: {PS.tgt_b(k, x) == b : Bool},
+    +hs: {PS.SortedT(t, k) == True{} : Bool}) ->
+  {PS.Sorted(PS.ins(x, Con{k, t})) == True{} : Bool}:
+  match b:
+    case True{}:
+      +e0 : {PS.ins(x, Con{k, t})
+             == PS.ifl(x <> (k <> t), True{}, k <> PS.ins(x, t))
+             : +List<PS.Tri>} =
+        PS.ins_step(x, k, t, True{}, eb)
+      Equal.trans(Bool, PS.Sorted(PS.ins(x, Con{k, t})),
+        PS.Sorted(x <> (k <> t)), True{},
+        Equal.cong(+List<PS.Tri>, Bool, y => PS.Sorted(y),
+          PS.ins(x, Con{k, t}),
+          PS.ifl(x <> (k <> t), True{}, k <> PS.ins(x, t)), e0),
+        Logic.Proof.and_intro(PS.le(x, k), PS.SortedT(t, k),
+          PS.le_of_tgt(x, k, eb), hs))
+    case False{}:
+      +e0 : {PS.ins(x, Con{k, t})
+             == PS.ifl(x <> (k <> t), False{}, k <> PS.ins(x, t))
+             : +List<PS.Tri>} =
+        PS.ins_step(x, k, t, False{}, eb)
+      Equal.trans(Bool, PS.Sorted(PS.ins(x, Con{k, t})),
+        PS.Sorted(k <> PS.ins(x, t)), True{},
+        Equal.cong(+List<PS.Tri>, Bool, y => PS.Sorted(y),
+          PS.ins(x, Con{k, t}),
+          PS.ifl(x <> (k <> t), False{}, k <> PS.ins(x, t)), e0),
+        PS.ins_pre(t, x, k, PS.gt_hd(t, x), {==}, hs,
+          PS.le_of_not_gt(PS.llex(PS.keys(k), PS.keys(x)), eb)))
+
+# Insertion keeps a list sorted.
+def PS.ins_sorted(+x: PS.Tri, +xs: +List<PS.Tri>,
+    +hs: {PS.Sorted(xs) == True{} : Bool}) ->
+  {PS.Sorted(PS.ins(x, xs)) == True{} : Bool}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{k, t}:
+      PS.ins_top(x, k, t, PS.tgt_b(k, x), {==}, hs)
+
+# The fold keeps a sorted accumulator sorted.
+def PS.fold_sorted(+xs: +List<PS.Tri>, +acc: +List<PS.Tri>,
+    +ha: {PS.Sorted(acc) == True{} : Bool}) ->
+  {PS.Sorted(PS.fold(xs, acc)) == True{} : Bool}:
+  match xs:
+    case Nil{}:
+      ha
+    case Con{h, t}:
+      PS.fold_sorted(t, PS.ins(h, acc), PS.ins_sorted(h, acc, ha))
+
+def PS.isort_sorted(+xs: +List<PS.Tri>) ->
+  {PS.Sorted(PS.isort(xs)) == True{} : Bool}:
+  PS.fold_sorted(xs, Nil{}, {==})
