@@ -1355,3 +1355,826 @@ def CT.step_inv(+k: U32, +n: U32, +maxk: U32, +c: U32, +p: Nat,
   CT.StepInv(k, n, maxk, c):
   CT.step_inv_go(k, n, maxk, c, p, U32.is_eq(n, c), {==}, hmk, hc, hklo, hkhi,
     hn, hsum, hp)
+
+# ---------------------------------------------------------------------------
+# Loop invariant over fuel: frame and fill spec on `CT.capv`
+# ---------------------------------------------------------------------------
+
+def CT.nat_pos_of_ne_zero(p: Nat, +h: {Nat.is_eq(p, 0n) == False{} : Bool}) ->
+  {Nat.is_lt(0n, p) == True{} : Bool}:
+  match p:
+    case 0n:
+      Empty.absurd({Nat.is_lt(0n, 0n) == True{} : Bool},
+        Logic.Proof.true_ne_false(h))
+    case 1n+q:
+      {==}
+
+def CT.step_inv_elim(-T: Type, +k: U32, +n: U32, +maxk: U32, +c: U32,
+    s: CT.StepInv(k, n, maxk, c),
+    cont: {U32.is_le(2, CT.capv_next_k(k, n, maxk, c)) == True{} : Bool} ->
+          {U32.is_le(CT.capv_next_k(k, n, maxk, c), U32.max(maxk, 2)) == True{} : Bool} ->
+          {U32.is_le(CT.capv_next_n(n, c), c) == True{} : Bool} ->
+          {CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c)
+           == 1n+CT.pos(k, n, c) : Nat} -> T) -> T:
+  match s:
+    case Arr.DPair{rklo, r1}:
+      match r1:
+        case Arr.DPair{rkhi, r2}:
+          match r2:
+            case Arr.DPair{rn, rpos}:
+              cont(rklo, rkhi, rn, rpos)
+
+# `a < a + (1 + p)`.
+def CT.lt_add_succ(+a: Nat, +p: Nat) ->
+  {Nat.is_lt(a, Nat.add(a, 1n+p)) == True{} : Bool}:
+  +h0 : {Nat.is_lt(Nat.add(a, 0n), Nat.add(a, 1n+p)) == True{} : Bool} =
+    FT.FT.nat_lt_add_l(0n, 1n+p, a, {==})
+  CB.CB.lt_eq_l(Nat.add(a, 1n+p), Nat.add(a, 0n), a,
+    NatProof.NatPrf.add_zero(a), h0)
+
+# Frame continuation: if `p == 0`, stop; if `p > 0`, advance one step and recurse.
+def CT.frame_cont(+d: Nat, +p: Nat, +k: U32, +n: U32, +maxk: U32, +c: U32,
+    +gg: U32, +t1: EV.EV.Tr, +x: U32, bz: Bool,
+    +ebz: {bz == Nat.is_eq(p, 0n) : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hklo: {U32.is_le(2, k) == True{} : Bool},
+    +hkhi: {U32.is_le(k, U32.max(maxk, 2)) == True{} : Bool},
+    +hn: {U32.is_le(n, c) == True{} : Bool},
+    +hsum: {Nat.add(CT.pos(k, n, c), 1n+p) == CT.end_pos(maxk, c) : Nat},
+    +hout: {Bool.or(
+              Nat.is_lt(U32.to_nat(x),
+                        Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c))),
+              Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                        U32.to_nat(x))) == True{} : Bool},
+    ih: {U32.is_le(2, CT.capv_next_k(k, n, maxk, c)) == True{} : Bool} ->
+        {U32.is_le(CT.capv_next_k(k, n, maxk, c), U32.max(maxk, 2)) == True{} : Bool} ->
+        {U32.is_le(CT.capv_next_n(n, c), c) == True{} : Bool} ->
+        {Nat.add(CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c), p)
+         == CT.end_pos(maxk, c) : Nat} ->
+        {Bool.or(
+           Nat.is_lt(U32.to_nat(x),
+                     Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                             CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                    CT.capv_next_n(n, c), c))),
+           Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                     U32.to_nat(x))) == True{} : Bool} ->
+        {EV.EV.vget(CT.capv(p, CT.capv_next_k(k, n, maxk, c),
+                            CT.capv_next_n(n, c), maxk, c, gg, t1), x)
+         == EV.EV.vget(t1, x) : U32}) ->
+  {EV.EV.vget(CT.capv(p, CT.capv_next_k(k, n, maxk, c),
+                      CT.capv_next_n(n, c), maxk, c, gg, t1), x)
+   == EV.EV.vget(t1, x) : U32}:
+  match bz:
+    case True{}:
+      +ep0 : {p == 0n : Nat} =
+        NatProof.NatPrf.is_eq_true(p, 0n,
+          Equal.sym(Bool, True{}, Nat.is_eq(p, 0n), ebz))
+      %Equal.sym(Nat, p, 0n, ep0) :
+        {EV.EV.vget(CT.capv(_, CT.capv_next_k(k, n, maxk, c),
+                            CT.capv_next_n(n, c), maxk, c, gg, t1), x)
+         == EV.EV.vget(t1, x) : U32}
+      {==}
+    case False{}:
+      +hp : {Nat.is_lt(0n, p) == True{} : Bool} =
+        CT.nat_pos_of_ne_zero(p, Equal.sym(Bool, False{}, Nat.is_eq(p, 0n), ebz))
+      CT.step_inv_elim(
+        {EV.EV.vget(CT.capv(p, CT.capv_next_k(k, n, maxk, c),
+                            CT.capv_next_n(n, c), maxk, c, gg, t1), x)
+         == EV.EV.vget(t1, x) : U32},
+        k, n, maxk, c,
+        CT.step_inv(k, n, maxk, c, p, hmk, hc, hklo, hkhi, hn, hsum, hp),
+        rklo => rkhi => rn => +rpos => (
+          +hsum2 : {Nat.add(CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                   CT.capv_next_n(n, c), c), p)
+                    == CT.end_pos(maxk, c) : Nat} =
+            Equal.trans(Nat,
+              Nat.add(CT.pos(CT.capv_next_k(k, n, maxk, c),
+                             CT.capv_next_n(n, c), c), p),
+              Nat.add(1n+CT.pos(k, n, c), p),
+              CT.end_pos(maxk, c),
+              Equal.cong(Nat, Nat, z => Nat.add(z, p),
+                CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c),
+                1n+CT.pos(k, n, c), rpos),
+              Equal.trans(Nat,
+                Nat.add(1n+CT.pos(k, n, c), p),
+                Nat.add(CT.pos(k, n, c), 1n+p),
+                CT.end_pos(maxk, c),
+                Equal.sym(Nat, Nat.add(CT.pos(k, n, c), 1n+p),
+                  Nat.add(1n+CT.pos(k, n, c), p),
+                  CT.add_succ_r_to_l(CT.pos(k, n, c), p)),
+                hsum))
+          +hout2 : {Bool.or(
+                      Nat.is_lt(U32.to_nat(x),
+                                Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                                        CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                               CT.capv_next_n(n, c), c))),
+                      Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                                        CT.end_pos(maxk, c)),
+                                U32.to_nat(x))) == True{} : Bool} =
+            CT.or_elim(
+              {Bool.or(
+                 Nat.is_lt(U32.to_nat(x),
+                           Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                                   CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                          CT.capv_next_n(n, c), c))),
+                 Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                                   CT.end_pos(maxk, c)),
+                           U32.to_nat(x))) == True{} : Bool},
+              Nat.is_lt(U32.to_nat(x),
+                        Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c))),
+              Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                        U32.to_nat(x)),
+              hout,
+              ha => CT.or_l(
+                Nat.is_lt(U32.to_nat(x),
+                          Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                                  CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                         CT.capv_next_n(n, c), c))),
+                Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                          U32.to_nat(x)),
+                CB.CB.lt_eq_r(U32.to_nat(x),
+                  Nat.add(U32.to_nat(G.off_cap(c, gg)), 1n+CT.pos(k, n, c)),
+                  Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                          CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                 CT.capv_next_n(n, c), c)),
+                  Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(G.off_cap(c, gg)), z),
+                    1n+CT.pos(k, n, c),
+                    CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c),
+                    Equal.sym(Nat,
+                      CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c),
+                      1n+CT.pos(k, n, c), rpos)),
+                  NatProof.Nat.is_lt_le_trans(U32.to_nat(x),
+                    Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c)),
+                    Nat.add(U32.to_nat(G.off_cap(c, gg)), 1n+CT.pos(k, n, c)),
+                    ha,
+                    NatProof.Nat.is_le_add_l(CT.pos(k, n, c), 1n+CT.pos(k, n, c),
+                      U32.to_nat(G.off_cap(c, gg)),
+                      NatProof.Nat.is_le_of_lt(CT.pos(k, n, c), 1n+CT.pos(k, n, c),
+                        NatProof.Nat.is_lt_succ_self(CT.pos(k, n, c))))))),
+              hb => CT.or_r(
+                Nat.is_lt(U32.to_nat(x),
+                          Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                                  CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                         CT.capv_next_n(n, c), c))),
+                Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                          U32.to_nat(x)),
+                hb))
+          ih(rklo, rkhi, rn, hsum2, hout2)))
+
+# Frame of `CT.capv`: any in-range cell outside `[off_cap + cur_pos, off_cap + end_pos)`
+# keeps its value.
+def CT.capv_frame(+d: Nat, +fuel: Nat, +k: U32, +n: U32, +maxk: U32, +c: U32,
+    +gg: U32, +t: EV.EV.Tr, +x: U32,
+    +hdm: EV.EV.TDepth(d, t),
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hklo: {U32.is_le(2, k) == True{} : Bool},
+    +hkhi: {U32.is_le(k, U32.max(maxk, 2)) == True{} : Bool},
+    +hn: {U32.is_le(n, c) == True{} : Bool},
+    +hsum: {Nat.add(CT.pos(k, n, c), fuel) == CT.end_pos(maxk, c) : Nat},
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hout: {Bool.or(
+              Nat.is_lt(U32.to_nat(x),
+                        Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c))),
+              Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                        U32.to_nat(x))) == True{} : Bool}) ->
+  {EV.EV.vget(CT.capv(fuel, k, n, maxk, c, gg, t), x) == EV.EV.vget(t, x) : U32}:
+  match fuel:
+    case 0n:
+      {==}
+    case 1n++p:
+      +v = U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k)))
+      +widx = S.cap_at(k, n, c, gg)
+      +t1 = EV.EV.vset(t, widx, v)
+      +hk256 : {U32.is_lt(k, G.caprows()) == True{} : Bool} =
+        CT.k_lt_caprows(k, maxk, hmk, hkhi)
+      +ew : {U32.to_nat(widx)
+             == Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c)) : Nat} =
+        CT.cap_at_nat(k, n, c, gg, hlay, hk256, hn, hc)
+      +hzw : {Arr.Arr.u32_zero_from(d, widx) == True{} : Bool} =
+        CT.cap_at_zf(d, k, n, c, gg, hlay, hd, hfit, hk256, hn, hc)
+      +hlt_pe : {Nat.is_lt(CT.pos(k, n, c), CT.end_pos(maxk, c)) == True{} : Bool} =
+        CB.CB.lt_eq_r(CT.pos(k, n, c), Nat.add(CT.pos(k, n, c), 1n+p),
+          CT.end_pos(maxk, c), hsum, CT.lt_add_succ(CT.pos(k, n, c), p))
+      +hne : {U32.is_eq(widx, x) == False{} : Bool} =
+        CT.or_elim(
+          {U32.is_eq(widx, x) == False{} : Bool},
+          Nat.is_lt(U32.to_nat(x),
+                    Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c))),
+          Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                    U32.to_nat(x)),
+          hout,
+          ha => GL.GL.ne_idx_sym(widx, x,
+            CB.CB.lt_eq_r(U32.to_nat(x),
+              Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c)),
+              U32.to_nat(widx),
+              Equal.sym(Nat, U32.to_nat(widx),
+                Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c)), ew),
+              ha)),
+          hb => GL.GL.ne_idx(widx, x,
+            CB.CB.lt_eq_l(U32.to_nat(x),
+              Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c)),
+              U32.to_nat(widx),
+              Equal.sym(Nat, U32.to_nat(widx),
+                Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c)), ew),
+              NatProof.Nat.is_lt_le_trans(
+                Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c)),
+                Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                U32.to_nat(x),
+                FT.FT.nat_lt_add_l(CT.pos(k, n, c), CT.end_pos(maxk, c),
+                  U32.to_nat(G.off_cap(c, gg)), hlt_pe),
+                hb))))
+      +ecell : {EV.EV.vget(t1, x) == EV.EV.vget(t, x) : U32} =
+        EV.EV.vget_vset_diff(d, t, widx, x, v, hdm, hd, hzw, hzx, hne)
+      +hdm1 : EV.EV.TDepth(d, t1) = EV.EV.tdepth_vset(d, t, widx, v, hdm)
+      +erest : {EV.EV.vget(CT.capv(p, CT.capv_next_k(k, n, maxk, c),
+                                   CT.capv_next_n(n, c), maxk, c, gg, t1), x)
+                == EV.EV.vget(t1, x) : U32} =
+        CT.frame_cont(d, p, k, n, maxk, c, gg, t1, x, Nat.is_eq(p, 0n), {==},
+          hmk, hc, hklo, hkhi, hn, hsum, hout,
+          rklo => rkhi => rn => hsum2 => hout2 =>
+            CT.capv_frame(d, p, CT.capv_next_k(k, n, maxk, c),
+              CT.capv_next_n(n, c), maxk, c, gg, t1, x, hdm1, hlay, hd, hfit,
+              hmk, hc, rklo, rkhi, rn, hsum2, hzx, hout2))
+      Equal.trans(U32,
+        EV.EV.vget(CT.capv(1n+p, k, n, maxk, c, gg, t), x),
+        EV.EV.vget(t1, x),
+        EV.EV.vget(t, x),
+        erest, ecell)
+
+# Every valid target `(tk, tn)` with `tk <= maxk` and `tn <= c` lies below `CT.end_pos`.
+def CT.target_lt_end(+tk: U32, +tn: U32, +maxk: U32, +c: U32,
+    +htkhi: {U32.is_le(tk, maxk) == True{} : Bool},
+    +htn: {U32.is_le(tn, c) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool}) ->
+  {Nat.is_lt(CT.pos(tk, tn, c), CT.end_pos(maxk, c)) == True{} : Bool}:
+  +h1 : {Nat.is_le(U32.to_nat(tk), U32.to_nat(U32.max(maxk, 2))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(U32.to_nat(tk), U32.to_nat(maxk),
+      U32.to_nat(U32.max(maxk, 2)),
+      CT.nat_le_of_u32(tk, maxk, htkhi),
+      CT.nat_le_of_u32(maxk, U32.max(maxk, 2), CT.u32_max_ge_l(maxk, 2)))
+  CT.pos_lt_size(U32.to_nat(tk), U32.to_nat(tn), U32.to_nat(U32.inc(c)),
+    1n+U32.to_nat(U32.max(maxk, 2)),
+    NatProof.Nat.is_lt_succ_of_le(U32.to_nat(tk), U32.to_nat(U32.max(maxk, 2)), h1),
+    CT.n_lt_width(tn, c, htn, hc))
+
+# If `a + (1 + p) == e` and `a < b < e`, then `0 < p`.
+def CT.p_pos_of_between(+a: Nat, +b: Nat, +p: Nat, +e: Nat,
+    +hsum: {Nat.add(a, 1n+p) == e : Nat},
+    +hab: {Nat.is_lt(a, b) == True{} : Bool},
+    +hbe: {Nat.is_lt(b, e) == True{} : Bool}) ->
+  {Nat.is_lt(0n, p) == True{} : Bool}:
+  match p:
+    case 0n:
+      +h1 : {Nat.is_le(1n+a, b) == True{} : Bool} =
+        FT.FT.nat_le_succ_of_lt(a, b, hab)
+      +h2 : {Nat.is_lt(1n+a, e) == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(1n+a, b, e, h1, hbe)
+      +ee : {1n+a == e : Nat} =
+        Equal.trans(Nat, 1n+a, Nat.add(a, 1n), e,
+          Equal.sym(Nat, Nat.add(a, 1n), 1n+a,
+            Equal.trans(Nat, Nat.add(a, 1n), 1n+Nat.add(a, 0n), 1n+a,
+              NatProof.NatPrf.add_succ(a, 0n),
+              Equal.cong(Nat, Nat, z => 1n+z, Nat.add(a, 0n), a,
+                NatProof.NatPrf.add_zero(a)))),
+          hsum)
+      Empty.absurd({Nat.is_lt(0n, 0n) == True{} : Bool},
+        NatProof.Nat.not_lt_self(e, CB.CB.lt_eq_l(e, 1n+a, e, ee, h2)))
+    case 1n+q:
+      {==}
+
+# Helper for the `CT.pos(k, n, c) == CT.pos(tk, tn, c)` branch of `CT.capv_cell`.
+def CT.cell_hit_cont(+d: Nat, +p: Nat, +k: U32, +n: U32, +maxk: U32, +c: U32,
+    +gg: U32, +t1: EV.EV.Tr, +tk: U32, +tn: U32, bz: Bool,
+    +ebz: {bz == Nat.is_eq(p, 0n) : Bool},
+    +hdm1: EV.EV.TDepth(d, t1),
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hklo: {U32.is_le(2, k) == True{} : Bool},
+    +hkhi: {U32.is_le(k, U32.max(maxk, 2)) == True{} : Bool},
+    +hn: {U32.is_le(n, c) == True{} : Bool},
+    +hsum: {Nat.add(CT.pos(k, n, c), 1n+p) == CT.end_pos(maxk, c) : Nat},
+    +epos: {CT.pos(k, n, c) == CT.pos(tk, tn, c) : Nat},
+    +hzt: {Arr.Arr.u32_zero_from(d, S.cap_at(tk, tn, c, gg)) == True{} : Bool},
+    +etn: {U32.to_nat(S.cap_at(tk, tn, c, gg))
+           == Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(tk, tn, c)) : Nat}) ->
+  {EV.EV.vget(CT.capv(p, CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c),
+                      maxk, c, gg, t1), S.cap_at(tk, tn, c, gg))
+   == EV.EV.vget(t1, S.cap_at(tk, tn, c, gg)) : U32}:
+  match bz:
+    case True{}:
+      +ep0 : {p == 0n : Nat} =
+        NatProof.NatPrf.is_eq_true(p, 0n,
+          Equal.sym(Bool, True{}, Nat.is_eq(p, 0n), ebz))
+      %Equal.sym(Nat, p, 0n, ep0) :
+        {EV.EV.vget(CT.capv(_, CT.capv_next_k(k, n, maxk, c),
+                            CT.capv_next_n(n, c), maxk, c, gg, t1),
+                    S.cap_at(tk, tn, c, gg))
+         == EV.EV.vget(t1, S.cap_at(tk, tn, c, gg)) : U32}
+      {==}
+    case False{}:
+      +hp : {Nat.is_lt(0n, p) == True{} : Bool} =
+        CT.nat_pos_of_ne_zero(p, Equal.sym(Bool, False{}, Nat.is_eq(p, 0n), ebz))
+      CT.step_inv_elim(
+        {EV.EV.vget(CT.capv(p, CT.capv_next_k(k, n, maxk, c),
+                            CT.capv_next_n(n, c), maxk, c, gg, t1),
+                    S.cap_at(tk, tn, c, gg))
+         == EV.EV.vget(t1, S.cap_at(tk, tn, c, gg)) : U32},
+        k, n, maxk, c,
+        CT.step_inv(k, n, maxk, c, p, hmk, hc, hklo, hkhi, hn, hsum, hp),
+        rklo => rkhi => rn => +rpos => (
+          +hsum2 : {Nat.add(CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                   CT.capv_next_n(n, c), c), p)
+                    == CT.end_pos(maxk, c) : Nat} =
+            Equal.trans(Nat,
+              Nat.add(CT.pos(CT.capv_next_k(k, n, maxk, c),
+                             CT.capv_next_n(n, c), c), p),
+              Nat.add(1n+CT.pos(k, n, c), p),
+              CT.end_pos(maxk, c),
+              Equal.cong(Nat, Nat, z => Nat.add(z, p),
+                CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c),
+                1n+CT.pos(k, n, c), rpos),
+              Equal.trans(Nat,
+                Nat.add(1n+CT.pos(k, n, c), p),
+                Nat.add(CT.pos(k, n, c), 1n+p),
+                CT.end_pos(maxk, c),
+                Equal.sym(Nat, Nat.add(CT.pos(k, n, c), 1n+p),
+                  Nat.add(1n+CT.pos(k, n, c), p),
+                  CT.add_succ_r_to_l(CT.pos(k, n, c), p)),
+                hsum))
+          +hlt_t : {Nat.is_lt(U32.to_nat(S.cap_at(tk, tn, c, gg)),
+                              Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                                      CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                             CT.capv_next_n(n, c), c)))
+                    == True{} : Bool} =
+            CB.CB.lt_eq_l(
+              Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                      CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c)),
+              Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(tk, tn, c)),
+              U32.to_nat(S.cap_at(tk, tn, c, gg)),
+              Equal.sym(Nat, U32.to_nat(S.cap_at(tk, tn, c, gg)),
+                Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(tk, tn, c)), etn),
+              FT.FT.nat_lt_add_l(CT.pos(tk, tn, c),
+                CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c),
+                U32.to_nat(G.off_cap(c, gg)),
+                CB.CB.lt_eq_r(CT.pos(tk, tn, c), 1n+CT.pos(k, n, c),
+                  CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c),
+                  Equal.sym(Nat,
+                    CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c),
+                    1n+CT.pos(k, n, c), rpos),
+                  CB.CB.lt_eq_l(1n+CT.pos(k, n, c), CT.pos(k, n, c),
+                    CT.pos(tk, tn, c), epos,
+                    NatProof.Nat.is_lt_succ_self(CT.pos(k, n, c))))))
+          +hout2 : {Bool.or(
+                      Nat.is_lt(U32.to_nat(S.cap_at(tk, tn, c, gg)),
+                                Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                                        CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                               CT.capv_next_n(n, c), c))),
+                      Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                                        CT.end_pos(maxk, c)),
+                                U32.to_nat(S.cap_at(tk, tn, c, gg))))
+                    == True{} : Bool} =
+            CT.or_l(
+              Nat.is_lt(U32.to_nat(S.cap_at(tk, tn, c, gg)),
+                        Nat.add(U32.to_nat(G.off_cap(c, gg)),
+                                CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                       CT.capv_next_n(n, c), c))),
+              Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                        U32.to_nat(S.cap_at(tk, tn, c, gg))),
+              hlt_t)
+          CT.capv_frame(d, p, CT.capv_next_k(k, n, maxk, c),
+            CT.capv_next_n(n, c), maxk, c, gg, t1, S.cap_at(tk, tn, c, gg),
+            hdm1, hlay, hd, hfit, hmk, hc, rklo, rkhi, rn, hsum2, hzt, hout2)))
+
+def CT.divmod_elim(-T: Type, +k1: Nat, +k2: Nat, +n1: Nat, +n2: Nat,
+    p: Arr.Arr.DPair<{k1 == k2 : Nat}, {n1 == n2 : Nat}>,
+    cont: {k1 == k2 : Nat} -> {n1 == n2 : Nat} -> T) -> T:
+  match p:
+    case Arr.DPair{ek, en}:
+      cont(ek, en)
+
+# Fill invariant of `CT.capv`: any target `(tk, tn)` at or after `(k, n)` holds
+# its capacity bound after the loop finishes.
+def CT.capv_cell(+d: Nat, +fuel: Nat, +k: U32, +n: U32, +maxk: U32, +c: U32,
+    +gg: U32, +t: EV.EV.Tr, +tk: U32, +tn: U32,
+    +hdm: EV.EV.TDepth(d, t),
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hklo: {U32.is_le(2, k) == True{} : Bool},
+    +hkhi: {U32.is_le(k, U32.max(maxk, 2)) == True{} : Bool},
+    +hn: {U32.is_le(n, c) == True{} : Bool},
+    +hsum: {Nat.add(CT.pos(k, n, c), fuel) == CT.end_pos(maxk, c) : Nat},
+    +htklo: {U32.is_le(2, tk) == True{} : Bool},
+    +htkhi: {U32.is_le(tk, maxk) == True{} : Bool},
+    +htn: {U32.is_le(tn, c) == True{} : Bool},
+    +hpos: {Nat.is_le(CT.pos(k, n, c), CT.pos(tk, tn, c)) == True{} : Bool}) ->
+  {EV.EV.vget(CT.capv(fuel, k, n, maxk, c, gg, t), S.cap_at(tk, tn, c, gg))
+   == U32.from_nat(B.capacity_bound(U32.to_nat(tn), U32.to_nat(tk))) : U32}:
+  match fuel:
+    case 0n:
+      +ht_end : {Nat.is_lt(CT.pos(tk, tn, c), CT.end_pos(maxk, c)) == True{} : Bool} =
+        CT.target_lt_end(tk, tn, maxk, c, htkhi, htn, hc)
+      +e0 : {CT.pos(k, n, c) == CT.end_pos(maxk, c) : Nat} =
+        Equal.trans(Nat, CT.pos(k, n, c), Nat.add(CT.pos(k, n, c), 0n),
+          CT.end_pos(maxk, c),
+          Equal.sym(Nat, Nat.add(CT.pos(k, n, c), 0n), CT.pos(k, n, c),
+            NatProof.NatPrf.add_zero(CT.pos(k, n, c))),
+          hsum)
+      +hlt_self : {Nat.is_lt(CT.end_pos(maxk, c), CT.end_pos(maxk, c))
+                   == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(CT.end_pos(maxk, c), CT.pos(tk, tn, c),
+          CT.end_pos(maxk, c),
+          NatProof.Nat.is_le_eq_l(CT.pos(tk, tn, c), CT.pos(k, n, c),
+            CT.end_pos(maxk, c), e0, hpos),
+          ht_end)
+      Empty.absurd(
+        {EV.EV.vget(t, S.cap_at(tk, tn, c, gg))
+         == U32.from_nat(B.capacity_bound(U32.to_nat(tn), U32.to_nat(tk))) : U32},
+        NatProof.Nat.not_lt_self(CT.end_pos(maxk, c), hlt_self))
+    case 1n++p:
+      +ht_end : {Nat.is_lt(CT.pos(tk, tn, c), CT.end_pos(maxk, c)) == True{} : Bool} =
+        CT.target_lt_end(tk, tn, maxk, c, htkhi, htn, hc)
+      +v = U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k)))
+      +widx = S.cap_at(k, n, c, gg)
+      +t1 = EV.EV.vset(t, widx, v)
+      +hdm1 : EV.EV.TDepth(d, t1) = EV.EV.tdepth_vset(d, t, widx, v, hdm)
+      CT.cmp_elim(
+        {EV.EV.vget(CT.capv(1n+p, k, n, maxk, c, gg, t), S.cap_at(tk, tn, c, gg))
+         == U32.from_nat(B.capacity_bound(U32.to_nat(tn), U32.to_nat(tk))) : U32},
+        CT.pos(k, n, c), CT.pos(tk, tn, c),
+        CT.cmp_le(CT.pos(k, n, c), CT.pos(tk, tn, c), hpos),
+        +epos => (
+          CT.divmod_elim(
+            {EV.EV.vget(CT.capv(1n+p, k, n, maxk, c, gg, t),
+                        S.cap_at(tk, tn, c, gg))
+             == U32.from_nat(B.capacity_bound(U32.to_nat(tn), U32.to_nat(tk)))
+             : U32},
+            U32.to_nat(k), U32.to_nat(tk), U32.to_nat(n), U32.to_nat(tn),
+            CT.divmod_uniq(U32.to_nat(k), U32.to_nat(tk), U32.to_nat(n),
+              U32.to_nat(tn), U32.to_nat(U32.inc(c)),
+              CT.n_lt_width(n, c, hn, hc), CT.n_lt_width(tn, c, htn, hc), epos),
+            +ekn => +enn => (
+              +ek : {k == tk : U32} = CT.u32_eq_of_to_nat_eq(k, tk, ekn)
+              +en : {n == tn : U32} = CT.u32_eq_of_to_nat_eq(n, tn, enn)
+              +eidx : {widx == S.cap_at(tk, tn, c, gg) : U32} =
+                Equal.trans(U32, S.cap_at(k, n, c, gg), S.cap_at(tk, n, c, gg),
+                  S.cap_at(tk, tn, c, gg),
+                  Equal.cong(U32, U32, z => S.cap_at(z, n, c, gg), k, tk, ek),
+                  Equal.cong(U32, U32, z => S.cap_at(tk, z, c, gg), n, tn, en))
+              +ev : {v == U32.from_nat(B.capacity_bound(U32.to_nat(tn),
+                                                        U32.to_nat(tk))) : U32} =
+                Equal.trans(U32,
+                  U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k))),
+                  U32.from_nat(B.capacity_bound(U32.to_nat(tn), U32.to_nat(k))),
+                  U32.from_nat(B.capacity_bound(U32.to_nat(tn), U32.to_nat(tk))),
+                  Equal.cong(Nat, U32,
+                    z => U32.from_nat(B.capacity_bound(z, U32.to_nat(k))),
+                    U32.to_nat(n), U32.to_nat(tn), enn),
+                  Equal.cong(Nat, U32,
+                    z => U32.from_nat(B.capacity_bound(U32.to_nat(tn), z)),
+                    U32.to_nat(k), U32.to_nat(tk), ekn))
+              +ehit : {EV.EV.vget(t1, S.cap_at(tk, tn, c, gg))
+                       == U32.from_nat(B.capacity_bound(U32.to_nat(tn),
+                                                        U32.to_nat(tk))) : U32} =
+                Equal.trans(U32,
+                  EV.EV.vget(t1, S.cap_at(tk, tn, c, gg)),
+                  EV.EV.vget(t1, widx),
+                  U32.from_nat(B.capacity_bound(U32.to_nat(tn), U32.to_nat(tk))),
+                  Equal.cong(U32, U32, z => EV.EV.vget(t1, z),
+                    S.cap_at(tk, tn, c, gg), widx,
+                    Equal.sym(U32, widx, S.cap_at(tk, tn, c, gg), eidx)),
+                  Equal.trans(U32, EV.EV.vget(t1, widx), v,
+                    U32.from_nat(B.capacity_bound(U32.to_nat(tn), U32.to_nat(tk))),
+                    EV.EV.vget_vset_same(d, t, widx, v, hdm), ev))
+              +htk256 : {U32.is_lt(tk, G.caprows()) == True{} : Bool} =
+                CT.u32_lt_of_nat(tk, G.caprows(),
+                  NatProof.Nat.is_le_lt_trans(U32.to_nat(tk), U32.to_nat(maxk),
+                    U32.to_nat(G.caprows()),
+                    CT.nat_le_of_u32(tk, maxk, htkhi),
+                    CT.nat_lt_of_u32(maxk, G.caprows(), hmk)))
+              +hzt : {Arr.Arr.u32_zero_from(d, S.cap_at(tk, tn, c, gg))
+                      == True{} : Bool} =
+                CT.cap_at_zf(d, tk, tn, c, gg, hlay, hd, hfit, htk256, htn, hc)
+              +etn : {U32.to_nat(S.cap_at(tk, tn, c, gg))
+                      == Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(tk, tn, c))
+                      : Nat} =
+                CT.cap_at_nat(tk, tn, c, gg, hlay, htk256, htn, hc)
+              +efr : {EV.EV.vget(CT.capv(p, CT.capv_next_k(k, n, maxk, c),
+                                         CT.capv_next_n(n, c), maxk, c, gg, t1),
+                                 S.cap_at(tk, tn, c, gg))
+                      == EV.EV.vget(t1, S.cap_at(tk, tn, c, gg)) : U32} =
+                CT.cell_hit_cont(d, p, k, n, maxk, c, gg, t1, tk, tn,
+                  Nat.is_eq(p, 0n), {==}, hdm1, hlay, hd, hfit, hmk, hc,
+                  hklo, hkhi, hn, hsum, epos, hzt, etn)
+              Equal.trans(U32,
+                EV.EV.vget(CT.capv(1n+p, k, n, maxk, c, gg, t),
+                           S.cap_at(tk, tn, c, gg)),
+                EV.EV.vget(t1, S.cap_at(tk, tn, c, gg)),
+                U32.from_nat(B.capacity_bound(U32.to_nat(tn), U32.to_nat(tk))),
+                efr, ehit)))),
+        +hlt => (
+          +hp : {Nat.is_lt(0n, p) == True{} : Bool} =
+            CT.p_pos_of_between(CT.pos(k, n, c), CT.pos(tk, tn, c), p,
+              CT.end_pos(maxk, c), hsum, hlt, ht_end)
+          CT.step_inv_elim(
+            {EV.EV.vget(CT.capv(1n+p, k, n, maxk, c, gg, t),
+                        S.cap_at(tk, tn, c, gg))
+             == U32.from_nat(B.capacity_bound(U32.to_nat(tn), U32.to_nat(tk)))
+             : U32},
+            k, n, maxk, c,
+            CT.step_inv(k, n, maxk, c, p, hmk, hc, hklo, hkhi, hn, hsum, hp),
+            rklo => rkhi => rn => +rpos => (
+              +hsum2 : {Nat.add(CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                       CT.capv_next_n(n, c), c), p)
+                        == CT.end_pos(maxk, c) : Nat} =
+                Equal.trans(Nat,
+                  Nat.add(CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                 CT.capv_next_n(n, c), c), p),
+                  Nat.add(1n+CT.pos(k, n, c), p),
+                  CT.end_pos(maxk, c),
+                  Equal.cong(Nat, Nat, z => Nat.add(z, p),
+                    CT.pos(CT.capv_next_k(k, n, maxk, c),
+                           CT.capv_next_n(n, c), c),
+                    1n+CT.pos(k, n, c), rpos),
+                  Equal.trans(Nat,
+                    Nat.add(1n+CT.pos(k, n, c), p),
+                    Nat.add(CT.pos(k, n, c), 1n+p),
+                    CT.end_pos(maxk, c),
+                    Equal.sym(Nat, Nat.add(CT.pos(k, n, c), 1n+p),
+                      Nat.add(1n+CT.pos(k, n, c), p),
+                      CT.add_succ_r_to_l(CT.pos(k, n, c), p)),
+                    hsum))
+              +hpos2 : {Nat.is_le(CT.pos(CT.capv_next_k(k, n, maxk, c),
+                                         CT.capv_next_n(n, c), c),
+                                  CT.pos(tk, tn, c)) == True{} : Bool} =
+                NatProof.Nat.is_le_eq_l(CT.pos(tk, tn, c), 1n+CT.pos(k, n, c),
+                  CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c),
+                  Equal.sym(Nat,
+                    CT.pos(CT.capv_next_k(k, n, maxk, c), CT.capv_next_n(n, c), c),
+                    1n+CT.pos(k, n, c), rpos),
+                  FT.FT.nat_le_succ_of_lt(CT.pos(k, n, c), CT.pos(tk, tn, c), hlt))
+              CT.capv_cell(d, p, CT.capv_next_k(k, n, maxk, c),
+                CT.capv_next_n(n, c), maxk, c, gg, t1, tk, tn, hdm1, hlay, hd,
+                hfit, hmk, hc, rklo, rkhi, rn, hsum2, htklo, htkhi, htn, hpos2)))))
+
+# ---------------------------------------------------------------------------
+# Specialization to `H.cap_fill` (Part 1: fill spec and frame)
+# ---------------------------------------------------------------------------
+
+def CT.two_add_sub1(m: Nat, +hm: {Nat.is_le(1n, m) == True{} : Bool}) ->
+  {Nat.add(2n, Nat.sub(m, 1n)) == 1n+m : Nat}:
+  match m:
+    case 0n:
+      Empty.absurd({Nat.add(2n, Nat.sub(0n, 1n)) == 1n : Nat},
+        Logic.Proof.false_ne_true(hm))
+    case 1n+mp:
+      Equal.cong(Nat, Nat, z => 2n+z, Nat.sub(mp, 0n), mp,
+        FT.FT.nat_sub_zero(mp))
+
+def CT.fill_init_sum(+maxk: U32, +c: U32) ->
+  {Nat.add(CT.pos(2, 0, c), CT.fill_fuel(maxk, c)) == CT.end_pos(maxk, c) : Nat}:
+  +M : Nat = U32.to_nat(U32.max(maxk, 2))
+  +W : Nat = U32.to_nat(U32.inc(c))
+  +h2M : {Nat.is_le(2n, M) == True{} : Bool} =
+    CT.nat_le_of_u32(2, U32.max(maxk, 2), CT.u32_max_ge_r(maxk, 2))
+  +h1M : {Nat.is_le(1n, M) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, M, {==}, h2M)
+  Equal.trans(Nat,
+    Nat.add(Nat.add(Nat.mul(2n, W), 0n), Nat.mul(Nat.sub(M, 1n), W)),
+    Nat.add(Nat.mul(2n, W), Nat.mul(Nat.sub(M, 1n), W)),
+    Nat.mul(1n+M, W),
+    Equal.cong(Nat, Nat, z => Nat.add(z, Nat.mul(Nat.sub(M, 1n), W)),
+      Nat.add(Nat.mul(2n, W), 0n), Nat.mul(2n, W),
+      NatProof.NatPrf.add_zero(Nat.mul(2n, W))),
+    Equal.trans(Nat,
+      Nat.add(Nat.mul(2n, W), Nat.mul(Nat.sub(M, 1n), W)),
+      Nat.mul(Nat.add(2n, Nat.sub(M, 1n)), W),
+      Nat.mul(1n+M, W),
+      Equal.sym(Nat, Nat.mul(Nat.add(2n, Nat.sub(M, 1n)), W),
+        Nat.add(Nat.mul(2n, W), Nat.mul(Nat.sub(M, 1n), W)),
+        CB.CB.mul_add_l(2n, Nat.sub(M, 1n), W)),
+      Equal.cong(Nat, Nat, z => Nat.mul(z, W),
+        Nat.add(2n, Nat.sub(M, 1n)), 1n+M, CT.two_add_sub1(M, h1M))))
+
+# `CT.end_pos(maxk, c) <= to_nat(G.cap_size(c))` when `maxk < 256` and `c < 65536`.
+def CT.end_pos_le_cap_size(+maxk: U32, +c: U32,
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool}) ->
+  {Nat.is_le(CT.end_pos(maxk, c), U32.to_nat(G.cap_size(c))) == True{} : Bool}:
+  +hlt : {Nat.is_lt(U32.to_nat(U32.max(maxk, 2)), U32.to_nat(G.caprows()))
+          == True{} : Bool} =
+    CT.nat_lt_of_u32(U32.max(maxk, 2), G.caprows(), CT.eff_maxk_lt(maxk, hmk))
+  +hle : {Nat.is_le(1n+U32.to_nat(U32.max(maxk, 2)), U32.to_nat(G.caprows()))
+          == True{} : Bool} =
+    FT.FT.nat_le_succ_of_lt(U32.to_nat(U32.max(maxk, 2)),
+      U32.to_nat(G.caprows()), hlt)
+  NatProof.Nat.is_le_eq_r(CT.end_pos(maxk, c),
+    Nat.mul(U32.to_nat(G.caprows()), U32.to_nat(U32.inc(c))),
+    U32.to_nat(G.cap_size(c)),
+    Equal.sym(Nat, U32.to_nat(G.cap_size(c)),
+      Nat.mul(U32.to_nat(G.caprows()), U32.to_nat(U32.inc(c))),
+      CT.cap_size_nat(c, hc)),
+    CB.CB.is_le_mul_l(1n+U32.to_nat(U32.max(maxk, 2)),
+      U32.to_nat(G.caprows()), U32.to_nat(U32.inc(c)), hle))
+
+# Frame on the pure view `CT.capv_fill`: any in-range cell `x` outside
+# `[off_cap, off_cap + cap_size(c))` keeps its value.
+def CT.capv_fill_frame(+d: Nat, +maxk: U32, +c: U32, +gg: U32, +m: EV.EV.Tr,
+    +x: U32,
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hx: {U32.is_lt(x, Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hout: {Bool.or(U32.is_lt(x, G.off_cap(c, gg)),
+                    U32.is_le(U32.add(G.off_cap(c, gg), G.cap_size(c)), x))
+            == True{} : Bool}) ->
+  {EV.EV.vget(CT.capv_fill(maxk, c, gg, m), x) == EV.EV.vget(m, x) : U32}:
+  +hzx : {Arr.Arr.u32_zero_from(d, x) == True{} : Bool} =
+    CT.u32_zero_from_of_lt_pow2(d, x, hd, hx)
+  +hout_n : {Bool.or(
+               Nat.is_lt(U32.to_nat(x),
+                         Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(2, 0, c))),
+               Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                         U32.to_nat(x))) == True{} : Bool} =
+    CT.or_elim(
+      {Bool.or(
+         Nat.is_lt(U32.to_nat(x),
+                   Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(2, 0, c))),
+         Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                   U32.to_nat(x))) == True{} : Bool},
+      U32.is_lt(x, G.off_cap(c, gg)),
+      U32.is_le(U32.add(G.off_cap(c, gg), G.cap_size(c)), x), hout,
+      ha => CT.or_l(
+        Nat.is_lt(U32.to_nat(x),
+                  Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(2, 0, c))),
+        Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                  U32.to_nat(x)),
+        NatProof.Nat.is_lt_le_trans(U32.to_nat(x),
+          U32.to_nat(G.off_cap(c, gg)),
+          Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(2, 0, c)),
+          CT.nat_lt_of_u32(x, G.off_cap(c, gg), ha),
+          FT.FT.nat_le_add_l(U32.to_nat(G.off_cap(c, gg)), CT.pos(2, 0, c)))),
+      hb => CT.or_r(
+        Nat.is_lt(U32.to_nat(x),
+                  Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(2, 0, c))),
+        Nat.is_le(Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+                  U32.to_nat(x)),
+        NatProof.Nat.is_le_trans(
+          Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.end_pos(maxk, c)),
+          Nat.add(U32.to_nat(G.off_cap(c, gg)), U32.to_nat(G.cap_size(c))),
+          U32.to_nat(x),
+          NatProof.Nat.is_le_add_l(CT.end_pos(maxk, c), U32.to_nat(G.cap_size(c)),
+            U32.to_nat(G.off_cap(c, gg)), CT.end_pos_le_cap_size(maxk, c, hmk, hc)),
+          NatProof.Nat.is_le_eq_l(U32.to_nat(x),
+            U32.to_nat(G.off_tt(c, gg)),
+            Nat.add(U32.to_nat(G.off_cap(c, gg)), U32.to_nat(G.cap_size(c))),
+            GL.GL.off_cap_nat(c, gg, hlay),
+            CT.nat_le_of_u32(G.off_tt(c, gg), x, hb)))))
+  CT.capv_frame(d, CT.fill_fuel(maxk, c), 2, 0, maxk, c, gg, m, x, hdm, hlay,
+    hd, hfit, hmk, hc, {==}, CT.u32_max_ge_r(maxk, 2), CT.u32_le_zero_l(c),
+    CT.fill_init_sum(maxk, c), hzx, hout_n)
+
+# Frame of `H.cap_fill`: every in-range cell outside `[off_cap, off_cap + cap_size)`
+# keeps its value.
+def CT.cap_fill_frame(+d: Nat, +maxk: U32, +c: U32, +gg: U32, a: Array<U32>,
+    +m: EV.EV.Tr, +x: U32,
+    +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hx: {U32.is_lt(x, Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hout: {Bool.or(U32.is_lt(x, G.off_cap(c, gg)),
+                    U32.is_le(U32.add(G.off_cap(c, gg), G.cap_size(c)), x))
+            == True{} : Bool}) ->
+  {EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)), x)
+   == EV.EV.vget(m, x) : U32}:
+  Equal.trans(U32,
+    EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)), x),
+    EV.EV.vget(CT.capv_fill(maxk, c, gg, m), x),
+    EV.EV.vget(m, x),
+    Equal.cong(EV.EV.Tr, U32, z => EV.EV.vget(z, x),
+      EV.EV.view(H.cap_fill(maxk, c, gg, a)), CT.capv_fill(maxk, c, gg, m),
+      CT.cap_fill_view(maxk, c, gg, a, m, evm)),
+    CT.capv_fill_frame(d, maxk, c, gg, m, x, hdm, hlay, hd, hfit, hmk, hc,
+      hx, hout))
+
+# Fill spec on the pure view `CT.capv_fill` at `S.cap_at(k, n, c, gg)`.
+def CT.capv_fill_cell_at(+d: Nat, +maxk: U32, +c: U32, +gg: U32, +m: EV.EV.Tr,
+    +k: U32, +n: U32,
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hklo: {U32.is_le(2, k) == True{} : Bool},
+    +hkhi: {U32.is_le(k, maxk) == True{} : Bool},
+    +hn: {U32.is_le(n, c) == True{} : Bool}) ->
+  {EV.EV.vget(CT.capv_fill(maxk, c, gg, m), S.cap_at(k, n, c, gg))
+   == U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k))) : U32}:
+  +W : Nat = U32.to_nat(U32.inc(c))
+  +hpos : {Nat.is_le(CT.pos(2, 0, c), CT.pos(k, n, c)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(CT.pos(k, n, c), Nat.mul(2n, W),
+      Nat.add(Nat.mul(2n, W), 0n),
+      Equal.sym(Nat, Nat.add(Nat.mul(2n, W), 0n), Nat.mul(2n, W),
+        NatProof.NatPrf.add_zero(Nat.mul(2n, W))),
+      NatProof.Nat.is_le_trans(Nat.mul(2n, W), Nat.mul(U32.to_nat(k), W),
+        CT.pos(k, n, c),
+        CB.CB.is_le_mul_l(2n, U32.to_nat(k), W, CT.nat_le_of_u32(2, k, hklo)),
+        FT.FT.nat_le_add_l(Nat.mul(U32.to_nat(k), W), U32.to_nat(n))))
+  CT.capv_cell(d, CT.fill_fuel(maxk, c), 2, 0, maxk, c, gg, m, k, n, hdm, hlay,
+    hd, hfit, hmk, hc, {==}, CT.u32_max_ge_r(maxk, 2), CT.u32_le_zero_l(c),
+    CT.fill_init_sum(maxk, c), hklo, hkhi, hn, hpos)
+
+# Fill spec on `CT.capv_fill` at `U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n))`.
+def CT.capv_fill_cell(+d: Nat, +maxk: U32, +c: U32, +gg: U32, +m: EV.EV.Tr,
+    +k: U32, +n: U32,
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hklo: {U32.is_le(2, k) == True{} : Bool},
+    +hkhi: {U32.is_le(k, maxk) == True{} : Bool},
+    +hn: {U32.is_le(n, c) == True{} : Bool}) ->
+  {EV.EV.vget(CT.capv_fill(maxk, c, gg, m),
+              U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n)))
+   == U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k))) : U32}:
+  +hk256 : {U32.is_lt(k, G.caprows()) == True{} : Bool} =
+    CT.u32_lt_of_nat(k, G.caprows(),
+      NatProof.Nat.is_le_lt_trans(U32.to_nat(k), U32.to_nat(maxk),
+        U32.to_nat(G.caprows()),
+        CT.nat_le_of_u32(k, maxk, hkhi),
+        CT.nat_lt_of_u32(maxk, G.caprows(), hmk)))
+  +eidx : {U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n))
+           == S.cap_at(k, n, c, gg) : U32} =
+    CT.u32_eq_of_to_nat_eq(
+      U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n)),
+      S.cap_at(k, n, c, gg),
+      Equal.trans(Nat,
+        U32.to_nat(U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n))),
+        Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c)),
+        U32.to_nat(S.cap_at(k, n, c, gg)),
+        CT.spec_idx_nat(k, n, c, gg, hlay, hk256, hn, hc),
+        Equal.sym(Nat, U32.to_nat(S.cap_at(k, n, c, gg)),
+          Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c)),
+          CT.cap_at_nat(k, n, c, gg, hlay, hk256, hn, hc))))
+  Equal.trans(U32,
+    EV.EV.vget(CT.capv_fill(maxk, c, gg, m),
+               U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n))),
+    EV.EV.vget(CT.capv_fill(maxk, c, gg, m), S.cap_at(k, n, c, gg)),
+    U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k))),
+    Equal.cong(U32, U32, z => EV.EV.vget(CT.capv_fill(maxk, c, gg, m), z),
+      U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n)),
+      S.cap_at(k, n, c, gg), eidx),
+    CT.capv_fill_cell_at(d, maxk, c, gg, m, k, n, hdm, hlay, hd, hfit, hmk, hc,
+      hklo, hkhi, hn))
+
+# Fill spec of `H.cap_fill`: for every `2 <= k <= maxk` and `n <= c`, the cell
+# at `U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n))` holds
+# `U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k)))`.
+def CT.cap_fill_cell(+d: Nat, +maxk: U32, +c: U32, +gg: U32, a: Array<U32>,
+    +m: EV.EV.Tr, +k: U32, +n: U32,
+    +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hklo: {U32.is_le(2, k) == True{} : Bool},
+    +hkhi: {U32.is_le(k, maxk) == True{} : Bool},
+    +hn: {U32.is_le(n, c) == True{} : Bool}) ->
+  {EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)),
+              U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n)))
+   == U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k))) : U32}:
+  Equal.trans(U32,
+    EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)),
+               U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n))),
+    EV.EV.vget(CT.capv_fill(maxk, c, gg, m),
+               U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n))),
+    U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k))),
+    Equal.cong(EV.EV.Tr, U32,
+      z => EV.EV.vget(z, U32.add(G.off_cap(c, gg),
+                                 U32.add(U32.mul(k, U32.inc(c)), n))),
+      EV.EV.view(H.cap_fill(maxk, c, gg, a)), CT.capv_fill(maxk, c, gg, m),
+      CT.cap_fill_view(maxk, c, gg, a, m, evm)),
+    CT.capv_fill_cell(d, maxk, c, gg, m, k, n, hdm, hlay, hd, hfit, hmk, hc,
+      hklo, hkhi, hn))
