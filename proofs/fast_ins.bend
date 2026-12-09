@@ -8352,3 +8352,88 @@ def EI.wr_bucket_new_lo(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
      U32.add(EP.EP.bucket(c, g, tb), 4), cur1, G, C, hdm0, hlay, hlt, hfit,
      htot30, hsrc30, hn30, hwt, hNwit, eN, psN, hsd, hy1, hy2, hs30, hs030, z0,
      z1, z2, z3, zy, hside))
+
+# ---------------------------------------------------------------------------
+# Reading the three-way comparison
+# ---------------------------------------------------------------------------
+#
+# The bucket dispatch decides, for every bucket, whether it lies below, at or
+# above the target's bucket. `Nat.cmp` gives the three outcomes; these lemmas
+# read them back as an order on the two numbers, so a branch of the dispatch
+# never has to reduce the comparison itself.
+
+# Comparison with its arguments swapped.
+def EI.cmp_swap(c: Cmp) -> Cmp:
+  match c:
+    case LT{}:
+      GT{}
+    case EQ{}:
+      EQ{}
+    case GT{}:
+      LT{}
+
+def EI.cmp_swap_cmp(a: Nat, b: Nat) ->
+  {Nat.cmp(b, a) == EI.cmp_swap(Nat.cmp(a, b)) : Cmp}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      EI.cmp_swap_cmp(ap, bp)
+
+# `c` is `LT`: the first number is below the second.
+def EI.lt_of_cmp_is_lt(+a: Nat, +b: Nat, c: Cmp,
+    +ec: {c == Nat.cmp(a, b) : Cmp},
+    +h: {Cmp.is_lt(c) == True{} : Bool}) ->
+  {Nat.is_lt(a, b) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_lt(a, b), Cmp.is_lt(c), True{},
+    Equal.cong(Cmp, Bool, Cmp.is_lt, Nat.cmp(a, b), c,
+      Equal.sym(Cmp, c, Nat.cmp(a, b), ec)),
+    h)
+
+# `c` is `GT`: the second number is below the first.
+def EI.lt_swap_pred(c: Cmp, +h: {Cmp.is_gt(c) == True{} : Bool}) ->
+  {Cmp.is_lt(EI.cmp_swap(c)) == True{} : Bool}:
+  match c:
+    case LT{}:
+      Empty.absurd({Cmp.is_lt(EI.cmp_swap(LT{})) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case EQ{}:
+      Empty.absurd({Cmp.is_lt(EI.cmp_swap(EQ{})) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case GT{}:
+      {==}
+
+def EI.lt_swap_of_cmp_is_gt(+a: Nat, +b: Nat, c: Cmp,
+    +ec: {c == Nat.cmp(a, b) : Cmp},
+    +h: {Cmp.is_gt(c) == True{} : Bool}) ->
+  {Nat.is_lt(b, a) == True{} : Bool}:
+  +ec2 : {Nat.cmp(b, a) == EI.cmp_swap(c) : Cmp} =
+    Equal.trans(Cmp, Nat.cmp(b, a), EI.cmp_swap(Nat.cmp(a, b)), EI.cmp_swap(c),
+      EI.cmp_swap_cmp(a, b),
+      Equal.cong(Cmp, Cmp, EI.cmp_swap, Nat.cmp(a, b), c,
+        Equal.sym(Cmp, c, Nat.cmp(a, b), ec)))
+  Equal.trans(Bool, Nat.is_lt(b, a), Cmp.is_lt(EI.cmp_swap(c)), True{},
+    Equal.cong(Cmp, Bool, Cmp.is_lt, Nat.cmp(b, a), EI.cmp_swap(c), ec2),
+    EI.lt_swap_pred(c, h))
+
+# `c` is `EQ`: the two numbers are equal.
+def EI.eq_of_cmp_is_eq(+a: Nat, +b: Nat, c: Cmp,
+    +ec: {c == Nat.cmp(a, b) : Cmp},
+    +h: {Cmp.is_eq(c) == True{} : Bool}) -> {a == b : Nat}:
+  +he : {Nat.is_eq(a, b) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_eq(a, b), Cmp.is_eq(c), True{},
+      Equal.cong(Cmp, Bool, Cmp.is_eq, Nat.cmp(a, b), c,
+        Equal.sym(Cmp, c, Nat.cmp(a, b), ec)),
+      h)
+  NatProof.NatPrf.is_eq_true(a, b, he)
+
+# The same at the 32-bit cells the buckets are.
+def EI.u32_eq_of_cmp_eq(+x: U32, +y: U32, c: Cmp,
+    +ec: {c == Nat.cmp(U32.to_nat(x), U32.to_nat(y)) : Cmp},
+    +h: {Cmp.is_eq(c) == True{} : Bool}) -> {x == y : U32}:
+  EI.u32_eq_of_nat_eq(x, y,
+    EI.eq_of_cmp_is_eq(U32.to_nat(x), U32.to_nat(y), c, ec, h))
