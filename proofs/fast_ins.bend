@@ -8127,3 +8127,110 @@ def EI.inv_of_parts(+a: EV.EV.Tr, +c: U32, +gg: U32,
   EI.Inv(a, c, gg, G, C, cur):
   (j, w) = p
   (EI.invj_tt(a, c, gg, G, C, cur, j), w)
+
+# ---------------------------------------------------------------------------
+# The target's own bucket
+# ---------------------------------------------------------------------------
+#
+# The insert writes one of a bucket's two slots and leaves the other as it was
+# (or zeroes it, when the copy wrapped). Which half was written is a Bool, so
+# each branch of the step below sees the two slot starts as the bucket's own
+# two cells, with no arithmetic on the index.
+
+# The slot of a bucket the insert writes.
+def EI.hslot(+b: U32, +h: Bool) -> U32:
+  match h:
+    case True{}:
+      U32.add(b, 4)
+    case False{}:
+      b
+
+# The other slot of the same bucket.
+def EI.hsib(+b: U32, +h: Bool) -> U32:
+  match h:
+    case True{}:
+      b
+    case False{}:
+      U32.add(b, 4)
+
+# A joint claim carried to another name of the same slot.
+def EI.jslot_at(+a: EV.EV.Tr, +s1: U32, +s2: U32, +woff: U32, +wsz: U32,
+    +cur: Nat, -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    e: {s1 == s2 : U32}, j: EI.JSlot(a, s1, woff, wsz, cur, G, C)) ->
+  EI.JSlot(a, s2, woff, wsz, cur, G, C):
+  %e : EI.JSlot(a, _, woff, wsz, cur, G, C)
+  j
+
+# A bucket carried to another name of the same bucket.
+def EI.bucket_at(+a: EV.EV.Tr, +c: U32, +gg: U32, +b1: U32, +b2: U32,
+    +cur: Nat, -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    e: {b1 == b2 : U32}, bk: EI.BucketOk(a, c, gg, b1, G, C, cur)) ->
+  EI.BucketOk(a, c, gg, b2, G, C, cur):
+  %e : EI.BucketOk(a, c, gg, _, G, C, cur)
+  bk
+
+# The target bucket after a no-wrap copy: the written slot is the new entry and
+# the other slot keeps its claim.
+def EI.nw_bucket_new(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +tb: U32, +cur1: Nat, +h: Bool,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    bk: EI.BucketOk(m0, c, g, tb, G, C, U32.to_nat(v)),
+    jn: EI.JSlot(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3,
+          k4), EI.hslot(EP.EP.bucket(c, g, tb), h), Geo.off_wit(c, g),
+          Geo.wit_size(c), cur1, G, C),
+    +hside: {Bool.or(
+        Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+          U32.to_nat(U32.add(EI.hsib(EP.EP.bucket(c, g, tb), h), 2))),
+        Nat.is_lt(U32.to_nat(U32.add(EI.hsib(EP.EP.bucket(c, g, tb), h), 3)),
+          U32.to_nat(s))) == True{} : Bool},
+    +hx3: {Nat.is_lt(U32.to_nat(U32.add(EI.hsib(EP.EP.bucket(c, g, tb), h), 3)),
+                     Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                       U32.to_nat(Geo.tt_size(c)))) == True{} : Bool},
+    +hs030: {U32.is_lt(EI.hsib(EP.EP.bucket(c, g, tb), h), 1073741824)
+             == True{} : Bool},
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hs_end: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                        U32.to_nat(Geo.off_wit(c, g))) == True{} : Bool},
+    +hcle: {Nat.is_le(U32.to_nat(v), cur1) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(Geo.wit_size(c))) == True{} : Bool}) ->
+  EI.BucketOk(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3,
+    k4), c, g, tb, G, C, cur1):
+  match h:
+    case True{}:
+      (j0, j4) = bk
+      (EI.nw_keep_slot(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+         EP.EP.bucket(c, g, tb), cur1, G, C, j0, hside, hx3, hs030, hdm0, hlay,
+         hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN,
+         hs30, z0, z1, z2, z3, hs_end, hcle, hcw), jn)
+    case False{}:
+      (j0, j4) = bk
+      (jn, EI.nw_keep_slot(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+         U32.add(EP.EP.bucket(c, g, tb), 4), cur1, G, C, j4, hside, hx3, hs030,
+         hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN,
+         pdN, psN, hs30, z0, z1, z2, z3, hs_end, hcle, hcw))
