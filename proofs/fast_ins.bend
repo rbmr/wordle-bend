@@ -10525,3 +10525,90 @@ def EI.wb_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +c: U32, +gg: U32, +cur: Nat,
   EI.WitBelow(a2, c, gg, cur):
   +b => +hb =>
     EI.wb_pair_via(a, a2, c, gg, b, cur, e, w(b)(hb))
+
+
+# ---------------------------------------------------------------------------
+# A run of the old table the wrap's clear left alone
+# ---------------------------------------------------------------------------
+#
+# The wrapping copy clears the table before it copies, so the cells of the
+# source run are the cells of the view the clear was applied to: the clear only
+# touched the table, and the source lies before the arena. The run is a block of
+# cells of that view, stated cell by cell and folded over the count.
+
+# The cells `src + i` up to `src + i + k - 1` are the same in a view and in the
+# view the clear leaves.
+def EI.CellsCleared(+a2: EV.EV.Tr, +a: EV.EV.Tr, +src: U32, +i: Nat,
+    k: Nat) -> Type:
+  match k:
+    case 0n:
+      Unit
+    case 1n+kp:
+      {EV.EV.vget(a2, EP.EP.at(src, i)) == EV.EV.vget(a, EP.EP.at(src, i)) : U32}
+      & EI.CellsCleared(a2, a, src, 1n+i, kp)
+
+# The source cells, folded over the count with the invariant `i + r == N`.
+def EI.cleared_run(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +w: U32,
+    +src: U32, +N: Nat,
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hNwit: {Nat.is_le(Nat.add(N, 1n), U32.to_nat(Geo.wit_size(c))) == True{}
+             : Bool},
+    +hsq: {Nat.is_le(Nat.add(U32.to_nat(src), N),
+                     U32.to_nat(Geo.off_qgen(c, g))) == True{} : Bool},
+    +hst: {Nat.is_le(Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                             U32.to_nat(Geo.tt_size(c))), U32.to_nat(src))
+           == True{} : Bool},
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +r: Nat, +i: Nat, +e: {Nat.add(i, r) == N : Nat}) ->
+  EI.CellsCleared(WCP.WC.cwv(m0, c, g, w), m0, src, i, r):
+  match r:
+    case 0n:
+      Unit{}
+    case 1n+rp:
+      +hik : {Nat.is_lt(i, N) == True{} : Bool} =
+        (%e : {Nat.is_lt(i, _) == True{} : Bool}
+         EI.lt_add_succ(i, rp))
+      +e2 : {Nat.add(1n+i, rp) == N : Nat} =
+        Equal.trans(Nat, 1n+Nat.add(i, rp), Nat.add(i, 1n+rp), N,
+          Equal.sym(Nat, Nat.add(i, 1n+rp), 1n+Nat.add(i, rp),
+            NatProof.NatPrf.add_succ(i, rp)), e)
+      +hNpow : {Nat.is_lt(N, FT.FT.pow2(d)) == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(N, Nat.add(U32.to_nat(src), N),
+          FT.FT.pow2(d), NatProof.Nat.is_le_add_self_l(U32.to_nat(src), N),
+          WCP.WC.ps1(d, c, g, src, N, psN))
+      +hjpow : {Nat.is_lt(i, FT.FT.pow2(d)) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(i, N, FT.FT.pow2(d), hik,
+          NatProof.Nat.is_le_of_lt(N, FT.FT.pow2(d), hNpow))
+      +hif : {U32.is_lt(U32.from_nat(i), 1073741824) == True{} : Bool} =
+        WCP.WC.j30(d, c, g, i, N, hlt, hlay, hNwit, hjpow, hik)
+      +ex : {U32.to_nat(EP.EP.at(src, i)) == Nat.add(U32.to_nat(src), i) : Nat} =
+        WCP.WC.add_from_nat(d, src, i, hlt, hsrc30, hif, hjpow)
+      (WCP.WC.cwv_src(d, c, g, m0, w, src, N, i, EP.EP.at(src, i), hdm0, hlay,
+         hlt, hfit, hwt, hsrc30, hNwit, hsq, hst, psN, hjpow, hik, ex),
+       EI.cleared_run(d, c, g, m0, w, src, N, hdm0, hlay, hlt, hfit,
+         hwt, hsrc30, hNwit, hsq, hst, psN, rp, 1n+i, e2))
+
+# The cleared block, rebuilt as the cell chain of the run it names.
+def EI.cells_cleared_from(+a2: EV.EV.Tr, +a: EV.EV.Tr, +src: U32,
+    xs: +List<U32>, +i: Nat,
+    cs: EI.CellsCleared(a2, a, src, i, List.length(&2, U32, xs)),
+    hs: EP.EP.CellsFrom(a, src, i, xs)) -> EP.EP.CellsFrom(a2, src, i, xs):
+  match xs:
+    case Nil{}:
+      Unit{}
+    case Con{+x, +t}:
+      (e0, et) = cs
+      (h0, ht) = hs
+      (Equal.trans(U32, EV.EV.vget(a2, EP.EP.at(src, i)),
+         EV.EV.vget(a, EP.EP.at(src, i)), x, e0, h0),
+       EI.cells_cleared_from(a2, a, src, t, 1n+i, et, ht))
