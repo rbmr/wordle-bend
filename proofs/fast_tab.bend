@@ -11,10 +11,14 @@ import ./fast_u32.bend as FU
 import ./fast_arith.bend as FA
 import ./fast_tbl.bend as FT
 import ./fast_fb5.bend as FF5
+import ./fast_mul.bend as FM
+import ./fast_geo.bend as GL
+import ./fast_view.bend as EV
 import ../src/feedback.bend as Feedback
 import ../src/solve_fast.bend as SolveFast
 import ../src/fast/tab.bend as T
 import ../src/fast/arith.bend as A
+import ../src/fast/geo.bend as G
 
 # ---------------------------------------------------------------------------
 # Section 1: 5-bit letter packing (`pack5`) and field extraction (`fld`)
@@ -4006,3 +4010,472 @@ def TB.resp_is_121_eq(+gp: U32, +sp: U32) ->
       U32.is_eq(SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4), 682),
       Feedback.word_eq(gw, sw),
       e3, FF5.FF5.code5_is_682_eq(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)))
+
+# ---------------------------------------------------------------------------
+# Section 7: Layout and index arithmetic for `fill_fb`
+# ---------------------------------------------------------------------------
+
+def TB.u32_add_zero_r(+u: U32) -> {U32.add(u, 0) == u : U32}:
+  match u:
+    case U32{+w}:
+      Equal.cong(Word(32n), U32, x => U32{x},
+        Word.adc(32n, w, Word.zero(32n), False{}, False{}), w,
+        FA.FA.add_zero_r(32n, w))
+
+def TB.succ_le_of_lt(+a: Nat, +b: Nat,
+    +h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_le(1n+a, b) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.is_le(1n, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 0n 1n+bp:
+      NatProof.Nat.is_le_zero_l(bp)
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_le(1n+(1n+ap), 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      TB.succ_le_of_lt(ap, bp, h)
+
+def TB.lt_of_succ_le(+a: Nat, +b: Nat,
+    +h: {Nat.is_le(1n+a, b) == True{} : Bool}) ->
+  {Nat.is_lt(a, b) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.is_lt(0n, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_lt(1n+ap, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      TB.lt_of_succ_le(ap, bp, h)
+
+def TB.lt_succ_eq(+j: Nat, +k: Nat,
+    +h1: {Nat.is_lt(j, 1n+k) == True{} : Bool},
+    +h2: {Nat.is_lt(j, k) == False{} : Bool}) -> {j == k : Nat}:
+  match j k:
+    case 0n 0n:
+      {==}
+    case 0n 1n+kp:
+      Empty.absurd({0n == 1n+kp : Nat},
+        Logic.Proof.false_ne_true(Equal.sym(Bool, True{}, False{}, h2)))
+    case 1n+jp 0n:
+      Empty.absurd({1n+jp == 0n : Nat},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{}, Nat.is_lt(jp, 0n), True{},
+          Equal.sym(Bool, Nat.is_lt(jp, 0n), False{}, FT.FT.nat_lt_zero_false(jp)), h1)))
+    case 1n+jp 1n+kp:
+      Equal.cong(Nat, Nat, x => 1n+x, jp, kp, TB.lt_succ_eq(jp, kp, h1, h2))
+
+def TB.lt_of_le_ne(+a: Nat, +b: Nat,
+    +hle: {Nat.is_le(a, b) == True{} : Bool},
+    +hne: {Nat.is_eq(a, b) == False{} : Bool}) ->
+  {Nat.is_lt(a, b) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.is_lt(0n, 0n) == True{} : Bool},
+        Logic.Proof.true_ne_false(hne))
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_lt(1n+ap, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(hle))
+    case 1n+ap 1n+bp:
+      TB.lt_of_le_ne(ap, bp, hle, hne)
+
+def TB.nat_mul_le_l(+a: Nat, +b: Nat, +c: Nat,
+    +h: {Nat.is_le(a, b) == True{} : Bool}) ->
+  {Nat.is_le(Nat.mul(a, c), Nat.mul(b, c)) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      NatProof.Nat.is_le_zero_l(Nat.mul(1n+bp, c))
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_le(Nat.mul(1n+ap, c), 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      FT.FT.nat_add_le_add(c, c, Nat.mul(ap, c), Nat.mul(bp, c),
+        NatProof.Nat.is_le_refl(c), TB.nat_mul_le_l(ap, bp, c, h))
+
+def TB.fb_cell_lt_prod(+g: Nat, +gg: Nat, +i: Nat, +c: Nat,
+    +hg: {Nat.is_lt(g, gg) == True{} : Bool},
+    +hi: {Nat.is_lt(i, c) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(Nat.mul(g, c), i), Nat.mul(gg, c)) == True{} : Bool}:
+  +h1 : {Nat.is_lt(Nat.add(Nat.mul(g, c), i), Nat.add(Nat.mul(g, c), c)) == True{} : Bool} =
+    FT.FT.nat_lt_add_l(i, c, Nat.mul(g, c), hi)
+  +h2 : {Nat.is_lt(Nat.add(Nat.mul(g, c), i), Nat.mul(1n+g, c)) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(Nat.add(Nat.mul(g, c), i), Nat.mul(1n+g, c)),
+      Nat.is_lt(Nat.add(Nat.mul(g, c), i), Nat.add(Nat.mul(g, c), c)),
+      True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(Nat.add(Nat.mul(g, c), i), z),
+        Nat.add(c, Nat.mul(g, c)), Nat.add(Nat.mul(g, c), c),
+        NatProof.NatPrf.add_comm(c, Nat.mul(g, c))),
+      h1)
+  +h3 : {Nat.is_le(Nat.mul(1n+g, c), Nat.mul(gg, c)) == True{} : Bool} =
+    TB.nat_mul_le_l(1n+g, gg, c, TB.succ_le_of_lt(g, gg, hg))
+  NatProof.Nat.is_lt_le_trans(Nat.add(Nat.mul(g, c), i),
+    Nat.mul(1n+g, c), Nat.mul(gg, c), h2, h3)
+
+def TB.u32_zero_from_of_lt(+k: Nat, +a: U32, +b: U32,
+    +hlt: {Nat.is_lt(U32.to_nat(a), U32.to_nat(b)) == True{} : Bool},
+    +hzb: {Arr.Arr.u32_zero_from(k, b) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(k, a) == True{} : Bool}:
+  +hbp : {Nat.is_lt(U32.to_nat(b), FT.FT.pow2(k)) == True{} : Bool} =
+    FT.FT.u32_to_nat_zero_from(k, b, hzb)
+  +hap : {Nat.is_lt(U32.to_nat(a), FT.FT.pow2(k)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(a), U32.to_nat(b), FT.FT.pow2(k),
+      hlt, NatProof.Nat.is_le_of_lt(U32.to_nat(b), FT.FT.pow2(k), hbp))
+  FT.FT.u32_zero_from_of_to_nat_lt(k, a, hap)
+
+def TB.u32_lt_of_nat(+a: U32, +b: U32,
+    +h: {Nat.is_lt(U32.to_nat(a), U32.to_nat(b)) == True{} : Bool}) ->
+  {U32.is_lt(a, b) == True{} : Bool}:
+  Equal.trans(Bool, U32.is_lt(a, b), Nat.is_lt(U32.to_nat(a), U32.to_nat(b)),
+    True{}, FU.FU.u32_is_lt_nat(a, b), h)
+
+def TB.nat_lt_of_u32(+a: U32, +b: U32,
+    +h: {U32.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(a), U32.to_nat(b)) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_lt(U32.to_nat(a), U32.to_nat(b)), U32.is_lt(a, b),
+    True{}, Equal.sym(Bool, U32.is_lt(a, b),
+      Nat.is_lt(U32.to_nat(a), U32.to_nat(b)), FU.FU.u32_is_lt_nat(a, b)), h)
+
+# Layout order lemmas from `G.layout_ok(c, gg)`:
+# `off_z1 <= off_gpack`, `off_gpack + gg == off_cpack`, `off_cpack + c == off_gcls <= total_size`.
+def TB.off_z1_le_gpack(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_z1(c, g)), U32.to_nat(G.off_gpack(c, g))) == True{} : Bool}:
+  +h1 = GL.GL.le_next(G.off_z1(c, g), c, G.off_z2(c, g), GL.GL.off_z1_nat(c, g, h))
+  +h2 = GL.GL.le_next(G.off_z2(c, g), c, G.off_cmask(c, g), GL.GL.off_z2_nat(c, g, h))
+  +h3 = GL.GL.le_next(G.off_cmask(c, g), c, G.off_cat(c, g), GL.GL.off_cmask_nat(c, g, h))
+  +h4 = GL.GL.le_next(G.off_cat(c, g), U32.mul(5, c), G.off_cdup(c, g), GL.GL.off_cat_nat(c, g, h))
+  +h5 = GL.GL.le_next(G.off_cdup(c, g), c, G.off_c2g(c, g), GL.GL.off_cdup_nat(c, g, h))
+  +h6 = GL.GL.le_next(G.off_c2g(c, g), c, G.off_gmask(c, g), GL.GL.off_c2g_nat(c, g, h))
+  +h7 = GL.GL.le_next(G.off_gmask(c, g), g, G.off_gpack(c, g), GL.GL.off_gmask_nat(c, g, h))
+  +h12 = NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, g)), U32.to_nat(G.off_z2(c, g)), U32.to_nat(G.off_cmask(c, g)), h1, h2)
+  +h13 = NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, g)), U32.to_nat(G.off_cmask(c, g)), U32.to_nat(G.off_cat(c, g)), h12, h3)
+  +h14 = NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, g)), U32.to_nat(G.off_cat(c, g)), U32.to_nat(G.off_cdup(c, g)), h13, h4)
+  +h15 = NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, g)), U32.to_nat(G.off_cdup(c, g)), U32.to_nat(G.off_c2g(c, g)), h14, h5)
+  +h16 = NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, g)), U32.to_nat(G.off_c2g(c, g)), U32.to_nat(G.off_gmask(c, g)), h15, h6)
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, g)), U32.to_nat(G.off_gmask(c, g)), U32.to_nat(G.off_gpack(c, g)), h16, h7)
+
+def TB.off_z1_le_cpack(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_z1(c, g)), U32.to_nat(G.off_cpack(c, g))) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, g)), U32.to_nat(G.off_gpack(c, g)),
+    U32.to_nat(G.off_cpack(c, g)),
+    TB.off_z1_le_gpack(c, g, h),
+    GL.GL.le_next(G.off_gpack(c, g), g, G.off_cpack(c, g), GL.GL.off_gpack_nat(c, g, h)))
+
+def TB.off_gcls_le_tot(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_gcls(c, g)), U32.to_nat(G.total_size(c, g))) == True{} : Bool}:
+  +h1 = GL.GL.le_next(G.off_gcls(c, g), g, G.off_hh(c, g), GL.GL.off_gcls_nat(c, g, h))
+  +h2 = GL.GL.le_next(G.off_hh(c, g), G.hh_size(), G.off_cap(c, g), GL.GL.off_hh_nat(c, g, h))
+  +h3 = GL.GL.le_next(G.off_cap(c, g), G.cap_size(c), G.off_tt(c, g), GL.GL.off_cap_nat(c, g, h))
+  +h4 = NatProof.Nat.is_le_trans(
+          U32.to_nat(G.off_tt(c, g)),
+          Nat.add(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))),
+          U32.to_nat(G.off_wit(c, g)),
+          FT.FT.nat_le_add_l(U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.tt_size(c))),
+          GL.GL.order_tt_wit(c, g, h))
+  +h5 = GL.GL.le_next(G.off_wit(c, g), G.wit_size(c), G.total_size(c, g), GL.GL.off_wit_nat(c, g, h))
+  +h12 = NatProof.Nat.is_le_trans(U32.to_nat(G.off_gcls(c, g)), U32.to_nat(G.off_hh(c, g)), U32.to_nat(G.off_cap(c, g)), h1, h2)
+  +h13 = NatProof.Nat.is_le_trans(U32.to_nat(G.off_gcls(c, g)), U32.to_nat(G.off_cap(c, g)), U32.to_nat(G.off_tt(c, g)), h12, h3)
+  +h14 = NatProof.Nat.is_le_trans(U32.to_nat(G.off_gcls(c, g)), U32.to_nat(G.off_tt(c, g)), U32.to_nat(G.off_wit(c, g)), h13, h4)
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_gcls(c, g)), U32.to_nat(G.off_wit(c, g)), U32.to_nat(G.total_size(c, g)), h14, h5)
+
+def TB.off_cpack_le_tot(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_cpack(c, g)), U32.to_nat(G.total_size(c, g))) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_cpack(c, g)), U32.to_nat(G.off_gcls(c, g)),
+    U32.to_nat(G.total_size(c, g)),
+    GL.GL.le_next(G.off_cpack(c, g), c, G.off_gcls(c, g), GL.GL.off_cpack_nat(c, g, h)),
+    TB.off_gcls_le_tot(c, g, h))
+
+def TB.off_z1_le_tot(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_z1(c, g)), U32.to_nat(G.total_size(c, g))) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, g)), U32.to_nat(G.off_cpack(c, g)),
+    U32.to_nat(G.total_size(c, g)),
+    TB.off_z1_le_cpack(c, g, h), TB.off_cpack_le_tot(c, g, h))
+
+def TB.c_le_tot(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(c), U32.to_nat(G.total_size(c, g))) == True{} : Bool}:
+  +h1 : {Nat.is_le(U32.to_nat(c), U32.to_nat(G.off_gcls(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(U32.to_nat(c),
+      Nat.add(U32.to_nat(G.off_cpack(c, g)), U32.to_nat(c)),
+      U32.to_nat(G.off_gcls(c, g)),
+      Equal.sym(Nat, U32.to_nat(G.off_gcls(c, g)),
+        Nat.add(U32.to_nat(G.off_cpack(c, g)), U32.to_nat(c)),
+        GL.GL.off_cpack_nat(c, g, h)),
+      NatProof.Nat.is_le_add_self_l(U32.to_nat(G.off_cpack(c, g)), U32.to_nat(c)))
+  NatProof.Nat.is_le_trans(U32.to_nat(c), U32.to_nat(G.off_gcls(c, g)),
+    U32.to_nat(G.total_size(c, g)), h1, TB.off_gcls_le_tot(c, g, h))
+
+def TB.g_le_tot(+c: U32, +g: U32,
+    +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(g), U32.to_nat(G.total_size(c, g))) == True{} : Bool}:
+  +h1 : {Nat.is_le(U32.to_nat(g), U32.to_nat(G.off_cpack(c, g))) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(U32.to_nat(g),
+      Nat.add(U32.to_nat(G.off_gpack(c, g)), U32.to_nat(g)),
+      U32.to_nat(G.off_cpack(c, g)),
+      Equal.sym(Nat, U32.to_nat(G.off_cpack(c, g)),
+        Nat.add(U32.to_nat(G.off_gpack(c, g)), U32.to_nat(g)),
+        GL.GL.off_gpack_nat(c, g, h)),
+      NatProof.Nat.is_le_add_self_l(U32.to_nat(G.off_gpack(c, g)), U32.to_nat(g)))
+  NatProof.Nat.is_le_trans(U32.to_nat(g), U32.to_nat(G.off_cpack(c, g)),
+    U32.to_nat(G.total_size(c, g)), h1, TB.off_cpack_le_tot(c, g, h))
+
+# Static configuration for `fill_fb`: array depth, layout check, array fit,
+# and bit bounds on `gg` and `c` ensuring `g * c` fits without wrap.
+type TB.FbCfg<-d: Nat, -c: U32, -gg: U32, -pg: Nat, -pc: Nat> is Data:
+  FbCfg{
+    hd_lt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    hpg: {Arr.Arr.u32_zero_from(pg, gg) == True{} : Bool},
+    hpc: {Arr.Arr.u32_zero_from(pc, c) == True{} : Bool},
+    hpq: {Nat.is_le(Nat.add(pg, pc), 31n) == True{} : Bool}
+  }
+
+def TB.cfg_z1_nat(+d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>) ->
+  {U32.to_nat(G.off_z1(c, gg)) == Nat.mul(U32.to_nat(gg), U32.to_nat(c)) : Nat}:
+  FbCfg{+hd_lt, +hlay, +hfit, +hpg, +hpc, +hpq} = cfg
+  FM.FM.u32_mul_nat(gg, c, pg, pc, hpg, hpc, hpq)
+
+def TB.cfg_from_nat_g(+d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>, +gn: Nat,
+    +hgn: {Nat.is_le(gn, U32.to_nat(gg)) == True{} : Bool}) ->
+  {U32.to_nat(U32.from_nat(gn)) == gn : Nat}:
+  FbCfg{+hd_lt, +hlay, +hfit, +hpg, +hpc, +hpq} = cfg
+  +hle : {Nat.is_le(gn, U32.to_nat(G.total_size(c, gg))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(gn, U32.to_nat(gg), U32.to_nat(G.total_size(c, gg)),
+      hgn, TB.g_le_tot(c, gg, hlay))
+  +hlt : {Nat.is_lt(gn, FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(gn, U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d), hle, hfit)
+  FT.FT.u32_to_nat_from_nat(d, gn, hd_lt, hlt)
+
+def TB.cfg_from_nat_c(+d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>, +kn: Nat,
+    +hkn: {Nat.is_le(kn, U32.to_nat(c)) == True{} : Bool}) ->
+  {U32.to_nat(U32.from_nat(kn)) == kn : Nat}:
+  FbCfg{+hd_lt, +hlay, +hfit, +hpg, +hpc, +hpq} = cfg
+  +hle : {Nat.is_le(kn, U32.to_nat(G.total_size(c, gg))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(kn, U32.to_nat(c), U32.to_nat(G.total_size(c, gg)),
+      hkn, TB.c_le_tot(c, gg, hlay))
+  +hlt : {Nat.is_lt(kn, FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(kn, U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d), hle, hfit)
+  FT.FT.u32_to_nat_from_nat(d, kn, hd_lt, hlt)
+
+def TB.fb_idx_nat(+d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>, +g: U32, +i: U32,
+    +hg: {Nat.is_lt(U32.to_nat(g), U32.to_nat(gg)) == True{} : Bool},
+    +hi: {Nat.is_lt(U32.to_nat(i), U32.to_nat(c)) == True{} : Bool}) ->
+  {U32.to_nat(U32.add(U32.mul(g, c), i))
+   == Nat.add(Nat.mul(U32.to_nat(g), U32.to_nat(c)), U32.to_nat(i)) : Nat}:
+  FbCfg{+hd_lt, +hlay, +hfit, +hpg, +hpc, +hpq} = cfg
+  +hzg : {Arr.Arr.u32_zero_from(pg, g) == True{} : Bool} =
+    TB.u32_zero_from_of_lt(pg, g, gg, hg, hpg)
+  +emul : {U32.to_nat(U32.mul(g, c)) == Nat.mul(U32.to_nat(g), U32.to_nat(c)) : Nat} =
+    FM.FM.u32_mul_nat(g, c, pg, pc, hzg, hpc, hpq)
+  +ez1 : {U32.to_nat(G.off_z1(c, gg)) == Nat.mul(U32.to_nat(gg), U32.to_nat(c)) : Nat} =
+    FM.FM.u32_mul_nat(gg, c, pg, pc, hpg, hpc, hpq)
+  +hmul_le_z1 : {Nat.is_le(U32.to_nat(U32.mul(g, c)), U32.to_nat(G.off_z1(c, gg))) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_le(U32.to_nat(U32.mul(g, c)), U32.to_nat(G.off_z1(c, gg))),
+      Nat.is_le(Nat.mul(U32.to_nat(g), U32.to_nat(c)), Nat.mul(U32.to_nat(gg), U32.to_nat(c))),
+      True{},
+      Equal.trans(Bool,
+        Nat.is_le(U32.to_nat(U32.mul(g, c)), U32.to_nat(G.off_z1(c, gg))),
+        Nat.is_le(Nat.mul(U32.to_nat(g), U32.to_nat(c)), U32.to_nat(G.off_z1(c, gg))),
+        Nat.is_le(Nat.mul(U32.to_nat(g), U32.to_nat(c)), Nat.mul(U32.to_nat(gg), U32.to_nat(c))),
+        Equal.cong(Nat, Bool, z => Nat.is_le(z, U32.to_nat(G.off_z1(c, gg))),
+          U32.to_nat(U32.mul(g, c)), Nat.mul(U32.to_nat(g), U32.to_nat(c)), emul),
+        Equal.cong(Nat, Bool, z => Nat.is_le(Nat.mul(U32.to_nat(g), U32.to_nat(c)), z),
+          U32.to_nat(G.off_z1(c, gg)), Nat.mul(U32.to_nat(gg), U32.to_nat(c)), ez1)),
+      TB.nat_mul_le_l(U32.to_nat(g), U32.to_nat(gg), U32.to_nat(c),
+        NatProof.Nat.is_le_of_lt(U32.to_nat(g), U32.to_nat(gg), hg)))
+  +hmul30 : {U32.is_lt(U32.mul(g, c), 1073741824) == True{} : Bool} =
+    TB.u32_lt_of_nat(U32.mul(g, c), 1073741824,
+      NatProof.Nat.is_le_lt_trans(U32.to_nat(U32.mul(g, c)), U32.to_nat(G.off_z1(c, gg)),
+        U32.to_nat(1073741824), hmul_le_z1,
+        TB.nat_lt_of_u32(G.off_z1(c, gg), 1073741824, GL.GL.off_z1_lt(c, gg, hlay))))
+  +hi30 : {U32.is_lt(i, 1073741824) == True{} : Bool} =
+    GL.GL.lt_lt_trans(i, c, 1073741824, TB.u32_lt_of_nat(i, c, hi), GL.GL.c_lt(c, gg, hlay))
+  Equal.trans(Nat,
+    U32.to_nat(U32.add(U32.mul(g, c), i)),
+    Nat.add(U32.to_nat(U32.mul(g, c)), U32.to_nat(i)),
+    Nat.add(Nat.mul(U32.to_nat(g), U32.to_nat(c)), U32.to_nat(i)),
+    GL.GL.add_nat(U32.mul(g, c), i, hmul30, hi30),
+    Equal.cong(Nat, Nat, z => Nat.add(z, U32.to_nat(i)),
+      U32.to_nat(U32.mul(g, c)), Nat.mul(U32.to_nat(g), U32.to_nat(c)), emul))
+
+def TB.fb_idx_lt_z1(+d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>, +g: U32, +i: U32,
+    +hg: {Nat.is_lt(U32.to_nat(g), U32.to_nat(gg)) == True{} : Bool},
+    +hi: {Nat.is_lt(U32.to_nat(i), U32.to_nat(c)) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(U32.add(U32.mul(g, c), i)), U32.to_nat(G.off_z1(c, gg))) == True{} : Bool}:
+  +eidx = TB.fb_idx_nat(d, c, gg, pg, pc, cfg, g, i, hg, hi)
+  +ez1 = TB.cfg_z1_nat(d, c, gg, pg, pc, cfg)
+  +hlt = TB.fb_cell_lt_prod(U32.to_nat(g), U32.to_nat(gg), U32.to_nat(i), U32.to_nat(c), hg, hi)
+  Equal.trans(Bool,
+    Nat.is_lt(U32.to_nat(U32.add(U32.mul(g, c), i)), U32.to_nat(G.off_z1(c, gg))),
+    Nat.is_lt(Nat.add(Nat.mul(U32.to_nat(g), U32.to_nat(c)), U32.to_nat(i)),
+      Nat.mul(U32.to_nat(gg), U32.to_nat(c))),
+    True{},
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.add(U32.mul(g, c), i)), U32.to_nat(G.off_z1(c, gg))),
+      Nat.is_lt(Nat.add(Nat.mul(U32.to_nat(g), U32.to_nat(c)), U32.to_nat(i)),
+        U32.to_nat(G.off_z1(c, gg))),
+      Nat.is_lt(Nat.add(Nat.mul(U32.to_nat(g), U32.to_nat(c)), U32.to_nat(i)),
+        Nat.mul(U32.to_nat(gg), U32.to_nat(c))),
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(G.off_z1(c, gg))),
+        U32.to_nat(U32.add(U32.mul(g, c), i)),
+        Nat.add(Nat.mul(U32.to_nat(g), U32.to_nat(c)), U32.to_nat(i)), eidx),
+      Equal.cong(Nat, Bool, z => Nat.is_lt(Nat.add(Nat.mul(U32.to_nat(g), U32.to_nat(c)), U32.to_nat(i)), z),
+        U32.to_nat(G.off_z1(c, gg)), Nat.mul(U32.to_nat(gg), U32.to_nat(c)), ez1)),
+    hlt)
+
+def TB.fb_idx_zf(+d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>, +g: U32, +i: U32,
+    +hg: {Nat.is_lt(U32.to_nat(g), U32.to_nat(gg)) == True{} : Bool},
+    +hi: {Nat.is_lt(U32.to_nat(i), U32.to_nat(c)) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, U32.add(U32.mul(g, c), i)) == True{} : Bool}:
+  FbCfg{+hd_lt, +hlay, +hfit, +hpg, +hpc, +hpq} = cfg
+  +hlt1 = TB.fb_idx_lt_z1(d, c, gg, pg, pc, cfg, g, i, hg, hi)
+  +hlt2 = NatProof.Nat.is_lt_le_trans(
+            U32.to_nat(U32.add(U32.mul(g, c), i)),
+            U32.to_nat(G.off_z1(c, gg)), U32.to_nat(G.total_size(c, gg)),
+            hlt1, TB.off_z1_le_tot(c, gg, hlay))
+  FT.FT.u32_zero_from_of_to_nat_lt(d, U32.add(U32.mul(g, c), i),
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(U32.add(U32.mul(g, c), i)),
+      U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d), hlt2,
+      NatProof.Nat.is_le_of_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d), hfit)))
+
+def TB.gpack_cell_bounds(+d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>, +g: U32,
+    +hg: {Nat.is_lt(U32.to_nat(g), U32.to_nat(gg)) == True{} : Bool}) ->
+  Arr.Arr.DPair<{Nat.is_le(U32.to_nat(G.off_z1(c, gg)),
+                           U32.to_nat(U32.add(G.off_gpack(c, gg), g))) == True{} : Bool},
+    {Arr.Arr.u32_zero_from(d, U32.add(G.off_gpack(c, gg), g)) == True{} : Bool}>:
+  FbCfg{+hd_lt, +hlay, +hfit, +hpg, +hpc, +hpq} = cfg
+  +hg30 : {U32.is_lt(g, 1073741824) == True{} : Bool} =
+    GL.GL.lt_lt_trans(g, gg, 1073741824, TB.u32_lt_of_nat(g, gg, hg), GL.GL.g_lt(c, gg, hlay))
+  +hadd : {U32.to_nat(U32.add(G.off_gpack(c, gg), g))
+           == Nat.add(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(g)) : Nat} =
+    GL.GL.add_nat(G.off_gpack(c, gg), g, GL.GL.off_gpack_lt(c, gg, hlay), hg30)
+  +hge1 : {Nat.is_le(U32.to_nat(G.off_gpack(c, gg)),
+                     U32.to_nat(U32.add(G.off_gpack(c, gg), g))) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(U32.to_nat(G.off_gpack(c, gg)),
+      Nat.add(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(g)),
+      U32.to_nat(U32.add(G.off_gpack(c, gg), g)),
+      Equal.sym(Nat, U32.to_nat(U32.add(G.off_gpack(c, gg), g)),
+        Nat.add(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(g)), hadd),
+      FT.FT.nat_le_add_l(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(g)))
+  +hge : {Nat.is_le(U32.to_nat(G.off_z1(c, gg)),
+                    U32.to_nat(U32.add(G.off_gpack(c, gg), g))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, gg)), U32.to_nat(G.off_gpack(c, gg)),
+      U32.to_nat(U32.add(G.off_gpack(c, gg), g)),
+      TB.off_z1_le_gpack(c, gg, hlay), hge1)
+  +hup : {Nat.is_lt(U32.to_nat(U32.add(G.off_gpack(c, gg), g)),
+                    Nat.add(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(gg))) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.add(G.off_gpack(c, gg), g)),
+        Nat.add(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(gg))),
+      Nat.is_lt(Nat.add(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(g)),
+        Nat.add(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(gg))),
+      True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, Nat.add(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(gg))),
+        U32.to_nat(U32.add(G.off_gpack(c, gg), g)),
+        Nat.add(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(g)), hadd),
+      FT.FT.nat_lt_add_l(U32.to_nat(g), U32.to_nat(gg), U32.to_nat(G.off_gpack(c, gg)), hg))
+  +hlt_cp : {Nat.is_lt(U32.to_nat(U32.add(G.off_gpack(c, gg), g)),
+                       U32.to_nat(G.off_cpack(c, gg))) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.add(G.off_gpack(c, gg), g)), U32.to_nat(G.off_cpack(c, gg))),
+      Nat.is_lt(U32.to_nat(U32.add(G.off_gpack(c, gg), g)),
+        Nat.add(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(gg))),
+      True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(U32.add(G.off_gpack(c, gg), g)), z),
+        U32.to_nat(G.off_cpack(c, gg)),
+        Nat.add(U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(gg)),
+        GL.GL.off_gpack_nat(c, gg, hlay)),
+      hup)
+  +hlt_tot : {Nat.is_lt(U32.to_nat(U32.add(G.off_gpack(c, gg), g)),
+                        U32.to_nat(G.total_size(c, gg))) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(U32.add(G.off_gpack(c, gg), g)),
+      U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(G.total_size(c, gg)),
+      hlt_cp, TB.off_cpack_le_tot(c, gg, hlay))
+  +hzf : {Arr.Arr.u32_zero_from(d, U32.add(G.off_gpack(c, gg), g)) == True{} : Bool} =
+    FT.FT.u32_zero_from_of_to_nat_lt(d, U32.add(G.off_gpack(c, gg), g),
+      NatProof.Nat.is_lt_le_trans(U32.to_nat(U32.add(G.off_gpack(c, gg), g)),
+        U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d), hlt_tot,
+        NatProof.Nat.is_le_of_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d), hfit)))
+  Arr.DPair{hge, hzf}
+
+def TB.cpack_cell_bounds(+d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>, +i: U32,
+    +hi: {Nat.is_lt(U32.to_nat(i), U32.to_nat(c)) == True{} : Bool}) ->
+  Arr.Arr.DPair<{Nat.is_le(U32.to_nat(G.off_z1(c, gg)),
+                           U32.to_nat(U32.add(G.off_cpack(c, gg), i))) == True{} : Bool},
+    {Arr.Arr.u32_zero_from(d, U32.add(G.off_cpack(c, gg), i)) == True{} : Bool}>:
+  FbCfg{+hd_lt, +hlay, +hfit, +hpg, +hpc, +hpq} = cfg
+  +hi30 : {U32.is_lt(i, 1073741824) == True{} : Bool} =
+    GL.GL.lt_lt_trans(i, c, 1073741824, TB.u32_lt_of_nat(i, c, hi), GL.GL.c_lt(c, gg, hlay))
+  +hadd : {U32.to_nat(U32.add(G.off_cpack(c, gg), i))
+           == Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(i)) : Nat} =
+    GL.GL.add_nat(G.off_cpack(c, gg), i, GL.GL.off_cpack_lt(c, gg, hlay), hi30)
+  +hge1 : {Nat.is_le(U32.to_nat(G.off_cpack(c, gg)),
+                     U32.to_nat(U32.add(G.off_cpack(c, gg), i))) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(U32.to_nat(G.off_cpack(c, gg)),
+      Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(i)),
+      U32.to_nat(U32.add(G.off_cpack(c, gg), i)),
+      Equal.sym(Nat, U32.to_nat(U32.add(G.off_cpack(c, gg), i)),
+        Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(i)), hadd),
+      FT.FT.nat_le_add_l(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(i)))
+  +hge : {Nat.is_le(U32.to_nat(G.off_z1(c, gg)),
+                    U32.to_nat(U32.add(G.off_cpack(c, gg), i))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, gg)), U32.to_nat(G.off_cpack(c, gg)),
+      U32.to_nat(U32.add(G.off_cpack(c, gg), i)),
+      TB.off_z1_le_cpack(c, gg, hlay), hge1)
+  +hup : {Nat.is_lt(U32.to_nat(U32.add(G.off_cpack(c, gg), i)),
+                    Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(c))) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.add(G.off_cpack(c, gg), i)),
+        Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(c))),
+      Nat.is_lt(Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(i)),
+        Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(c))),
+      True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(c))),
+        U32.to_nat(U32.add(G.off_cpack(c, gg), i)),
+        Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(i)), hadd),
+      FT.FT.nat_lt_add_l(U32.to_nat(i), U32.to_nat(c), U32.to_nat(G.off_cpack(c, gg)), hi))
+  +hlt_gc : {Nat.is_lt(U32.to_nat(U32.add(G.off_cpack(c, gg), i)),
+                       U32.to_nat(G.off_gcls(c, gg))) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.add(G.off_cpack(c, gg), i)), U32.to_nat(G.off_gcls(c, gg))),
+      Nat.is_lt(U32.to_nat(U32.add(G.off_cpack(c, gg), i)),
+        Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(c))),
+      True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(U32.add(G.off_cpack(c, gg), i)), z),
+        U32.to_nat(G.off_gcls(c, gg)),
+        Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(c)),
+        GL.GL.off_cpack_nat(c, gg, hlay)),
+      hup)
+  +hlt_tot : {Nat.is_lt(U32.to_nat(U32.add(G.off_cpack(c, gg), i)),
+                        U32.to_nat(G.total_size(c, gg))) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(U32.add(G.off_cpack(c, gg), i)),
+      U32.to_nat(G.off_gcls(c, gg)), U32.to_nat(G.total_size(c, gg)),
+      hlt_gc, TB.off_gcls_le_tot(c, gg, hlay))
+  +hzf : {Arr.Arr.u32_zero_from(d, U32.add(G.off_cpack(c, gg), i)) == True{} : Bool} =
+    FT.FT.u32_zero_from_of_to_nat_lt(d, U32.add(G.off_cpack(c, gg), i),
+      NatProof.Nat.is_lt_le_trans(U32.to_nat(U32.add(G.off_cpack(c, gg), i)),
+        U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d), hlt_tot,
+        NatProof.Nat.is_le_of_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d), hfit)))
+  Arr.DPair{hge, hzf}
