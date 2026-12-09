@@ -772,3 +772,91 @@ def PS.isort_len(+xs: +List<PS.Tri>) ->
   Equal.trans(Nat, PS.len(PS.fold(xs, Nil{})),
     Nat.add(PS.len(Nil{}), PS.len(xs)), PS.len(xs),
     PS.fold_len(xs, Nil{}), {==})
+
+# Nat addition: rotate the first two summands.
+def PS.add_rot(+a: Nat, +b: Nat, +c: Nat) ->
+  {Nat.add(a, Nat.add(b, c)) == Nat.add(b, Nat.add(a, c)) : Nat}:
+  Equal.trans(Nat, Nat.add(a, Nat.add(b, c)), Nat.add(Nat.add(a, b), c),
+    Nat.add(b, Nat.add(a, c)),
+    Equal.sym(Nat, Nat.add(Nat.add(a, b), c), Nat.add(a, Nat.add(b, c)),
+      NatProof.NatPrf.add_assoc(a, b, c)),
+    Equal.trans(Nat, Nat.add(Nat.add(a, b), c), Nat.add(Nat.add(b, a), c),
+      Nat.add(b, Nat.add(a, c)),
+      Equal.cong(Nat, Nat, z => Nat.add(z, c), Nat.add(a, b), Nat.add(b, a),
+        NatProof.NatPrf.add_comm(a, b)),
+      NatProof.NatPrf.add_assoc(b, a, c)))
+
+# Nat addition: `(a + b) + c == b + (a + c)`.
+def PS.add_rot2(+a: Nat, +b: Nat, +c: Nat) ->
+  {Nat.add(Nat.add(a, b), c) == Nat.add(b, Nat.add(a, c)) : Nat}:
+  Equal.trans(Nat, Nat.add(Nat.add(a, b), c), Nat.add(a, Nat.add(b, c)),
+    Nat.add(b, Nat.add(a, c)),
+    NatProof.NatPrf.add_assoc(a, b, c), PS.add_rot(a, b, c))
+
+# Number of occurrences of each tuple: the insertion adds one `x`.
+def PS.ins_cnt_c(+x: PS.Tri, +y: PS.Tri, +k: PS.Tri, +t: +List<PS.Tri>, b: Bool,
+    +eb: {PS.tgt_b(k, x) == b : Bool},
+    +ih: {PS.cnt(y, PS.ins(x, t)) == PS.cnt(y, x <> t) : Nat}) ->
+  {PS.cnt(y, PS.ins(x, Con{k, t})) == PS.cnt(y, x <> Con{k, t}) : Nat}:
+  match b:
+    case True{}:
+      Equal.cong(+List<PS.Tri>, Nat, z => PS.cnt(y, z), PS.ins(x, Con{k, t}),
+        PS.ifl(x <> (k <> t), True{}, k <> PS.ins(x, t)),
+        PS.ins_step(x, k, t, True{}, eb))
+    case False{}:
+      +dh : Nat = FU.FU.b2n(PS.eq3(k, y))
+      +dx : Nat = FU.FU.b2n(PS.eq3(x, y))
+      Equal.trans(Nat, PS.cnt(y, PS.ins(x, Con{k, t})),
+        PS.cnt(y, PS.ifl(x <> (k <> t), False{}, k <> PS.ins(x, t))),
+        PS.cnt(y, x <> Con{k, t}),
+        Equal.cong(+List<PS.Tri>, Nat, z => PS.cnt(y, z), PS.ins(x, Con{k, t}),
+          PS.ifl(x <> (k <> t), False{}, k <> PS.ins(x, t)),
+          PS.ins_step(x, k, t, False{}, eb)),
+        Equal.trans(Nat,
+          Nat.add(dh, PS.cnt(y, PS.ins(x, t))),
+          Nat.add(dh, Nat.add(dx, PS.cnt(y, t))),
+          Nat.add(dx, Nat.add(dh, PS.cnt(y, t))),
+          Equal.cong(Nat, Nat, z => Nat.add(dh, z), PS.cnt(y, PS.ins(x, t)),
+            PS.cnt(y, x <> t), ih),
+          PS.add_rot(dh, dx, PS.cnt(y, t))))
+
+def PS.ins_cnt(+xs: +List<PS.Tri>, +x: PS.Tri, +y: PS.Tri) ->
+  {PS.cnt(y, PS.ins(x, xs)) == PS.cnt(y, x <> xs) : Nat}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{k, t}:
+      PS.ins_cnt_c(x, y, k, t, PS.tgt_b(k, x), {==}, PS.ins_cnt(t, x, y))
+
+def PS.fold_cnt(+xs: +List<PS.Tri>, +acc: +List<PS.Tri>, +y: PS.Tri) ->
+  {PS.cnt(y, PS.fold(xs, acc))
+   == Nat.add(PS.cnt(y, acc), PS.cnt(y, xs)) : Nat}:
+  match xs:
+    case Nil{}:
+      Equal.sym(Nat, Nat.add(PS.cnt(y, acc), 0n), PS.cnt(y, acc),
+        NatProof.NatPrf.add_zero(PS.cnt(y, acc)))
+    case Con{h, t}:
+      +dh : Nat = FU.FU.b2n(PS.eq3(h, y))
+      +ih : {PS.cnt(y, PS.fold(t, PS.ins(h, acc)))
+             == Nat.add(PS.cnt(y, PS.ins(h, acc)), PS.cnt(y, t)) : Nat} =
+        PS.fold_cnt(t, PS.ins(h, acc), y)
+      +e1 : {Nat.add(PS.cnt(y, PS.ins(h, acc)), PS.cnt(y, t))
+             == Nat.add(Nat.add(dh, PS.cnt(y, acc)), PS.cnt(y, t)) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(z, PS.cnt(y, t)),
+          PS.cnt(y, PS.ins(h, acc)), Nat.add(dh, PS.cnt(y, acc)),
+          PS.ins_cnt(acc, h, y))
+      +e2 : {Nat.add(Nat.add(dh, PS.cnt(y, acc)), PS.cnt(y, t))
+             == Nat.add(PS.cnt(y, acc), Nat.add(dh, PS.cnt(y, t))) : Nat} =
+        PS.add_rot2(dh, PS.cnt(y, acc), PS.cnt(y, t))
+      Equal.trans(Nat, PS.cnt(y, PS.fold(t, PS.ins(h, acc))),
+        Nat.add(PS.cnt(y, PS.ins(h, acc)), PS.cnt(y, t)),
+        Nat.add(PS.cnt(y, acc), Nat.add(dh, PS.cnt(y, t))),
+        ih, Equal.trans(Nat, Nat.add(PS.cnt(y, PS.ins(h, acc)), PS.cnt(y, t)),
+          Nat.add(Nat.add(dh, PS.cnt(y, acc)), PS.cnt(y, t)),
+          Nat.add(PS.cnt(y, acc), Nat.add(dh, PS.cnt(y, t))), e1, e2))
+
+def PS.isort_cnt(+xs: +List<PS.Tri>, +y: PS.Tri) ->
+  {PS.cnt(y, PS.isort(xs)) == PS.cnt(y, xs) : Nat}:
+  Equal.trans(Nat, PS.cnt(y, PS.fold(xs, Nil{})),
+    Nat.add(PS.cnt(y, Nil{}), PS.cnt(y, xs)), PS.cnt(y, xs),
+    PS.fold_cnt(xs, Nil{}, y), {==})
