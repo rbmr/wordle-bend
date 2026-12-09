@@ -3,6 +3,21 @@
 # Proves:
 # 1. `pack5`/`fld`: extracting each 5-bit field of `T.pack5(l0, l1, l2, l3, l4)`
 #    recovers `l0..l4` for letters below 32 (`TB.fld_pack5_0` .. `TB.fld_pack5_4`).
+# 2. `resp`: branchless base-3 response `TB.resp_words(gp, sp)` equals the
+#    base-3 encoding (`Gray=0`, `Green=1`, `Yellow=2`, position 0 least
+#    significant, all-green = 121) of `Feedback.feedback` on the unpacked
+#    5-letter words (`TB.resp_words_eq`, `TB.resp_pack5`, `TB.resp_nat_words`),
+#    is below 243 (`TB.resp_lt_243`), reflects `121` to `Feedback.word_eq`
+#    (`TB.resp_is_121_eq`), round-trips with `TB.decode_b3` (`TB.resp_decode_eq`),
+#    and stands in exact bijection (`TB.b3_of_fb5` / `TB.fb5_of_b3`) with the
+#    10-bit encoding of `proofs/fast_fb5.bend` (`TB.resp_eq_b3_of_fb5`,
+#    `TB.fb5_of_b3_resp`, `TB.b3_eq_iff_fb_eq`).
+# 3. `fill_fb`: the table-building loop (`T.fb_go` / `T.fill_fb`) computes the
+#    pure view `TB.fb_rows` (`TB.fill_fb_view`), writes `TB.resp_words` (and
+#    hence the base-3 reference feedback) of `gpack[g]` and `cpack[i]` into
+#    cell `g * c + i` for every `g < gg` and `i < c` (`TB.fill_fb_cell`,
+#    `TB.fill_fb_feedback`), and leaves every cell at or above `off_z1`
+#    unchanged (`TB.fill_fb_frame`).
 import Base
 import ./logic.bend as Logic
 import ./nat.bend as NatProof
@@ -5083,3 +5098,1329 @@ def TB.fb_rows_cell_u32(+d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
   TB.fb_rows_cell(d, c, gg, pg, pc, cfg, t, m0, hd, U32.to_nat(gg),
     U32.to_nat(g), U32.to_nat(i),
     NatProof.Nat.is_le_refl(U32.to_nat(gg)), hgn, hin)
+
+# ---------------------------------------------------------------------------
+# Section 9: Loop proof for `fb_go` and soundness of `fill_fb`
+# ---------------------------------------------------------------------------
+
+def TB.nat_sub_step(+a: Nat, +b: Nat,
+    +h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.sub(b, a) == 1n+Nat.sub(b, 1n+a) : Nat}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.sub(0n, 0n) == 1n+Nat.sub(0n, 1n) : Nat},
+        Logic.Proof.false_ne_true(h))
+    case 0n 1n+bp:
+      Equal.cong(Nat, Nat, x => 1n+x, bp, Nat.sub(bp, 0n),
+        Equal.sym(Nat, Nat.sub(bp, 0n), bp, FT.FT.nat_sub_zero(bp)))
+    case 1n+ap 0n:
+      Empty.absurd({Nat.sub(0n, 1n+ap) == 1n+Nat.sub(0n, 2n+ap) : Nat},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      TB.nat_sub_step(ap, bp, h)
+
+def TB.nat_sub_self(a: Nat) -> {Nat.sub(a, a) == 0n : Nat}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+ap:
+      TB.nat_sub_self(ap)
+
+def TB.nat_mul_succ_r(+a: Nat, +b: Nat) ->
+  {Nat.mul(a, 1n+b) == Nat.add(Nat.mul(a, b), a) : Nat}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+ap:
+      +e1 : {1n+Nat.add(b, Nat.mul(ap, 1n+b))
+             == 1n+Nat.add(b, Nat.add(Nat.mul(ap, b), ap)) : Nat} =
+        Equal.cong(Nat, Nat, z => 1n+Nat.add(b, z),
+          Nat.mul(ap, 1n+b), Nat.add(Nat.mul(ap, b), ap),
+          TB.nat_mul_succ_r(ap, b))
+      +e2 : {1n+Nat.add(b, Nat.add(Nat.mul(ap, b), ap))
+             == 1n+Nat.add(Nat.add(b, Nat.mul(ap, b)), ap) : Nat} =
+        Equal.cong(Nat, Nat, z => 1n+z,
+          Nat.add(b, Nat.add(Nat.mul(ap, b), ap)),
+          Nat.add(Nat.add(b, Nat.mul(ap, b)), ap),
+          Equal.sym(Nat, Nat.add(Nat.add(b, Nat.mul(ap, b)), ap),
+            Nat.add(b, Nat.add(Nat.mul(ap, b), ap)),
+            NatProof.NatPrf.add_assoc(b, Nat.mul(ap, b), ap)))
+      +e3 : {1n+Nat.add(Nat.add(b, Nat.mul(ap, b)), ap)
+             == Nat.add(Nat.add(b, Nat.mul(ap, b)), 1n+ap) : Nat} =
+        Equal.sym(Nat,
+          Nat.add(Nat.add(b, Nat.mul(ap, b)), 1n+ap),
+          1n+Nat.add(Nat.add(b, Nat.mul(ap, b)), ap),
+          NatProof.NatPrf.add_succ(Nat.add(b, Nat.mul(ap, b)), ap))
+      Equal.trans(Nat,
+        Nat.mul(1n+ap, 1n+b),
+        1n+Nat.add(b, Nat.add(Nat.mul(ap, b), ap)),
+        Nat.add(Nat.mul(1n+ap, b), 1n+ap),
+        e1, Equal.trans(Nat,
+          1n+Nat.add(b, Nat.add(Nat.mul(ap, b), ap)),
+          1n+Nat.add(Nat.add(b, Nat.mul(ap, b)), ap),
+          Nat.add(Nat.add(b, Nat.mul(ap, b)), 1n+ap), e2, e3))
+
+def TB.read_go(-R: (Array<U32> & U32) -> Type, -a: Array<U32>, +i: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @a3: Array<U32> -> @w: U32 ->
+       {(a3, w) == Array.get(U32, a, i) : Array<U32> & U32} ->
+       {EV.EV.view(a3) == m : EV.EV.Tr} ->
+       {w == EV.EV.vget(m, i) : U32} ->
+       R((a3, w)),
+    r: Array<U32> & U32, +e0: {r == Array.get(U32, a, i) : Array<U32> & U32},
+    +e1: {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, r)) == EV.EV.view(a) : EV.EV.Tr},
+    +e2: {Arr.Arr.snd(Array<U32>, U32, r) == EV.EV.vget(EV.EV.view(a), i) : U32}) ->
+  R(Array.get(U32, a, i)):
+  (a3, +w) = r
+  +evw : {EV.EV.view(a3) == m : EV.EV.Tr} =
+    Equal.trans(EV.EV.Tr, EV.EV.view(a3), EV.EV.view(a), m, e1, evm)
+  +ew : {w == EV.EV.vget(m, i) : U32} =
+    Equal.trans(U32, w, EV.EV.vget(EV.EV.view(a), i), EV.EV.vget(m, i), e2,
+      Equal.cong(EV.EV.Tr, U32, x => EV.EV.vget(x, i), EV.EV.view(a), m, evm))
+  kkk = k(a3, w, e0, evw, ew)
+  %e0 : R(_)
+  kkk
+
+def TB.read_use3(-R: (Array<U32> & U32) -> Type, -a: Array<U32>, +i: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @a3: Array<U32> -> @w: U32 ->
+       {(a3, w) == Array.get(U32, a, i) : Array<U32> & U32} ->
+       {EV.EV.view(a3) == m : EV.EV.Tr} ->
+       {w == EV.EV.vget(m, i) : U32} ->
+       R((a3, w)),
+    s: Sigma<&1, &1, Array<U32> & U32, r => EV.EV.GetOk(a, i, r)>) ->
+  R(Array.get(U32, a, i)):
+  (r, facts) = s
+  (e0, f12) = facts
+  (e1, e2) = f12
+  TB.read_go(R, a, i, m, evm, k, r, e0, e1, e2)
+
+def TB.read_use(-R: (Array<U32> & U32) -> Type, a: Array<U32>, +i: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @a3: Array<U32> -> @w: U32 ->
+       {(a3, w) == Array.get(U32, a, i) : Array<U32> & U32} ->
+       {EV.EV.view(a3) == m : EV.EV.Tr} ->
+       {w == EV.EV.vget(m, i) : U32} ->
+       R((a3, w))) ->
+  R(Array.get(U32, a, i)):
+  TB.read_use3(R, a, i, m, evm, k, EV.EV.get_ok(a, i))
+
+def TB.set_go(-R: Array<U32> -> Type, -a: Array<U32>, +i: U32, +v: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @b: Array<U32> -> {b == Array.set(U32, a, i, v) : Array<U32>} ->
+       {EV.EV.view(b) == EV.EV.vset(m, i, v) : EV.EV.Tr} -> R(b),
+    b: Array<U32>, +e0: {b == Array.set(U32, a, i, v) : Array<U32>},
+    +e1: {EV.EV.view(b) == EV.EV.vset(EV.EV.view(a), i, v) : EV.EV.Tr}) ->
+  R(Array.set(U32, a, i, v)):
+  +e1m : {EV.EV.view(b) == EV.EV.vset(m, i, v) : EV.EV.Tr} =
+    Equal.trans(EV.EV.Tr, EV.EV.view(b), EV.EV.vset(EV.EV.view(a), i, v),
+      EV.EV.vset(m, i, v), e1,
+      Equal.cong(EV.EV.Tr, EV.EV.Tr, x => EV.EV.vset(x, i, v),
+        EV.EV.view(a), m, evm))
+  kkk = k(b, e0, e1m)
+  %e0 : R(_)
+  kkk
+
+def TB.set_use3(-R: Array<U32> -> Type, -a: Array<U32>, +i: U32, +v: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @b: Array<U32> -> {b == Array.set(U32, a, i, v) : Array<U32>} ->
+       {EV.EV.view(b) == EV.EV.vset(m, i, v) : EV.EV.Tr} -> R(b),
+    s: Sigma<&1, &1, Array<U32>, b => EV.EV.SetOk(a, i, v, b)>) ->
+  R(Array.set(U32, a, i, v)):
+  (b, facts) = s
+  (e0, e1) = facts
+  TB.set_go(R, a, i, v, m, evm, k, b, e0, e1)
+
+def TB.set_use(-R: Array<U32> -> Type, a: Array<U32>, +i: U32, +v: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @b: Array<U32> -> {b == Array.set(U32, a, i, v) : Array<U32>} ->
+       {EV.EV.view(b) == EV.EV.vset(m, i, v) : EV.EV.Tr} -> R(b)) ->
+  R(Array.set(U32, a, i, v)):
+  TB.set_use3(R, a, i, v, m, evm, k, EV.EV.set_ok(a, i, v))
+
+type TB.QBits is Data:
+  QBits{q01: U32, q02: U32, q03: U32, q04: U32, q12: U32,
+        q13: U32, q14: U32, q23: U32, q24: U32, q34: U32}
+
+def TB.qbits_of(+gp: U32) -> TB.QBits:
+  QBits{
+    A.eq01(T.fld(gp, 20n), T.fld(gp, 15n)),
+    A.eq01(T.fld(gp, 20n), T.fld(gp, 10n)),
+    A.eq01(T.fld(gp, 20n), T.fld(gp, 5n)),
+    A.eq01(T.fld(gp, 20n), T.fld(gp, 0n)),
+    A.eq01(T.fld(gp, 15n), T.fld(gp, 10n)),
+    A.eq01(T.fld(gp, 15n), T.fld(gp, 5n)),
+    A.eq01(T.fld(gp, 15n), T.fld(gp, 0n)),
+    A.eq01(T.fld(gp, 10n), T.fld(gp, 5n)),
+    A.eq01(T.fld(gp, 10n), T.fld(gp, 0n)),
+    A.eq01(T.fld(gp, 5n), T.fld(gp, 0n))
+  }
+
+def TB.resp_qb(qb: TB.QBits, +gp: U32, +sp: U32) -> U32:
+  QBits{+q01, +q02, +q03, +q04, +q12, +q13, +q14, +q23, +q24, +q34} = qb
+  T.resp(q01, q02, q03, q04, q12, q13, q14, q23, q24, q34, gp, sp)
+
+def TB.fb_go_qb(+fuel: Nat, +ph: U32, +g: U32, +i: U32, +gp: U32,
+    qb: TB.QBits, +c: U32, +gg: U32, r: Array<U32> & U32) -> Array<U32>:
+  QBits{+q01, +q02, +q03, +q04, +q12, +q13, +q14, +q23, +q24, +q34} = qb
+  T.fb_go(fuel, ph, g, i, gp, q01, q02, q03, q04, q12, q13, q14, q23, q24, q34, c, gg, r)
+
+def TB.fb_step_zero_eq(+ph: U32, +g: U32, +i: U32, +gp: U32, qb: TB.QBits,
+    +c: U32, +gg: U32, -a2: Array<U32>, +v: U32) ->
+  {TB.fb_go_qb(0n, ph, g, i, gp, qb, c, gg, (a2, v)) == a2 : Array<U32>}:
+  match qb:
+    case QBits{+q01, +q02, +q03, +q04, +q12, +q13, +q14, +q23, +q24, +q34}:
+      {==}
+
+def TB.fb_step0_eq(+p: Nat, +g: U32, +i: U32, +gp: U32, qb: TB.QBits,
+    +c: U32, +gg: U32, -a2: Array<U32>, +v: U32) ->
+  {TB.fb_go_qb(1n+p, 0, g, i, gp, qb, c, gg, (a2, v))
+   == TB.fb_go_qb(p, 1, g, 0, v, TB.qbits_of(v), c, gg,
+        Array.get(U32, a2, U32.add(G.off_cpack(c, gg), 0))) : Array<U32>}:
+  match qb:
+    case QBits{+q01, +q02, +q03, +q04, +q12, +q13, +q14, +q23, +q24, +q34}:
+      {==}
+
+def TB.fb_step1_eq(+p: Nat, +g: U32, +i: U32, +gp: U32, qb: TB.QBits,
+    +c: U32, +gg: U32, -a2: Array<U32>, +v: U32) ->
+  {TB.fb_go_qb(1n+p, 1, g, i, gp, qb, c, gg, (a2, v))
+   == TB.fb_go_qb(p,
+        A.sel(A.eq01(U32.inc(i), c), A.sel(A.eq01(U32.inc(g), gg), 2, 0), 1),
+        A.sel(A.eq01(U32.inc(i), c), U32.inc(g), g),
+        U32.inc(i), gp, qb, c, gg,
+        Array.get(U32,
+          Array.set(U32, a2, U32.add(U32.mul(g, c), i), TB.resp_qb(qb, gp, v)),
+          A.sel(A.eq01(U32.inc(i), c),
+            U32.add(G.off_gpack(c, gg), U32.inc(g)),
+            U32.add(G.off_cpack(c, gg), U32.inc(i))))) : Array<U32>}:
+  match qb:
+    case QBits{+q01, +q02, +q03, +q04, +q12, +q13, +q14, +q23, +q24, +q34}:
+      {==}
+
+def TB.fb_step2_eq(+p: Nat, +g: U32, +i: U32, +gp: U32, qb: TB.QBits,
+    +c: U32, +gg: U32, -a2: Array<U32>, +v: U32) ->
+  {TB.fb_go_qb(1n+p, 2, g, i, gp, qb, c, gg, (a2, v)) == a2 : Array<U32>}:
+  match qb:
+    case QBits{+q01, +q02, +q03, +q04, +q12, +q13, +q14, +q23, +q24, +q34}:
+      {==}
+
+type TB.Ph is Data:
+  Ph0{}
+  Ph1{}
+  Ph2{}
+
+def TB.ph_u32(ph: TB.Ph) -> U32:
+  match ph:
+    case Ph0{}:
+      0
+    case Ph1{}:
+      1
+    case Ph2{}:
+      2
+
+def TB.fb_need(ph: TB.Ph, +gn: Nat, +kn: Nat, +G: Nat, +C: Nat) -> Nat:
+  match ph:
+    case Ph0{}:
+      Nat.mul(Nat.sub(G, gn), 1n+C)
+    case Ph1{}:
+      Nat.add(Nat.sub(C, kn), Nat.mul(Nat.sub(G, 1n+gn), 1n+C))
+    case Ph2{}:
+      0n
+
+type TB.Inv0<-g: U32, -c: U32, -gg: U32, -gn: Nat, -m0: EV.EV.Tr,
+             -a2: Array<U32>, -v: U32> is Data:
+  Inv0{
+    eg: {g == U32.from_nat(gn) : U32},
+    hgn: {Nat.is_lt(gn, U32.to_nat(gg)) == True{} : Bool},
+    ev: {EV.EV.view(a2) == TB.fb_rows(m0, m0, c, gg, gn) : EV.EV.Tr},
+    evg: {v == EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(gn))) : U32}
+  }
+
+type TB.Inv1<-g: U32, -i: U32, -gp: U32, -qb: TB.QBits, -c: U32, -gg: U32,
+             -gn: Nat, -kn: Nat, -m0: EV.EV.Tr, -a2: Array<U32>, -v: U32> is Data:
+  Inv1{
+    eg: {g == U32.from_nat(gn) : U32},
+    ei: {i == U32.from_nat(kn) : U32},
+    hgn: {Nat.is_lt(gn, U32.to_nat(gg)) == True{} : Bool},
+    hkn: {Nat.is_lt(kn, U32.to_nat(c)) == True{} : Bool},
+    ev: {EV.EV.view(a2)
+         == TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), kn)
+         : EV.EV.Tr},
+    egp: {gp == EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(gn))) : U32},
+    eqb: {qb == TB.qbits_of(gp) : TB.QBits},
+    evc: {v == EV.EV.vget(m0, U32.add(G.off_cpack(c, gg), U32.from_nat(kn))) : U32}
+  }
+
+type TB.Inv2<-c: U32, -gg: U32, -m0: EV.EV.Tr, -a2: Array<U32>> is Data:
+  Inv2{
+    ev: {EV.EV.view(a2) == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr}
+  }
+
+def TB.Inv(ph: TB.Ph, -g: U32, -i: U32, -gp: U32, -qb: TB.QBits,
+    -c: U32, -gg: U32, -gn: Nat, -kn: Nat, -m0: EV.EV.Tr,
+    -a2: Array<U32>, -v: U32) -> Type:
+  match ph:
+    case Ph0{}:
+      TB.Inv0<g, c, gg, gn, m0, a2, v>
+    case Ph1{}:
+      TB.Inv1<g, i, gp, qb, c, gg, gn, kn, m0, a2, v>
+    case Ph2{}:
+      TB.Inv2<c, gg, m0, a2>
+
+def TB.need_p0_step(+gn: Nat, +G: Nat, +C: Nat,
+    +hgn: {Nat.is_lt(gn, G) == True{} : Bool}) ->
+  {Nat.mul(Nat.sub(G, gn), 1n+C)
+   == 1n+Nat.add(Nat.sub(C, 0n), Nat.mul(Nat.sub(G, 1n+gn), 1n+C)) : Nat}:
+  Equal.trans(Nat,
+    Nat.mul(Nat.sub(G, gn), 1n+C),
+    1n+Nat.add(C, Nat.mul(Nat.sub(G, 1n+gn), 1n+C)),
+    1n+Nat.add(Nat.sub(C, 0n), Nat.mul(Nat.sub(G, 1n+gn), 1n+C)),
+    Equal.cong(Nat, Nat, z => Nat.mul(z, 1n+C),
+      Nat.sub(G, gn), 1n+Nat.sub(G, 1n+gn), TB.nat_sub_step(gn, G, hgn)),
+    Equal.cong(Nat, Nat, z => 1n+Nat.add(z, Nat.mul(Nat.sub(G, 1n+gn), 1n+C)),
+      C, Nat.sub(C, 0n), Equal.sym(Nat, Nat.sub(C, 0n), C, FT.FT.nat_sub_zero(C))))
+
+def TB.need_p1_step(+gn: Nat, +kn: Nat, +G: Nat, +C: Nat,
+    +hkn: {Nat.is_lt(kn, C) == True{} : Bool}) ->
+  {Nat.add(Nat.sub(C, kn), Nat.mul(Nat.sub(G, 1n+gn), 1n+C))
+   == 1n+Nat.add(Nat.sub(C, 1n+kn), Nat.mul(Nat.sub(G, 1n+gn), 1n+C)) : Nat}:
+  Equal.cong(Nat, Nat, z => Nat.add(z, Nat.mul(Nat.sub(G, 1n+gn), 1n+C)),
+    Nat.sub(C, kn), 1n+Nat.sub(C, 1n+kn), TB.nat_sub_step(kn, C, hkn))
+
+def TB.fill_fb_fuel_ok(+G: Nat, +C: Nat) ->
+  {Nat.is_le(Nat.mul(Nat.sub(G, 0n), 1n+C),
+             Nat.add(Nat.mul(G, C), Nat.add(G, 64n))) == True{} : Bool}:
+  +e1 : {Nat.mul(Nat.sub(G, 0n), 1n+C) == Nat.add(Nat.mul(G, C), G) : Nat} =
+    Equal.trans(Nat,
+      Nat.mul(Nat.sub(G, 0n), 1n+C),
+      Nat.mul(G, 1n+C),
+      Nat.add(Nat.mul(G, C), G),
+      Equal.cong(Nat, Nat, z => Nat.mul(z, 1n+C), Nat.sub(G, 0n), G, FT.FT.nat_sub_zero(G)),
+      TB.nat_mul_succ_r(G, C))
+  Equal.trans(Bool,
+    Nat.is_le(Nat.mul(Nat.sub(G, 0n), 1n+C), Nat.add(Nat.mul(G, C), Nat.add(G, 64n))),
+    Nat.is_le(Nat.add(Nat.mul(G, C), G), Nat.add(Nat.mul(G, C), Nat.add(G, 64n))),
+    True{},
+    Equal.cong(Nat, Bool, z => Nat.is_le(z, Nat.add(Nat.mul(G, C), Nat.add(G, 64n))),
+      Nat.mul(Nat.sub(G, 0n), 1n+C), Nat.add(Nat.mul(G, C), G), e1),
+    FT.FT.nat_add_le_add(Nat.mul(G, C), Nat.mul(G, C), G, Nat.add(G, 64n),
+      NatProof.Nat.is_le_refl(Nat.mul(G, C)), FT.FT.nat_le_add_l(G, 64n)))
+
+def TB.dp_fst(-A: Data, -B: Data, p: Arr.Arr.DPair<A, B>) -> A:
+  Arr.DPair{x, y} = p
+  x
+
+def TB.dp_snd(-A: Data, -B: Data, p: Arr.Arr.DPair<A, B>) -> B:
+  Arr.DPair{x, y} = p
+  y
+
+def TB.p1_eq01_c(+d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>, +i: U32, +kn: Nat, +b_row: Bool,
+    +ei: {i == U32.from_nat(kn) : U32},
+    +hkn: {Nat.is_lt(kn, U32.to_nat(c)) == True{} : Bool},
+    +eb_row: {b_row == Nat.is_eq(1n+kn, U32.to_nat(c)) : Bool}) ->
+  {A.eq01(U32.inc(i), c) == FA.FA.b01(b_row) : U32}:
+  +i2 = U32.inc(i)
+  +ei2 : {i2 == U32.from_nat(1n+kn) : U32} =
+    Equal.cong(U32, U32, u => U32.inc(u), i, U32.from_nat(kn), ei)
+  +hkn1_le : {Nat.is_le(1n+kn, U32.to_nat(c)) == True{} : Bool} =
+    TB.succ_le_of_lt(kn, U32.to_nat(c), hkn)
+  +ei2_nat : {U32.to_nat(i2) == 1n+kn : Nat} =
+    Equal.trans(Nat, U32.to_nat(i2), U32.to_nat(U32.from_nat(1n+kn)), 1n+kn,
+      Equal.cong(U32, Nat, u => U32.to_nat(u), i2, U32.from_nat(1n+kn), ei2),
+      TB.cfg_from_nat_c(d, c, gg, pg, pc, cfg, 1n+kn, hkn1_le))
+  Equal.trans(U32,
+    A.eq01(i2, c),
+    FA.FA.b01(Nat.is_eq(1n+kn, U32.to_nat(c))),
+    FA.FA.b01(b_row),
+    Equal.trans(U32,
+      A.eq01(i2, c),
+      FA.FA.b01(Nat.is_eq(U32.to_nat(i2), U32.to_nat(c))),
+      FA.FA.b01(Nat.is_eq(1n+kn, U32.to_nat(c))),
+      TB.eq01_nat(i2, c),
+      Equal.cong(Nat, U32, z => FA.FA.b01(Nat.is_eq(z, U32.to_nat(c))),
+        U32.to_nat(i2), 1n+kn, ei2_nat)),
+    Equal.cong(Bool, U32, b => FA.FA.b01(b), Nat.is_eq(1n+kn, U32.to_nat(c)), b_row,
+      Equal.sym(Bool, b_row, Nat.is_eq(1n+kn, U32.to_nat(c)), eb_row)))
+
+def TB.p1_eq01_g(+d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>, +g: U32, +gn: Nat, +b_stop: Bool,
+    +eg: {g == U32.from_nat(gn) : U32},
+    +hgn: {Nat.is_lt(gn, U32.to_nat(gg)) == True{} : Bool},
+    +eb_stop: {b_stop == Nat.is_eq(1n+gn, U32.to_nat(gg)) : Bool}) ->
+  {A.eq01(U32.inc(g), gg) == FA.FA.b01(b_stop) : U32}:
+  +g2 = U32.inc(g)
+  +eg2 : {g2 == U32.from_nat(1n+gn) : U32} =
+    Equal.cong(U32, U32, u => U32.inc(u), g, U32.from_nat(gn), eg)
+  +hgn1_le : {Nat.is_le(1n+gn, U32.to_nat(gg)) == True{} : Bool} =
+    TB.succ_le_of_lt(gn, U32.to_nat(gg), hgn)
+  +eg2_nat : {U32.to_nat(g2) == 1n+gn : Nat} =
+    Equal.trans(Nat, U32.to_nat(g2), U32.to_nat(U32.from_nat(1n+gn)), 1n+gn,
+      Equal.cong(U32, Nat, u => U32.to_nat(u), g2, U32.from_nat(1n+gn), eg2),
+      TB.cfg_from_nat_g(d, c, gg, pg, pc, cfg, 1n+gn, hgn1_le))
+  Equal.trans(U32,
+    A.eq01(g2, gg),
+    FA.FA.b01(Nat.is_eq(1n+gn, U32.to_nat(gg))),
+    FA.FA.b01(b_stop),
+    Equal.trans(U32,
+      A.eq01(g2, gg),
+      FA.FA.b01(Nat.is_eq(U32.to_nat(g2), U32.to_nat(gg))),
+      FA.FA.b01(Nat.is_eq(1n+gn, U32.to_nat(gg))),
+      TB.eq01_nat(g2, gg),
+      Equal.cong(Nat, U32, z => FA.FA.b01(Nat.is_eq(z, U32.to_nat(gg))),
+        U32.to_nat(g2), 1n+gn, eg2_nat)),
+    Equal.cong(Bool, U32, b => FA.FA.b01(b), Nat.is_eq(1n+gn, U32.to_nat(gg)), b_stop,
+      Equal.sym(Bool, b_stop, Nat.is_eq(1n+gn, U32.to_nat(gg)), eb_stop)))
+
+# Phase 1 branch split: continue current row, start next row, or finish.
+def TB.fb_p1_split(+p: Nat, +g: U32, +i: U32, +gp: U32, +qb: TB.QBits,
+    +c: U32, +gg: U32, +gn: Nat, +kn: Nat, +d: Nat, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>, +m0: EV.EV.Tr, +hd: EV.EV.TDepth(d, m0),
+    b_row: Bool, b_stop: Bool,
+    +eb_row: {b_row == Nat.is_eq(1n+kn, U32.to_nat(c)) : Bool},
+    +eb_stop: {b_stop == Nat.is_eq(1n+gn, U32.to_nat(gg)) : Bool},
+    +eg: {g == U32.from_nat(gn) : U32},
+    +ei: {i == U32.from_nat(kn) : U32},
+    +hgn: {Nat.is_lt(gn, U32.to_nat(gg)) == True{} : Bool},
+    +hkn: {Nat.is_lt(kn, U32.to_nat(c)) == True{} : Bool},
+    +egp: {gp == EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(gn))) : U32},
+    +eqb: {qb == TB.qbits_of(gp) : TB.QBits},
+    +hf1: {Nat.is_le(Nat.add(Nat.sub(U32.to_nat(c), 1n+kn),
+                     Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), p) == True{} : Bool},
+    a4: Array<U32>, +w: U32,
+    +ev4: {EV.EV.view(a4)
+           == TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), 1n+kn)
+           : EV.EV.Tr},
+    +ew: {w == EV.EV.vget(
+                 TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), 1n+kn),
+                 A.sel(A.eq01(U32.inc(i), c),
+                   U32.add(G.off_gpack(c, gg), U32.inc(g)),
+                   U32.add(G.off_cpack(c, gg), U32.inc(i)))) : U32},
+    cont: @ph2: TB.Ph -> @g2: U32 -> @i2: U32 -> @gp2: U32 -> @qb2: TB.QBits ->
+          @gn2: Nat -> @kn2: Nat -> @an: Array<U32> -> @vn: U32 ->
+          TB.Inv(ph2, g2, i2, gp2, qb2, c, gg, gn2, kn2, m0, an, vn) ->
+          {Nat.is_le(TB.fb_need(ph2, gn2, kn2, U32.to_nat(gg), U32.to_nat(c)), p) == True{} : Bool} ->
+          {EV.EV.view(TB.fb_go_qb(p, TB.ph_u32(ph2), g2, i2, gp2, qb2, c, gg, (an, vn)))
+           == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr}) ->
+  {EV.EV.view(TB.fb_go_qb(p,
+     A.sel(A.eq01(U32.inc(i), c), A.sel(A.eq01(U32.inc(g), gg), 2, 0), 1),
+     A.sel(A.eq01(U32.inc(i), c), U32.inc(g), g),
+     U32.inc(i), gp, qb, c, gg, (a4, w)))
+   == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr}:
+  match b_row b_stop:
+    case False{} _:
+      +i2 = U32.inc(i)
+      +g2 = U32.inc(g)
+      +ei2 : {i2 == U32.from_nat(1n+kn) : U32} =
+        Equal.cong(U32, U32, u => U32.inc(u), i, U32.from_nat(kn), ei)
+      +hkn1_le : {Nat.is_le(1n+kn, U32.to_nat(c)) == True{} : Bool} =
+        TB.succ_le_of_lt(kn, U32.to_nat(c), hkn)
+      +erow : {A.eq01(i2, c) == 0 : U32} =
+        TB.p1_eq01_c(d, c, gg, pg, pc, cfg, i, kn, False{}, ei, hkn, eb_row)
+      +hkn1_lt : {Nat.is_lt(1n+kn, U32.to_nat(c)) == True{} : Bool} =
+        TB.lt_of_le_ne(1n+kn, U32.to_nat(c), hkn1_le,
+          Equal.sym(Bool, False{}, Nat.is_eq(1n+kn, U32.to_nat(c)), eb_row))
+      +eph : {A.sel(A.eq01(i2, c), A.sel(A.eq01(g2, gg), 2, 0), 1) == 1 : U32} =
+        Equal.trans(U32,
+          A.sel(A.eq01(i2, c), A.sel(A.eq01(g2, gg), 2, 0), 1),
+          A.sel(0, A.sel(A.eq01(g2, gg), 2, 0), 1), 1,
+          Equal.cong(U32, U32, r => A.sel(r, A.sel(A.eq01(g2, gg), 2, 0), 1),
+            A.eq01(i2, c), 0, erow),
+          FA.FA.sel_false(A.sel(A.eq01(g2, gg), 2, 0), 1))
+      +eng : {A.sel(A.eq01(i2, c), g2, g) == g : U32} =
+        Equal.trans(U32,
+          A.sel(A.eq01(i2, c), g2, g), A.sel(0, g2, g), g,
+          Equal.cong(U32, U32, r => A.sel(r, g2, g), A.eq01(i2, c), 0, erow),
+          FA.FA.sel_false(g2, g))
+      +eidx : {A.sel(A.eq01(i2, c), U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2))
+               == U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn)) : U32} =
+        Equal.trans(U32,
+          A.sel(A.eq01(i2, c), U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2)),
+          U32.add(G.off_cpack(c, gg), i2),
+          U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn)),
+          Equal.trans(U32,
+            A.sel(A.eq01(i2, c), U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2)),
+            A.sel(0, U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2)),
+            U32.add(G.off_cpack(c, gg), i2),
+            Equal.cong(U32, U32, r => A.sel(r, U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2)),
+              A.eq01(i2, c), 0, erow),
+            FA.FA.sel_false(U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2))),
+          Equal.cong(U32, U32, u => U32.add(G.off_cpack(c, gg), u), i2, U32.from_nat(1n+kn), ei2))
+      +hiu_lt : {Nat.is_lt(U32.to_nat(U32.from_nat(1n+kn)), U32.to_nat(c)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.from_nat(1n+kn)), U32.to_nat(c)),
+          Nat.is_lt(1n+kn, U32.to_nat(c)), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(c)),
+            U32.to_nat(U32.from_nat(1n+kn)), 1n+kn,
+            TB.cfg_from_nat_c(d, c, gg, pg, pc, cfg, 1n+kn, hkn1_le)),
+          hkn1_lt)
+      +cpb = TB.cpack_cell_bounds(d, c, gg, pg, pc, cfg, U32.from_nat(1n+kn), hiu_lt)
+      +hge_c = TB.dp_fst(
+                 {Nat.is_le(U32.to_nat(G.off_z1(c, gg)),
+                            U32.to_nat(U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn)))) == True{} : Bool},
+                 {Arr.Arr.u32_zero_from(d, U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn))) == True{} : Bool},
+                 cpb)
+      +hzf_c = TB.dp_snd(
+                 {Nat.is_le(U32.to_nat(G.off_z1(c, gg)),
+                            U32.to_nat(U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn)))) == True{} : Bool},
+                 {Arr.Arr.u32_zero_from(d, U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn))) == True{} : Bool},
+                 cpb)
+      +m1 = TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), 1n+kn)
+      +ew1 : {w == EV.EV.vget(m0, U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn))) : U32} =
+        Equal.trans(U32, w,
+          EV.EV.vget(m1, U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn))),
+          EV.EV.vget(m0, U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn))),
+          Equal.trans(U32, w,
+            EV.EV.vget(m1, A.sel(A.eq01(i2, c), U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2))),
+            EV.EV.vget(m1, U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn))),
+            ew,
+            Equal.cong(U32, U32, x => EV.EV.vget(m1, x),
+              A.sel(A.eq01(i2, c), U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2)),
+              U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn)), eidx)),
+          TB.fb_state_frame_z1(d, c, gg, pg, pc, cfg, m0, hd, gn, 1n+kn,
+            U32.add(G.off_cpack(c, gg), U32.from_nat(1n+kn)), hgn, hkn1_le, hzf_c, hge_c))
+      +inv_next : TB.Inv1<g, i2, gp, qb, c, gg, gn, 1n+kn, m0, a4, w> =
+        Inv1{eg, ei2, hgn, hkn1_lt, ev4, egp, eqb, ew1}
+      %Equal.sym(U32, A.sel(A.eq01(i2, c), A.sel(A.eq01(g2, gg), 2, 0), 1), 1, eph) :
+        {EV.EV.view(TB.fb_go_qb(p, _, A.sel(A.eq01(i2, c), g2, g), i2, gp, qb, c, gg, (a4, w)))
+         == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr}
+      %Equal.sym(U32, A.sel(A.eq01(i2, c), g2, g), g, eng) :
+        {EV.EV.view(TB.fb_go_qb(p, 1, _, i2, gp, qb, c, gg, (a4, w)))
+         == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr}
+      cont(Ph1{}, g, i2, gp, qb, gn, 1n+kn, a4, w, inv_next, hf1)
+    case True{} False{}:
+      +i2 = U32.inc(i)
+      +g2 = U32.inc(g)
+      +eg2 : {g2 == U32.from_nat(1n+gn) : U32} =
+        Equal.cong(U32, U32, u => U32.inc(u), g, U32.from_nat(gn), eg)
+      +hkn1_le : {Nat.is_le(1n+kn, U32.to_nat(c)) == True{} : Bool} =
+        TB.succ_le_of_lt(kn, U32.to_nat(c), hkn)
+      +hgn1_le : {Nat.is_le(1n+gn, U32.to_nat(gg)) == True{} : Bool} =
+        TB.succ_le_of_lt(gn, U32.to_nat(gg), hgn)
+      +erow : {A.eq01(i2, c) == 1 : U32} =
+        TB.p1_eq01_c(d, c, gg, pg, pc, cfg, i, kn, True{}, ei, hkn, eb_row)
+      +estop : {A.eq01(g2, gg) == 0 : U32} =
+        TB.p1_eq01_g(d, c, gg, pg, pc, cfg, g, gn, False{}, eg, hgn, eb_stop)
+      +ekn_c : {1n+kn == U32.to_nat(c) : Nat} =
+        TB.nat_eq_true(1n+kn, U32.to_nat(c),
+          Equal.sym(Bool, True{}, Nat.is_eq(1n+kn, U32.to_nat(c)), eb_row))
+      +eng : {A.sel(A.eq01(i2, c), g2, g) == g2 : U32} =
+        Equal.trans(U32,
+          A.sel(A.eq01(i2, c), g2, g), A.sel(1, g2, g), g2,
+          Equal.cong(U32, U32, r => A.sel(r, g2, g), A.eq01(i2, c), 1, erow),
+          FA.FA.sel_true(g2, g))
+      +ev4_rows : {EV.EV.view(a4) == TB.fb_rows(m0, m0, c, gg, 1n+gn) : EV.EV.Tr} =
+        Equal.trans(EV.EV.Tr,
+          EV.EV.view(a4),
+          TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), 1n+kn),
+          TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), U32.to_nat(c)),
+          ev4,
+          Equal.cong(Nat, EV.EV.Tr,
+            k => TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), k),
+            1n+kn, U32.to_nat(c), ekn_c))
+      +hgn1_lt : {Nat.is_lt(1n+gn, U32.to_nat(gg)) == True{} : Bool} =
+        TB.lt_of_le_ne(1n+gn, U32.to_nat(gg), hgn1_le,
+          Equal.sym(Bool, False{}, Nat.is_eq(1n+gn, U32.to_nat(gg)), eb_stop))
+      +eph : {A.sel(A.eq01(i2, c), A.sel(A.eq01(g2, gg), 2, 0), 1) == 0 : U32} =
+        Equal.trans(U32,
+          A.sel(A.eq01(i2, c), A.sel(A.eq01(g2, gg), 2, 0), 1),
+          A.sel(A.eq01(g2, gg), 2, 0), 0,
+          Equal.trans(U32,
+            A.sel(A.eq01(i2, c), A.sel(A.eq01(g2, gg), 2, 0), 1),
+            A.sel(1, A.sel(A.eq01(g2, gg), 2, 0), 1),
+            A.sel(A.eq01(g2, gg), 2, 0),
+            Equal.cong(U32, U32, r => A.sel(r, A.sel(A.eq01(g2, gg), 2, 0), 1),
+              A.eq01(i2, c), 1, erow),
+            FA.FA.sel_true(A.sel(A.eq01(g2, gg), 2, 0), 1)),
+          Equal.trans(U32,
+            A.sel(A.eq01(g2, gg), 2, 0), A.sel(0, 2, 0), 0,
+            Equal.cong(U32, U32, s => A.sel(s, 2, 0), A.eq01(g2, gg), 0, estop),
+            FA.FA.sel_false(2, 0)))
+      +eidx : {A.sel(A.eq01(i2, c), U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2))
+               == U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn)) : U32} =
+        Equal.trans(U32,
+          A.sel(A.eq01(i2, c), U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2)),
+          U32.add(G.off_gpack(c, gg), g2),
+          U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn)),
+          Equal.trans(U32,
+            A.sel(A.eq01(i2, c), U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2)),
+            A.sel(1, U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2)),
+            U32.add(G.off_gpack(c, gg), g2),
+            Equal.cong(U32, U32, r => A.sel(r, U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2)),
+              A.eq01(i2, c), 1, erow),
+            FA.FA.sel_true(U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2))),
+          Equal.cong(U32, U32, u => U32.add(G.off_gpack(c, gg), u), g2, U32.from_nat(1n+gn), eg2))
+      +hgu_lt : {Nat.is_lt(U32.to_nat(U32.from_nat(1n+gn)), U32.to_nat(gg)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.from_nat(1n+gn)), U32.to_nat(gg)),
+          Nat.is_lt(1n+gn, U32.to_nat(gg)), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(gg)),
+            U32.to_nat(U32.from_nat(1n+gn)), 1n+gn,
+            TB.cfg_from_nat_g(d, c, gg, pg, pc, cfg, 1n+gn, hgn1_le)),
+          hgn1_lt)
+      +gpb = TB.gpack_cell_bounds(d, c, gg, pg, pc, cfg, U32.from_nat(1n+gn), hgu_lt)
+      +hge_g = TB.dp_fst(
+                 {Nat.is_le(U32.to_nat(G.off_z1(c, gg)),
+                            U32.to_nat(U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn)))) == True{} : Bool},
+                 {Arr.Arr.u32_zero_from(d, U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn))) == True{} : Bool},
+                 gpb)
+      +hzf_g = TB.dp_snd(
+                 {Nat.is_le(U32.to_nat(G.off_z1(c, gg)),
+                            U32.to_nat(U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn)))) == True{} : Bool},
+                 {Arr.Arr.u32_zero_from(d, U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn))) == True{} : Bool},
+                 gpb)
+      +m1 = TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), 1n+kn)
+      +ew0 : {w == EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn))) : U32} =
+        Equal.trans(U32, w,
+          EV.EV.vget(m1, U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn))),
+          EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn))),
+          Equal.trans(U32, w,
+            EV.EV.vget(m1, A.sel(A.eq01(i2, c), U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2))),
+            EV.EV.vget(m1, U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn))),
+            ew,
+            Equal.cong(U32, U32, x => EV.EV.vget(m1, x),
+              A.sel(A.eq01(i2, c), U32.add(G.off_gpack(c, gg), g2), U32.add(G.off_cpack(c, gg), i2)),
+              U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn)), eidx)),
+          TB.fb_state_frame_z1(d, c, gg, pg, pc, cfg, m0, hd, gn, 1n+kn,
+            U32.add(G.off_gpack(c, gg), U32.from_nat(1n+gn)), hgn, hkn1_le, hzf_g, hge_g))
+      +esub0 : {Nat.sub(U32.to_nat(c), 1n+kn) == 0n : Nat} =
+        Equal.trans(Nat, Nat.sub(U32.to_nat(c), 1n+kn),
+          Nat.sub(U32.to_nat(c), U32.to_nat(c)), 0n,
+          Equal.cong(Nat, Nat, z => Nat.sub(U32.to_nat(c), z), 1n+kn, U32.to_nat(c), ekn_c),
+          TB.nat_sub_self(U32.to_nat(c)))
+      +hf0 : {Nat.is_le(Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c)), p) == True{} : Bool} =
+        Equal.trans(Bool,
+          Nat.is_le(Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c)), p),
+          Nat.is_le(Nat.add(Nat.sub(U32.to_nat(c), 1n+kn),
+            Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), p),
+          True{},
+          Equal.cong(Nat, Bool,
+            z => Nat.is_le(Nat.add(z, Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), p),
+            0n, Nat.sub(U32.to_nat(c), 1n+kn),
+            Equal.sym(Nat, Nat.sub(U32.to_nat(c), 1n+kn), 0n, esub0)),
+          hf1)
+      +inv_next : TB.Inv0<g2, c, gg, 1n+gn, m0, a4, w> =
+        Inv0{eg2, hgn1_lt, ev4_rows, ew0}
+      %Equal.sym(U32, A.sel(A.eq01(i2, c), A.sel(A.eq01(g2, gg), 2, 0), 1), 0, eph) :
+        {EV.EV.view(TB.fb_go_qb(p, _, A.sel(A.eq01(i2, c), g2, g), i2, gp, qb, c, gg, (a4, w)))
+         == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr}
+      %Equal.sym(U32, A.sel(A.eq01(i2, c), g2, g), g2, eng) :
+        {EV.EV.view(TB.fb_go_qb(p, 0, _, i2, gp, qb, c, gg, (a4, w)))
+         == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr}
+      cont(Ph0{}, g2, i2, gp, qb, 1n+gn, 0n, a4, w, inv_next, hf0)
+    case True{} True{}:
+      +i2 = U32.inc(i)
+      +g2 = U32.inc(g)
+      +erow : {A.eq01(i2, c) == 1 : U32} =
+        TB.p1_eq01_c(d, c, gg, pg, pc, cfg, i, kn, True{}, ei, hkn, eb_row)
+      +estop : {A.eq01(g2, gg) == 1 : U32} =
+        TB.p1_eq01_g(d, c, gg, pg, pc, cfg, g, gn, True{}, eg, hgn, eb_stop)
+      +ekn_c : {1n+kn == U32.to_nat(c) : Nat} =
+        TB.nat_eq_true(1n+kn, U32.to_nat(c),
+          Equal.sym(Bool, True{}, Nat.is_eq(1n+kn, U32.to_nat(c)), eb_row))
+      +egn_g : {1n+gn == U32.to_nat(gg) : Nat} =
+        TB.nat_eq_true(1n+gn, U32.to_nat(gg),
+          Equal.sym(Bool, True{}, Nat.is_eq(1n+gn, U32.to_nat(gg)), eb_stop))
+      +eng : {A.sel(A.eq01(i2, c), g2, g) == g2 : U32} =
+        Equal.trans(U32,
+          A.sel(A.eq01(i2, c), g2, g), A.sel(1, g2, g), g2,
+          Equal.cong(U32, U32, r => A.sel(r, g2, g), A.eq01(i2, c), 1, erow),
+          FA.FA.sel_true(g2, g))
+      +eph : {A.sel(A.eq01(i2, c), A.sel(A.eq01(g2, gg), 2, 0), 1) == 2 : U32} =
+        Equal.trans(U32,
+          A.sel(A.eq01(i2, c), A.sel(A.eq01(g2, gg), 2, 0), 1),
+          A.sel(A.eq01(g2, gg), 2, 0), 2,
+          Equal.trans(U32,
+            A.sel(A.eq01(i2, c), A.sel(A.eq01(g2, gg), 2, 0), 1),
+            A.sel(1, A.sel(A.eq01(g2, gg), 2, 0), 1),
+            A.sel(A.eq01(g2, gg), 2, 0),
+            Equal.cong(U32, U32, r => A.sel(r, A.sel(A.eq01(g2, gg), 2, 0), 1),
+              A.eq01(i2, c), 1, erow),
+            FA.FA.sel_true(A.sel(A.eq01(g2, gg), 2, 0), 1)),
+          Equal.trans(U32,
+            A.sel(A.eq01(g2, gg), 2, 0), A.sel(1, 2, 0), 2,
+            Equal.cong(U32, U32, s => A.sel(s, 2, 0), A.eq01(g2, gg), 1, estop),
+            FA.FA.sel_true(2, 0)))
+      +ev4_rows : {EV.EV.view(a4) == TB.fb_rows(m0, m0, c, gg, 1n+gn) : EV.EV.Tr} =
+        Equal.trans(EV.EV.Tr,
+          EV.EV.view(a4),
+          TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), 1n+kn),
+          TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), U32.to_nat(c)),
+          ev4,
+          Equal.cong(Nat, EV.EV.Tr,
+            k => TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), k),
+            1n+kn, U32.to_nat(c), ekn_c))
+      +ev_done : {EV.EV.view(a4) == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr} =
+        Equal.trans(EV.EV.Tr, EV.EV.view(a4),
+          TB.fb_rows(m0, m0, c, gg, 1n+gn),
+          TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)),
+          ev4_rows,
+          Equal.cong(Nat, EV.EV.Tr, n => TB.fb_rows(m0, m0, c, gg, n),
+            1n+gn, U32.to_nat(gg), egn_g))
+      +inv_next : TB.Inv2<c, gg, m0, a4> = Inv2{ev_done}
+      %Equal.sym(U32, A.sel(A.eq01(i2, c), A.sel(A.eq01(g2, gg), 2, 0), 1), 2, eph) :
+        {EV.EV.view(TB.fb_go_qb(p, _, A.sel(A.eq01(i2, c), g2, g), i2, gp, qb, c, gg, (a4, w)))
+         == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr}
+      %Equal.sym(U32, A.sel(A.eq01(i2, c), g2, g), g2, eng) :
+        {EV.EV.view(TB.fb_go_qb(p, 2, _, i2, gp, qb, c, gg, (a4, w)))
+         == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr}
+      cont(Ph2{}, g2, i2, gp, qb, U32.to_nat(gg), 0n, a4, w, inv_next,
+        NatProof.Nat.is_le_zero_l(p))
+
+def TB.fb_loop(fuel: Nat, ph: TB.Ph, +g: U32, +i: U32, +gp: U32, +qb: TB.QBits,
+    +c: U32, +gg: U32, +gn: Nat, +kn: Nat, +d: Nat, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>, +m0: EV.EV.Tr, +hd: EV.EV.TDepth(d, m0),
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    a2: Array<U32>, +v: U32,
+    inv: TB.Inv(ph, g, i, gp, qb, c, gg, gn, kn, m0, a2, v),
+    +hfuel: {Nat.is_le(TB.fb_need(ph, gn, kn, U32.to_nat(gg), U32.to_nat(c)), fuel) == True{} : Bool}) ->
+  {EV.EV.view(TB.fb_go_qb(fuel, TB.ph_u32(ph), g, i, gp, qb, c, gg, (a2, v)))
+   == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr}:
+  match fuel ph:
+    case 0n Ph0{}:
+      Inv0{+eg, +hgn, +ev, +evg} = inv
+      +hb : {Nat.is_le(1n+Nat.add(Nat.sub(U32.to_nat(c), 0n),
+               Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), 0n) == True{} : Bool} =
+        Equal.trans(Bool,
+          Nat.is_le(1n+Nat.add(Nat.sub(U32.to_nat(c), 0n),
+            Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), 0n),
+          Nat.is_le(Nat.mul(Nat.sub(U32.to_nat(gg), gn), 1n+U32.to_nat(c)), 0n),
+          True{},
+          Equal.cong(Nat, Bool, z => Nat.is_le(z, 0n),
+            1n+Nat.add(Nat.sub(U32.to_nat(c), 0n),
+              Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+            Nat.mul(Nat.sub(U32.to_nat(gg), gn), 1n+U32.to_nat(c)),
+            Equal.sym(Nat,
+              Nat.mul(Nat.sub(U32.to_nat(gg), gn), 1n+U32.to_nat(c)),
+              1n+Nat.add(Nat.sub(U32.to_nat(c), 0n),
+                Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+              TB.need_p0_step(gn, U32.to_nat(gg), U32.to_nat(c), hgn))),
+          hfuel)
+      Empty.absurd(
+        {EV.EV.view(TB.fb_go_qb(0n, 0, g, i, gp, qb, c, gg, (a2, v)))
+         == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr},
+        Logic.Proof.false_ne_true(hb))
+    case 0n Ph1{}:
+      Inv1{+eg, +ei, +hgn, +hkn, +ev, +egp, +eqb, +evc} = inv
+      +hb : {Nat.is_le(1n+Nat.add(Nat.sub(U32.to_nat(c), 1n+kn),
+               Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), 0n) == True{} : Bool} =
+        Equal.trans(Bool,
+          Nat.is_le(1n+Nat.add(Nat.sub(U32.to_nat(c), 1n+kn),
+            Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), 0n),
+          Nat.is_le(Nat.add(Nat.sub(U32.to_nat(c), kn),
+            Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), 0n),
+          True{},
+          Equal.cong(Nat, Bool, z => Nat.is_le(z, 0n),
+            1n+Nat.add(Nat.sub(U32.to_nat(c), 1n+kn),
+              Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+            Nat.add(Nat.sub(U32.to_nat(c), kn),
+              Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+            Equal.sym(Nat,
+              Nat.add(Nat.sub(U32.to_nat(c), kn),
+                Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+              1n+Nat.add(Nat.sub(U32.to_nat(c), 1n+kn),
+                Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+              TB.need_p1_step(gn, kn, U32.to_nat(gg), U32.to_nat(c), hkn))),
+          hfuel)
+      Empty.absurd(
+        {EV.EV.view(TB.fb_go_qb(0n, 1, g, i, gp, qb, c, gg, (a2, v)))
+         == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr},
+        Logic.Proof.false_ne_true(hb))
+    case 0n Ph2{}:
+      Inv2{+ev} = inv
+      Equal.trans(EV.EV.Tr,
+        EV.EV.view(TB.fb_go_qb(0n, 2, g, i, gp, qb, c, gg, (a2, v))),
+        EV.EV.view(a2),
+        TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)),
+        Equal.cong(Array<U32>, EV.EV.Tr, x => EV.EV.view(x),
+          TB.fb_go_qb(0n, 2, g, i, gp, qb, c, gg, (a2, v)), a2,
+          TB.fb_step_zero_eq(2, g, i, gp, qb, c, gg, a2, v)),
+        ev)
+    case 1n++p Ph0{}:
+      Inv0{+eg, +hgn, +ev, +evg} = inv
+      +m_cur = TB.fb_rows(m0, m0, c, gg, gn)
+      +hfp : {Nat.is_le(Nat.add(Nat.sub(U32.to_nat(c), 0n),
+                Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), p) == True{} : Bool} =
+        Equal.trans(Bool,
+          Nat.is_le(1n+Nat.add(Nat.sub(U32.to_nat(c), 0n),
+            Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), 1n+p),
+          Nat.is_le(Nat.mul(Nat.sub(U32.to_nat(gg), gn), 1n+U32.to_nat(c)), 1n+p),
+          True{},
+          Equal.cong(Nat, Bool, z => Nat.is_le(z, 1n+p),
+            1n+Nat.add(Nat.sub(U32.to_nat(c), 0n),
+              Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+            Nat.mul(Nat.sub(U32.to_nat(gg), gn), 1n+U32.to_nat(c)),
+            Equal.sym(Nat,
+              Nat.mul(Nat.sub(U32.to_nat(gg), gn), 1n+U32.to_nat(c)),
+              1n+Nat.add(Nat.sub(U32.to_nat(c), 0n),
+                Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+              TB.need_p0_step(gn, U32.to_nat(gg), U32.to_nat(c), hgn))),
+          hfuel)
+      +cpb0 = TB.cpack_cell_bounds(d, c, gg, pg, pc, cfg, 0, hc_pos)
+      +hge_c0 = TB.dp_fst(
+                  {Nat.is_le(U32.to_nat(G.off_z1(c, gg)),
+                             U32.to_nat(U32.add(G.off_cpack(c, gg), 0))) == True{} : Bool},
+                  {Arr.Arr.u32_zero_from(d, U32.add(G.off_cpack(c, gg), 0)) == True{} : Bool},
+                  cpb0)
+      +hzf_c0 = TB.dp_snd(
+                  {Nat.is_le(U32.to_nat(G.off_z1(c, gg)),
+                             U32.to_nat(U32.add(G.off_cpack(c, gg), 0))) == True{} : Bool},
+                  {Arr.Arr.u32_zero_from(d, U32.add(G.off_cpack(c, gg), 0)) == True{} : Bool},
+                  cpb0)
+      +step_res : {EV.EV.view(TB.fb_go_qb(p, 1, g, 0, v, TB.qbits_of(v), c, gg,
+                     Array.get(U32, a2, U32.add(G.off_cpack(c, gg), 0))))
+                   == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr} =
+        TB.read_use(
+          q => {EV.EV.view(TB.fb_go_qb(p, 1, g, 0, v, TB.qbits_of(v), c, gg, q))
+                == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr},
+          a2, U32.add(G.off_cpack(c, gg), 0), m_cur, ev,
+          a3 => +w => er => ev3 => ew =>
+            +ew0 : {w == EV.EV.vget(m0, U32.add(G.off_cpack(c, gg), 0)) : U32} =
+              Equal.trans(U32, w,
+                EV.EV.vget(m_cur, U32.add(G.off_cpack(c, gg), 0)),
+                EV.EV.vget(m0, U32.add(G.off_cpack(c, gg), 0)),
+                ew,
+                TB.fb_state_frame_z1(d, c, gg, pg, pc, cfg, m0, hd, gn, 0n,
+                  U32.add(G.off_cpack(c, gg), 0), hgn,
+                  NatProof.Nat.is_le_zero_l(U32.to_nat(c)), hzf_c0, hge_c0))
+            TB.fb_loop(p, Ph1{}, g, 0, v, TB.qbits_of(v), c, gg, gn, 0n,
+              d, pg, pc, cfg, m0, hd, hc_pos, a3, w,
+              Inv1{eg, {==}, hgn, hc_pos, ev3, evg, {==}, ew0}, hfp))
+      Equal.trans(EV.EV.Tr,
+        EV.EV.view(TB.fb_go_qb(1n+p, 0, g, i, gp, qb, c, gg, (a2, v))),
+        EV.EV.view(TB.fb_go_qb(p, 1, g, 0, v, TB.qbits_of(v), c, gg,
+          Array.get(U32, a2, U32.add(G.off_cpack(c, gg), 0)))),
+        TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)),
+        Equal.cong(Array<U32>, EV.EV.Tr, x => EV.EV.view(x),
+          TB.fb_go_qb(1n+p, 0, g, i, gp, qb, c, gg, (a2, v)),
+          TB.fb_go_qb(p, 1, g, 0, v, TB.qbits_of(v), c, gg,
+            Array.get(U32, a2, U32.add(G.off_cpack(c, gg), 0))),
+          TB.fb_step0_eq(p, g, i, gp, qb, c, gg, a2, v)),
+        step_res)
+    case 1n++p Ph1{}:
+      Inv1{+eg, +ei, +hgn, +hkn, +ev, +egp, +eqb, +evc} = inv
+      +m_cur = TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), kn)
+      +m_next = TB.fb_row(TB.fb_rows(m0, m0, c, gg, gn), m0, c, gg, U32.from_nat(gn), 1n+kn)
+      +at = U32.add(U32.mul(g, c), i)
+      +eat : {at == U32.add(U32.mul(U32.from_nat(gn), c), U32.from_nat(kn)) : U32} =
+        TB.u32_add_cong(U32.mul(g, c), U32.mul(U32.from_nat(gn), c), i, U32.from_nat(kn),
+          Equal.cong(U32, U32, u => U32.mul(u, c), g, U32.from_nat(gn), eg), ei)
+      +erw : {TB.resp_qb(qb, gp, v)
+              == TB.resp_words(
+                   EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(gn))),
+                   EV.EV.vget(m0, U32.add(G.off_cpack(c, gg), U32.from_nat(kn)))) : U32} =
+        Equal.trans(U32,
+          TB.resp_qb(qb, gp, v),
+          TB.resp_words(gp, v),
+          TB.resp_words(
+            EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(gn))),
+            EV.EV.vget(m0, U32.add(G.off_cpack(c, gg), U32.from_nat(kn)))),
+          Equal.cong(TB.QBits, U32, q => TB.resp_qb(q, gp, v), qb, TB.qbits_of(gp), eqb),
+          Equal.trans(U32,
+            TB.resp_words(gp, v),
+            TB.resp_words(EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(gn))), v),
+            TB.resp_words(
+              EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(gn))),
+              EV.EV.vget(m0, U32.add(G.off_cpack(c, gg), U32.from_nat(kn)))),
+            Equal.cong(U32, U32, x => TB.resp_words(x, v), gp,
+              EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(gn))), egp),
+            Equal.cong(U32, U32, x => TB.resp_words(EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(gn))), x),
+              v, EV.EV.vget(m0, U32.add(G.off_cpack(c, gg), U32.from_nat(kn))), evc)))
+      +evset_eq : {EV.EV.vset(m_cur, at, TB.resp_qb(qb, gp, v)) == m_next : EV.EV.Tr} =
+        Equal.trans(EV.EV.Tr,
+          EV.EV.vset(m_cur, at, TB.resp_qb(qb, gp, v)),
+          EV.EV.vset(m_cur, U32.add(U32.mul(U32.from_nat(gn), c), U32.from_nat(kn)), TB.resp_qb(qb, gp, v)),
+          m_next,
+          Equal.cong(U32, EV.EV.Tr, x => EV.EV.vset(m_cur, x, TB.resp_qb(qb, gp, v)),
+            at, U32.add(U32.mul(U32.from_nat(gn), c), U32.from_nat(kn)), eat),
+          Equal.cong(U32, EV.EV.Tr,
+            val => EV.EV.vset(m_cur, U32.add(U32.mul(U32.from_nat(gn), c), U32.from_nat(kn)), val),
+            TB.resp_qb(qb, gp, v),
+            TB.resp_words(
+              EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), U32.from_nat(gn))),
+              EV.EV.vget(m0, U32.add(G.off_cpack(c, gg), U32.from_nat(kn)))),
+            erw))
+      +hfp : {Nat.is_le(Nat.add(Nat.sub(U32.to_nat(c), 1n+kn),
+                Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), p) == True{} : Bool} =
+        Equal.trans(Bool,
+          Nat.is_le(1n+Nat.add(Nat.sub(U32.to_nat(c), 1n+kn),
+            Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), 1n+p),
+          Nat.is_le(Nat.add(Nat.sub(U32.to_nat(c), kn),
+            Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))), 1n+p),
+          True{},
+          Equal.cong(Nat, Bool, z => Nat.is_le(z, 1n+p),
+            1n+Nat.add(Nat.sub(U32.to_nat(c), 1n+kn),
+              Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+            Nat.add(Nat.sub(U32.to_nat(c), kn),
+              Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+            Equal.sym(Nat,
+              Nat.add(Nat.sub(U32.to_nat(c), kn),
+                Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+              1n+Nat.add(Nat.sub(U32.to_nat(c), 1n+kn),
+                Nat.mul(Nat.sub(U32.to_nat(gg), 1n+gn), 1n+U32.to_nat(c))),
+              TB.need_p1_step(gn, kn, U32.to_nat(gg), U32.to_nat(c), hkn))),
+          hfuel)
+      +idx = A.sel(A.eq01(U32.inc(i), c),
+               U32.add(G.off_gpack(c, gg), U32.inc(g)),
+               U32.add(G.off_cpack(c, gg), U32.inc(i)))
+      +step_res : {EV.EV.view(TB.fb_go_qb(p,
+                     A.sel(A.eq01(U32.inc(i), c), A.sel(A.eq01(U32.inc(g), gg), 2, 0), 1),
+                     A.sel(A.eq01(U32.inc(i), c), U32.inc(g), g),
+                     U32.inc(i), gp, qb, c, gg,
+                     Array.get(U32, Array.set(U32, a2, at, TB.resp_qb(qb, gp, v)), idx)))
+                   == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr} =
+        TB.set_use(
+          b => {EV.EV.view(TB.fb_go_qb(p,
+                  A.sel(A.eq01(U32.inc(i), c), A.sel(A.eq01(U32.inc(g), gg), 2, 0), 1),
+                  A.sel(A.eq01(U32.inc(i), c), U32.inc(g), g),
+                  U32.inc(i), gp, qb, c, gg, Array.get(U32, b, idx)))
+                == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr},
+          a2, at, TB.resp_qb(qb, gp, v), m_cur, ev,
+          a3 => es => ev3 =>
+            TB.read_use(
+              q => {EV.EV.view(TB.fb_go_qb(p,
+                      A.sel(A.eq01(U32.inc(i), c), A.sel(A.eq01(U32.inc(g), gg), 2, 0), 1),
+                      A.sel(A.eq01(U32.inc(i), c), U32.inc(g), g),
+                      U32.inc(i), gp, qb, c, gg, q))
+                    == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr},
+              a3, idx, m_next,
+              Equal.trans(EV.EV.Tr, EV.EV.view(a3),
+                EV.EV.vset(m_cur, at, TB.resp_qb(qb, gp, v)), m_next, ev3, evset_eq),
+              a4 => +w => er => ev4 => ew =>
+                TB.fb_p1_split(p, g, i, gp, qb, c, gg, gn, kn, d, pg, pc, cfg, m0, hd,
+                  Nat.is_eq(1n+kn, U32.to_nat(c)), Nat.is_eq(1n+gn, U32.to_nat(gg)),
+                  {==}, {==}, eg, ei, hgn, hkn, egp, eqb, hfp, a4, w, ev4, ew,
+                  ph2 => g2 => i2 => gp2 => qb2 => gn2 => kn2 => an => vn => inv2 => hf2 =>
+                    TB.fb_loop(p, ph2, g2, i2, gp2, qb2, c, gg, gn2, kn2, d, pg, pc, cfg, m0, hd, hc_pos, an, vn, inv2, hf2))))
+      Equal.trans(EV.EV.Tr,
+        EV.EV.view(TB.fb_go_qb(1n+p, 1, g, i, gp, qb, c, gg, (a2, v))),
+        EV.EV.view(TB.fb_go_qb(p,
+          A.sel(A.eq01(U32.inc(i), c), A.sel(A.eq01(U32.inc(g), gg), 2, 0), 1),
+          A.sel(A.eq01(U32.inc(i), c), U32.inc(g), g),
+          U32.inc(i), gp, qb, c, gg,
+          Array.get(U32, Array.set(U32, a2, at, TB.resp_qb(qb, gp, v)), idx))),
+        TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)),
+        Equal.cong(Array<U32>, EV.EV.Tr, x => EV.EV.view(x),
+          TB.fb_go_qb(1n+p, 1, g, i, gp, qb, c, gg, (a2, v)),
+          TB.fb_go_qb(p,
+            A.sel(A.eq01(U32.inc(i), c), A.sel(A.eq01(U32.inc(g), gg), 2, 0), 1),
+            A.sel(A.eq01(U32.inc(i), c), U32.inc(g), g),
+            U32.inc(i), gp, qb, c, gg,
+            Array.get(U32, Array.set(U32, a2, at, TB.resp_qb(qb, gp, v)), idx)),
+          TB.fb_step1_eq(p, g, i, gp, qb, c, gg, a2, v)),
+        step_res)
+    case 1n++p Ph2{}:
+      Inv2{+ev} = inv
+      Equal.trans(EV.EV.Tr,
+        EV.EV.view(TB.fb_go_qb(1n+p, 2, g, i, gp, qb, c, gg, (a2, v))),
+        EV.EV.view(a2),
+        TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)),
+        Equal.cong(Array<U32>, EV.EV.Tr, x => EV.EV.view(x),
+          TB.fb_go_qb(1n+p, 2, g, i, gp, qb, c, gg, (a2, v)), a2,
+          TB.fb_step2_eq(p, g, i, gp, qb, c, gg, a2, v)),
+        ev)
+
+def TB.fill_fb_ops(-a: Array<U32>, +d: Nat, +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    +m0: EV.EV.Tr, +em0: {m0 == EV.EV.view(a) : EV.EV.Tr},
+    +hdm: EV.EV.TDepth(d, m0), b2: Array<U32>, +eb2: {b2 == a : Array<U32>}) ->
+  {EV.EV.view(T.fill_fb(c, gg, a))
+   == TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)) : EV.EV.Tr}:
+  +fuel = Nat.add(Nat.mul(U32.to_nat(gg), U32.to_nat(c)), Nat.add(U32.to_nat(gg), 64n))
+  +qb0 : TB.QBits = QBits{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+  +evm0 : {EV.EV.view(b2) == m0 : EV.EV.Tr} =
+    Equal.trans(EV.EV.Tr, EV.EV.view(b2), EV.EV.view(a), m0,
+      Equal.cong(Array<U32>, EV.EV.Tr, x => EV.EV.view(x), b2, a, eb2),
+      Equal.sym(EV.EV.Tr, m0, EV.EV.view(a), em0))
+  +res_b2 : {EV.EV.view(TB.fb_go_qb(fuel, 0, 0, 0, 0, qb0, c, gg,
+               Array.get(U32, b2, G.off_gpack(c, gg))))
+             == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr} =
+    TB.read_use(
+      q => {EV.EV.view(TB.fb_go_qb(fuel, 0, 0, 0, 0, qb0, c, gg, q))
+            == TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)) : EV.EV.Tr},
+      b2, G.off_gpack(c, gg), m0, evm0,
+      a1 => +w => er => ev1 => ew =>
+        +ew0 : {w == EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), 0)) : U32} =
+          Equal.trans(U32, w, EV.EV.vget(m0, G.off_gpack(c, gg)),
+            EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), 0)), ew,
+            Equal.cong(U32, U32, x => EV.EV.vget(m0, x),
+              G.off_gpack(c, gg), U32.add(G.off_gpack(c, gg), 0),
+              Equal.sym(U32, U32.add(G.off_gpack(c, gg), 0), G.off_gpack(c, gg),
+                TB.u32_add_zero_r(G.off_gpack(c, gg)))))
+        TB.fb_loop(fuel, Ph0{}, 0, 0, 0, qb0, c, gg, 0n, 0n, d, pg, pc, cfg,
+          m0, hdm, hc_pos, a1, w, Inv0{{==}, hg_pos, ev1, ew0},
+          TB.fill_fb_fuel_ok(U32.to_nat(gg), U32.to_nat(c))))
+  +e_lhs : {EV.EV.view(T.fill_fb(c, gg, a))
+            == EV.EV.view(TB.fb_go_qb(fuel, 0, 0, 0, 0, qb0, c, gg,
+                 Array.get(U32, b2, G.off_gpack(c, gg)))) : EV.EV.Tr} =
+    Equal.cong(Array<U32>, EV.EV.Tr, x => EV.EV.view(T.fill_fb(c, gg, x)),
+      a, b2, Equal.sym(Array<U32>, b2, a, eb2))
+  +e_rhs : {TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg))
+            == TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)) : EV.EV.Tr} =
+    Equal.cong(EV.EV.Tr, EV.EV.Tr, t => TB.fb_rows(t, t, c, gg, U32.to_nat(gg)),
+      m0, EV.EV.view(a), em0)
+  Equal.trans(EV.EV.Tr,
+    EV.EV.view(T.fill_fb(c, gg, a)),
+    TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)),
+    TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)),
+    Equal.trans(EV.EV.Tr,
+      EV.EV.view(T.fill_fb(c, gg, a)),
+      EV.EV.view(TB.fb_go_qb(fuel, 0, 0, 0, 0, qb0, c, gg,
+        Array.get(U32, b2, G.off_gpack(c, gg)))),
+      TB.fb_rows(m0, m0, c, gg, U32.to_nat(gg)),
+      e_lhs, res_b2),
+    e_rhs)
+
+def TB.fill_fb_td(-a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    +m0: EV.EV.Tr, +em0: {m0 == EV.EV.view(a) : EV.EV.Tr},
+    -a2: Array<U32>, +e2: {a2 == a : Array<U32>},
+    dp: &b1: Array<U32> -> &b2: Array<U32> ->
+        {b1 == a2 : Array<U32>} & {b2 == b1 : Array<U32>}) ->
+  {EV.EV.view(T.fill_fb(c, gg, a))
+   == TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)) : EV.EV.Tr}:
+  (b1, dpb) = dp
+  (b2, pe) = dpb
+  (+eb1, +eb2) = pe
+  +hdb1 : Arr.Arr.Depth(U32, d, b1) =
+    Arr.Arr.depth_transport(U32, d, a2, b1, Equal.sym(Array<U32>, b1, a2, eb1),
+      Arr.Arr.depth_transport(U32, d, a, a2, Equal.sym(Array<U32>, a2, a, e2), hd))
+  +evba : {EV.EV.view(b1) == EV.EV.view(a) : EV.EV.Tr} =
+    %(Equal.trans(Array<U32>, b1, a2, a, eb1, e2)) :
+      {EV.EV.view(b1) == EV.EV.view(_) : EV.EV.Tr}
+    {==}
+  +evm0 : {EV.EV.view(b1) == m0 : EV.EV.Tr} =
+    Equal.trans(EV.EV.Tr, EV.EV.view(b1), EV.EV.view(a), m0, evba,
+      Equal.sym(EV.EV.Tr, m0, EV.EV.view(a), em0))
+  +hdm : EV.EV.TDepth(d, m0) =
+    %evm0 : EV.EV.TDepth(d, _)
+    EV.EV.tdepth_view(d, b1, hdb1)
+  +eb2a : {b2 == a : Array<U32>} =
+    Equal.trans(Array<U32>, b2, b1, a, eb2, Equal.trans(Array<U32>, b1, a2, a, eb1, e2))
+  TB.fill_fb_ops(a, d, c, gg, pg, pc, cfg, hc_pos, hg_pos, m0, em0, hdm, b2, eb2a)
+
+def TB.fill_fb_split(-a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    dp: &a1: Array<U32> -> &a2: Array<U32> ->
+        {a1 == a : Array<U32>} & {a2 == a1 : Array<U32>}) ->
+  {EV.EV.view(T.fill_fb(c, gg, a))
+   == TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)) : EV.EV.Tr}:
+  (a1, dpb) = dp
+  (a2, pe) = dpb
+  (+ea1, +ea2) = pe
+  +m0 : EV.EV.Tr = EV.EV.view(a1)
+  +em0 : {m0 == EV.EV.view(a) : EV.EV.Tr} =
+    %ea1 : {m0 == EV.EV.view(_) : EV.EV.Tr}
+    {==}
+  TB.fill_fb_td(a, d, hd, c, gg, pg, pc, cfg, hc_pos, hg_pos, m0, em0, a2,
+    Equal.trans(Array<U32>, a2, a1, a, ea2, ea1), Arr.Arr.dup(U32, a2))
+
+# Main view theorem for `T.fill_fb`: running `fill_fb(c, gg, a)` produces the
+# view `TB.fb_rows(EV.view(a), EV.view(a), c, gg, U32.to_nat(gg))`.
+def TB.fill_fb_view(a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool}) ->
+  {EV.EV.view(T.fill_fb(c, gg, a))
+   == TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)) : EV.EV.Tr}:
+  TB.fill_fb_split(a, d, hd, c, gg, pg, pc, cfg, hc_pos, hg_pos, Arr.Arr.dup(U32, a))
+
+# Cell corollary: after `fill_fb(c, gg, a)`, for every `g < gg` and `i < c`,
+# cell `g * c + i` holds `TB.resp_words` of the packed words at `gpack[g]` and
+# `cpack[i]`.
+def TB.fill_fb_cell_go(-a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    +g: U32, +i: U32,
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hi: {U32.is_lt(i, c) == True{} : Bool},
+    dp: &a1: Array<U32> -> &a2: Array<U32> ->
+        {a1 == a : Array<U32>} & {a2 == a1 : Array<U32>},
+    dp0: &a0: Array<U32> -> &a3: Array<U32> ->
+        {a0 == a : Array<U32>} & {a3 == a0 : Array<U32>}) ->
+  {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), U32.add(U32.mul(g, c), i))
+   == TB.resp_words(
+        EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g)),
+        EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i))) : U32}:
+  (a1, dpb) = dp
+  (a2, pe) = dpb
+  (+ea1, +ea2) = pe
+  (a0, dpb0) = dp0
+  (a3, pe0) = dpb0
+  (+ea0, +ea3) = pe0
+  +ea2a : {a2 == a : Array<U32>} = Equal.trans(Array<U32>, a2, a1, a, ea2, ea1)
+  +hdb1 : Arr.Arr.Depth(U32, d, a1) =
+    Arr.Arr.depth_transport(U32, d, a, a1, Equal.sym(Array<U32>, a1, a, ea1), hd)
+  +hdb2 : Arr.Arr.Depth(U32, d, a2) =
+    Arr.Arr.depth_transport(U32, d, a, a2, Equal.sym(Array<U32>, a2, a, ea2a), hd)
+  +m0 : EV.EV.Tr = EV.EV.view(a0)
+  +em0 : {m0 == EV.EV.view(a) : EV.EV.Tr} =
+    %ea0 : {m0 == EV.EV.view(_) : EV.EV.Tr}
+    {==}
+  +eva1m : {EV.EV.view(a1) == m0 : EV.EV.Tr} =
+    Equal.trans(EV.EV.Tr, EV.EV.view(a1), EV.EV.view(a), m0,
+      Equal.cong(Array<U32>, EV.EV.Tr, x => EV.EV.view(x), a1, a, ea1),
+      Equal.sym(EV.EV.Tr, m0, EV.EV.view(a), em0))
+  +hdt1 : EV.EV.TDepth(d, EV.EV.view(a1)) = EV.EV.tdepth_view(d, a1, hdb1)
+  +hdt : EV.EV.TDepth(d, m0) =
+    %eva1m : EV.EV.TDepth(d, _)
+    hdt1
+  +eview2 : {EV.EV.view(T.fill_fb(c, gg, a2))
+             == TB.fb_rows(EV.EV.view(a2), EV.EV.view(a2), c, gg, U32.to_nat(gg)) : EV.EV.Tr} =
+    TB.fill_fb_view(a2, d, hdb2, c, gg, pg, pc, cfg, hc_pos, hg_pos)
+  +eview : {EV.EV.view(T.fill_fb(c, gg, a))
+            == TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)) : EV.EV.Tr} =
+    %ea2a : {EV.EV.view(T.fill_fb(c, gg, _))
+             == TB.fb_rows(EV.EV.view(_), EV.EV.view(_), c, gg, U32.to_nat(gg)) : EV.EV.Tr}
+    eview2
+  +ec0 = TB.fb_rows_cell_u32(d, c, gg, pg, pc, cfg, m0, m0, hdt, g, i, hg, hi)
+  +ec : {EV.EV.vget(TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)), U32.add(U32.mul(g, c), i))
+         == TB.resp_words(
+              EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g)),
+              EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i))) : U32} =
+    %em0 : {EV.EV.vget(TB.fb_rows(_, _, c, gg, U32.to_nat(gg)), U32.add(U32.mul(g, c), i))
+            == TB.resp_words(
+                 EV.EV.vget(_, U32.add(G.off_gpack(c, gg), g)),
+                 EV.EV.vget(_, U32.add(G.off_cpack(c, gg), i))) : U32}
+    ec0
+  Equal.trans(U32,
+    EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), U32.add(U32.mul(g, c), i)),
+    EV.EV.vget(TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)), U32.add(U32.mul(g, c), i)),
+    TB.resp_words(
+      EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g)),
+      EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i))),
+    Equal.cong(EV.EV.Tr, U32, t => EV.EV.vget(t, U32.add(U32.mul(g, c), i)),
+      EV.EV.view(T.fill_fb(c, gg, a)),
+      TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)), eview),
+    ec)
+
+def TB.fill_fb_cell_s(-a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    +g: U32, +i: U32,
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hi: {U32.is_lt(i, c) == True{} : Bool},
+    dp: &b1: Array<U32> -> &b2: Array<U32> ->
+        {b1 == a : Array<U32>} & {b2 == b1 : Array<U32>}) ->
+  {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), U32.add(U32.mul(g, c), i))
+   == TB.resp_words(
+        EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g)),
+        EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i))) : U32}:
+  (b1, dpb) = dp
+  (b2, pe) = dpb
+  (+eb1, +eb2) = pe
+  +eb2a : {b2 == a : Array<U32>} = Equal.trans(Array<U32>, b2, b1, a, eb2, eb1)
+  dp1 = Arr.Arr.dup(U32, b1)
+  dp2 = Arr.Arr.dup(U32, b2)
+  TB.fill_fb_cell_go(a, d, hd, c, gg, pg, pc, cfg, hc_pos, hg_pos, g, i, hg, hi,
+    %eb1 : (&a1: Array<U32> -> &a2: Array<U32> -> {a1 == _ : Array<U32>} & {a2 == a1 : Array<U32>}); dp1,
+    %eb2a : (&a0: Array<U32> -> &a3: Array<U32> -> {a0 == _ : Array<U32>} & {a3 == a0 : Array<U32>}); dp2)
+
+def TB.fill_fb_cell(a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    +g: U32, +i: U32,
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hi: {U32.is_lt(i, c) == True{} : Bool}) ->
+  {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), U32.add(U32.mul(g, c), i))
+   == TB.resp_words(
+        EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g)),
+        EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i))) : U32}:
+  TB.fill_fb_cell_s(a, d, hd, c, gg, pg, pc, cfg, hc_pos, hg_pos, g, i, hg, hi,
+    Arr.Arr.dup(U32, a))
+
+# Frame corollary: `fill_fb(c, gg, a)` leaves every in-range cell `x >= off_z1`
+# (everything outside the `gg * c` feedback table) unchanged.
+def TB.fill_fb_frame_go(-a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    +x: U32,
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hxz: {Nat.is_le(U32.to_nat(G.off_z1(c, gg)), U32.to_nat(x)) == True{} : Bool},
+    dp: &a1: Array<U32> -> &a2: Array<U32> ->
+        {a1 == a : Array<U32>} & {a2 == a1 : Array<U32>},
+    dp0: &a0: Array<U32> -> &a3: Array<U32> ->
+        {a0 == a : Array<U32>} & {a3 == a0 : Array<U32>}) ->
+  {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), x) == EV.EV.vget(EV.EV.view(a), x) : U32}:
+  (a1, dpb) = dp
+  (a2, pe) = dpb
+  (+ea1, +ea2) = pe
+  (a0, dpb0) = dp0
+  (a3, pe0) = dpb0
+  (+ea0, +ea3) = pe0
+  +ea2a : {a2 == a : Array<U32>} = Equal.trans(Array<U32>, a2, a1, a, ea2, ea1)
+  +hdb1 : Arr.Arr.Depth(U32, d, a1) =
+    Arr.Arr.depth_transport(U32, d, a, a1, Equal.sym(Array<U32>, a1, a, ea1), hd)
+  +hdb2 : Arr.Arr.Depth(U32, d, a2) =
+    Arr.Arr.depth_transport(U32, d, a, a2, Equal.sym(Array<U32>, a2, a, ea2a), hd)
+  +m0 : EV.EV.Tr = EV.EV.view(a0)
+  +em0 : {m0 == EV.EV.view(a) : EV.EV.Tr} =
+    %ea0 : {m0 == EV.EV.view(_) : EV.EV.Tr}
+    {==}
+  +eva1m : {EV.EV.view(a1) == m0 : EV.EV.Tr} =
+    Equal.trans(EV.EV.Tr, EV.EV.view(a1), EV.EV.view(a), m0,
+      Equal.cong(Array<U32>, EV.EV.Tr, z => EV.EV.view(z), a1, a, ea1),
+      Equal.sym(EV.EV.Tr, m0, EV.EV.view(a), em0))
+  +hdt1 : EV.EV.TDepth(d, EV.EV.view(a1)) = EV.EV.tdepth_view(d, a1, hdb1)
+  +hdt : EV.EV.TDepth(d, m0) =
+    %eva1m : EV.EV.TDepth(d, _)
+    hdt1
+  +eview2 : {EV.EV.view(T.fill_fb(c, gg, a2))
+             == TB.fb_rows(EV.EV.view(a2), EV.EV.view(a2), c, gg, U32.to_nat(gg)) : EV.EV.Tr} =
+    TB.fill_fb_view(a2, d, hdb2, c, gg, pg, pc, cfg, hc_pos, hg_pos)
+  +eview : {EV.EV.view(T.fill_fb(c, gg, a))
+            == TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)) : EV.EV.Tr} =
+    %ea2a : {EV.EV.view(T.fill_fb(c, gg, _))
+             == TB.fb_rows(EV.EV.view(_), EV.EV.view(_), c, gg, U32.to_nat(gg)) : EV.EV.Tr}
+    eview2
+  +ez1 = TB.cfg_z1_nat(d, c, gg, pg, pc, cfg)
+  +hx_prod : {Nat.is_le(Nat.mul(U32.to_nat(gg), U32.to_nat(c)), U32.to_nat(x)) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_le(Nat.mul(U32.to_nat(gg), U32.to_nat(c)), U32.to_nat(x)),
+      Nat.is_le(U32.to_nat(G.off_z1(c, gg)), U32.to_nat(x)),
+      True{},
+      Equal.cong(Nat, Bool, z => Nat.is_le(z, U32.to_nat(x)),
+        Nat.mul(U32.to_nat(gg), U32.to_nat(c)), U32.to_nat(G.off_z1(c, gg)),
+        Equal.sym(Nat, U32.to_nat(G.off_z1(c, gg)), Nat.mul(U32.to_nat(gg), U32.to_nat(c)), ez1)),
+      hxz)
+  +ef0 = TB.fb_rows_frame_ge(d, c, gg, pg, pc, cfg, m0, m0, hdt,
+           U32.to_nat(gg), x, NatProof.Nat.is_le_refl(U32.to_nat(gg)), hzx, hx_prod)
+  +ef : {EV.EV.vget(TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)), x)
+         == EV.EV.vget(EV.EV.view(a), x) : U32} =
+    %em0 : {EV.EV.vget(TB.fb_rows(_, _, c, gg, U32.to_nat(gg)), x)
+            == EV.EV.vget(_, x) : U32}
+    ef0
+  Equal.trans(U32,
+    EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), x),
+    EV.EV.vget(TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)), x),
+    EV.EV.vget(EV.EV.view(a), x),
+    Equal.cong(EV.EV.Tr, U32, t => EV.EV.vget(t, x),
+      EV.EV.view(T.fill_fb(c, gg, a)),
+      TB.fb_rows(EV.EV.view(a), EV.EV.view(a), c, gg, U32.to_nat(gg)), eview),
+    ef)
+
+def TB.fill_fb_frame_s(-a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    +x: U32,
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hxz: {Nat.is_le(U32.to_nat(G.off_z1(c, gg)), U32.to_nat(x)) == True{} : Bool},
+    dp: &b1: Array<U32> -> &b2: Array<U32> ->
+        {b1 == a : Array<U32>} & {b2 == b1 : Array<U32>}) ->
+  {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), x) == EV.EV.vget(EV.EV.view(a), x) : U32}:
+  (b1, dpb) = dp
+  (b2, pe) = dpb
+  (+eb1, +eb2) = pe
+  +eb2a : {b2 == a : Array<U32>} = Equal.trans(Array<U32>, b2, b1, a, eb2, eb1)
+  dp1 = Arr.Arr.dup(U32, b1)
+  dp2 = Arr.Arr.dup(U32, b2)
+  TB.fill_fb_frame_go(a, d, hd, c, gg, pg, pc, cfg, hc_pos, hg_pos, x, hzx, hxz,
+    %eb1 : (&a1: Array<U32> -> &a2: Array<U32> -> {a1 == _ : Array<U32>} & {a2 == a1 : Array<U32>}); dp1,
+    %eb2a : (&a0: Array<U32> -> &a3: Array<U32> -> {a0 == _ : Array<U32>} & {a3 == a0 : Array<U32>}); dp2)
+
+def TB.fill_fb_frame(a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    +x: U32,
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hxz: {Nat.is_le(U32.to_nat(G.off_z1(c, gg)), U32.to_nat(x)) == True{} : Bool}) ->
+  {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), x) == EV.EV.vget(EV.EV.view(a), x) : U32}:
+  TB.fill_fb_frame_s(a, d, hd, c, gg, pg, pc, cfg, hc_pos, hg_pos, x, hzx, hxz,
+    Arr.Arr.dup(U32, a))
+
+# End-to-end corollary: cell `g * c + i` of `fill_fb(c, gg, a)` holds the base-3
+# encoding of `Feedback.feedback` applied to the unpacked words at `gpack[g]`
+# and `cpack[i]`.
+def TB.fill_fb_feedback_go(-a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    +g: U32, +i: U32,
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hi: {U32.is_lt(i, c) == True{} : Bool},
+    dp: &a1: Array<U32> -> &a2: Array<U32> ->
+        {a1 == a : Array<U32>} & {a2 == a1 : Array<U32>}) ->
+  {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), U32.add(U32.mul(g, c), i))
+   == TB.encode_b3_list(Feedback.feedback(
+        TB.unpack_nat(EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g))),
+        TB.unpack_nat(EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i))))) : U32}:
+  (a1, dpb) = dp
+  (a2, pe) = dpb
+  (+ea1, +ea2) = pe
+  +ea2a : {a2 == a : Array<U32>} = Equal.trans(Array<U32>, a2, a1, a, ea2, ea1)
+  +hdb2 : Arr.Arr.Depth(U32, d, a2) =
+    Arr.Arr.depth_transport(U32, d, a, a2, Equal.sym(Array<U32>, a2, a, ea2a), hd)
+  +m0 : EV.EV.Tr = EV.EV.view(a1)
+  +em0 : {m0 == EV.EV.view(a) : EV.EV.Tr} =
+    %ea1 : {m0 == EV.EV.view(_) : EV.EV.Tr}
+    {==}
+  +ecell2 = TB.fill_fb_cell(a2, d, hdb2, c, gg, pg, pc, cfg, hc_pos, hg_pos, g, i, hg, hi)
+  +ecell : {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), U32.add(U32.mul(g, c), i))
+            == TB.resp_words(
+                 EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g)),
+                 EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i))) : U32} =
+    %ea2a : {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, _)), U32.add(U32.mul(g, c), i))
+             == TB.resp_words(
+                  EV.EV.vget(EV.EV.view(_), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(_), U32.add(G.off_cpack(c, gg), i))) : U32}
+    ecell2
+  +eresp1 = TB.resp_words_eq(
+              EV.EV.vget(m0, U32.add(G.off_gpack(c, gg), g)),
+              EV.EV.vget(m0, U32.add(G.off_cpack(c, gg), i)))
+  +eresp : {TB.resp_words(
+              EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g)),
+              EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i)))
+            == TB.encode_b3_list(Feedback.feedback(
+                 TB.unpack_nat(EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g))),
+                 TB.unpack_nat(EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i))))) : U32} =
+    %em0 : {TB.resp_words(
+              EV.EV.vget(_, U32.add(G.off_gpack(c, gg), g)),
+              EV.EV.vget(_, U32.add(G.off_cpack(c, gg), i)))
+            == TB.encode_b3_list(Feedback.feedback(
+                 TB.unpack_nat(EV.EV.vget(_, U32.add(G.off_gpack(c, gg), g))),
+                 TB.unpack_nat(EV.EV.vget(_, U32.add(G.off_cpack(c, gg), i))))) : U32}
+    eresp1
+  Equal.trans(U32,
+    EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), U32.add(U32.mul(g, c), i)),
+    TB.resp_words(
+      EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g)),
+      EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i))),
+    TB.encode_b3_list(Feedback.feedback(
+      TB.unpack_nat(EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g))),
+      TB.unpack_nat(EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i))))),
+    ecell, eresp)
+
+def TB.fill_fb_feedback(a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +c: U32, +gg: U32, +pg: Nat, +pc: Nat,
+    +cfg: TB.FbCfg<d, c, gg, pg, pc>,
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    +g: U32, +i: U32,
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hi: {U32.is_lt(i, c) == True{} : Bool}) ->
+  {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a)), U32.add(U32.mul(g, c), i))
+   == TB.encode_b3_list(Feedback.feedback(
+        TB.unpack_nat(EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g))),
+        TB.unpack_nat(EV.EV.vget(EV.EV.view(a), U32.add(G.off_cpack(c, gg), i))))) : U32}:
+  TB.fill_fb_feedback_go(a, d, hd, c, gg, pg, pc, cfg, hc_pos, hg_pos, g, i, hg, hi,
+    Arr.Arr.dup(U32, a))
