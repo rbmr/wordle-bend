@@ -7010,3 +7010,151 @@ def EI.zero_jslot(+m: EV.EV.Tr, +s0: U32, +woff: U32, +wsz: U32, +cur: Nat,
       EI.SlotBody(m, s0, woff, G, C) & EI.WitBody(m, s0, woff, wsz, cur),
       EI.contra(U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0),
         EI.wit_eq_true(EV.EV.vget(m, U32.add(s0, 3)), hz), hwn))
+
+# The two halves of a kept slot, rebuilt from the one joint claim. Keeping the
+# claim needs the run's bound, which only the run half carries, so the bound is
+# read once and handed to both halves. The bounds are re-bound through the
+# slot's own cell values first: the plain forms carry the layout's sums, which
+# are expensive to unfold.
+
+def EI.nw_keep_jslot_go(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +s0: U32, +cur1: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    res: EI.SlotBody(m0, s0, Geo.off_wit(c, g), G, C)
+      & EI.WitBody(m0, s0, Geo.off_wit(c, g), Geo.wit_size(c), U32.to_nat(v)),
+    +hp: {EV.EV.vget(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2,
+                    k3, k4), U32.add(s0, 2))
+         == EV.EV.vget(m0, U32.add(s0, 2)) : U32},
+    +hw: {EV.EV.vget(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2,
+                    k3, k4), U32.add(s0, 3))
+         == EV.EV.vget(m0, U32.add(s0, 3)) : U32},
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hs_end: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                        U32.to_nat(Geo.off_wit(c, g))) == True{} : Bool},
+    +hcle: {Nat.is_le(U32.to_nat(v), cur1) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(Geo.wit_size(c))) == True{} : Bool}) ->
+  EI.SlotBody(
+     EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), s0,
+     Geo.off_wit(c, g), G, C)
+  & EI.WitBody(
+     EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), s0,
+     Geo.off_wit(c, g), Geo.wit_size(c), cur1):
+  (body, wb) = res
+  (runb, rest) = wb
+  (curb, lowb) = rest
+  +o0 : U32 = Geo.off_wit(c, g)
+  +w0 : U32 = Geo.wit_size(c)
+  +r1 : {Nat.is_le(Nat.add(Nat.add(U32.to_nat(EP.EP.run_off(o0,
+                EV.EV.vget(m0, U32.add(s0, 3)))),
+              EP.EP.pk_n(EV.EV.vget(m0, U32.add(s0, 2)))), 1n),
+            Nat.add(U32.to_nat(o0), U32.to_nat(v))) == True{} : Bool} = runb
+  +c1 : {Nat.is_le(U32.to_nat(v), U32.to_nat(w0)) == True{} : Bool} = curb
+  +l1 : {Nat.is_le(U32.to_nat(o0),
+            U32.to_nat(EP.EP.run_off(o0, EV.EV.vget(m0, U32.add(s0, 3)))))
+          == True{} : Bool} = lowb
+  cs : EI.CellsSame(
+      EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), m0,
+      EP.EP.run_off(o0, EV.EV.vget(m0, U32.add(s0, 3))), 0n,
+      EP.EP.pk_n(EV.EV.vget(m0, U32.add(s0, 2)))) =
+    EI.kept_fold(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+      EP.EP.run_off(o0, EV.EV.vget(m0, U32.add(s0, 3))),
+      EP.EP.pk_n(EV.EV.vget(m0, U32.add(s0, 2))), hdm0, hlay, hlt, hfit,
+      htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0, z1,
+      z2, z3, hs_end, l1, r1, c1,
+      EP.EP.pk_n(EV.EV.vget(m0, U32.add(s0, 2))), 0n, {==})
+  (EI.slot_keep_go(m0,
+     EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), s0,
+     o0, G, C, body, hp, hw, cs),
+   EI.witslot_keep_go(m0,
+     EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), s0,
+     o0, w0, U32.to_nat(v), cur1, hp, hw, hcle, hcw, (r1, (c1, l1))))
+
+# The kept slot as one joint value.
+def EI.nw_keep_jslot(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +s0: U32, +cur1: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    j: EI.JSlot(m0, s0, Geo.off_wit(c, g), Geo.wit_size(c), U32.to_nat(v),
+      G, C),
+    +hp: {EV.EV.vget(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2,
+                    k3, k4), U32.add(s0, 2))
+         == EV.EV.vget(m0, U32.add(s0, 2)) : U32},
+    +hw: {EV.EV.vget(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2,
+                    k3, k4), U32.add(s0, 3))
+         == EV.EV.vget(m0, U32.add(s0, 3)) : U32},
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hs_end: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                        U32.to_nat(Geo.off_wit(c, g))) == True{} : Bool},
+    +hcle: {Nat.is_le(U32.to_nat(v), cur1) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(Geo.wit_size(c))) == True{} : Bool}) ->
+  EI.JSlot(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+    s0, Geo.off_wit(c, g), Geo.wit_size(c), cur1, G, C):
+  +hwn =>
+    +hm : {U32.is_eq(EV.EV.vget(m0, U32.add(s0, 3)), 0) == False{} : Bool} =
+      Equal.trans(Bool,
+        U32.is_eq(EV.EV.vget(m0, U32.add(s0, 3)), 0),
+        U32.is_eq(EV.EV.vget(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v),
+          s, k1, k2, k3, k4), U32.add(s0, 3)), 0), False{},
+        Equal.cong(U32, Bool, z => U32.is_eq(z, 0),
+          EV.EV.vget(m0, U32.add(s0, 3)),
+          EV.EV.vget(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2,
+            k3, k4), U32.add(s0, 3)),
+          Equal.sym(U32, EV.EV.vget(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint,
+            v), s, k1, k2, k3, k4), U32.add(s0, 3)),
+            EV.EV.vget(m0, U32.add(s0, 3)), hw)),
+        hwn)
+    EI.nw_keep_jslot_go(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+      s0, cur1, G, C, j(hm), hp, hw, hdm0, hlay, hlt, hfit, htot30, hsrc30,
+      hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0, z1, z2, z3, hs_end,
+      hcle, hcw)
