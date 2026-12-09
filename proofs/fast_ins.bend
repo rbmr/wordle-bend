@@ -9001,3 +9001,85 @@ def EI.wr_joint(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
       hb2, htb, hzt, hbz, htbz, hoff, hsize, hoffs, hoffs_nat, hhh4, hhh30,
       hdm0, hlay, hld, hfit, htot30, hsrc30, hn30, hwt, hNwit, eN, psN, hsd,
       hs30, z0, z1, z2, z3)
+
+# ---------------------------------------------------------------------------
+# The witness word of the written slot
+# ---------------------------------------------------------------------------
+#
+# The copy stores `inc` of the cursor it started from in its result cell, and
+# the insert writes that word as the new slot's witness. Reading the run back
+# from it lands on the copy's destination, so the increment has to stay below
+# `2^30` like the sums the copy's destination is made of.
+
+# `a <= d` and a run of `N > 0` cells and the hint cell after it inside a
+# `2^30` bound give `a + 1 <= d + N`.
+def EI.succ_le_add(+a: Nat, +d: Nat, +N: Nat,
+    +hNpos: {Nat.is_lt(0n, N) == True{} : Bool},
+    +had: {Nat.is_le(a, d) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(1n, a), Nat.add(d, N)) == True{} : Bool}:
+  match N:
+    case 0n:
+      Empty.absurd({Nat.is_le(Nat.add(1n, a), Nat.add(d, 0n)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hNpos))
+    case 1n+Np:
+      +h20 : {Nat.is_le(Nat.add(1n, d),
+                        Nat.add(1n, Nat.add(d, Np))) == True{} : Bool} =
+        NatProof.Nat.is_le_add_l(d, Nat.add(d, Np), 1n,
+          FT.FT.nat_le_add_l(d, Np))
+      +e1 : {Nat.add(1n, Nat.add(d, Np)) == Nat.add(Nat.add(1n, d), Np)
+             : Nat} =
+        Equal.sym(Nat, Nat.add(Nat.add(1n, d), Np),
+          Nat.add(1n, Nat.add(d, Np)),
+          NatProof.NatPrf.add_assoc(1n, d, Np))
+      +e2 : {Nat.add(Nat.add(1n, d), Np) == Nat.add(Nat.add(d, 1n), Np)
+             : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(z, Np), Nat.add(1n, d),
+          Nat.add(d, 1n), NatProof.NatPrf.add_comm(1n, d))
+      +e3 : {Nat.add(Nat.add(d, 1n), Np) == Nat.add(d, 1n+Np) : Nat} =
+        NatProof.NatPrf.add_assoc(d, 1n, Np)
+      +h2 : {Nat.is_le(Nat.add(1n, d), Nat.add(d, 1n+Np)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.add(1n, d),
+          Nat.add(1n, Nat.add(d, Np)), Nat.add(d, 1n+Np),
+          Equal.trans(Nat, Nat.add(1n, Nat.add(d, Np)),
+            Nat.add(Nat.add(1n, d), Np), Nat.add(d, 1n+Np), e1,
+            Equal.trans(Nat, Nat.add(Nat.add(1n, d), Np),
+              Nat.add(Nat.add(d, 1n), Np), Nat.add(d, 1n+Np), e2, e3)),
+          h20)
+      +h1 : {Nat.is_le(Nat.add(1n, a), Nat.add(1n, d)) == True{} : Bool} =
+        NatProof.Nat.is_le_succ(a, d, had)
+      NatProof.Nat.is_le_trans(Nat.add(1n, a), Nat.add(1n, d),
+        Nat.add(d, 1n+Np), h1, h2)
+
+def EI.inc_lt30(+v: U32, +d: U32, +N: Nat,
+    +hNpos: {Nat.is_lt(0n, N) == True{} : Bool},
+    +hdv: {Nat.is_le(U32.to_nat(v), U32.to_nat(d)) == True{} : Bool},
+    +hroom: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(d), N), 1n),
+                      U32.to_nat(1073741824)) == True{} : Bool},
+    +hv30: {U32.is_lt(v, 1073741824) == True{} : Bool}) ->
+  {U32.is_lt(U32.inc(v), 1073741824) == True{} : Bool}:
+  +hle1 : {Nat.is_le(Nat.add(1n, U32.to_nat(v)),
+                     Nat.add(U32.to_nat(d), N)) == True{} : Bool} =
+    EI.succ_le_add(U32.to_nat(v), U32.to_nat(d), N, hNpos, hdv)
+  +hle2 : {Nat.is_le(Nat.add(1n, U32.to_nat(v)),
+                     Nat.add(Nat.add(U32.to_nat(d), N), 1n)) == True{}
+           : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(1n, U32.to_nat(v)),
+      Nat.add(U32.to_nat(d), N), Nat.add(Nat.add(U32.to_nat(d), N), 1n),
+      hle1, FT.FT.nat_le_add_l(Nat.add(U32.to_nat(d), N), 1n))
+  +hlt : {Nat.is_lt(Nat.add(1n, U32.to_nat(v)),
+                    U32.to_nat(1073741824)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(Nat.add(1n, U32.to_nat(v)),
+      Nat.add(Nat.add(U32.to_nat(d), N), 1n), U32.to_nat(1073741824), hle2,
+      hroom)
+  +einc : {U32.to_nat(U32.inc(v)) == Nat.add(1n, U32.to_nat(v)) : Nat} =
+    WCP.WC.inc_nat(v, hv30)
+  +hlt2 : {Nat.is_lt(U32.to_nat(U32.inc(v)), U32.to_nat(1073741824))
+           == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.inc(v)), U32.to_nat(1073741824)),
+      Nat.is_lt(Nat.add(1n, U32.to_nat(v)), U32.to_nat(1073741824)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(1073741824)),
+        U32.to_nat(U32.inc(v)), Nat.add(1n, U32.to_nat(v)), einc), hlt)
+  Equal.trans(Bool, U32.is_lt(U32.inc(v), 1073741824),
+    Nat.is_lt(U32.to_nat(U32.inc(v)), U32.to_nat(1073741824)), True{},
+    FU.FU.u32_is_lt_nat(U32.inc(v), 1073741824), hlt2)
