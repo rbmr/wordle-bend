@@ -2178,3 +2178,56 @@ def CT.cap_fill_cell(+d: Nat, +maxk: U32, +c: U32, +gg: U32, a: Array<U32>,
       CT.cap_fill_view(maxk, c, gg, a, m, evm)),
     CT.capv_fill_cell(d, maxk, c, gg, m, k, n, hdm, hlay, hd, hfit, hmk, hc,
       hklo, hkhi, hn))
+
+# ---------------------------------------------------------------------------
+# Reader index equality (Part 2) and combined read theorem (Part 3)
+# ---------------------------------------------------------------------------
+
+# Part 2: for `k < G.caprows()` (256), `n <= c < 65536` and `layout_ok(c, gg)`,
+# `S.cap_at(k, n, c, gg)` is exactly the spec index
+# `U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n))`.
+def CT.cap_at_eq(+k: U32, +n: U32, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hk: {U32.is_lt(k, G.caprows()) == True{} : Bool},
+    +hn: {U32.is_le(n, c) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool}) ->
+  {S.cap_at(k, n, c, gg)
+   == U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n)) : U32}:
+  CT.u32_eq_of_to_nat_eq(
+    S.cap_at(k, n, c, gg),
+    U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n)),
+    Equal.trans(Nat,
+      U32.to_nat(S.cap_at(k, n, c, gg)),
+      Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c)),
+      U32.to_nat(U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n))),
+      CT.cap_at_nat(k, n, c, gg, hlay, hk, hn, hc),
+      Equal.sym(Nat,
+        U32.to_nat(U32.add(G.off_cap(c, gg), U32.add(U32.mul(k, U32.inc(c)), n))),
+        Nat.add(U32.to_nat(G.off_cap(c, gg)), CT.pos(k, n, c)),
+        CT.spec_idx_nat(k, n, c, gg, hlay, hk, hn, hc))))
+
+# Part 3: reading `S.cap_at(k, n, c, gg)` from the filled view gives
+# `U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k)))`.
+def CT.cap_fill_at(+d: Nat, +maxk: U32, +c: U32, +gg: U32, a: Array<U32>,
+    +m: EV.EV.Tr, +k: U32, +n: U32,
+    +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hklo: {U32.is_le(2, k) == True{} : Bool},
+    +hkhi: {U32.is_le(k, maxk) == True{} : Bool},
+    +hn: {U32.is_le(n, c) == True{} : Bool}) ->
+  {EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)), S.cap_at(k, n, c, gg))
+   == U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k))) : U32}:
+  Equal.trans(U32,
+    EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)), S.cap_at(k, n, c, gg)),
+    EV.EV.vget(CT.capv_fill(maxk, c, gg, m), S.cap_at(k, n, c, gg)),
+    U32.from_nat(B.capacity_bound(U32.to_nat(n), U32.to_nat(k))),
+    Equal.cong(EV.EV.Tr, U32, z => EV.EV.vget(z, S.cap_at(k, n, c, gg)),
+      EV.EV.view(H.cap_fill(maxk, c, gg, a)), CT.capv_fill(maxk, c, gg, m),
+      CT.cap_fill_view(maxk, c, gg, a, m, evm)),
+    CT.capv_fill_cell_at(d, maxk, c, gg, m, k, n, hdm, hlay, hd, hfit, hmk, hc,
+      hklo, hkhi, hn))
