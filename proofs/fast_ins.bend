@@ -9083,3 +9083,133 @@ def EI.inc_lt30(+v: U32, +d: U32, +N: Nat,
   Equal.trans(Bool, U32.is_lt(U32.inc(v), 1073741824),
     Nat.is_lt(U32.to_nat(U32.inc(v)), U32.to_nat(1073741824)), True{},
     FU.FU.u32_is_lt_nat(U32.inc(v), 1073741824), hlt2)
+
+# ---------------------------------------------------------------------------
+# The written slot as one joint claim
+# ---------------------------------------------------------------------------
+#
+# The insert's four writes land in a bucket cell, and the copy's posts give the
+# run the witness word names. This section takes that run and the packed cell's
+# decoding and hands back the slot's joint claim, whose two halves `EI.JSlot`
+# pairs under the slot's own nonzero witness.
+
+# The joint claim from the two halves of the entry the insert wrote.
+def EI.new_slot_j(+a: EV.EV.Tr, +s: U32, +woff: U32, +wsz: U32, +cur1: Nat,
+    +run: U32, +wo: U32, +n: U32, +N: Nat, +ret: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, +ids: +List<U32>,
+    +S: +List<+List<Nat>>,
+    +hnp: {EP.EP.pk_n(EV.EV.vget(a, U32.add(s, 2))) == U32.to_nat(n) : Nat},
+    +hvp: {EP.EP.pk_val(EV.EV.vget(a, U32.add(s, 2)))
+           == U32.to_nat(U32.and(ret, 262143)) : Nat},
+    +pw: {EV.EV.vget(a, U32.add(s, 3)) == wo : U32},
+    +pr: {EP.EP.run_off(woff, wo) == run : U32},
+    cp: EP.EP.CellsFrom(a, run, 0n, ids),
+    +hl: {List.length(&2, U32, ids) == U32.to_nat(n) : Nat},
+    +hd: {EP.EP.decode(C, ids) == Some{S} : Maybe<&2, +List<+List<Nat>>>},
+    hb: FG.FG.LB(G, S, U32.to_nat(U32.and(ret, 262143))),
+    +eN: {U32.to_nat(n) == N : Nat},
+    +hrun: {Nat.add(Nat.add(U32.to_nat(run), N), 1n)
+            == Nat.add(U32.to_nat(woff), cur1) : Nat},
+    +hlow: {Nat.is_le(U32.to_nat(woff), U32.to_nat(run)) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(wsz)) == True{} : Bool}) ->
+  EI.JSlot(a, s, woff, wsz, cur1, G, C):
+  EI.new_jslot(a, s, woff, wsz, cur1, G, C,
+    EI.new_pair(a, s, woff, wsz, cur1, run, wo, n, N, ret, G, C, ids, S, hnp,
+      hvp, pw, pr, cp, hl, hd, hb, eN, hrun, hlow, hcw))
+
+# The decoded packed cell and the named run, read from the written cells. The
+# two key words play no part, so only the packed and witness cells are read.
+def EI.nw_new_jslot(+d: Nat, +c: U32, +g: U32, +mv: EV.EV.Tr, +hdmv: EV.EV.TDepth(d, mv), +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +ret: U32, +beta: U32, +cur1: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +ids: +List<U32>, +S: +List<+List<Nat>>,
+    cp: EP.EP.CellsFrom(
+      EI.vset4(mv, s, k1, k2, k3, k4),
+      WCP.WC.dst(c, g, v), 0n, ids),
+    +hl: {List.length(&2, U32, ids) == U32.to_nat(n) : Nat},
+    +hd: {EP.EP.decode(C, ids) == Some{S} : Maybe<&2, +List<+List<Nat>>>},
+    hb: FG.FG.LB(G, S, U32.to_nat(U32.and(ret, 262143))),
+    +hn: {U32.is_lt(n, 8192) == True{} : Bool},
+    +hk3: {k3 == E.pack_val(ret, beta, n) : U32},
+    +hk4: {k4 == U32.inc(v) : U32},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +eD: {U32.to_nat(WCP.WC.dst(c, g, v))
+         == Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)) : Nat},
+    +hrun: {Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n)
+            == Nat.add(U32.to_nat(Geo.off_wit(c, g)), cur1) : Nat},
+    +ho: {U32.is_lt(Geo.off_wit(c, g), 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hvi30: {U32.is_lt(U32.inc(v), 1073741824) == True{} : Bool},
+    +hsd: {U32.is_lt(U32.add(Geo.off_wit(c, g), v), 1073741824) == True{}
+           : Bool},
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(Geo.wit_size(c))) == True{} : Bool}) ->
+  EI.JSlot(EI.vset4(mv, s, k1, k2, k3, k4),
+    s, Geo.off_wit(c, g), Geo.wit_size(c), cur1, G, C):
+  +hd1 : EV.EV.TDepth(d, EI.vset1(mv, s, k1)) =
+    EV.EV.tdepth_vset(d, mv, s, k1, hdmv)
+  +hd2 : EV.EV.TDepth(d, EI.vset2(mv, s, k1, k2)) =
+    EV.EV.tdepth_vset(d, EI.vset1(mv, s, k1), U32.add(s, 1), k2, hd1)
+  +hd3 : EV.EV.TDepth(d, EI.vset3(mv, s, k1, k2, k3)) =
+    EV.EV.tdepth_vset(d, EI.vset2(mv, s, k1, k2), U32.add(s, 2), k3, hd2)
+  +hn2 : {EP.EP.pk_n(EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4),
+              U32.add(s, 2))) == U32.to_nat(n) : Nat} =
+    Equal.trans(Nat,
+      EP.EP.pk_n(EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4),
+        U32.add(s, 2))),
+      EP.EP.pk_n(k3), U32.to_nat(n),
+      Equal.cong(U32, Nat, z => EP.EP.pk_n(z),
+        EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4), U32.add(s, 2)), k3,
+        EI.vset4_at2(d, mv, s, k1, k2, k3, k4, hdmv, hlt, hs30, z2, z3)),
+      Equal.trans(Nat, EP.EP.pk_n(k3), EP.EP.pk_n(E.pack_val(ret, beta, n)),
+        U32.to_nat(n),
+        Equal.cong(U32, Nat, z => EP.EP.pk_n(z), k3, E.pack_val(ret, beta, n),
+          hk3),
+        EI.pk_n_pack(ret, beta, n, hn)))
+  +hnp2 : {EP.EP.pk_n(EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4),
+               U32.add(s, 2))) == N : Nat} =
+    Equal.trans(Nat,
+      EP.EP.pk_n(EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4),
+        U32.add(s, 2))),
+      U32.to_nat(n), N, hn2, eN)
+  +hv2 : {EP.EP.pk_val(EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4),
+               U32.add(s, 2)))
+          == U32.to_nat(U32.and(ret, 262143)) : Nat} =
+    Equal.trans(Nat,
+      EP.EP.pk_val(EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4),
+        U32.add(s, 2))),
+      EP.EP.pk_val(k3), U32.to_nat(U32.and(ret, 262143)),
+      Equal.cong(U32, Nat, z => EP.EP.pk_val(z),
+        EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4), U32.add(s, 2)), k3,
+        EI.vset4_at2(d, mv, s, k1, k2, k3, k4, hdmv, hlt, hs30, z2, z3)),
+      Equal.trans(Nat, EP.EP.pk_val(k3),
+        EP.EP.pk_val(E.pack_val(ret, beta, n)),
+        U32.to_nat(U32.and(ret, 262143)),
+        Equal.cong(U32, Nat, z => EP.EP.pk_val(z), k3,
+          E.pack_val(ret, beta, n), hk3),
+        EI.pk_val_pack_low(ret, beta, n)))
+  +pw2 : {EV.EV.vget(EI.vset4(mv, s, k1, k2, k3, k4), U32.add(s, 3)) == k4
+          : U32} =
+    EI.vset4_at3(d, mv, s, k1, k2, k3, k4, hdmv, hlt)
+  +pr2 : {EP.EP.run_off(Geo.off_wit(c, g), k4) == WCP.WC.dst(c, g, v) : U32} =
+    Equal.trans(U32, EP.EP.run_off(Geo.off_wit(c, g), k4),
+      EP.EP.run_off(Geo.off_wit(c, g), U32.inc(v)), WCP.WC.dst(c, g, v),
+      Equal.cong(U32, U32, z => EP.EP.run_off(Geo.off_wit(c, g), z), k4,
+        U32.inc(v), hk4),
+      EI.run_off_inc(c, g, v, ho, hcur30, hvi30, hsd))
+  +hlow : {Nat.is_le(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(WCP.WC.dst(c, g, v))) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(U32.to_nat(Geo.off_wit(c, g)),
+      Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)),
+      U32.to_nat(WCP.WC.dst(c, g, v)),
+      Equal.sym(Nat, U32.to_nat(WCP.WC.dst(c, g, v)),
+        Nat.add(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)), eD),
+      FT.FT.nat_le_add_l(U32.to_nat(Geo.off_wit(c, g)), U32.to_nat(v)))
+  EI.new_slot_j(EI.vset4(mv, s, k1, k2, k3, k4), s, Geo.off_wit(c, g),
+    Geo.wit_size(c), cur1, WCP.WC.dst(c, g, v), k4, n, N, ret, G, C, ids, S,
+    hn2, hv2, pw2, pr2, cp, hl, hd, hb, eN, hrun, hlow, hcw)
