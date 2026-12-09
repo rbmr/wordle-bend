@@ -9749,3 +9749,129 @@ def EI.nw_wb_lo(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
            hoffs_nat),
          hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN,
          pdN, psN, hs30, z0, z1, z2, z3, hcle, hcw))
+
+# The witness half of the whole table after a no-wrap copy: every bucket hands
+# its two slots to the bucket step above, the target's own bucket included.
+def EI.nw_wbt_hi(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +tb: U32, +cur1: Nat,
+    +hc: {U32.is_lt(c, 2147483648) == True{} : Bool},
+    +htb: {U32.is_lt(tb, Geo.ttb(c)) == True{} : Bool},
+    +hzt: {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool},
+    +htbz: {Arr.Arr.u32_zero_from(23n, tb) == True{} : Bool},
+    +hoff: {U32.is_lt(Geo.off_tt(c, g), 1073741824) == True{} : Bool},
+    +hsize: {U32.is_lt(Geo.tt_size(c), 1073741824) == True{} : Bool},
+    +hoffs: {U32.is_lt(U32.add(Geo.off_tt(c, g), Geo.tt_size(c)), 1073741824)
+             == True{} : Bool},
+    +hoffs_nat: {U32.to_nat(U32.add(Geo.off_tt(c, g), Geo.tt_size(c)))
+                 == Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                     U32.to_nat(Geo.tt_size(c))) : Nat},
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hs_end: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                        U32.to_nat(Geo.off_wit(c, g))) == True{} : Bool},
+    +hcle: {Nat.is_le(U32.to_nat(v), cur1) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(Geo.wit_size(c))) == True{} : Bool},
+    wbm: EI.WitBelow(m0, c, g, U32.to_nat(v)),
+    jw: EI.WitSlot(
+      EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+      U32.add(EP.EP.bucket(c, g, tb), 4), Geo.off_wit(c, g), Geo.wit_size(c),
+      cur1),
+    +es: {s == U32.add(EP.EP.bucket(c, g, tb), 4) : U32}) ->
+  EI.WitBelow(
+    EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), c, g,
+    cur1):
+  +b2 => +hb2 =>
+    +hbz : {Arr.Arr.u32_zero_from(23n, b2) == True{} : Bool} =
+      EI.zf23_b(c, b2, hc, hb2)
+    EI.nw_wb_hi(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, b2, cur1,
+      tb, Nat.cmp(U32.to_nat(b2), U32.to_nat(tb)), {==}, wbm(b2)(hb2), jw, es,
+      hb2, htb, hzt, hbz, htbz, hoff, hsize, hoffs, hoffs_nat, hdm0, hlay, hlt,
+      hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0,
+      z1, z2, z3, hs_end, hcle, hcw)
+
+# The same with the first slot written.
+def EI.nw_wbt_lo(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +tb: U32, +cur1: Nat,
+    +hc: {U32.is_lt(c, 2147483648) == True{} : Bool},
+    +htb: {U32.is_lt(tb, Geo.ttb(c)) == True{} : Bool},
+    +hzt: {Arr.Arr.u32_zero_from(23n, Geo.ttb(c)) == True{} : Bool},
+    +htbz: {Arr.Arr.u32_zero_from(23n, tb) == True{} : Bool},
+    +hoff: {U32.is_lt(Geo.off_tt(c, g), 1073741824) == True{} : Bool},
+    +hsize: {U32.is_lt(Geo.tt_size(c), 1073741824) == True{} : Bool},
+    +hoffs: {U32.is_lt(U32.add(Geo.off_tt(c, g), Geo.tt_size(c)), 1073741824)
+             == True{} : Bool},
+    +hoffs_nat: {U32.to_nat(U32.add(Geo.off_tt(c, g), Geo.tt_size(c)))
+                 == Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                     U32.to_nat(Geo.tt_size(c))) : Nat},
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hcur30: {U32.is_lt(v, 1073741824) == True{} : Bool},
+    +hdst30: {U32.is_lt(WCP.WC.dst(c, g, v), 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +pdN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N),
+                                    FT.FT.pow2(d)) == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(WCP.WC.dst(c, g, v)), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool},
+    +hs_end: {Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+                        U32.to_nat(Geo.off_wit(c, g))) == True{} : Bool},
+    +hcle: {Nat.is_le(U32.to_nat(v), cur1) == True{} : Bool},
+    +hcw: {Nat.is_le(cur1, U32.to_nat(Geo.wit_size(c))) == True{} : Bool},
+    wbm: EI.WitBelow(m0, c, g, U32.to_nat(v)),
+    jw: EI.WitSlot(
+      EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
+      EP.EP.bucket(c, g, tb), Geo.off_wit(c, g), Geo.wit_size(c), cur1),
+    +es: {s == U32.add(EP.EP.bucket(c, g, tb), 0) : U32}) ->
+  EI.WitBelow(
+    EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), c, g,
+    cur1):
+  +b2 => +hb2 =>
+    +hbz : {Arr.Arr.u32_zero_from(23n, b2) == True{} : Bool} =
+      EI.zf23_b(c, b2, hc, hb2)
+    EI.nw_wb_lo(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4, b2, cur1,
+      tb, Nat.cmp(U32.to_nat(b2), U32.to_nat(tb)), {==}, wbm(b2)(hb2), jw, es,
+      hb2, htb, hzt, hbz, htbz, hoff, hsize, hoffs, hoffs_nat, hdm0, hlay, hlt,
+      hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0,
+      z1, z2, z3, hs_end, hcle, hcw)
