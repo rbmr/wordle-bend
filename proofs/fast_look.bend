@@ -583,3 +583,132 @@ def EL.hi_cell(+base: U32, +k: U32,
     +hah: {U32.is_lt(U32.add(base, 4), 1073741824) == True{} : Bool}) ->
   {U32.add(U32.add(base, 4), k) == U32.add(base, U32.add(4, k)) : U32}:
   EL.add_shift(base, 4, k, ha, {==}, hk, hhk, hah)
+
+# ---------------------------------------------------------------------------
+# The lookup at the phase-92 base
+# ---------------------------------------------------------------------------
+#
+# `v` and `w` are the packed value and the witness word of the slot the lookup
+# settled on, read as phases 96/99 read them: the lower slot's cells 2 and 3 at
+# `base + 2` and `base + 3`, the upper slot's at `base + 6` and `base + 7`.
+
+def EL.lookup_lo(+m: EV.EV.Tr, +c: U32, +gg: U32, +b: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    -S: +List<+List<Nat>>, +ids: +List<U32>, +n: U32, +N: Nat,
+    ok: EP.EP.TTOk(m, c, gg, G, C),
+    +hb: {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool},
+    +base: U32, +hene: {base == EP.EP.bucket(c, gg, b) : U32},
+    +ss: U32, +v: U32, +w: U32, +run: U32,
+    +hv: {v == EP.EP.rd(m, U32.add(base, 2)) : U32},
+    +hw: {w == EP.EP.rd(m, U32.add(base, 3)) : U32},
+    +hokw: {U32.is_eq(U32.mul(A.eq01(U32.shrn(v, 19n), n), A.nz(w)), 0)
+            == False{} : Bool},
+    +hrun: {EP.EP.run_off(Geo.off_wit(c, gg), w) == run : U32},
+    hs: EP.EP.CellsFrom(m, ss, 0n, ids),
+    +hlen: {List.length(&2, U32, ids) == U32.to_nat(n) : Nat},
+    +hds: {EP.EP.decode(C, ids) == Some{S} : Maybe<&2, +List<+List<Nat>>>},
+    a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +em: {EV.EV.view(a) == m : EV.EV.Tr},
+    +hdv: EV.EV.TDepth(d, m),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +en: {n == U32.from_nat(N) : U32},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +hn: {U32.is_lt(n, 2147483648) == True{} : Bool},
+    +hflag: {TW.TW.rd(W.wcmp(a, ss, run, n, c, gg), W.wflagcell(c, gg)) == 1
+             : U32},
+    +hss: {Nat.is_lt(U32.to_nat(ss), FT.FT.pow2(d)) == True{} : Bool},
+    +hrunD: {Nat.is_lt(U32.to_nat(run), FT.FT.pow2(d)) == True{} : Bool},
+    +hssd: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), FT.FT.pow2(d)) == True{}
+            : Bool},
+    +hrund: {Nat.is_lt(Nat.add(U32.to_nat(run), N), FT.FT.pow2(d)) == True{}
+             : Bool},
+    +hssN: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), U32.to_nat(W.wflagcell(c, gg)))
+            == True{} : Bool},
+    +hflagd: {Nat.is_lt(U32.to_nat(W.wflagcell(c, gg)), FT.FT.pow2(d)) == True{}
+              : Bool},
+    +hrunN: {Nat.is_lt(U32.to_nat(W.wflagcell(c, gg)), U32.to_nat(run))
+             == True{} : Bool}) ->
+  FG.FG.LB(G, S, U32.to_nat(U32.and(v, 262143))):
+  sl0 : EP.EP.SlotOk(m, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), G, C) =
+    EI.EI.pair_fst(EP.EP.SlotOk(m, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg),
+        G, C),
+      EP.EP.SlotOk(m, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+        G, C),
+      ok(b, hb), x => y => x)
+  sl : EP.EP.SlotOk(m, base, Geo.off_wit(c, gg), G, C) =
+    %Equal.sym(U32, base, EP.EP.bucket(c, gg, b), hene)
+      : EP.EP.SlotOk(m, _, Geo.off_wit(c, gg), G, C)
+    sl0
+  EL.hit_lb(m, base, Geo.off_wit(c, gg), ss, G, C, S, ids, n, N, c, gg, sl, hs,
+    hlen, hds, v, w, run, hv, hw, hokw, hrun, a, d, hd, em, hdv, hlt, hd30, en,
+    eN, hn, hflag, hss, hrunD, hssd, hrund, hssN, hflagd, hrunN)
+
+def EL.lookup_hi(+m: EV.EV.Tr, +c: U32, +gg: U32, +b: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    -S: +List<+List<Nat>>, +ids: +List<U32>, +n: U32, +N: Nat,
+    ok: EP.EP.TTOk(m, c, gg, G, C),
+    +hb: {U32.is_lt(b, Geo.ttb(c)) == True{} : Bool},
+    +base: U32, +hene: {base == EP.EP.bucket(c, gg, b) : U32},
+    +ss: U32, +v: U32, +w: U32, +run: U32,
+    +hbase: {U32.is_lt(base, 1073741824) == True{} : Bool},
+    +hb4: {U32.is_lt(U32.add(base, 4), 1073741824) == True{} : Bool},
+    +hv: {v == EP.EP.rd(m, U32.add(base, U32.add(4, 2))) : U32},
+    +hw: {w == EP.EP.rd(m, U32.add(base, U32.add(4, 3))) : U32},
+    +hokw: {U32.is_eq(U32.mul(A.eq01(U32.shrn(v, 19n), n), A.nz(w)), 0)
+            == False{} : Bool},
+    +hrun: {EP.EP.run_off(Geo.off_wit(c, gg), w) == run : U32},
+    hs: EP.EP.CellsFrom(m, ss, 0n, ids),
+    +hlen: {List.length(&2, U32, ids) == U32.to_nat(n) : Nat},
+    +hds: {EP.EP.decode(C, ids) == Some{S} : Maybe<&2, +List<+List<Nat>>>},
+    a: Array<U32>, +d: Nat, +hd: Arr.Arr.Depth(U32, d, a),
+    +em: {EV.EV.view(a) == m : EV.EV.Tr},
+    +hdv: EV.EV.TDepth(d, m),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +en: {n == U32.from_nat(N) : U32},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +hn: {U32.is_lt(n, 2147483648) == True{} : Bool},
+    +hflag: {TW.TW.rd(W.wcmp(a, ss, run, n, c, gg), W.wflagcell(c, gg)) == 1
+             : U32},
+    +hss: {Nat.is_lt(U32.to_nat(ss), FT.FT.pow2(d)) == True{} : Bool},
+    +hrunD: {Nat.is_lt(U32.to_nat(run), FT.FT.pow2(d)) == True{} : Bool},
+    +hssd: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), FT.FT.pow2(d)) == True{}
+            : Bool},
+    +hrund: {Nat.is_lt(Nat.add(U32.to_nat(run), N), FT.FT.pow2(d)) == True{}
+             : Bool},
+    +hssN: {Nat.is_lt(Nat.add(U32.to_nat(ss), N), U32.to_nat(W.wflagcell(c, gg)))
+            == True{} : Bool},
+    +hflagd: {Nat.is_lt(U32.to_nat(W.wflagcell(c, gg)), FT.FT.pow2(d)) == True{}
+              : Bool},
+    +hrunN: {Nat.is_lt(U32.to_nat(W.wflagcell(c, gg)), U32.to_nat(run))
+             == True{} : Bool}) ->
+  FG.FG.LB(G, S, U32.to_nat(U32.and(v, 262143))):
+  sl0 : EP.EP.SlotOk(m, U32.add(EP.EP.bucket(c, gg, b), 4),
+      Geo.off_wit(c, gg), G, C) =
+    EI.EI.pair_snd(EP.EP.SlotOk(m, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg),
+        G, C),
+      EP.EP.SlotOk(m, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+        G, C),
+      ok(b, hb), x => y => y)
+  sl : EP.EP.SlotOk(m, U32.add(base, 4), Geo.off_wit(c, gg), G, C) =
+    %Equal.sym(U32, U32.add(base, 4), U32.add(EP.EP.bucket(c, gg, b), 4), 
+        Equal.cong(U32, U32, z => U32.add(z, 4), base,
+          EP.EP.bucket(c, gg, b), hene))
+      : EP.EP.SlotOk(m, _, Geo.off_wit(c, gg), G, C)
+    sl0
+  +ek2 : {U32.add(U32.add(base, 4), 2) == U32.add(base, U32.add(4, 2)) : U32} =
+    EL.hi_cell(base, 2, hbase, {==}, {==}, hb4)
+  +ek3 : {U32.add(U32.add(base, 4), 3) == U32.add(base, U32.add(4, 3)) : U32} =
+    EL.hi_cell(base, 3, hbase, {==}, {==}, hb4)
+  +hv2 : {v == EP.EP.rd(m, U32.add(U32.add(base, 4), 2)) : U32} =
+    EL.rd_cong(m, U32.add(base, U32.add(4, 2)), U32.add(U32.add(base, 4), 2),
+      v, hv, Equal.sym(U32, U32.add(U32.add(base, 4), 2),
+        U32.add(base, U32.add(4, 2)), ek2))
+  +hw2 : {w == EP.EP.rd(m, U32.add(U32.add(base, 4), 3)) : U32} =
+    EL.rd_cong(m, U32.add(base, U32.add(4, 3)), U32.add(U32.add(base, 4), 3),
+      w, hw, Equal.sym(U32, U32.add(U32.add(base, 4), 3),
+        U32.add(base, U32.add(4, 3)), ek3))
+  EL.hit_lb(m, U32.add(base, 4), Geo.off_wit(c, gg), ss, G, C, S, ids, n, N, c,
+    gg, sl, hs, hlen, hds, v, w, run, hv2, hw2, hokw, hrun, a, d, hd, em, hdv,
+    hlt, hd30, en, eN, hn, hflag, hss, hrunD, hssd, hrund, hssN, hflagd, hrunN)
