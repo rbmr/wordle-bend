@@ -7095,6 +7095,35 @@ def EI.nw_keep_jslot_go(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
      EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), s0,
      o0, w0, U32.to_nat(v), cur1, hp, hw, hcle, hcw, (r1, (c1, l1))))
 
+# A nonzero witness cell read through an equal cell of another view.
+def EI.wit_nz_back(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32,
+    +hw: {EV.EV.vget(m2, U32.add(s0, 3)) == EV.EV.vget(m, U32.add(s0, 3))
+          : U32},
+    +hwn: {U32.is_eq(EV.EV.vget(m2, U32.add(s0, 3)), 0) == False{} : Bool}) ->
+  {U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0) == False{} : Bool}:
+  Equal.trans(Bool,
+    U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0),
+    U32.is_eq(EV.EV.vget(m2, U32.add(s0, 3)), 0), False{},
+    Equal.cong(U32, Bool, z => U32.is_eq(z, 0),
+      EV.EV.vget(m, U32.add(s0, 3)), EV.EV.vget(m2, U32.add(s0, 3)),
+      Equal.sym(U32, EV.EV.vget(m2, U32.add(s0, 3)),
+        EV.EV.vget(m, U32.add(s0, 3)), hw)),
+    hwn)
+
+# A joint claim on a view from the claim's two halves, built under the old
+# view's nonzero witness. The views stay abstract here, so the joint claim and
+# the witness test are unfolded on variables only.
+def EI.jslot_back(+m: EV.EV.Tr, +m2: EV.EV.Tr, +s0: U32, +woff: U32,
+    +wsz: U32, +cur1: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +hw: {EV.EV.vget(m2, U32.add(s0, 3)) == EV.EV.vget(m, U32.add(s0, 3))
+          : U32},
+    f: @hm: {U32.is_eq(EV.EV.vget(m, U32.add(s0, 3)), 0) == False{} : Bool} ->
+      EI.SlotBody(m2, s0, woff, G, C) & EI.WitBody(m2, s0, woff, wsz, cur1)) ->
+  EI.JSlot(m2, s0, woff, wsz, cur1, G, C):
+  +hwn =>
+    f(EI.wit_nz_back(m, m2, s0, hw, hwn))
+
 # The kept slot as one joint value.
 def EI.nw_keep_jslot(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
     +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
@@ -7140,24 +7169,14 @@ def EI.nw_keep_jslot(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
     +hcw: {Nat.is_le(cur1, U32.to_nat(Geo.wit_size(c))) == True{} : Bool}) ->
   EI.JSlot(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4),
     s0, Geo.off_wit(c, g), Geo.wit_size(c), cur1, G, C):
-  +hwn =>
-    +hm : {U32.is_eq(EV.EV.vget(m0, U32.add(s0, 3)), 0) == False{} : Bool} =
-      Equal.trans(Bool,
-        U32.is_eq(EV.EV.vget(m0, U32.add(s0, 3)), 0),
-        U32.is_eq(EV.EV.vget(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v),
-          s, k1, k2, k3, k4), U32.add(s0, 3)), 0), False{},
-        Equal.cong(U32, Bool, z => U32.is_eq(z, 0),
-          EV.EV.vget(m0, U32.add(s0, 3)),
-          EV.EV.vget(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2,
-            k3, k4), U32.add(s0, 3)),
-          Equal.sym(U32, EV.EV.vget(EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint,
-            v), s, k1, k2, k3, k4), U32.add(s0, 3)),
-            EV.EV.vget(m0, U32.add(s0, 3)), hw)),
-        hwn)
-    EI.nw_keep_jslot_go(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
-      s0, cur1, G, C, j(hm), hp, hw, hdm0, hlay, hlt, hfit, htot30, hsrc30,
-      hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0, z1, z2, z3, hs_end,
-      hcle, hcw)
+  EI.jslot_back(m0,
+    EI.vset4(WCP.WC.nwv(m0, src, c, g, n, hint, v), s, k1, k2, k3, k4), s0,
+    Geo.off_wit(c, g), Geo.wit_size(c), cur1, G, C, hw,
+    hm =>
+      EI.nw_keep_jslot_go(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+        s0, cur1, G, C, j(hm), hp, hw, hdm0, hlay, hlt, hfit, htot30, hsrc30,
+        hn30, hcur30, hdst30, hwt, eN, pdN, psN, hs30, z0, z1, z2, z3, hs_end,
+        hcle, hcw))
 
 # ---------------------------------------------------------------------------
 # Slot disjointness from the cell order
