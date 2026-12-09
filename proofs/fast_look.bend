@@ -498,3 +498,88 @@ def EL.hit_lb(+m: EV.EV.Tr, +s: U32, +woff: U32, +ss: U32,
     v, w, run, hv, hw, hshrn, hw0, hrun, a, d, hd, em, hdv, hlt, hd30, en,
     eN, hn, hflag, hss, hrunD, hssd, hrund, hssN, hflagd, hrunN)
 
+
+# ---------------------------------------------------------------------------
+# The cells phase 92 computes
+# ---------------------------------------------------------------------------
+#
+# Phase 92 reads the two hash words, masks one into a bucket number `b` and
+# computes `base = off_tt + b * 8`, the bucket's first cell. The bucket number
+# is below the bucket count, so `base` is the bucket `EP.bucket` names. The
+# four cells of the upper slot are `base + 4 .. base + 7` and those of the
+# lower slot are `base .. base + 3`.
+
+def EL.probe_slot(+c: U32, +gg: U32, +bcur: U32,
+    +hc: {U32.is_lt(c, 2147483648) == True{} : Bool}) ->
+  Arr.Arr.DPair<
+    {U32.is_lt(U32.and(bcur, E.ttmask(c)), Geo.ttb(c)) == True{} : Bool},
+    {U32.add(Geo.off_tt(c, gg),
+       U32.mul(U32.and(bcur, E.ttmask(c)), 8))
+     == EP.EP.bucket(c, gg, U32.and(bcur, E.ttmask(c))) : U32}>:
+  EI.EI.bucket_mask0(c, gg, bcur, hc)
+
+# `a + (h + k) == (a + h) + k` when the inner sum does not wrap.
+def EL.add_shift(+a: U32, +h: U32, +k: U32,
+    +ha: {U32.is_lt(a, 1073741824) == True{} : Bool},
+    +hh: {U32.is_lt(h, 1073741824) == True{} : Bool},
+    +hk: {U32.is_lt(k, 1073741824) == True{} : Bool},
+    +hhk: {U32.is_lt(U32.add(h, k), 1073741824) == True{} : Bool},
+    +hah: {U32.is_lt(U32.add(a, h), 1073741824) == True{} : Bool}) ->
+  {U32.add(U32.add(a, h), k) == U32.add(a, U32.add(h, k)) : U32}:
+  +e1 : {U32.to_nat(U32.add(U32.add(a, h), k))
+         == Nat.add(Nat.add(U32.to_nat(a), U32.to_nat(h)), U32.to_nat(k))
+         : Nat} =
+    Equal.trans(Nat, U32.to_nat(U32.add(U32.add(a, h), k)),
+      Nat.add(U32.to_nat(U32.add(a, h)), U32.to_nat(k)),
+      Nat.add(Nat.add(U32.to_nat(a), U32.to_nat(h)), U32.to_nat(k)),
+      GL.GL.add_nat(U32.add(a, h), k, hah, hk),
+      Equal.cong(Nat, Nat, z => Nat.add(z, U32.to_nat(k)),
+        U32.to_nat(U32.add(a, h)),
+        Nat.add(U32.to_nat(a), U32.to_nat(h)),
+        GL.GL.add_nat(a, h, ha, hh)))
+  +e2 : {U32.to_nat(U32.add(a, U32.add(h, k)))
+         == Nat.add(U32.to_nat(a), Nat.add(U32.to_nat(h), U32.to_nat(k)))
+         : Nat} =
+    Equal.trans(Nat, U32.to_nat(U32.add(a, U32.add(h, k))),
+      Nat.add(U32.to_nat(a), U32.to_nat(U32.add(h, k))),
+      Nat.add(U32.to_nat(a), Nat.add(U32.to_nat(h), U32.to_nat(k))),
+      GL.GL.add_nat(a, U32.add(h, k), ha, hhk),
+      Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(a), z),
+        U32.to_nat(U32.add(h, k)),
+        Nat.add(U32.to_nat(h), U32.to_nat(k)),
+        GL.GL.add_nat(h, k, hh, hk)))
+  EI.EI.u32_eq_of_nat_eq(U32.add(U32.add(a, h), k),
+    U32.add(a, U32.add(h, k)),
+    Equal.trans(Nat, U32.to_nat(U32.add(U32.add(a, h), k)),
+      Nat.add(Nat.add(U32.to_nat(a), U32.to_nat(h)), U32.to_nat(k)),
+      U32.to_nat(U32.add(a, U32.add(h, k))), e1,
+      Equal.trans(Nat,
+        Nat.add(Nat.add(U32.to_nat(a), U32.to_nat(h)), U32.to_nat(k)),
+        Nat.add(U32.to_nat(a), Nat.add(U32.to_nat(h), U32.to_nat(k))),
+        U32.to_nat(U32.add(a, U32.add(h, k))),
+        NatProof.NatPrf.add_assoc(U32.to_nat(a), U32.to_nat(h),
+          U32.to_nat(k)),
+        Equal.sym(Nat, U32.to_nat(U32.add(a, U32.add(h, k))),
+          Nat.add(U32.to_nat(a), Nat.add(U32.to_nat(h), U32.to_nat(k))),
+          e2))))
+
+# Read a cell whose index is a different spelling of the same one.
+def EL.rd_cong(+m: EV.EV.Tr, +i: U32, +j: U32, +v: U32,
+    +hv: {v == EP.EP.rd(m, i) : U32}, +e: {i == j : U32}) ->
+  {v == EP.EP.rd(m, j) : U32}:
+  Equal.trans(U32, v, EP.EP.rd(m, i), EP.EP.rd(m, j), hv,
+    Equal.cong(U32, U32, z => EP.EP.rd(m, z), i, j, e))
+
+# The lower slot's four cells, read as `base + 0 .. base + 3`.
+def EL.lo_cell(+base: U32, +k: U32) ->
+  {U32.add(U32.add(base, 0), k) == U32.add(base, k) : U32}:
+  EI.EI.add0_l(base, k)
+
+# The upper slot's four cells, read as `base + 4 .. base + 7`.
+def EL.hi_cell(+base: U32, +k: U32,
+    +ha: {U32.is_lt(base, 1073741824) == True{} : Bool},
+    +hk: {U32.is_lt(k, 1073741824) == True{} : Bool},
+    +hhk: {U32.is_lt(U32.add(4, k), 1073741824) == True{} : Bool},
+    +hah: {U32.is_lt(U32.add(base, 4), 1073741824) == True{} : Bool}) ->
+  {U32.add(U32.add(base, 4), k) == U32.add(base, U32.add(4, k)) : U32}:
+  EL.add_shift(base, 4, k, ha, {==}, hk, hhk, hah)
