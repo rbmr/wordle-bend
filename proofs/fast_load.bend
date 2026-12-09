@@ -3409,6 +3409,1706 @@ def WL.fill_g_frame(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
       %eb : {EV.EV.vget(EV.EV.view(T.fill_g(gtext, c, gg, _)), j) == EV.EV.vget(EV.EV.view(a), j) : U32}
       eboth)
 
+# 3.4: T.fill_c contents and frame.
+
+def WL.set4_use(-R: Array<U32> -> Type, a: Array<U32>,
+    +i1: U32, +v1: U32, +i2: U32, +v2: U32,
+    +i3: U32, +v3: U32, +i4: U32, +v4: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @b: Array<U32> ->
+       {b == Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, a, i1, v1), i2, v2), i3, v3), i4, v4) : Array<U32>} ->
+       {EV.EV.view(b) == EV.EV.vset(EV.EV.vset(EV.EV.vset(EV.EV.vset(m, i1, v1), i2, v2), i3, v3), i4, v4) : EV.EV.Tr} -> R(b)) ->
+  R(Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, a, i1, v1), i2, v2), i3, v3), i4, v4)):
+  WL.set2_use(
+    x => R(Array.set(U32, Array.set(U32, x, i3, v3), i4, v4)),
+    a, i1, v1, i2, v2, m, evm,
+    b2 => eb2 => evb2 =>
+      WL.set2_use(
+        R, b2, i3, v3, i4, v4, EV.EV.vset(EV.EV.vset(m, i1, v1), i2, v2), evb2,
+        b4 => eb4 => evb4 =>
+          +eb4a : {b4 == Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, a, i1, v1), i2, v2), i3, v3), i4, v4) : Array<U32>} =
+            Equal.trans(Array<U32>,
+              b4,
+              Array.set(U32, Array.set(U32, b2, i3, v3), i4, v4),
+              Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, a, i1, v1), i2, v2), i3, v3), i4, v4),
+              eb4,
+              Equal.cong(Array<U32>, Array<U32>, z => Array.set(U32, Array.set(U32, z, i3, v3), i4, v4),
+                b2, Array.set(U32, Array.set(U32, a, i1, v1), i2, v2), eb2))
+          k(b4, eb4a, evb4)))
+
+def WL.set8_use(-R: Array<U32> -> Type, a: Array<U32>,
+    +i1: U32, +v1: U32, +i2: U32, +v2: U32,
+    +i3: U32, +v3: U32, +i4: U32, +v4: U32,
+    +i5: U32, +v5: U32, +i6: U32, +v6: U32,
+    +i7: U32, +v7: U32, +i8: U32, +v8: U32,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @b: Array<U32> ->
+       {b == Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32,
+              Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, a, i1, v1), i2, v2), i3, v3), i4, v4),
+              i5, v5), i6, v6), i7, v7), i8, v8) : Array<U32>} ->
+       {EV.EV.view(b) == EV.EV.vset(EV.EV.vset(EV.EV.vset(EV.EV.vset(
+              EV.EV.vset(EV.EV.vset(EV.EV.vset(EV.EV.vset(m, i1, v1), i2, v2), i3, v3), i4, v4),
+              i5, v5), i6, v6), i7, v7), i8, v8) : EV.EV.Tr} -> R(b)) ->
+  R(Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32,
+    Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, a, i1, v1), i2, v2), i3, v3), i4, v4),
+    i5, v5), i6, v6), i7, v7), i8, v8)):
+  +m4 = EV.EV.vset(EV.EV.vset(EV.EV.vset(EV.EV.vset(m, i1, v1), i2, v2), i3, v3), i4, v4)
+  WL.set4_use(
+    x => R(Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, x, i5, v5), i6, v6), i7, v7), i8, v8)),
+    a, i1, v1, i2, v2, i3, v3, i4, v4, m, evm,
+    b4 => eb4 => evb4 =>
+      WL.set4_use(
+        R, b4, i5, v5, i6, v6, i7, v7, i8, v8, m4, evb4,
+        b8 => eb8 => evb8 =>
+          +eb8a : {b8 == Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32,
+                     Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, a, i1, v1), i2, v2), i3, v3), i4, v4),
+                     i5, v5), i6, v6), i7, v7), i8, v8) : Array<U32>} =
+            Equal.trans(Array<U32>,
+              b8,
+              Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, b4, i5, v5), i6, v6), i7, v7), i8, v8),
+              Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32,
+                Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, a, i1, v1), i2, v2), i3, v3), i4, v4),
+                i5, v5), i6, v6), i7, v7), i8, v8),
+              eb8,
+              Equal.cong(Array<U32>, Array<U32>,
+                z => Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, z, i5, v5), i6, v6), i7, v7), i8, v8),
+                b4, Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, a, i1, v1), i2, v2), i3, v3), i4, v4), eb4))
+          k(b8, eb8a, evb8)))
+
+# Candidate layout order lemmas and region cell ranges.
+
+def WL.off_cmask_le_cat(+c: U32, +g: U32, +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_cmask(c, g)), U32.to_nat(G.off_cat(c, g))) == True{} : Bool}:
+  GL.GL.le_next(G.off_cmask(c, g), c, G.off_cat(c, g), GL.GL.off_cmask_nat(c, g, h))
+
+def WL.off_cat_le_cdup(+c: U32, +g: U32, +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_cat(c, g)), U32.to_nat(G.off_cdup(c, g))) == True{} : Bool}:
+  GL.GL.le_next(G.off_cat(c, g), U32.mul(5, c), G.off_cdup(c, g), GL.GL.off_cat_nat(c, g, h))
+
+def WL.off_cdup_le_c2g(+c: U32, +g: U32, +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_cdup(c, g)), U32.to_nat(G.off_c2g(c, g))) == True{} : Bool}:
+  GL.GL.le_next(G.off_cdup(c, g), c, G.off_c2g(c, g), GL.GL.off_cdup_nat(c, g, h))
+
+def WL.off_c2g_le_gmask(+c: U32, +g: U32, +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_c2g(c, g)), U32.to_nat(G.off_gmask(c, g))) == True{} : Bool}:
+  GL.GL.le_next(G.off_c2g(c, g), c, G.off_gmask(c, g), GL.GL.off_c2g_nat(c, g, h))
+
+def WL.off_c2g_le_gpack(+c: U32, +g: U32, +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_c2g(c, g)), U32.to_nat(G.off_gpack(c, g))) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_c2g(c, g)), U32.to_nat(G.off_gmask(c, g)),
+    U32.to_nat(G.off_gpack(c, g)), WL.off_c2g_le_gmask(c, g, h), WL.off_gmask_le_gpack(c, g, h))
+
+def WL.off_c2g_le_cpack(+c: U32, +g: U32, +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_c2g(c, g)), U32.to_nat(G.off_cpack(c, g))) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_c2g(c, g)), U32.to_nat(G.off_gpack(c, g)),
+    U32.to_nat(G.off_cpack(c, g)), WL.off_c2g_le_gpack(c, g, h), WL.off_gpack_le_cpack(c, g, h))
+
+def WL.off_c2g_le_tot(+c: U32, +g: U32, +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_c2g(c, g)), U32.to_nat(G.total_size(c, g))) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_c2g(c, g)), U32.to_nat(G.off_cpack(c, g)),
+    U32.to_nat(G.total_size(c, g)), WL.off_c2g_le_cpack(c, g, h), TB.TB.off_cpack_le_tot(c, g, h))
+
+def WL.off_cdup_le_tot(+c: U32, +g: U32, +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_cdup(c, g)), U32.to_nat(G.total_size(c, g))) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_cdup(c, g)), U32.to_nat(G.off_c2g(c, g)),
+    U32.to_nat(G.total_size(c, g)), WL.off_cdup_le_c2g(c, g, h), WL.off_c2g_le_tot(c, g, h))
+
+def WL.off_cat_le_tot(+c: U32, +g: U32, +h: {G.layout_ok(c, g) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_cat(c, g)), U32.to_nat(G.total_size(c, g))) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_cat(c, g)), U32.to_nat(G.off_cdup(c, g)),
+    U32.to_nat(G.total_size(c, g)), WL.off_cat_le_cdup(c, g, h), WL.off_cdup_le_tot(c, g, h))
+
+def WL.nat_mul5_comm(+x: Nat) -> {Nat.mul(5n, x) == Nat.mul(x, 5n) : Nat}:
+  match x:
+    case 0n:
+      {==}
+    case 1n+xp:
+      +e1 : {Nat.mul(5n, 1n+xp) == Nat.add(Nat.mul(5n, xp), 5n) : Nat} =
+        TB.TB.nat_mul_succ_r(5n, xp)
+      +e2 : {Nat.add(Nat.mul(5n, xp), 5n) == Nat.add(5n, Nat.mul(5n, xp)) : Nat} =
+        NatProof.NatPrf.add_comm(Nat.mul(5n, xp), 5n)
+      +e3 : {Nat.add(5n, Nat.mul(5n, xp)) == Nat.mul(1n+xp, 5n) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(5n, z), Nat.mul(5n, xp), Nat.mul(xp, 5n),
+          WL.nat_mul5_comm(xp))
+      Equal.trans(Nat, Nat.mul(5n, 1n+xp), Nat.add(Nat.mul(5n, xp), 5n), Nat.mul(1n+xp, 5n),
+        e1, Equal.trans(Nat, Nat.add(Nat.mul(5n, xp), 5n), Nat.add(5n, Nat.mul(5n, xp)), Nat.mul(1n+xp, 5n), e2, e3))
+
+def WL.nat_mul5_add_lt(+a: Nat, +r: Nat, +b: Nat,
+    +hr: {Nat.is_lt(r, 5n) == True{} : Bool},
+    +hab: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(Nat.mul(5n, a), r), Nat.mul(5n, b)) == True{} : Bool}:
+  +hlt : {Nat.is_lt(Nat.add(Nat.mul(a, 5n), r), Nat.mul(b, 5n)) == True{} : Bool} =
+    TB.TB.fb_cell_lt_prod(a, b, r, 5n, hab, hr)
+  %Equal.sym(Nat, Nat.mul(5n, b), Nat.mul(b, 5n), WL.nat_mul5_comm(b)) : {
+    Nat.is_lt(Nat.add(Nat.mul(5n, a), r), _) == True{} : Bool}
+  %Equal.sym(Nat, Nat.mul(5n, a), Nat.mul(a, 5n), WL.nat_mul5_comm(a)) : {
+    Nat.is_lt(Nat.add(_, r), Nat.mul(b, 5n)) == True{} : Bool}
+  hlt
+
+def WL.cat_idx_lt_5c(+c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool},
+    +r: U32, +hr: {U32.is_lt(r, 5) == True{} : Bool}) ->
+  Arr.Arr.DPair<{U32.to_nat(U32.add(U32.mul(5, n), r)) == Nat.add(U32.to_nat(U32.mul(5, n)), U32.to_nat(r)) : Nat},
+                {U32.is_lt(U32.add(U32.mul(5, n), r), U32.mul(5, c)) == True{} : Bool}>:
+  +hn_nat = WL.u32_lt_to_nat_lt(n, c, hn)
+  +hn28 : {Arr.Arr.u32_zero_from(28n, n) == True{} : Bool} =
+    TB.TB.u32_zero_from_of_lt(28n, n, c, hn_nat, hc28)
+  +em5n : {U32.to_nat(U32.mul(5, n)) == Nat.mul(5n, U32.to_nat(n)) : Nat} =
+    FM.FM.u32_mul_nat(5, n, 3n, 28n, {==}, hn28, {==})
+  +em5c : {U32.to_nat(U32.mul(5, c)) == Nat.mul(5n, U32.to_nat(c)) : Nat} =
+    FM.FM.u32_mul_nat(5, c, 3n, 28n, {==}, hc28, {==})
+  +hr_nat = WL.u32_lt_to_nat_lt(r, 5, hr)
+  +hlt_mul : {Nat.is_lt(Nat.add(Nat.mul(5n, U32.to_nat(n)), U32.to_nat(r)), Nat.mul(5n, U32.to_nat(c))) == True{} : Bool} =
+    WL.nat_mul5_add_lt(U32.to_nat(n), U32.to_nat(r), U32.to_nat(c), hr_nat, hn_nat)
+  +h5n_nat : {Nat.is_lt(U32.to_nat(U32.mul(5, n)), Nat.mul(5n, U32.to_nat(c))) == True{} : Bool} =
+    %Equal.sym(Nat, U32.to_nat(U32.mul(5, n)), Nat.mul(5n, U32.to_nat(n)), em5n) : {
+      Nat.is_lt(_, Nat.mul(5n, U32.to_nat(c))) == True{} : Bool}
+    NatProof.Nat.is_le_lt_trans(Nat.mul(5n, U32.to_nat(n)),
+      Nat.add(Nat.mul(5n, U32.to_nat(n)), U32.to_nat(r)),
+      Nat.mul(5n, U32.to_nat(c)),
+      FT.FT.nat_le_add_l(Nat.mul(5n, U32.to_nat(n)), U32.to_nat(r)),
+      hlt_mul)
+  +h5n_u32 : {U32.is_lt(U32.mul(5, n), 2147483648) == True{} : Bool} =
+    GL.GL.lt_lt_trans(U32.mul(5, n), U32.mul(5, c), 2147483648,
+      TB.TB.u32_lt_of_nat(U32.mul(5, n), U32.mul(5, c),
+        %Equal.sym(Nat, U32.to_nat(U32.mul(5, c)), Nat.mul(5n, U32.to_nat(c)), em5c) : {
+          Nat.is_lt(U32.to_nat(U32.mul(5, n)), _) == True{} : Bool}
+        h5n_nat),
+      GL.GL.lt_lt_trans(U32.mul(5, c), 1073741824, 2147483648, GL.GL.mul5c_lt(c, gg, hlay), {==}))
+  +hr_big : {U32.is_lt(r, 2147483648) == True{} : Bool} =
+    GL.GL.lt_lt_trans(r, 5, 2147483648, hr, {==})
+  +eadd : {U32.to_nat(U32.add(U32.mul(5, n), r)) == Nat.add(U32.to_nat(U32.mul(5, n)), U32.to_nat(r)) : Nat} =
+    FU.FU.u32_add_nat(U32.mul(5, n), r, h5n_u32, hr_big)
+  +hlt_nat : {Nat.is_lt(U32.to_nat(U32.add(U32.mul(5, n), r)), U32.to_nat(U32.mul(5, c))) == True{} : Bool} =
+    %Equal.sym(Nat, U32.to_nat(U32.add(U32.mul(5, n), r)), Nat.add(U32.to_nat(U32.mul(5, n)), U32.to_nat(r)), eadd) : {
+      Nat.is_lt(_, U32.to_nat(U32.mul(5, c))) == True{} : Bool}
+    %Equal.sym(Nat, U32.to_nat(U32.mul(5, c)), Nat.mul(5n, U32.to_nat(c)), em5c) : {
+      Nat.is_lt(Nat.add(U32.to_nat(U32.mul(5, n)), U32.to_nat(r)), _) == True{} : Bool}
+    %Equal.sym(Nat, U32.to_nat(U32.mul(5, n)), Nat.mul(5n, U32.to_nat(n)), em5n) : {
+      Nat.is_lt(Nat.add(_, U32.to_nat(r)), Nat.mul(5n, U32.to_nat(c))) == True{} : Bool}
+    hlt_mul
+  Arr.DPair{eadd, TB.TB.u32_lt_of_nat(U32.add(U32.mul(5, n), r), U32.mul(5, c), hlt_nat)}
+
+def WL.cmask_range(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool}) ->
+  WL.CellRange<d, G.off_cmask(c, gg), G.off_cat(c, gg), U32.add(G.off_cmask(c, gg), n)>:
+  WL.region_cell_range(d, G.off_cmask(c, gg), c, G.off_cat(c, gg), n, G.total_size(c, gg),
+    GL.GL.off_cmask_lt(c, gg, hlay), GL.GL.c_lt(c, gg, hlay),
+    GL.GL.off_cmask_nat(c, gg, hlay), WL.off_cat_le_tot(c, gg, hlay), hfit, hn)
+
+def WL.cdup_range(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool}) ->
+  WL.CellRange<d, G.off_cdup(c, gg), G.off_c2g(c, gg), U32.add(G.off_cdup(c, gg), n)>:
+  WL.region_cell_range(d, G.off_cdup(c, gg), c, G.off_c2g(c, gg), n, G.total_size(c, gg),
+    GL.GL.off_cdup_lt(c, gg, hlay), GL.GL.c_lt(c, gg, hlay),
+    GL.GL.off_cdup_nat(c, gg, hlay), WL.off_c2g_le_tot(c, gg, hlay), hfit, hn)
+
+def WL.cpack_range(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool}) ->
+  WL.CellRange<d, G.off_cpack(c, gg), G.off_gcls(c, gg), U32.add(G.off_cpack(c, gg), n)>:
+  WL.region_cell_range(d, G.off_cpack(c, gg), c, G.off_gcls(c, gg), n, G.total_size(c, gg),
+    GL.GL.off_cpack_lt(c, gg, hlay), GL.GL.c_lt(c, gg, hlay),
+    GL.GL.off_cpack_nat(c, gg, hlay), TB.TB.off_gcls_le_tot(c, gg, hlay), hfit, hn)
+
+def WL.cat_oa_r_eq(+c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool},
+    +r: U32, +hr: {U32.is_lt(r, 5) == True{} : Bool}) ->
+  Arr.Arr.DPair<{U32.is_lt(U32.add(U32.mul(5, n), r), U32.mul(5, c)) == True{} : Bool},
+                {U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, n)), r)
+                 == U32.add(G.off_cat(c, gg), U32.add(U32.mul(5, n), r)) : U32}>:
+  +p = WL.cat_idx_lt_5c(c, gg, hlay, hc28, n, hn, r, hr)
+  +e5nr = WL.dp_fst({U32.to_nat(U32.add(U32.mul(5, n), r)) == Nat.add(U32.to_nat(U32.mul(5, n)), U32.to_nat(r)) : Nat},
+    {U32.is_lt(U32.add(U32.mul(5, n), r), U32.mul(5, c)) == True{} : Bool}, p)
+  +hlt = WL.dp_snd({U32.to_nat(U32.add(U32.mul(5, n), r)) == Nat.add(U32.to_nat(U32.mul(5, n)), U32.to_nat(r)) : Nat},
+    {U32.is_lt(U32.add(U32.mul(5, n), r), U32.mul(5, c)) == True{} : Bool}, p)
+  +h0 : {U32.is_lt(U32.mul(5, n), U32.mul(5, c)) == True{} : Bool} =
+    %WL.u32_add_zero_r(U32.mul(5, n)) : {U32.is_lt(_, U32.mul(5, c)) == True{} : Bool}
+    WL.dp_snd({U32.to_nat(U32.add(U32.mul(5, n), 0)) == Nat.add(U32.to_nat(U32.mul(5, n)), U32.to_nat(0)) : Nat},
+      {U32.is_lt(U32.add(U32.mul(5, n), 0), U32.mul(5, c)) == True{} : Bool},
+      WL.cat_idx_lt_5c(c, gg, hlay, hc28, n, hn, 0, {==}))
+  +hoc = GL.GL.off_cat_lt(c, gg, hlay)
+  +h5c = GL.GL.mul5c_lt(c, gg, hlay)
+  +eoa = WL.in_region_add(G.off_cat(c, gg), U32.mul(5, c), U32.mul(5, n), hoc, h5c, h0)
+  +oa = U32.add(G.off_cat(c, gg), U32.mul(5, n))
+  +hoa_nat_lt : {Nat.is_lt(U32.to_nat(oa), U32.to_nat(G.off_cdup(c, gg))) == True{} : Bool} =
+    %Equal.sym(Nat, U32.to_nat(G.off_cdup(c, gg)),
+      Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, c))),
+      GL.GL.off_cat_nat(c, gg, hlay)) : {
+      Nat.is_lt(U32.to_nat(oa), _) == True{} : Bool}
+    %Equal.sym(Nat, U32.to_nat(oa), Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, n))), eoa) : {
+      Nat.is_lt(_, Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, c)))) == True{} : Bool}
+    WL.nat_add_lt_l(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, n)), U32.to_nat(U32.mul(5, c)),
+      WL.u32_lt_to_nat_lt(U32.mul(5, n), U32.mul(5, c), h0))
+  +hoa_lt30 : {U32.is_lt(oa, 1073741824) == True{} : Bool} =
+    GL.GL.lt_lt_trans(oa, G.off_cdup(c, gg), 1073741824,
+      TB.TB.u32_lt_of_nat(oa, G.off_cdup(c, gg), hoa_nat_lt), GL.GL.off_cdup_lt(c, gg, hlay))
+  +hr_lt30 : {U32.is_lt(r, 1073741824) == True{} : Bool} = GL.GL.lt_lt_trans(r, 5, 1073741824, hr, {==})
+  +h5nr_lt30 : {U32.is_lt(U32.add(U32.mul(5, n), r), 1073741824) == True{} : Bool} =
+    GL.GL.lt_lt_trans(U32.add(U32.mul(5, n), r), U32.mul(5, c), 1073741824, hlt, h5c)
+  +elhs : {U32.to_nat(U32.add(oa, r))
+           == Nat.add(Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, n))), U32.to_nat(r)) : Nat} =
+    Equal.trans(Nat,
+      U32.to_nat(U32.add(oa, r)),
+      Nat.add(U32.to_nat(oa), U32.to_nat(r)),
+      Nat.add(Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, n))), U32.to_nat(r)),
+      GL.GL.add_nat(oa, r, hoa_lt30, hr_lt30),
+      Equal.cong(Nat, Nat, z => Nat.add(z, U32.to_nat(r)),
+        U32.to_nat(oa), Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, n))), eoa))
+  +erhs : {U32.to_nat(U32.add(G.off_cat(c, gg), U32.add(U32.mul(5, n), r)))
+           == Nat.add(Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, n))), U32.to_nat(r)) : Nat} =
+    Equal.trans(Nat,
+      U32.to_nat(U32.add(G.off_cat(c, gg), U32.add(U32.mul(5, n), r))),
+      Nat.add(U32.to_nat(G.off_cat(c, gg)), Nat.add(U32.to_nat(U32.mul(5, n)), U32.to_nat(r))),
+      Nat.add(Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, n))), U32.to_nat(r)),
+      Equal.trans(Nat,
+        U32.to_nat(U32.add(G.off_cat(c, gg), U32.add(U32.mul(5, n), r))),
+        Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.add(U32.mul(5, n), r))),
+        Nat.add(U32.to_nat(G.off_cat(c, gg)), Nat.add(U32.to_nat(U32.mul(5, n)), U32.to_nat(r))),
+        GL.GL.add_nat(G.off_cat(c, gg), U32.add(U32.mul(5, n), r), hoc, h5nr_lt30),
+        Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(G.off_cat(c, gg)), z),
+          U32.to_nat(U32.add(U32.mul(5, n), r)), Nat.add(U32.to_nat(U32.mul(5, n)), U32.to_nat(r)), e5nr)),
+      Equal.sym(Nat,
+        Nat.add(Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, n))), U32.to_nat(r)),
+        Nat.add(U32.to_nat(G.off_cat(c, gg)), Nat.add(U32.to_nat(U32.mul(5, n)), U32.to_nat(r))),
+        NatProof.NatPrf.add_assoc(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, n)), U32.to_nat(r))))
+  Arr.DPair{hlt,
+    TB.TB.u32_to_nat_inj(
+      U32.add(oa, r), U32.add(G.off_cat(c, gg), U32.add(U32.mul(5, n), r)),
+      Equal.trans(Nat,
+        U32.to_nat(U32.add(oa, r)),
+        Nat.add(Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, n))), U32.to_nat(r)),
+        U32.to_nat(U32.add(G.off_cat(c, gg), U32.add(U32.mul(5, n), r))),
+        elhs,
+        Equal.sym(Nat,
+          U32.to_nat(U32.add(G.off_cat(c, gg), U32.add(U32.mul(5, n), r))),
+          Nat.add(Nat.add(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(U32.mul(5, n))), U32.to_nat(r)),
+          erhs)))}
+
+def WL.cat_range(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool},
+    +r: U32, +hr: {U32.is_lt(r, 5) == True{} : Bool}) ->
+  WL.CellRange<d, G.off_cat(c, gg), G.off_cdup(c, gg),
+               U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, n)), r)>:
+  +p = WL.cat_oa_r_eq(c, gg, hlay, hc28, n, hn, r, hr)
+  +hlt = WL.dp_fst({U32.is_lt(U32.add(U32.mul(5, n), r), U32.mul(5, c)) == True{} : Bool},
+    {U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, n)), r)
+     == U32.add(G.off_cat(c, gg), U32.add(U32.mul(5, n), r)) : U32}, p)
+  +eq = WL.dp_snd({U32.is_lt(U32.add(U32.mul(5, n), r), U32.mul(5, c)) == True{} : Bool},
+    {U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, n)), r)
+     == U32.add(G.off_cat(c, gg), U32.add(U32.mul(5, n), r)) : U32}, p)
+  %Equal.sym(U32,
+    U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, n)), r),
+    U32.add(G.off_cat(c, gg), U32.add(U32.mul(5, n), r)), eq) :
+    WL.CellRange<d, G.off_cat(c, gg), G.off_cdup(c, gg), _>
+  WL.region_cell_range(d, G.off_cat(c, gg), U32.mul(5, c), G.off_cdup(c, gg),
+    U32.add(U32.mul(5, n), r), G.total_size(c, gg),
+    GL.GL.off_cat_lt(c, gg, hlay), GL.GL.mul5c_lt(c, gg, hlay),
+    GL.GL.off_cat_nat(c, gg, hlay), WL.off_cdup_le_tot(c, gg, hlay), hfit, hlt)
+
+def WL.cat0_range(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool}) ->
+  WL.CellRange<d, G.off_cat(c, gg), G.off_cdup(c, gg),
+               U32.add(G.off_cat(c, gg), U32.mul(5, n))>:
+  +oa = U32.add(G.off_cat(c, gg), U32.mul(5, n))
+  %WL.u32_add_zero_r(oa) : WL.CellRange<d, G.off_cat(c, gg), G.off_cdup(c, gg), _>
+  WL.cat_range(d, c, gg, hlay, hfit, hc28, n, hn, 0, {==})
+
+def WL.low_c_range(+d: Nat, +c: U32, +gg: U32,
+    +off: U32, +next: U32, +cell: U32,
+    +ho: {Nat.is_le(U32.to_nat(G.off_cmask(c, gg)), U32.to_nat(off)) == True{} : Bool},
+    +hn: {Nat.is_le(U32.to_nat(next), U32.to_nat(G.off_c2g(c, gg))) == True{} : Bool},
+    r: WL.CellRange<d, off, next, cell>) ->
+  WL.CellRange<d, G.off_cmask(c, gg), G.off_c2g(c, gg), cell>:
+  match r:
+    case CellRange{+hlo, +hhi, +hzf}:
+      CellRange{
+        NatProof.Nat.is_le_trans(U32.to_nat(G.off_cmask(c, gg)), U32.to_nat(off), U32.to_nat(cell), ho, hlo),
+        NatProof.Nat.is_lt_le_trans(U32.to_nat(cell), U32.to_nat(next), U32.to_nat(G.off_c2g(c, gg)), hhi, hn),
+        hzf}
+
+def WL.low_c_lt_cpack(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +cell: U32, +cp: U32,
+    rc: WL.CellRange<d, G.off_cmask(c, gg), G.off_c2g(c, gg), cell>,
+    +hcp: {Nat.is_le(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(cp)) == True{} : Bool}) ->
+  {U32.is_eq(cell, cp) == False{} : Bool}:
+  match rc:
+    case CellRange{+hlo, +hhi, +hzf}:
+      WL.ne_of_cell_lt_bound(cell, G.off_cpack(c, gg), cp,
+        NatProof.Nat.is_lt_le_trans(U32.to_nat(cell), U32.to_nat(G.off_c2g(c, gg)),
+          U32.to_nat(G.off_cpack(c, gg)), hhi, WL.off_c2g_le_cpack(c, gg, hlay)),
+        hcp)
+
+def WL.outside_c(+c: U32, +gg: U32, +j: U32) -> Bool:
+  Bool.or(U32.is_lt(j, G.off_cmask(c, gg)),
+    Bool.or(Bool.and(U32.is_ge(j, G.off_c2g(c, gg)), U32.is_lt(j, G.off_cpack(c, gg))),
+      U32.is_ge(j, G.off_gcls(c, gg))))
+
+def WL.outside_c_low_b2(+c: U32, +gg: U32, +cell: U32, +j: U32,
+    +hhi: {Nat.is_lt(U32.to_nat(cell), U32.to_nat(G.off_c2g(c, gg))) == True{} : Bool},
+    andp: {U32.is_ge(j, G.off_c2g(c, gg)) == True{} : Bool}
+        & {U32.is_lt(j, G.off_cpack(c, gg)) == True{} : Bool}) ->
+  {U32.is_eq(cell, j) == False{} : Bool}:
+  (hge, hlt) = andp
+  WL.ne_of_cell_lt_bound(cell, G.off_c2g(c, gg), j, hhi,
+    WL.u32_ge_to_nat_le(j, G.off_c2g(c, gg), hge))
+
+def WL.outside_c_low_ne_split(b1: Bool, b2: Bool, b3: Bool,
+    +c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +cell: U32, +j: U32,
+    +hlo: {Nat.is_le(U32.to_nat(G.off_cmask(c, gg)), U32.to_nat(cell)) == True{} : Bool},
+    +hhi: {Nat.is_lt(U32.to_nat(cell), U32.to_nat(G.off_c2g(c, gg))) == True{} : Bool},
+    eb1: {U32.is_lt(j, G.off_cmask(c, gg)) == b1 : Bool},
+    eb2: {Bool.and(U32.is_ge(j, G.off_c2g(c, gg)), U32.is_lt(j, G.off_cpack(c, gg))) == b2 : Bool},
+    eb3: {U32.is_ge(j, G.off_gcls(c, gg)) == b3 : Bool},
+    hor: {Bool.or(b1, Bool.or(b2, b3)) == True{} : Bool}) ->
+  {U32.is_eq(cell, j) == False{} : Bool}:
+  match b1:
+    case True{}:
+      WL.ne_of_bound_le_cell(cell, G.off_cmask(c, gg), j,
+        WL.u32_lt_to_nat_lt(j, G.off_cmask(c, gg), eb1), hlo)
+    case False{}:
+      match b2:
+        case True{}:
+          WL.outside_c_low_b2(c, gg, cell, j, hhi,
+            Logic.Proof.and_split(U32.is_ge(j, G.off_c2g(c, gg)), U32.is_lt(j, G.off_cpack(c, gg)), eb2))
+        case False{}:
+          match b3:
+            case True{}:
+              +hc2g_gc = NatProof.Nat.is_le_trans(
+                U32.to_nat(G.off_c2g(c, gg)), U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(G.off_gcls(c, gg)),
+                WL.off_c2g_le_cpack(c, gg, hlay), WL.off_cpack_le_gcls(c, gg, hlay))
+              WL.ne_of_cell_lt_bound(cell, G.off_gcls(c, gg), j,
+                NatProof.Nat.is_lt_le_trans(U32.to_nat(cell), U32.to_nat(G.off_c2g(c, gg)),
+                  U32.to_nat(G.off_gcls(c, gg)), hhi, hc2g_gc),
+                WL.u32_ge_to_nat_le(j, G.off_gcls(c, gg), eb3))
+            case False{}:
+              Empty.absurd({U32.is_eq(cell, j) == False{} : Bool}, Logic.Proof.false_ne_true(hor))
+
+def WL.outside_c_low_ne(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +cell: U32, +j: U32,
+    rc: WL.CellRange<d, G.off_cmask(c, gg), G.off_c2g(c, gg), cell>,
+    +hj: {WL.outside_c(c, gg, j) == True{} : Bool}) ->
+  {U32.is_eq(cell, j) == False{} : Bool}:
+  match rc:
+    case CellRange{+hlo, +hhi, +hzf}:
+      WL.outside_c_low_ne_split(
+        U32.is_lt(j, G.off_cmask(c, gg)),
+        Bool.and(U32.is_ge(j, G.off_c2g(c, gg)), U32.is_lt(j, G.off_cpack(c, gg))),
+        U32.is_ge(j, G.off_gcls(c, gg)),
+        c, gg, hlay, cell, j, hlo, hhi, {==}, {==}, {==}, hj)
+
+def WL.outside_c_cp_b2(+c: U32, +gg: U32, +cp: U32, +j: U32,
+    +hlo: {Nat.is_le(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(cp)) == True{} : Bool},
+    andp: {U32.is_ge(j, G.off_c2g(c, gg)) == True{} : Bool}
+        & {U32.is_lt(j, G.off_cpack(c, gg)) == True{} : Bool}) ->
+  {U32.is_eq(cp, j) == False{} : Bool}:
+  (hge, hlt) = andp
+  WL.ne_of_bound_le_cell(cp, G.off_cpack(c, gg), j,
+    WL.u32_lt_to_nat_lt(j, G.off_cpack(c, gg), hlt), hlo)
+
+def WL.outside_c_cp_ne_split(b1: Bool, b2: Bool, b3: Bool,
+    +c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +cp: U32, +j: U32,
+    +hlo: {Nat.is_le(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(cp)) == True{} : Bool},
+    +hhi: {Nat.is_lt(U32.to_nat(cp), U32.to_nat(G.off_gcls(c, gg))) == True{} : Bool},
+    eb1: {U32.is_lt(j, G.off_cmask(c, gg)) == b1 : Bool},
+    eb2: {Bool.and(U32.is_ge(j, G.off_c2g(c, gg)), U32.is_lt(j, G.off_cpack(c, gg))) == b2 : Bool},
+    eb3: {U32.is_ge(j, G.off_gcls(c, gg)) == b3 : Bool},
+    hor: {Bool.or(b1, Bool.or(b2, b3)) == True{} : Bool}) ->
+  {U32.is_eq(cp, j) == False{} : Bool}:
+  match b1:
+    case True{}:
+      +hcm_c2g = NatProof.Nat.is_le_trans(
+        U32.to_nat(G.off_cmask(c, gg)), U32.to_nat(G.off_cat(c, gg)), U32.to_nat(G.off_c2g(c, gg)),
+        WL.off_cmask_le_cat(c, gg, hlay),
+        NatProof.Nat.is_le_trans(U32.to_nat(G.off_cat(c, gg)), U32.to_nat(G.off_cdup(c, gg)),
+          U32.to_nat(G.off_c2g(c, gg)), WL.off_cat_le_cdup(c, gg, hlay), WL.off_cdup_le_c2g(c, gg, hlay)))
+      +hcm_cp = NatProof.Nat.is_le_trans(U32.to_nat(G.off_cmask(c, gg)), U32.to_nat(G.off_c2g(c, gg)),
+        U32.to_nat(G.off_cpack(c, gg)), hcm_c2g, WL.off_c2g_le_cpack(c, gg, hlay))
+      WL.ne_of_bound_le_cell(cp, G.off_cmask(c, gg), j,
+        WL.u32_lt_to_nat_lt(j, G.off_cmask(c, gg), eb1),
+        NatProof.Nat.is_le_trans(U32.to_nat(G.off_cmask(c, gg)), U32.to_nat(G.off_cpack(c, gg)),
+          U32.to_nat(cp), hcm_cp, hlo))
+    case False{}:
+      match b2:
+        case True{}:
+          WL.outside_c_cp_b2(c, gg, cp, j, hlo,
+            Logic.Proof.and_split(U32.is_ge(j, G.off_c2g(c, gg)), U32.is_lt(j, G.off_cpack(c, gg)), eb2))
+        case False{}:
+          match b3:
+            case True{}:
+              WL.ne_of_cell_lt_bound(cp, G.off_gcls(c, gg), j, hhi,
+                WL.u32_ge_to_nat_le(j, G.off_gcls(c, gg), eb3))
+            case False{}:
+              Empty.absurd({U32.is_eq(cp, j) == False{} : Bool}, Logic.Proof.false_ne_true(hor))
+
+def WL.outside_c_cp_ne(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +cp: U32, +j: U32,
+    rcp: WL.CellRange<d, G.off_cpack(c, gg), G.off_gcls(c, gg), cp>,
+    +hj: {WL.outside_c(c, gg, j) == True{} : Bool}) ->
+  {U32.is_eq(cp, j) == False{} : Bool}:
+  match rcp:
+    case CellRange{+hlo, +hhi, +hzf}:
+      WL.outside_c_cp_ne_split(
+        U32.is_lt(j, G.off_cmask(c, gg)),
+        Bool.and(U32.is_ge(j, G.off_c2g(c, gg)), U32.is_lt(j, G.off_cpack(c, gg))),
+        U32.is_ge(j, G.off_gcls(c, gg)),
+        c, gg, hlay, cp, j, hlo, hhi, {==}, {==}, {==}, hj)
+
+type WL.AvoidsC<-c: U32, -gg: U32, -n: U32, -j: U32> is Data:
+  AvoidsC{
+    ne_cp:  {U32.is_eq(U32.add(G.off_cpack(c, gg), n), j) == False{} : Bool},
+    ne_cm:  {U32.is_eq(U32.add(G.off_cmask(c, gg), n), j) == False{} : Bool},
+    ne_ca0: {U32.is_eq(U32.add(G.off_cat(c, gg), U32.mul(5, n)), j) == False{} : Bool},
+    ne_ca1: {U32.is_eq(U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, n)), 1), j) == False{} : Bool},
+    ne_ca2: {U32.is_eq(U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, n)), 2), j) == False{} : Bool},
+    ne_ca3: {U32.is_eq(U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, n)), 3), j) == False{} : Bool},
+    ne_ca4: {U32.is_eq(U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, n)), 4), j) == False{} : Bool},
+    ne_cd:  {U32.is_eq(U32.add(G.off_cdup(c, gg), n), j) == False{} : Bool}
+  }
+
+def WL.cmask_low(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool}) ->
+  WL.CellRange<d, G.off_cmask(c, gg), G.off_c2g(c, gg), U32.add(G.off_cmask(c, gg), n)>:
+  +hcat_c2g = NatProof.Nat.is_le_trans(U32.to_nat(G.off_cat(c, gg)),
+    U32.to_nat(G.off_cdup(c, gg)), U32.to_nat(G.off_c2g(c, gg)),
+    WL.off_cat_le_cdup(c, gg, hlay), WL.off_cdup_le_c2g(c, gg, hlay))
+  WL.low_c_range(d, c, gg, G.off_cmask(c, gg), G.off_cat(c, gg), U32.add(G.off_cmask(c, gg), n),
+    NatProof.Nat.is_le_refl(U32.to_nat(G.off_cmask(c, gg))), hcat_c2g,
+    WL.cmask_range(d, c, gg, hlay, hfit, n, hn))
+
+def WL.cat0_low(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool}) ->
+  WL.CellRange<d, G.off_cmask(c, gg), G.off_c2g(c, gg), U32.add(G.off_cat(c, gg), U32.mul(5, n))>:
+  WL.low_c_range(d, c, gg, G.off_cat(c, gg), G.off_cdup(c, gg),
+    U32.add(G.off_cat(c, gg), U32.mul(5, n)),
+    WL.off_cmask_le_cat(c, gg, hlay), WL.off_cdup_le_c2g(c, gg, hlay),
+    WL.cat0_range(d, c, gg, hlay, hfit, hc28, n, hn))
+
+def WL.catr_low(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool},
+    +r: U32, +hr: {U32.is_lt(r, 5) == True{} : Bool}) ->
+  WL.CellRange<d, G.off_cmask(c, gg), G.off_c2g(c, gg),
+               U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, n)), r)>:
+  WL.low_c_range(d, c, gg, G.off_cat(c, gg), G.off_cdup(c, gg),
+    U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, n)), r),
+    WL.off_cmask_le_cat(c, gg, hlay), WL.off_cdup_le_c2g(c, gg, hlay),
+    WL.cat_range(d, c, gg, hlay, hfit, hc28, n, hn, r, hr))
+
+def WL.cdup_low(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool}) ->
+  WL.CellRange<d, G.off_cmask(c, gg), G.off_c2g(c, gg), U32.add(G.off_cdup(c, gg), n)>:
+  +hcm_cd = NatProof.Nat.is_le_trans(U32.to_nat(G.off_cmask(c, gg)),
+    U32.to_nat(G.off_cat(c, gg)), U32.to_nat(G.off_cdup(c, gg)),
+    WL.off_cmask_le_cat(c, gg, hlay), WL.off_cat_le_cdup(c, gg, hlay))
+  WL.low_c_range(d, c, gg, G.off_cdup(c, gg), G.off_c2g(c, gg), U32.add(G.off_cdup(c, gg), n),
+    hcm_cd, NatProof.Nat.is_le_refl(U32.to_nat(G.off_c2g(c, gg))),
+    WL.cdup_range(d, c, gg, hlay, hfit, n, hn))
+
+def WL.outside_c_avoids(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool},
+    +j: U32, +hj: {WL.outside_c(c, gg, j) == True{} : Bool}) ->
+  WL.AvoidsC<c, gg, n, j>:
+  +oa = U32.add(G.off_cat(c, gg), U32.mul(5, n))
+  AvoidsC{
+    WL.outside_c_cp_ne(d, c, gg, hlay, U32.add(G.off_cpack(c, gg), n), j, WL.cpack_range(d, c, gg, hlay, hfit, n, hn), hj),
+    WL.outside_c_low_ne(d, c, gg, hlay, U32.add(G.off_cmask(c, gg), n), j, WL.cmask_low(d, c, gg, hlay, hfit, n, hn), hj),
+    WL.outside_c_low_ne(d, c, gg, hlay, oa, j, WL.cat0_low(d, c, gg, hlay, hfit, hc28, n, hn), hj),
+    WL.outside_c_low_ne(d, c, gg, hlay, U32.add(oa, 1), j, WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 1, {==}), hj),
+    WL.outside_c_low_ne(d, c, gg, hlay, U32.add(oa, 2), j, WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 2, {==}), hj),
+    WL.outside_c_low_ne(d, c, gg, hlay, U32.add(oa, 3), j, WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 3, {==}), hj),
+    WL.outside_c_low_ne(d, c, gg, hlay, U32.add(oa, 4), j, WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 4, {==}), hj),
+    WL.outside_c_low_ne(d, c, gg, hlay, U32.add(G.off_cdup(c, gg), n), j, WL.cdup_low(d, c, gg, hlay, hfit, n, hn), hj)}
+
+def WL.before_cpack_avoids(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool},
+    +i: U32, +hi_lt_n: {Nat.is_lt(U32.to_nat(i), U32.to_nat(n)) == True{} : Bool}) ->
+  Arr.Arr.DPair<{Arr.Arr.u32_zero_from(d, U32.add(G.off_cpack(c, gg), i)) == True{} : Bool},
+                WL.AvoidsC<c, gg, n, U32.add(G.off_cpack(c, gg), i)>>:
+  +hi_nat : {Nat.is_lt(U32.to_nat(i), U32.to_nat(c)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(i), U32.to_nat(n), U32.to_nat(c),
+      hi_lt_n, NatProof.Nat.is_le_of_lt(U32.to_nat(n), U32.to_nat(c), WL.u32_lt_to_nat_lt(n, c, hn)))
+  +hi = TB.TB.u32_lt_of_nat(i, c, hi_nat)
+  +j = U32.add(G.off_cpack(c, gg), i)
+  +rp_i = WL.cpack_range(d, c, gg, hlay, hfit, i, hi)
+  +hzj = WL.cr_zf(d, G.off_cpack(c, gg), G.off_gcls(c, gg), j, rp_i)
+  +hlo_j = WL.cr_lo(d, G.off_cpack(c, gg), G.off_gcls(c, gg), j, rp_i)
+  +ej = WL.in_region_add(G.off_cpack(c, gg), c, i, GL.GL.off_cpack_lt(c, gg, hlay), GL.GL.c_lt(c, gg, hlay), hi)
+  +en = WL.in_region_add(G.off_cpack(c, gg), c, n, GL.GL.off_cpack_lt(c, gg, hlay), GL.GL.c_lt(c, gg, hlay), hn)
+  +hlt_sum = WL.nat_add_lt_l(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(i), U32.to_nat(n), hi_lt_n)
+  +hlt_jn : {Nat.is_lt(U32.to_nat(j), U32.to_nat(U32.add(G.off_cpack(c, gg), n))) == True{} : Bool} =
+    %Equal.sym(Nat, U32.to_nat(U32.add(G.off_cpack(c, gg), n)),
+      Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(n)), en) : {Nat.is_lt(U32.to_nat(j), _) == True{} : Bool}
+    %Equal.sym(Nat, U32.to_nat(j), Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(i)), ej) : {
+      Nat.is_lt(_, Nat.add(U32.to_nat(G.off_cpack(c, gg)), U32.to_nat(n))) == True{} : Bool}
+    hlt_sum
+  +oa = U32.add(G.off_cat(c, gg), U32.mul(5, n))
+  Arr.DPair{hzj,
+    AvoidsC{
+      GL.GL.ne_idx_sym(U32.add(G.off_cpack(c, gg), n), j, hlt_jn),
+      WL.low_c_lt_cpack(d, c, gg, hlay, U32.add(G.off_cmask(c, gg), n), j, WL.cmask_low(d, c, gg, hlay, hfit, n, hn), hlo_j),
+      WL.low_c_lt_cpack(d, c, gg, hlay, oa, j, WL.cat0_low(d, c, gg, hlay, hfit, hc28, n, hn), hlo_j),
+      WL.low_c_lt_cpack(d, c, gg, hlay, U32.add(oa, 1), j, WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 1, {==}), hlo_j),
+      WL.low_c_lt_cpack(d, c, gg, hlay, U32.add(oa, 2), j, WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 2, {==}), hlo_j),
+      WL.low_c_lt_cpack(d, c, gg, hlay, U32.add(oa, 3), j, WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 3, {==}), hlo_j),
+      WL.low_c_lt_cpack(d, c, gg, hlay, U32.add(oa, 4), j, WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 4, {==}), hlo_j),
+      WL.low_c_lt_cpack(d, c, gg, hlay, U32.add(G.off_cdup(c, gg), n), j, WL.cdup_low(d, c, gg, hlay, hfit, n, hn), hlo_j)}}
+
+# View model for fill_c.
+
+def WL.fc_step_v(+d0: U32, +d1: U32, +d2: U32, +d3: U32, +d4: U32,
+    +c: U32, +gg: U32, +n: U32, +t: EV.EV.Tr) -> EV.EV.Tr:
+  +b0 = T.lbit(d0)
+  +b1 = T.lbit(d1)
+  +b2 = T.lbit(d2)
+  +b3 = T.lbit(d3)
+  +b4 = T.lbit(d4)
+  +oa = U32.add(G.off_cat(c, gg), U32.mul(5, n))
+  +t1 = EV.EV.vset(t, U32.add(G.off_cpack(c, gg), n), T.pack5(d0, d1, d2, d3, d4))
+  +t2 = EV.EV.vset(t1, U32.add(G.off_cmask(c, gg), n), T.lmask5(d0, d1, d2, d3, d4))
+  +t3 = EV.EV.vset(t2, oa, b0)
+  +t4 = EV.EV.vset(t3, U32.add(oa, 1), b1)
+  +t5 = EV.EV.vset(t4, U32.add(oa, 2), b2)
+  +t6 = EV.EV.vset(t5, U32.add(oa, 3), b3)
+  +t7 = EV.EV.vset(t6, U32.add(oa, 4), b4)
+  EV.EV.vset(t7, U32.add(G.off_cdup(c, gg), n), T.ldup5(d0, d1, d2, d3, d4))
+
+def WL.fc_word5_v(+w: WL.Word5, +n: U32, +q0: U32, +q1: U32, +q2: U32,
+    +q3: U32, +q4: U32, +c: U32, +gg: U32, +t: EV.EV.Tr) -> EV.EV.Tr:
+  match w:
+    case W5{+x0, +x1, +x2, +x3, +x4}:
+      +a0 = U32.and(U32.sub(x0, 65), 31)
+      +a1 = U32.and(U32.sub(x1, 65), 31)
+      +a2 = U32.and(U32.sub(x2, 65), 31)
+      +a3 = U32.and(U32.sub(x3, 65), 31)
+      +a4 = U32.and(U32.sub(x4, 65), 31)
+      +t1 = WL.fc_step_v(q1, q2, q3, q4, a0, c, gg, n, t)
+      +t2 = WL.fc_step_v(q2, q3, q4, a0, a1, c, gg, n, t1)
+      +t3 = WL.fc_step_v(q3, q4, a0, a1, a2, c, gg, n, t2)
+      +t4 = WL.fc_step_v(q4, a0, a1, a2, a3, c, gg, n, t3)
+      WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t4)
+
+def WL.fcv(+ls: WL.Lines, +n: U32, +q0: U32, +q1: U32, +q2: U32,
+    +q3: U32, +q4: U32, +c: U32, +gg: U32, +t: EV.EV.Tr) -> EV.EV.Tr:
+  match ls:
+    case LEnd{}:
+      t
+    case LLast{w}:
+      WL.fc_word5_v(w, n, q0, q1, q2, q3, q4, c, gg, t)
+    case LCons{w, rest}:
+      match w:
+        case W5{+x0, +x1, +x2, +x3, +x4}:
+          +a0 = U32.and(U32.sub(x0, 65), 31)
+          +a1 = U32.and(U32.sub(x1, 65), 31)
+          +a2 = U32.and(U32.sub(x2, 65), 31)
+          +a3 = U32.and(U32.sub(x3, 65), 31)
+          +a4 = U32.and(U32.sub(x4, 65), 31)
+          +t5 = WL.fc_word5_v(W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, t)
+          +t6 = WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t5)
+          WL.fcv(rest, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg, t6)
+
+def WL.fc_step_depth(+d: Nat, +d0: U32, +d1: U32, +d2: U32, +d3: U32, +d4: U32,
+    +c: U32, +gg: U32, +n: U32, +t: EV.EV.Tr, +hd: EV.EV.TDepth(d, t)) ->
+  EV.EV.TDepth(d, WL.fc_step_v(d0, d1, d2, d3, d4, c, gg, n, t)):
+  +b0 = T.lbit(d0)
+  +b1 = T.lbit(d1)
+  +b2 = T.lbit(d2)
+  +b3 = T.lbit(d3)
+  +b4 = T.lbit(d4)
+  +oa = U32.add(G.off_cat(c, gg), U32.mul(5, n))
+  +t1 = EV.EV.vset(t, U32.add(G.off_cpack(c, gg), n), T.pack5(d0, d1, d2, d3, d4))
+  +hd1 = EV.EV.tdepth_vset(d, t, U32.add(G.off_cpack(c, gg), n), T.pack5(d0, d1, d2, d3, d4), hd)
+  +t2 = EV.EV.vset(t1, U32.add(G.off_cmask(c, gg), n), T.lmask5(d0, d1, d2, d3, d4))
+  +hd2 = EV.EV.tdepth_vset(d, t1, U32.add(G.off_cmask(c, gg), n), T.lmask5(d0, d1, d2, d3, d4), hd1)
+  +t3 = EV.EV.vset(t2, oa, b0)
+  +hd3 = EV.EV.tdepth_vset(d, t2, oa, b0, hd2)
+  +t4 = EV.EV.vset(t3, U32.add(oa, 1), b1)
+  +hd4 = EV.EV.tdepth_vset(d, t3, U32.add(oa, 1), b1, hd3)
+  +t5 = EV.EV.vset(t4, U32.add(oa, 2), b2)
+  +hd5 = EV.EV.tdepth_vset(d, t4, U32.add(oa, 2), b2, hd4)
+  +t6 = EV.EV.vset(t5, U32.add(oa, 3), b3)
+  +hd6 = EV.EV.tdepth_vset(d, t5, U32.add(oa, 3), b3, hd5)
+  +t7 = EV.EV.vset(t6, U32.add(oa, 4), b4)
+  +hd7 = EV.EV.tdepth_vset(d, t6, U32.add(oa, 4), b4, hd6)
+  EV.EV.tdepth_vset(d, t7, U32.add(G.off_cdup(c, gg), n), T.ldup5(d0, d1, d2, d3, d4), hd7)
+
+def WL.fc_word5_depth(+d: Nat, +w: WL.Word5, +n: U32, +q0: U32, +q1: U32, +q2: U32,
+    +q3: U32, +q4: U32, +c: U32, +gg: U32, +t: EV.EV.Tr, +hd: EV.EV.TDepth(d, t)) ->
+  EV.EV.TDepth(d, WL.fc_word5_v(w, n, q0, q1, q2, q3, q4, c, gg, t)):
+  match w:
+    case W5{+x0, +x1, +x2, +x3, +x4}:
+      +a0 = U32.and(U32.sub(x0, 65), 31)
+      +a1 = U32.and(U32.sub(x1, 65), 31)
+      +a2 = U32.and(U32.sub(x2, 65), 31)
+      +a3 = U32.and(U32.sub(x3, 65), 31)
+      +a4 = U32.and(U32.sub(x4, 65), 31)
+      +t1 = WL.fc_step_v(q1, q2, q3, q4, a0, c, gg, n, t)
+      +hd1 = WL.fc_step_depth(d, q1, q2, q3, q4, a0, c, gg, n, t, hd)
+      +t2 = WL.fc_step_v(q2, q3, q4, a0, a1, c, gg, n, t1)
+      +hd2 = WL.fc_step_depth(d, q2, q3, q4, a0, a1, c, gg, n, t1, hd1)
+      +t3 = WL.fc_step_v(q3, q4, a0, a1, a2, c, gg, n, t2)
+      +hd3 = WL.fc_step_depth(d, q3, q4, a0, a1, a2, c, gg, n, t2, hd2)
+      +t4 = WL.fc_step_v(q4, a0, a1, a2, a3, c, gg, n, t3)
+      +hd4 = WL.fc_step_depth(d, q4, a0, a1, a2, a3, c, gg, n, t3, hd3)
+      WL.fc_step_depth(d, a0, a1, a2, a3, a4, c, gg, n, t4, hd4)
+
+def WL.fcv_depth(+d: Nat, +ls: WL.Lines, +n: U32, +q0: U32, +q1: U32, +q2: U32,
+    +q3: U32, +q4: U32, +c: U32, +gg: U32, +t: EV.EV.Tr, +hd: EV.EV.TDepth(d, t)) ->
+  EV.EV.TDepth(d, WL.fcv(ls, n, q0, q1, q2, q3, q4, c, gg, t)):
+  match ls:
+    case LEnd{}:
+      hd
+    case LLast{w}:
+      WL.fc_word5_depth(d, w, n, q0, q1, q2, q3, q4, c, gg, t, hd)
+    case LCons{w, rest}:
+      match w:
+        case W5{+x0, +x1, +x2, +x3, +x4}:
+          +a0 = U32.and(U32.sub(x0, 65), 31)
+          +a1 = U32.and(U32.sub(x1, 65), 31)
+          +a2 = U32.and(U32.sub(x2, 65), 31)
+          +a3 = U32.and(U32.sub(x3, 65), 31)
+          +a4 = U32.and(U32.sub(x4, 65), 31)
+          +t5 = WL.fc_word5_v(W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, t)
+          +hd5 = WL.fc_word5_depth(d, W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, t, hd)
+          +t6 = WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t5)
+          +hd6 = WL.fc_step_depth(d, a0, a1, a2, a3, a4, c, gg, n, t5, hd5)
+          WL.fcv_depth(d, rest, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg, t6, hd6)
+
+def WL.fc_unfold(+rest: String, +n: U32, +n1: U32, +k1: U32,
+    +d0: U32, +d1: U32, +d2: U32, +d3: U32, +d4: U32, +c: U32, +gg: U32,
+    a: Array<U32>) -> Array<U32>:
+  +p = T.pack5(d0, d1, d2, d3, d4)
+  +b0 = T.lbit(d0)
+  +b1 = T.lbit(d1)
+  +b2 = T.lbit(d2)
+  +b3 = T.lbit(d3)
+  +b4 = T.lbit(d4)
+  +oc = G.off_cpack(c, gg)
+  +om = G.off_cmask(c, gg)
+  +oa = U32.add(G.off_cat(c, gg), U32.mul(5, n))
+  +od = G.off_cdup(c, gg)
+  a1 = Array.set(U32, a, U32.add(oc, n), p)
+  a2 = Array.set(U32, a1, U32.add(om, n), U32.or(U32.or(b0, b1), U32.or(U32.or(b2, b3), b4)))
+  a3 = Array.set(U32, a2, oa, b0)
+  a4 = Array.set(U32, a3, U32.add(oa, 1), b1)
+  a5 = Array.set(U32, a4, U32.add(oa, 2), b2)
+  a6 = Array.set(U32, a5, U32.add(oa, 3), b3)
+  a7 = Array.set(U32, a6, U32.add(oa, 4), b4)
+  a8 = Array.set(U32, a7, U32.add(od, n), T.ldup5(d0, d1, d2, d3, d4))
+  T.fill_c_go(rest, n1, k1, d0, d1, d2, d3, d4, c, gg, a8)
+
+def WL.fc_unfold_use(+rest: String, +n: U32, +n1: U32, +k1: U32,
+    +d0: U32, +d1: U32, +d2: U32, +d3: U32, +d4: U32, +c: U32, +gg: U32,
+    a: Array<U32>, +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    +target: EV.EV.Tr,
+    cont: @b: Array<U32> ->
+          {EV.EV.view(b) == WL.fc_step_v(d0, d1, d2, d3, d4, c, gg, n, m) : EV.EV.Tr} ->
+          {EV.EV.view(T.fill_c_go(rest, n1, k1, d0, d1, d2, d3, d4, c, gg, b)) == target : EV.EV.Tr}) ->
+  {EV.EV.view(WL.fc_unfold(rest, n, n1, k1, d0, d1, d2, d3, d4, c, gg, a)) == target : EV.EV.Tr}:
+  +b0 = T.lbit(d0)
+  +b1 = T.lbit(d1)
+  +b2 = T.lbit(d2)
+  +b3 = T.lbit(d3)
+  +b4 = T.lbit(d4)
+  +oa = U32.add(G.off_cat(c, gg), U32.mul(5, n))
+  WL.set8_use(
+    b => {EV.EV.view(T.fill_c_go(rest, n1, k1, d0, d1, d2, d3, d4, c, gg, b)) == target : EV.EV.Tr},
+    a,
+    U32.add(G.off_cpack(c, gg), n), T.pack5(d0, d1, d2, d3, d4),
+    U32.add(G.off_cmask(c, gg), n), T.lmask5(d0, d1, d2, d3, d4),
+    oa, b0, U32.add(oa, 1), b1, U32.add(oa, 2), b2, U32.add(oa, 3), b3, U32.add(oa, 4), b4,
+    U32.add(G.off_cdup(c, gg), n), T.ldup5(d0, d1, d2, d3, d4),
+    m, evm,
+    b => eb => evb => cont(b, evb))
+
+def WL.fc_az_step(+x: U32, +rest: String, +n: U32, +k: U32,
+    +q0: U32, +q1: U32, +q2: U32, +q3: U32, +q4: U32, +c: U32, +gg: U32,
+    a: Array<U32>, +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    +target: EV.EV.Tr,
+    +hx: {WL.is_az_u32(x) == True{} : Bool},
+    cont: @b: Array<U32> ->
+          {EV.EV.view(b) == WL.fc_step_v(q1, q2, q3, q4, U32.and(U32.sub(x, 65), 31), c, gg, n, m) : EV.EV.Tr} ->
+          {EV.EV.view(T.fill_c_go(rest, n, U32.add(k, 1), q1, q2, q3, q4, U32.and(U32.sub(x, 65), 31), c, gg, b)) == target : EV.EV.Tr}) ->
+  {EV.EV.view(T.fill_c_go(SCon{Chr{x}, rest}, n, k, q0, q1, q2, q3, q4, c, gg, a)) == target : EV.EV.Tr}:
+  +isnl = U32.max(A.eq01(x, 10), A.eq01(x, 13))
+  +hisnl : {isnl == 0 : U32} = WL.az_isnl_zero(x, hx)
+  +ax = U32.and(U32.sub(x, 65), 31)
+  +hn1 : {U32.add(n, U32.mul(isnl, A.eq01(k, 5))) == n : U32} =
+    Equal.trans(U32,
+      U32.add(n, U32.mul(isnl, A.eq01(k, 5))),
+      U32.add(n, U32.mul(0, A.eq01(k, 5))),
+      n,
+      Equal.cong(U32, U32, z => U32.add(n, U32.mul(z, A.eq01(k, 5))), isnl, 0, hisnl),
+      Equal.trans(U32, U32.add(n, U32.mul(0, A.eq01(k, 5))), U32.add(n, 0), n,
+        Equal.cong(U32, U32, z => U32.add(n, z), U32.mul(0, A.eq01(k, 5)), 0,
+          WL.mul_zero_l(A.eq01(k, 5))),
+        WL.u32_add_zero_r(n)))
+  +hk1 : {A.sel(isnl, 0, U32.add(k, 1)) == U32.add(k, 1) : U32} =
+    Equal.trans(U32, A.sel(isnl, 0, U32.add(k, 1)), A.sel(0, 0, U32.add(k, 1)), U32.add(k, 1),
+      Equal.cong(U32, U32, z => A.sel(z, 0, U32.add(k, 1)), isnl, 0, hisnl),
+      FA.FA.sel_false(0, U32.add(k, 1)))
+  +hd0 = Equal.trans(U32, A.sel(isnl, q0, q1), A.sel(0, q0, q1), q1,
+    Equal.cong(U32, U32, z => A.sel(z, q0, q1), isnl, 0, hisnl), FA.FA.sel_false(q0, q1))
+  +hd1 = Equal.trans(U32, A.sel(isnl, q1, q2), A.sel(0, q1, q2), q2,
+    Equal.cong(U32, U32, z => A.sel(z, q1, q2), isnl, 0, hisnl), FA.FA.sel_false(q1, q2))
+  +hd2 = Equal.trans(U32, A.sel(isnl, q2, q3), A.sel(0, q2, q3), q3,
+    Equal.cong(U32, U32, z => A.sel(z, q2, q3), isnl, 0, hisnl), FA.FA.sel_false(q2, q3))
+  +hd3 = Equal.trans(U32, A.sel(isnl, q3, q4), A.sel(0, q3, q4), q4,
+    Equal.cong(U32, U32, z => A.sel(z, q3, q4), isnl, 0, hisnl), FA.FA.sel_false(q3, q4))
+  +hd4 = Equal.trans(U32, A.sel(isnl, q4, ax), A.sel(0, q4, ax), ax,
+    Equal.cong(U32, U32, z => A.sel(z, q4, ax), isnl, 0, hisnl), FA.FA.sel_false(q4, ax))
+  %Equal.sym(U32, U32.add(n, U32.mul(isnl, A.eq01(k, 5))), n, hn1) : {
+    EV.EV.view(WL.fc_unfold(rest, n, _, A.sel(isnl, 0, U32.add(k, 1)),
+      A.sel(isnl, q0, q1), A.sel(isnl, q1, q2), A.sel(isnl, q2, q3),
+      A.sel(isnl, q3, q4), A.sel(isnl, q4, ax), c, gg, a)) == target : EV.EV.Tr}
+  %Equal.sym(U32, A.sel(isnl, 0, U32.add(k, 1)), U32.add(k, 1), hk1) : {
+    EV.EV.view(WL.fc_unfold(rest, n, n, _,
+      A.sel(isnl, q0, q1), A.sel(isnl, q1, q2), A.sel(isnl, q2, q3),
+      A.sel(isnl, q3, q4), A.sel(isnl, q4, ax), c, gg, a)) == target : EV.EV.Tr}
+  %Equal.sym(U32, A.sel(isnl, q0, q1), q1, hd0) : {
+    EV.EV.view(WL.fc_unfold(rest, n, n, U32.add(k, 1),
+      _, A.sel(isnl, q1, q2), A.sel(isnl, q2, q3),
+      A.sel(isnl, q3, q4), A.sel(isnl, q4, ax), c, gg, a)) == target : EV.EV.Tr}
+  %Equal.sym(U32, A.sel(isnl, q1, q2), q2, hd1) : {
+    EV.EV.view(WL.fc_unfold(rest, n, n, U32.add(k, 1),
+      q1, _, A.sel(isnl, q2, q3),
+      A.sel(isnl, q3, q4), A.sel(isnl, q4, ax), c, gg, a)) == target : EV.EV.Tr}
+  %Equal.sym(U32, A.sel(isnl, q2, q3), q3, hd2) : {
+    EV.EV.view(WL.fc_unfold(rest, n, n, U32.add(k, 1),
+      q1, q2, _, A.sel(isnl, q3, q4), A.sel(isnl, q4, ax), c, gg, a)) == target : EV.EV.Tr}
+  %Equal.sym(U32, A.sel(isnl, q3, q4), q4, hd3) : {
+    EV.EV.view(WL.fc_unfold(rest, n, n, U32.add(k, 1),
+      q1, q2, q3, _, A.sel(isnl, q4, ax), c, gg, a)) == target : EV.EV.Tr}
+  %Equal.sym(U32, A.sel(isnl, q4, ax), ax, hd4) : {
+    EV.EV.view(WL.fc_unfold(rest, n, n, U32.add(k, 1),
+      q1, q2, q3, q4, _, c, gg, a)) == target : EV.EV.Tr}
+  WL.fc_unfold_use(rest, n, n, U32.add(k, 1), q1, q2, q3, q4, ax, c, gg, a, m, evm, target, cont)
+
+def WL.fc_nl_k5_step(+rest: String, +n: U32,
+    +q0: U32, +q1: U32, +q2: U32, +q3: U32, +q4: U32, +c: U32, +gg: U32,
+    a: Array<U32>, +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    +target: EV.EV.Tr,
+    cont: @b: Array<U32> ->
+          {EV.EV.view(b) == WL.fc_step_v(q0, q1, q2, q3, q4, c, gg, n, m) : EV.EV.Tr} ->
+          {EV.EV.view(T.fill_c_go(rest, U32.add(n, 1), 0, q0, q1, q2, q3, q4, c, gg, b)) == target : EV.EV.Tr}) ->
+  {EV.EV.view(T.fill_c_go(SCon{Chr{10}, rest}, n, 5, q0, q1, q2, q3, q4, c, gg, a)) == target : EV.EV.Tr}:
+  +ax = U32.and(U32.sub(10, 65), 31)
+  +hd0 = FA.FA.sel_true(q0, q1)
+  +hd1 = FA.FA.sel_true(q1, q2)
+  +hd2 = FA.FA.sel_true(q2, q3)
+  +hd3 = FA.FA.sel_true(q3, q4)
+  +hd4 = FA.FA.sel_true(q4, ax)
+  %Equal.sym(U32, A.sel(1, q0, q1), q0, hd0) : {
+    EV.EV.view(WL.fc_unfold(rest, n, U32.add(n, 1), 0,
+      _, A.sel(1, q1, q2), A.sel(1, q2, q3),
+      A.sel(1, q3, q4), A.sel(1, q4, ax), c, gg, a)) == target : EV.EV.Tr}
+  %Equal.sym(U32, A.sel(1, q1, q2), q1, hd1) : {
+    EV.EV.view(WL.fc_unfold(rest, n, U32.add(n, 1), 0,
+      q0, _, A.sel(1, q2, q3),
+      A.sel(1, q3, q4), A.sel(1, q4, ax), c, gg, a)) == target : EV.EV.Tr}
+  %Equal.sym(U32, A.sel(1, q2, q3), q2, hd2) : {
+    EV.EV.view(WL.fc_unfold(rest, n, U32.add(n, 1), 0,
+      q0, q1, _, A.sel(1, q3, q4), A.sel(1, q4, ax), c, gg, a)) == target : EV.EV.Tr}
+  %Equal.sym(U32, A.sel(1, q3, q4), q3, hd3) : {
+    EV.EV.view(WL.fc_unfold(rest, n, U32.add(n, 1), 0,
+      q0, q1, q2, _, A.sel(1, q4, ax), c, gg, a)) == target : EV.EV.Tr}
+  %Equal.sym(U32, A.sel(1, q4, ax), q4, hd4) : {
+    EV.EV.view(WL.fc_unfold(rest, n, U32.add(n, 1), 0,
+      q0, q1, q2, q3, _, c, gg, a)) == target : EV.EV.Tr}
+  WL.fc_unfold_use(rest, n, U32.add(n, 1), 0, q0, q1, q2, q3, q4, c, gg, a, m, evm, target, cont)
+
+def WL.fc_word5_view(+w: WL.Word5, +hw: {WL.word5_ok(w) == True{} : Bool},
+    +rest: String, +n: U32,
+    +q0: U32, +q1: U32, +q2: U32, +q3: U32, +q4: U32, +c: U32, +gg: U32,
+    a: Array<U32>, +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    +target: EV.EV.Tr,
+    cont: @b: Array<U32> ->
+          {EV.EV.view(b) == WL.fc_word5_v(w, n, q0, q1, q2, q3, q4, c, gg, m) : EV.EV.Tr} ->
+          {EV.EV.view(T.fill_c_go(rest, n, 5,
+            WL.w5_a0(w), WL.w5_a1(w), WL.w5_a2(w), WL.w5_a3(w), WL.w5_a4(w), c, gg, b))
+           == target : EV.EV.Tr}) ->
+  {EV.EV.view(T.fill_c_go(WL.word5_str(w, rest), n, 0, q0, q1, q2, q3, q4, c, gg, a))
+   == target : EV.EV.Tr}:
+  match w:
+    case W5{+x0, +x1, +x2, +x3, +x4}:
+      +h0 = WL.w5_h0(x0, x1, x2, x3, x4, hw)
+      +h1 = WL.w5_h1(x0, x1, x2, x3, x4, hw)
+      +h2 = WL.w5_h2(x0, x1, x2, x3, x4, hw)
+      +h3 = WL.w5_h3(x0, x1, x2, x3, x4, hw)
+      +h4 = WL.w5_h4(x0, x1, x2, x3, x4, hw)
+      +a0 = U32.and(U32.sub(x0, 65), 31)
+      +a1 = U32.and(U32.sub(x1, 65), 31)
+      +a2 = U32.and(U32.sub(x2, 65), 31)
+      +a3 = U32.and(U32.sub(x3, 65), 31)
+      +a4 = U32.and(U32.sub(x4, 65), 31)
+      +t1 = WL.fc_step_v(q1, q2, q3, q4, a0, c, gg, n, m)
+      +t2 = WL.fc_step_v(q2, q3, q4, a0, a1, c, gg, n, t1)
+      +t3 = WL.fc_step_v(q3, q4, a0, a1, a2, c, gg, n, t2)
+      +t4 = WL.fc_step_v(q4, a0, a1, a2, a3, c, gg, n, t3)
+      WL.fc_az_step(x0, SCon{Chr{x1}, SCon{Chr{x2}, SCon{Chr{x3}, SCon{Chr{x4}, rest}}}},
+        n, 0, q0, q1, q2, q3, q4, c, gg, a, m, evm, target, h0,
+        b1 => ev1 =>
+          WL.fc_az_step(x1, SCon{Chr{x2}, SCon{Chr{x3}, SCon{Chr{x4}, rest}}},
+            n, 1, q1, q2, q3, q4, a0, c, gg, b1, t1, ev1, target, h1,
+            b2 => ev2 =>
+              WL.fc_az_step(x2, SCon{Chr{x3}, SCon{Chr{x4}, rest}},
+                n, 2, q2, q3, q4, a0, a1, c, gg, b2, t2, ev2, target, h2,
+                b3 => ev3 =>
+                  WL.fc_az_step(x3, SCon{Chr{x4}, rest},
+                    n, 3, q3, q4, a0, a1, a2, c, gg, b3, t3, ev3, target, h3,
+                    b4 => ev4 =>
+                      WL.fc_az_step(x4, rest,
+                        n, 4, q4, a0, a1, a2, a3, c, gg, b4, t4, ev4, target, h4,
+                        cont)))))
+
+def WL.fc_lines_view(+ls: WL.Lines, +hok: {WL.lines_ok(ls) == True{} : Bool},
+    +n: U32, +q0: U32, +q1: U32, +q2: U32, +q3: U32, +q4: U32,
+    +c: U32, +gg: U32, a: Array<U32>, +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr}) ->
+  {EV.EV.view(T.fill_c_go(WL.lines_to_str(ls), n, 0, q0, q1, q2, q3, q4, c, gg, a))
+   == WL.fcv(ls, n, q0, q1, q2, q3, q4, c, gg, m) : EV.EV.Tr}:
+  match ls:
+    case LEnd{}:
+      evm
+    case LLast{+w}:
+      WL.fc_word5_view(w, hok, SNil{}, n, q0, q1, q2, q3, q4, c, gg, a, m, evm,
+        WL.fc_word5_v(w, n, q0, q1, q2, q3, q4, c, gg, m),
+        b => evb => evb)
+    case LCons{+w, +rest}:
+      match w:
+        case W5{+x0, +x1, +x2, +x3, +x4}:
+          +hw = Logic.Proof.and_true_l(WL.word5_ok(W5{x0, x1, x2, x3, x4}), WL.lines_ok(rest), hok)
+          +hr = Logic.Proof.and_true_r(WL.word5_ok(W5{x0, x1, x2, x3, x4}), WL.lines_ok(rest), hok)
+          +a0 = U32.and(U32.sub(x0, 65), 31)
+          +a1 = U32.and(U32.sub(x1, 65), 31)
+          +a2 = U32.and(U32.sub(x2, 65), 31)
+          +a3 = U32.and(U32.sub(x3, 65), 31)
+          +a4 = U32.and(U32.sub(x4, 65), 31)
+          +t5 = WL.fc_word5_v(W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, m)
+          +t6 = WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t5)
+          +tgt = WL.fcv(rest, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg, t6)
+          WL.fc_word5_view(W5{x0, x1, x2, x3, x4}, hw, SCon{Chr{10}, WL.lines_to_str(rest)},
+            n, q0, q1, q2, q3, q4, c, gg, a, m, evm, tgt,
+            b5 => ev5 =>
+              WL.fc_nl_k5_step(WL.lines_to_str(rest), n, a0, a1, a2, a3, a4, c, gg,
+                b5, t5, ev5, tgt,
+                b6 => ev6 =>
+                  WL.fc_lines_view(rest, hr, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg,
+                    b6, t6, ev6)))
+
+def WL.fill_c_view(+ctext: String, +hval: {M.valid_text(ctext) == True{} : Bool},
+    +c: U32, +gg: U32, a: Array<U32>, +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr}) ->
+  {EV.EV.view(T.fill_c(ctext, c, gg, a))
+   == WL.fcv(WL.parse_lines(ctext), 0, 0, 0, 0, 0, 0, c, gg, m) : EV.EV.Tr}:
+  +hgo = WL.valid_text_is_go(ctext, hval)
+  +es = WL.parse_lines_str(ctext, hgo)
+  +hok = WL.parse_lines_ok(ctext, hgo)
+  %Equal.sym(String, ctext, WL.lines_to_str(WL.parse_lines(ctext)), es) : {
+    EV.EV.view(T.fill_c_go(_, 0, 0, 0, 0, 0, 0, 0, c, gg, a))
+    == WL.fcv(WL.parse_lines(ctext), 0, 0, 0, 0, 0, 0, c, gg, m) : EV.EV.Tr}
+  WL.fc_lines_view(WL.parse_lines(ctext), hok, 0, 0, 0, 0, 0, 0, c, gg, a, m, evm)
+
+def WL.vget_vset_diff_low_of_cpack(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +t: EV.EV.Tr, +hdt: EV.EV.TDepth(d, t),
+    +cell: U32, +v: U32, +cp: U32,
+    +rc: WL.CellRange<d, G.off_cmask(c, gg), G.off_c2g(c, gg), cell>,
+    +rcp: WL.CellRange<d, G.off_cpack(c, gg), G.off_gcls(c, gg), cp>) ->
+  {EV.EV.vget(EV.EV.vset(t, cell, v), cp) == EV.EV.vget(t, cp) : U32}:
+  +ne = WL.low_c_lt_cpack(d, c, gg, hlay, cell, cp, rc,
+    WL.cr_lo(d, G.off_cpack(c, gg), G.off_gcls(c, gg), cp, rcp))
+  EV.EV.vget_vset_diff(d, t, cell, cp, v, hdt, hlt_d,
+    WL.cr_zf(d, G.off_cmask(c, gg), G.off_c2g(c, gg), cell, rc),
+    WL.cr_zf(d, G.off_cpack(c, gg), G.off_gcls(c, gg), cp, rcp), ne)
+
+def WL.fc_step_cpack(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool},
+    +d0: U32, +d1: U32, +d2: U32, +d3: U32, +d4: U32,
+    +t: EV.EV.Tr, +hdt: EV.EV.TDepth(d, t)) ->
+  {EV.EV.vget(WL.fc_step_v(d0, d1, d2, d3, d4, c, gg, n, t), U32.add(G.off_cpack(c, gg), n))
+   == T.pack5(d0, d1, d2, d3, d4) : U32}:
+  +b0 = T.lbit(d0)
+  +b1 = T.lbit(d1)
+  +b2 = T.lbit(d2)
+  +b3 = T.lbit(d3)
+  +b4 = T.lbit(d4)
+  +vp = T.pack5(d0, d1, d2, d3, d4)
+  +vm = T.lmask5(d0, d1, d2, d3, d4)
+  +vd = T.ldup5(d0, d1, d2, d3, d4)
+  +cp = U32.add(G.off_cpack(c, gg), n)
+  +cm = U32.add(G.off_cmask(c, gg), n)
+  +oa = U32.add(G.off_cat(c, gg), U32.mul(5, n))
+  +cd = U32.add(G.off_cdup(c, gg), n)
+  +rcp = WL.cpack_range(d, c, gg, hlay, hfit, n, hn)
+  +t1 = EV.EV.vset(t, cp, vp)
+  +t2 = EV.EV.vset(t1, cm, vm)
+  +t3 = EV.EV.vset(t2, oa, b0)
+  +t4 = EV.EV.vset(t3, U32.add(oa, 1), b1)
+  +t5 = EV.EV.vset(t4, U32.add(oa, 2), b2)
+  +t6 = EV.EV.vset(t5, U32.add(oa, 3), b3)
+  +t7 = EV.EV.vset(t6, U32.add(oa, 4), b4)
+  +t8 = EV.EV.vset(t7, cd, vd)
+  +hd1 = EV.EV.tdepth_vset(d, t, cp, vp, hdt)
+  +hd2 = EV.EV.tdepth_vset(d, t1, cm, vm, hd1)
+  +hd3 = EV.EV.tdepth_vset(d, t2, oa, b0, hd2)
+  +hd4 = EV.EV.tdepth_vset(d, t3, U32.add(oa, 1), b1, hd3)
+  +hd5 = EV.EV.tdepth_vset(d, t4, U32.add(oa, 2), b2, hd4)
+  +hd6 = EV.EV.tdepth_vset(d, t5, U32.add(oa, 3), b3, hd5)
+  +hd7 = EV.EV.tdepth_vset(d, t6, U32.add(oa, 4), b4, hd6)
+  +e1 = EV.EV.vget_vset_same(d, t, cp, vp, hdt)
+  +e2 = WL.vget_vset_diff_low_of_cpack(d, hlt_d, c, gg, hlay, t1, hd1, cm, vm, cp,
+    WL.cmask_low(d, c, gg, hlay, hfit, n, hn), rcp)
+  +e3 = WL.vget_vset_diff_low_of_cpack(d, hlt_d, c, gg, hlay, t2, hd2, oa, b0, cp,
+    WL.cat0_low(d, c, gg, hlay, hfit, hc28, n, hn), rcp)
+  +e4 = WL.vget_vset_diff_low_of_cpack(d, hlt_d, c, gg, hlay, t3, hd3, U32.add(oa, 1), b1, cp,
+    WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 1, {==}), rcp)
+  +e5 = WL.vget_vset_diff_low_of_cpack(d, hlt_d, c, gg, hlay, t4, hd4, U32.add(oa, 2), b2, cp,
+    WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 2, {==}), rcp)
+  +e6 = WL.vget_vset_diff_low_of_cpack(d, hlt_d, c, gg, hlay, t5, hd5, U32.add(oa, 3), b3, cp,
+    WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 3, {==}), rcp)
+  +e7 = WL.vget_vset_diff_low_of_cpack(d, hlt_d, c, gg, hlay, t6, hd6, U32.add(oa, 4), b4, cp,
+    WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 4, {==}), rcp)
+  +e8 = WL.vget_vset_diff_low_of_cpack(d, hlt_d, c, gg, hlay, t7, hd7, cd, vd, cp,
+    WL.cdup_low(d, c, gg, hlay, hfit, n, hn), rcp)
+  Equal.trans(U32, EV.EV.vget(t8, cp), EV.EV.vget(t4, cp), vp,
+    Equal.trans(U32, EV.EV.vget(t8, cp), EV.EV.vget(t6, cp), EV.EV.vget(t4, cp),
+      Equal.trans(U32, EV.EV.vget(t8, cp), EV.EV.vget(t7, cp), EV.EV.vget(t6, cp), e8, e7),
+      Equal.trans(U32, EV.EV.vget(t6, cp), EV.EV.vget(t5, cp), EV.EV.vget(t4, cp), e6, e5)),
+    Equal.trans(U32, EV.EV.vget(t4, cp), EV.EV.vget(t2, cp), vp,
+      Equal.trans(U32, EV.EV.vget(t4, cp), EV.EV.vget(t3, cp), EV.EV.vget(t2, cp), e4, e3),
+      Equal.trans(U32, EV.EV.vget(t2, cp), EV.EV.vget(t1, cp), vp, e2, e1)))
+
+def WL.fc_step_preserve(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool},
+    +d0: U32, +d1: U32, +d2: U32, +d3: U32, +d4: U32,
+    +t: EV.EV.Tr, +hdt: EV.EV.TDepth(d, t),
+    +j: U32, +hzj: {Arr.Arr.u32_zero_from(d, j) == True{} : Bool},
+    +av: WL.AvoidsC<c, gg, n, j>) ->
+  {EV.EV.vget(WL.fc_step_v(d0, d1, d2, d3, d4, c, gg, n, t), j) == EV.EV.vget(t, j) : U32}:
+  match av:
+    case AvoidsC{+nep, +nem, +ne0, +ne1, +ne2, +ne3, +ne4, +ned}:
+      +b0 = T.lbit(d0)
+      +b1 = T.lbit(d1)
+      +b2 = T.lbit(d2)
+      +b3 = T.lbit(d3)
+      +b4 = T.lbit(d4)
+      +vp = T.pack5(d0, d1, d2, d3, d4)
+      +vm = T.lmask5(d0, d1, d2, d3, d4)
+      +vd = T.ldup5(d0, d1, d2, d3, d4)
+      +cp = U32.add(G.off_cpack(c, gg), n)
+      +cm = U32.add(G.off_cmask(c, gg), n)
+      +oa = U32.add(G.off_cat(c, gg), U32.mul(5, n))
+      +cd = U32.add(G.off_cdup(c, gg), n)
+      +t1 = EV.EV.vset(t, cp, vp)
+      +t2 = EV.EV.vset(t1, cm, vm)
+      +t3 = EV.EV.vset(t2, oa, b0)
+      +t4 = EV.EV.vset(t3, U32.add(oa, 1), b1)
+      +t5 = EV.EV.vset(t4, U32.add(oa, 2), b2)
+      +t6 = EV.EV.vset(t5, U32.add(oa, 3), b3)
+      +t7 = EV.EV.vset(t6, U32.add(oa, 4), b4)
+      +t8 = EV.EV.vset(t7, cd, vd)
+      +hd1 = EV.EV.tdepth_vset(d, t, cp, vp, hdt)
+      +hd2 = EV.EV.tdepth_vset(d, t1, cm, vm, hd1)
+      +hd3 = EV.EV.tdepth_vset(d, t2, oa, b0, hd2)
+      +hd4 = EV.EV.tdepth_vset(d, t3, U32.add(oa, 1), b1, hd3)
+      +hd5 = EV.EV.tdepth_vset(d, t4, U32.add(oa, 2), b2, hd4)
+      +hd6 = EV.EV.tdepth_vset(d, t5, U32.add(oa, 3), b3, hd5)
+      +hd7 = EV.EV.tdepth_vset(d, t6, U32.add(oa, 4), b4, hd6)
+      +e1 = EV.EV.vget_vset_diff(d, t, cp, j, vp, hdt, hlt_d,
+        WL.cr_zf(d, G.off_cpack(c, gg), G.off_gcls(c, gg), cp, WL.cpack_range(d, c, gg, hlay, hfit, n, hn)), hzj, nep)
+      +e2 = EV.EV.vget_vset_diff(d, t1, cm, j, vm, hd1, hlt_d,
+        WL.cr_zf(d, G.off_cmask(c, gg), G.off_c2g(c, gg), cm, WL.cmask_low(d, c, gg, hlay, hfit, n, hn)), hzj, nem)
+      +e3 = EV.EV.vget_vset_diff(d, t2, oa, j, b0, hd2, hlt_d,
+        WL.cr_zf(d, G.off_cmask(c, gg), G.off_c2g(c, gg), oa, WL.cat0_low(d, c, gg, hlay, hfit, hc28, n, hn)), hzj, ne0)
+      +e4 = EV.EV.vget_vset_diff(d, t3, U32.add(oa, 1), j, b1, hd3, hlt_d,
+        WL.cr_zf(d, G.off_cmask(c, gg), G.off_c2g(c, gg), U32.add(oa, 1), WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 1, {==})), hzj, ne1)
+      +e5 = EV.EV.vget_vset_diff(d, t4, U32.add(oa, 2), j, b2, hd4, hlt_d,
+        WL.cr_zf(d, G.off_cmask(c, gg), G.off_c2g(c, gg), U32.add(oa, 2), WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 2, {==})), hzj, ne2)
+      +e6 = EV.EV.vget_vset_diff(d, t5, U32.add(oa, 3), j, b3, hd5, hlt_d,
+        WL.cr_zf(d, G.off_cmask(c, gg), G.off_c2g(c, gg), U32.add(oa, 3), WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 3, {==})), hzj, ne3)
+      +e7 = EV.EV.vget_vset_diff(d, t6, U32.add(oa, 4), j, b4, hd6, hlt_d,
+        WL.cr_zf(d, G.off_cmask(c, gg), G.off_c2g(c, gg), U32.add(oa, 4), WL.catr_low(d, c, gg, hlay, hfit, hc28, n, hn, 4, {==})), hzj, ne4)
+      +e8 = EV.EV.vget_vset_diff(d, t7, cd, j, vd, hd7, hlt_d,
+        WL.cr_zf(d, G.off_cmask(c, gg), G.off_c2g(c, gg), cd, WL.cdup_low(d, c, gg, hlay, hfit, n, hn)), hzj, ned)
+      Equal.trans(U32, EV.EV.vget(t8, j), EV.EV.vget(t4, j), EV.EV.vget(t, j),
+        Equal.trans(U32, EV.EV.vget(t8, j), EV.EV.vget(t6, j), EV.EV.vget(t4, j),
+          Equal.trans(U32, EV.EV.vget(t8, j), EV.EV.vget(t7, j), EV.EV.vget(t6, j), e8, e7),
+          Equal.trans(U32, EV.EV.vget(t6, j), EV.EV.vget(t5, j), EV.EV.vget(t4, j), e6, e5)),
+        Equal.trans(U32, EV.EV.vget(t4, j), EV.EV.vget(t2, j), EV.EV.vget(t, j),
+          Equal.trans(U32, EV.EV.vget(t4, j), EV.EV.vget(t3, j), EV.EV.vget(t2, j), e4, e3),
+          Equal.trans(U32, EV.EV.vget(t2, j), EV.EV.vget(t1, j), EV.EV.vget(t, j), e2, e1)))
+
+def WL.fc_word5_preserve(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool},
+    +w: WL.Word5, +q0: U32, +q1: U32, +q2: U32, +q3: U32, +q4: U32,
+    +t: EV.EV.Tr, +hdt: EV.EV.TDepth(d, t),
+    +j: U32, +hzj: {Arr.Arr.u32_zero_from(d, j) == True{} : Bool},
+    +av: WL.AvoidsC<c, gg, n, j>) ->
+  {EV.EV.vget(WL.fc_word5_v(w, n, q0, q1, q2, q3, q4, c, gg, t), j) == EV.EV.vget(t, j) : U32}:
+  match w:
+    case W5{+x0, +x1, +x2, +x3, +x4}:
+      +a0 = U32.and(U32.sub(x0, 65), 31)
+      +a1 = U32.and(U32.sub(x1, 65), 31)
+      +a2 = U32.and(U32.sub(x2, 65), 31)
+      +a3 = U32.and(U32.sub(x3, 65), 31)
+      +a4 = U32.and(U32.sub(x4, 65), 31)
+      +t1 = WL.fc_step_v(q1, q2, q3, q4, a0, c, gg, n, t)
+      +hd1 = WL.fc_step_depth(d, q1, q2, q3, q4, a0, c, gg, n, t, hdt)
+      +t2 = WL.fc_step_v(q2, q3, q4, a0, a1, c, gg, n, t1)
+      +hd2 = WL.fc_step_depth(d, q2, q3, q4, a0, a1, c, gg, n, t1, hd1)
+      +t3 = WL.fc_step_v(q3, q4, a0, a1, a2, c, gg, n, t2)
+      +hd3 = WL.fc_step_depth(d, q3, q4, a0, a1, a2, c, gg, n, t2, hd2)
+      +t4 = WL.fc_step_v(q4, a0, a1, a2, a3, c, gg, n, t3)
+      +hd4 = WL.fc_step_depth(d, q4, a0, a1, a2, a3, c, gg, n, t3, hd3)
+      +t5 = WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t4)
+      +e1 = WL.fc_step_preserve(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, q1, q2, q3, q4, a0, t, hdt, j, hzj, av)
+      +e2 = WL.fc_step_preserve(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, q2, q3, q4, a0, a1, t1, hd1, j, hzj, av)
+      +e3 = WL.fc_step_preserve(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, q3, q4, a0, a1, a2, t2, hd2, j, hzj, av)
+      +e4 = WL.fc_step_preserve(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, q4, a0, a1, a2, a3, t3, hd3, j, hzj, av)
+      +e5 = WL.fc_step_preserve(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, a0, a1, a2, a3, a4, t4, hd4, j, hzj, av)
+      Equal.trans(U32, EV.EV.vget(t5, j), EV.EV.vget(t3, j), EV.EV.vget(t, j),
+        Equal.trans(U32, EV.EV.vget(t5, j), EV.EV.vget(t4, j), EV.EV.vget(t3, j), e5, e4),
+        Equal.trans(U32, EV.EV.vget(t3, j), EV.EV.vget(t2, j), EV.EV.vget(t, j), e3,
+          Equal.trans(U32, EV.EV.vget(t2, j), EV.EV.vget(t1, j), EV.EV.vget(t, j), e2, e1)))
+
+def WL.len_succ_c(+c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +n: U32, +rest_len: Nat,
+    +hle: {Nat.is_le(Nat.add(U32.to_nat(n), 1n+rest_len), U32.to_nat(c)) == True{} : Bool}) ->
+  Arr.Arr.DPair<{U32.is_lt(n, c) == True{} : Bool},
+  Arr.Arr.DPair<{U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+                {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), rest_len), U32.to_nat(c)) == True{} : Bool}>>:
+  +hn1_le : {Nat.is_le(1n+U32.to_nat(n), U32.to_nat(c)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n+U32.to_nat(n), Nat.add(U32.to_nat(n), 1n+rest_len), U32.to_nat(c),
+      NatProof.Nat.is_le_eq_l(Nat.add(U32.to_nat(n), 1n+rest_len),
+        Nat.add(U32.to_nat(n), 1n), 1n+U32.to_nat(n),
+        WL.nat_add_1_r(U32.to_nat(n)),
+        NatProof.Nat.is_le_add_l(1n, 1n+rest_len, U32.to_nat(n), NatProof.Nat.is_le_zero_l(rest_len))),
+      hle)
+  +hn_u32 = TB.TB.u32_lt_of_nat(n, c,
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(n), 1n+U32.to_nat(n), U32.to_nat(c),
+      NatProof.Nat.is_lt_succ_self(U32.to_nat(n)), hn1_le))
+  +hn_big = GL.GL.lt_lt_trans(n, c, 2147483648, hn_u32,
+    GL.GL.lt_lt_trans(c, 1073741824, 2147483648, GL.GL.c_lt(c, gg, hlay), {==}))
+  +eadd = Equal.trans(Nat, U32.to_nat(U32.add(n, 1)), Nat.add(U32.to_nat(n), 1n), 1n+U32.to_nat(n),
+    FU.FU.u32_add_nat(n, 1, hn_big, {==}), WL.nat_add_1_r(U32.to_nat(n)))
+  +eassoc = Equal.trans(Nat,
+    Nat.add(U32.to_nat(U32.add(n, 1)), rest_len),
+    Nat.add(1n+U32.to_nat(n), rest_len),
+    Nat.add(U32.to_nat(n), 1n+rest_len),
+    Equal.cong(Nat, Nat, z => Nat.add(z, rest_len), U32.to_nat(U32.add(n, 1)), 1n+U32.to_nat(n), eadd),
+    Equal.sym(Nat, Nat.add(U32.to_nat(n), 1n+rest_len), 1n+Nat.add(U32.to_nat(n), rest_len),
+      NatProof.NatPrf.add_succ(U32.to_nat(n), rest_len)))
+  +hle2 : {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), rest_len), U32.to_nat(c)) == True{} : Bool} =
+    %Equal.sym(Nat, Nat.add(U32.to_nat(U32.add(n, 1)), rest_len),
+      Nat.add(U32.to_nat(n), 1n+rest_len), eassoc) : {Nat.is_le(_, U32.to_nat(c)) == True{} : Bool}
+    hle
+  Arr.DPair{hn_u32, Arr.DPair{eadd, hle2}}
+
+def WL.fcv_preserve_outside(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +ls: WL.Lines, +n: U32, +q0: U32, +q1: U32, +q2: U32, +q3: U32, +q4: U32,
+    +t: EV.EV.Tr, +hdt: EV.EV.TDepth(d, t),
+    +hle: {Nat.is_le(Nat.add(U32.to_nat(n), WL.lines_len(ls)), U32.to_nat(c)) == True{} : Bool},
+    +j: U32, +hzj: {Arr.Arr.u32_zero_from(d, j) == True{} : Bool},
+    +hj: {WL.outside_c(c, gg, j) == True{} : Bool}) ->
+  {EV.EV.vget(WL.fcv(ls, n, q0, q1, q2, q3, q4, c, gg, t), j) == EV.EV.vget(t, j) : U32}:
+  match ls:
+    case LEnd{}:
+      {==}
+    case LLast{+w}:
+      +hn = WL.len1_lt_gg(n, c, hle)
+      +av = WL.outside_c_avoids(d, c, gg, hlay, hfit, hc28, n, hn, j, hj)
+      WL.fc_word5_preserve(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, w, q0, q1, q2, q3, q4, t, hdt, j, hzj, av)
+    case LCons{+w, +rest}:
+      match w:
+        case W5{+x0, +x1, +x2, +x3, +x4}:
+          +step = WL.len_succ_c(c, gg, hlay, n, WL.lines_len(rest), hle)
+          +hn = WL.dp_fst({U32.is_lt(n, c) == True{} : Bool},
+            Arr.Arr.DPair<{U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+                          {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool}>,
+            step)
+          +step2 = WL.dp_snd({U32.is_lt(n, c) == True{} : Bool},
+            Arr.Arr.DPair<{U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+                          {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool}>,
+            step)
+          +hle2 = WL.dp_snd({U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+            {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool},
+            step2)
+          +av = WL.outside_c_avoids(d, c, gg, hlay, hfit, hc28, n, hn, j, hj)
+          +a0 = U32.and(U32.sub(x0, 65), 31)
+          +a1 = U32.and(U32.sub(x1, 65), 31)
+          +a2 = U32.and(U32.sub(x2, 65), 31)
+          +a3 = U32.and(U32.sub(x3, 65), 31)
+          +a4 = U32.and(U32.sub(x4, 65), 31)
+          +t5 = WL.fc_word5_v(W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, t)
+          +hd5 = WL.fc_word5_depth(d, W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, t, hdt)
+          +t6 = WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t5)
+          +hd6 = WL.fc_step_depth(d, a0, a1, a2, a3, a4, c, gg, n, t5, hd5)
+          +e5 = WL.fc_word5_preserve(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, W5{x0, x1, x2, x3, x4}, q0, q1, q2, q3, q4, t, hdt, j, hzj, av)
+          +e6 = WL.fc_step_preserve(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, a0, a1, a2, a3, a4, t5, hd5, j, hzj, av)
+          +er = WL.fcv_preserve_outside(d, hlt_d, c, gg, hlay, hfit, hc28, rest, U32.add(n, 1), a0, a1, a2, a3, a4, t6, hd6, hle2, j, hzj, hj)
+          Equal.trans(U32,
+            EV.EV.vget(WL.fcv(rest, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg, t6), j),
+            EV.EV.vget(t5, j), EV.EV.vget(t, j),
+            Equal.trans(U32,
+              EV.EV.vget(WL.fcv(rest, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg, t6), j),
+              EV.EV.vget(t6, j), EV.EV.vget(t5, j), er, e6),
+            e5)
+
+def WL.fcv_preserve_cpack_lt(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +ls: WL.Lines, +n: U32, +q0: U32, +q1: U32, +q2: U32, +q3: U32, +q4: U32,
+    +t: EV.EV.Tr, +hdt: EV.EV.TDepth(d, t),
+    +hle: {Nat.is_le(Nat.add(U32.to_nat(n), WL.lines_len(ls)), U32.to_nat(c)) == True{} : Bool},
+    +i: U32, +hi_lt_n: {Nat.is_lt(U32.to_nat(i), U32.to_nat(n)) == True{} : Bool}) ->
+  {EV.EV.vget(WL.fcv(ls, n, q0, q1, q2, q3, q4, c, gg, t), U32.add(G.off_cpack(c, gg), i))
+   == EV.EV.vget(t, U32.add(G.off_cpack(c, gg), i)) : U32}:
+  match ls:
+    case LEnd{}:
+      {==}
+    case LLast{+w}:
+      +j = U32.add(G.off_cpack(c, gg), i)
+      +hn = WL.len1_lt_gg(n, c, hle)
+      +pair = WL.before_cpack_avoids(d, c, gg, hlay, hfit, hc28, n, hn, i, hi_lt_n)
+      +hzj = WL.dp_fst({Arr.Arr.u32_zero_from(d, j) == True{} : Bool}, WL.AvoidsC<c, gg, n, j>, pair)
+      +av = WL.dp_snd({Arr.Arr.u32_zero_from(d, j) == True{} : Bool}, WL.AvoidsC<c, gg, n, j>, pair)
+      WL.fc_word5_preserve(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, w, q0, q1, q2, q3, q4, t, hdt, j, hzj, av)
+    case LCons{+w, +rest}:
+      match w:
+        case W5{+x0, +x1, +x2, +x3, +x4}:
+          +j = U32.add(G.off_cpack(c, gg), i)
+          +step = WL.len_succ_c(c, gg, hlay, n, WL.lines_len(rest), hle)
+          +hn = WL.dp_fst({U32.is_lt(n, c) == True{} : Bool},
+            Arr.Arr.DPair<{U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+                          {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool}>,
+            step)
+          +step2 = WL.dp_snd({U32.is_lt(n, c) == True{} : Bool},
+            Arr.Arr.DPair<{U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+                          {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool}>,
+            step)
+          +eadd = WL.dp_fst({U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+            {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool},
+            step2)
+          +hle2 = WL.dp_snd({U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+            {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool},
+            step2)
+          +hi_lt_n2 : {Nat.is_lt(U32.to_nat(i), U32.to_nat(U32.add(n, 1))) == True{} : Bool} =
+            %Equal.sym(Nat, U32.to_nat(U32.add(n, 1)), 1n+U32.to_nat(n), eadd) : {
+              Nat.is_lt(U32.to_nat(i), _) == True{} : Bool}
+            WL.nat_lt_succ_r(U32.to_nat(i), U32.to_nat(n), hi_lt_n)
+          +pair = WL.before_cpack_avoids(d, c, gg, hlay, hfit, hc28, n, hn, i, hi_lt_n)
+          +hzj = WL.dp_fst({Arr.Arr.u32_zero_from(d, j) == True{} : Bool}, WL.AvoidsC<c, gg, n, j>, pair)
+          +av = WL.dp_snd({Arr.Arr.u32_zero_from(d, j) == True{} : Bool}, WL.AvoidsC<c, gg, n, j>, pair)
+          +a0 = U32.and(U32.sub(x0, 65), 31)
+          +a1 = U32.and(U32.sub(x1, 65), 31)
+          +a2 = U32.and(U32.sub(x2, 65), 31)
+          +a3 = U32.and(U32.sub(x3, 65), 31)
+          +a4 = U32.and(U32.sub(x4, 65), 31)
+          +t5 = WL.fc_word5_v(W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, t)
+          +hd5 = WL.fc_word5_depth(d, W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, t, hdt)
+          +t6 = WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t5)
+          +hd6 = WL.fc_step_depth(d, a0, a1, a2, a3, a4, c, gg, n, t5, hd5)
+          +e5 = WL.fc_word5_preserve(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, W5{x0, x1, x2, x3, x4}, q0, q1, q2, q3, q4, t, hdt, j, hzj, av)
+          +e6 = WL.fc_step_preserve(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, a0, a1, a2, a3, a4, t5, hd5, j, hzj, av)
+          +er = WL.fcv_preserve_cpack_lt(d, hlt_d, c, gg, hlay, hfit, hc28, rest, U32.add(n, 1), a0, a1, a2, a3, a4, t6, hd6, hle2, i, hi_lt_n2)
+          Equal.trans(U32, EV.EV.vget(WL.fcv(rest, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg, t6), j),
+            EV.EV.vget(t5, j), EV.EV.vget(t, j),
+            Equal.trans(U32, EV.EV.vget(WL.fcv(rest, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg, t6), j),
+              EV.EV.vget(t6, j), EV.EV.vget(t5, j), er, e6),
+            e5)
+
+def WL.w5_fc_step_unpack(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +n: U32, +hn: {U32.is_lt(n, c) == True{} : Bool},
+    +x0: U32, +x1: U32, +x2: U32, +x3: U32, +x4: U32,
+    +hw: {WL.word5_ok(W5{x0, x1, x2, x3, x4}) == True{} : Bool},
+    +t: EV.EV.Tr, +hdt: EV.EV.TDepth(d, t)) ->
+  {TB.TB.unpack_nat(
+     EV.EV.vget(WL.fc_step_v(
+       U32.and(U32.sub(x0, 65), 31), U32.and(U32.sub(x1, 65), 31),
+       U32.and(U32.sub(x2, 65), 31), U32.and(U32.sub(x3, 65), 31),
+       U32.and(U32.sub(x4, 65), 31), c, gg, n, t),
+       U32.add(G.off_cpack(c, gg), n)))
+   == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word5_to_nat_list(W5{x0, x1, x2, x3, x4}))
+   : +List<Nat>}:
+  +h0 = WL.w5_h0(x0, x1, x2, x3, x4, hw)
+  +h1 = WL.w5_h1(x0, x1, x2, x3, x4, hw)
+  +h2 = WL.w5_h2(x0, x1, x2, x3, x4, hw)
+  +h3 = WL.w5_h3(x0, x1, x2, x3, x4, hw)
+  +h4 = WL.w5_h4(x0, x1, x2, x3, x4, hw)
+  +a0 = U32.and(U32.sub(x0, 65), 31)
+  +a1 = U32.and(U32.sub(x1, 65), 31)
+  +a2 = U32.and(U32.sub(x2, 65), 31)
+  +a3 = U32.and(U32.sub(x3, 65), 31)
+  +a4 = U32.and(U32.sub(x4, 65), 31)
+  +eg = WL.fc_step_cpack(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, a0, a1, a2, a3, a4, t, hdt)
+  +ep = WL.w5_pack5_eq(x0, x1, x2, x3, x4, h0, h1, h2, h3, h4)
+  +eunp = WL.word5_unpack_nat(x0, x1, x2, x3, x4, h0, h1, h2, h3, h4)
+  Equal.trans(+List<Nat>,
+    TB.TB.unpack_nat(EV.EV.vget(WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t), U32.add(G.off_cpack(c, gg), n))),
+    TB.TB.unpack_nat(T.pack5(U32.sub(x0, 65), U32.sub(x1, 65), U32.sub(x2, 65), U32.sub(x3, 65), U32.sub(x4, 65))),
+    WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word5_to_nat_list(W5{x0, x1, x2, x3, x4})),
+    Equal.cong(U32, +List<Nat>, u => TB.TB.unpack_nat(u),
+      EV.EV.vget(WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t), U32.add(G.off_cpack(c, gg), n)),
+      T.pack5(U32.sub(x0, 65), U32.sub(x1, 65), U32.sub(x2, 65), U32.sub(x3, 65), U32.sub(x4, 65)),
+      Equal.trans(U32,
+        EV.EV.vget(WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t), U32.add(G.off_cpack(c, gg), n)),
+        T.pack5(a0, a1, a2, a3, a4),
+        T.pack5(U32.sub(x0, 65), U32.sub(x1, 65), U32.sub(x2, 65), U32.sub(x3, 65), U32.sub(x4, 65)),
+        eg, ep)),
+    eunp)
+
+def WL.fcv_cpack_lcons(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +x0: U32, +x1: U32, +x2: U32, +x3: U32, +x4: U32,
+    +hw: {WL.word5_ok(W5{x0, x1, x2, x3, x4}) == True{} : Bool},
+    +rest: WL.Lines, +n: U32,
+    +hn: {U32.is_lt(n, c) == True{} : Bool},
+    +eadd: {U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+    +hle2: {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool},
+    +t5: EV.EV.Tr, +hd5: EV.EV.TDepth(d, t5),
+    +t6: EV.EV.Tr, +hd6: EV.EV.TDepth(d, t6),
+    +et6: {t6 == WL.fc_step_v(
+      U32.and(U32.sub(x0, 65), 31), U32.and(U32.sub(x1, 65), 31),
+      U32.and(U32.sub(x2, 65), 31), U32.and(U32.sub(x3, 65), 31),
+      U32.and(U32.sub(x4, 65), 31), c, gg, n, t5) : EV.EV.Tr},
+    +i: U32, +hni: {Nat.is_le(U32.to_nat(n), U32.to_nat(i)) == True{} : Bool},
+    +hil: {Nat.is_lt(Nat.sub(U32.to_nat(i), U32.to_nat(n)), 1n+WL.lines_len(rest)) == True{} : Bool},
+    +k: Nat, +ek: {Nat.sub(U32.to_nat(i), U32.to_nat(n)) == k : Nat},
+    ih: {Nat.is_le(U32.to_nat(U32.add(n, 1)), U32.to_nat(i)) == True{} : Bool} ->
+        {Nat.is_lt(Nat.sub(U32.to_nat(i), U32.to_nat(U32.add(n, 1))), WL.lines_len(rest)) == True{} : Bool} ->
+        {TB.TB.unpack_nat(EV.EV.vget(WL.fcv(rest, U32.add(n, 1),
+           U32.and(U32.sub(x0, 65), 31), U32.and(U32.sub(x1, 65), 31),
+           U32.and(U32.sub(x2, 65), 31), U32.and(U32.sub(x3, 65), 31),
+           U32.and(U32.sub(x4, 65), 31), c, gg, t6), U32.add(G.off_cpack(c, gg), i)))
+         == WL.map_nat(~(z => Nat.sub(z, 65n)),
+              WL.word_at(WL.lines_to_words(rest), Nat.sub(U32.to_nat(i), U32.to_nat(U32.add(n, 1)))))
+         : +List<Nat>}) ->
+  {TB.TB.unpack_nat(EV.EV.vget(WL.fcv(rest, U32.add(n, 1),
+     U32.and(U32.sub(x0, 65), 31), U32.and(U32.sub(x1, 65), 31),
+     U32.and(U32.sub(x2, 65), 31), U32.and(U32.sub(x3, 65), 31),
+     U32.and(U32.sub(x4, 65), 31), c, gg, t6), U32.add(G.off_cpack(c, gg), i)))
+   == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(WL.lines_to_words(LCons{W5{x0, x1, x2, x3, x4}, rest}), k)) : +List<Nat>}:
+  match k:
+    case 0n:
+      +a0 = U32.and(U32.sub(x0, 65), 31)
+      +a1 = U32.and(U32.sub(x1, 65), 31)
+      +a2 = U32.and(U32.sub(x2, 65), 31)
+      +a3 = U32.and(U32.sub(x3, 65), 31)
+      +a4 = U32.and(U32.sub(x4, 65), 31)
+      +eni : {n == i : U32} = WL.eq_g_n_of_sub_zero(n, i, hni, ek)
+      +hlt_nn2 : {Nat.is_lt(U32.to_nat(n), U32.to_nat(U32.add(n, 1))) == True{} : Bool} =
+        %Equal.sym(Nat, U32.to_nat(U32.add(n, 1)), 1n+U32.to_nat(n), eadd) : {
+          Nat.is_lt(U32.to_nat(n), _) == True{} : Bool}
+        NatProof.Nat.is_lt_succ_self(U32.to_nat(n))
+      +epres = WL.fcv_preserve_cpack_lt(d, hlt_d, c, gg, hlay, hfit, hc28, rest, U32.add(n, 1), a0, a1, a2, a3, a4, t6, hd6, hle2, n, hlt_nn2)
+      +eunp0 = WL.w5_fc_step_unpack(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, x0, x1, x2, x3, x4, hw, t5, hd5)
+      +eunp : {TB.TB.unpack_nat(EV.EV.vget(t6, U32.add(G.off_cpack(c, gg), n)))
+               == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word5_to_nat_list(W5{x0, x1, x2, x3, x4})) : +List<Nat>} =
+        %Equal.sym(EV.EV.Tr, t6, WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t5), et6) : {
+          TB.TB.unpack_nat(EV.EV.vget(_, U32.add(G.off_cpack(c, gg), n)))
+          == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word5_to_nat_list(W5{x0, x1, x2, x3, x4})) : +List<Nat>}
+        eunp0
+      +eboth = Equal.trans(+List<Nat>,
+        TB.TB.unpack_nat(EV.EV.vget(WL.fcv(rest, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg, t6),
+                                    U32.add(G.off_cpack(c, gg), n))),
+        TB.TB.unpack_nat(EV.EV.vget(t6, U32.add(G.off_cpack(c, gg), n))),
+        WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word5_to_nat_list(W5{x0, x1, x2, x3, x4})),
+        Equal.cong(U32, +List<Nat>, u => TB.TB.unpack_nat(u),
+          EV.EV.vget(WL.fcv(rest, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg, t6), U32.add(G.off_cpack(c, gg), n)),
+          EV.EV.vget(t6, U32.add(G.off_cpack(c, gg), n)),
+          epres),
+        eunp)
+      %eni : {TB.TB.unpack_nat(EV.EV.vget(WL.fcv(rest, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg, t6),
+                                          U32.add(G.off_cpack(c, gg), _)))
+              == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word5_to_nat_list(W5{x0, x1, x2, x3, x4})) : +List<Nat>}
+      eboth
+    case 1n+kp:
+      +a0 = U32.and(U32.sub(x0, 65), 31)
+      +a1 = U32.and(U32.sub(x1, 65), 31)
+      +a2 = U32.and(U32.sub(x2, 65), 31)
+      +a3 = U32.and(U32.sub(x3, 65), 31)
+      +a4 = U32.and(U32.sub(x4, 65), 31)
+      +hil2 : {Nat.is_lt(kp, WL.lines_len(rest)) == True{} : Bool} =
+        %ek : {Nat.is_lt(_, 1n+WL.lines_len(rest)) == True{} : Bool}
+        hil
+      +e_ink : {U32.to_nat(i) == Nat.add(U32.to_nat(U32.add(n, 1)), kp) : Nat} =
+        Equal.trans(Nat,
+          U32.to_nat(i),
+          Nat.add(U32.to_nat(n), 1n+kp),
+          Nat.add(U32.to_nat(U32.add(n, 1)), kp),
+          Equal.sym(Nat, Nat.add(U32.to_nat(n), 1n+kp), U32.to_nat(i),
+            %ek : {Nat.add(U32.to_nat(n), _) == U32.to_nat(i) : Nat}
+            WL.nat_add_sub(U32.to_nat(n), U32.to_nat(i), hni)),
+          Equal.trans(Nat,
+            Nat.add(U32.to_nat(n), 1n+kp),
+            Nat.add(1n+U32.to_nat(n), kp),
+            Nat.add(U32.to_nat(U32.add(n, 1)), kp),
+            NatProof.NatPrf.add_succ(U32.to_nat(n), kp),
+            Equal.cong(Nat, Nat, z => Nat.add(z, kp), 1n+U32.to_nat(n), U32.to_nat(U32.add(n, 1)),
+              Equal.sym(Nat, U32.to_nat(U32.add(n, 1)), 1n+U32.to_nat(n), eadd))))
+      +hni2 : {Nat.is_le(U32.to_nat(U32.add(n, 1)), U32.to_nat(i)) == True{} : Bool} =
+        %Equal.sym(Nat, U32.to_nat(i), Nat.add(U32.to_nat(U32.add(n, 1)), kp), e_ink) : {
+          Nat.is_le(U32.to_nat(U32.add(n, 1)), _) == True{} : Bool}
+        FT.FT.nat_le_add_l(U32.to_nat(U32.add(n, 1)), kp)
+      +hsub2 : {Nat.sub(U32.to_nat(i), U32.to_nat(U32.add(n, 1))) == kp : Nat} =
+        Equal.trans(Nat,
+          Nat.sub(U32.to_nat(i), U32.to_nat(U32.add(n, 1))),
+          Nat.sub(Nat.add(U32.to_nat(U32.add(n, 1)), kp), U32.to_nat(U32.add(n, 1))),
+          kp,
+          Equal.cong(Nat, Nat, z => Nat.sub(z, U32.to_nat(U32.add(n, 1))),
+            U32.to_nat(i), Nat.add(U32.to_nat(U32.add(n, 1)), kp), e_ink),
+          WL.nat_add_sub_cancel_l(U32.to_nat(U32.add(n, 1)), kp))
+      +hil_n2 : {Nat.is_lt(Nat.sub(U32.to_nat(i), U32.to_nat(U32.add(n, 1))), WL.lines_len(rest)) == True{} : Bool} =
+        %Equal.sym(Nat, Nat.sub(U32.to_nat(i), U32.to_nat(U32.add(n, 1))), kp, hsub2) : {
+          Nat.is_lt(_, WL.lines_len(rest)) == True{} : Bool}
+        hil2
+      +eih = ih(hni2, hil_n2)
+      %hsub2 : {
+        TB.TB.unpack_nat(EV.EV.vget(WL.fcv(rest, U32.add(n, 1), a0, a1, a2, a3, a4, c, gg, t6),
+                                    U32.add(G.off_cpack(c, gg), i)))
+        == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(WL.lines_to_words(rest), _)) : +List<Nat>}
+      eih
+
+def WL.fcv_cpack(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    +ls: WL.Lines, +hok: {WL.lines_ok(ls) == True{} : Bool},
+    +n: U32, +q0: U32, +q1: U32, +q2: U32, +q3: U32, +q4: U32,
+    +t: EV.EV.Tr, +hdt: EV.EV.TDepth(d, t),
+    +hle: {Nat.is_le(Nat.add(U32.to_nat(n), WL.lines_len(ls)), U32.to_nat(c)) == True{} : Bool},
+    +i: U32, +hni: {Nat.is_le(U32.to_nat(n), U32.to_nat(i)) == True{} : Bool},
+    +hil: {Nat.is_lt(Nat.sub(U32.to_nat(i), U32.to_nat(n)), WL.lines_len(ls)) == True{} : Bool}) ->
+  {TB.TB.unpack_nat(EV.EV.vget(WL.fcv(ls, n, q0, q1, q2, q3, q4, c, gg, t), U32.add(G.off_cpack(c, gg), i)))
+   == WL.map_nat(~(z => Nat.sub(z, 65n)),
+        WL.word_at(WL.lines_to_words(ls), Nat.sub(U32.to_nat(i), U32.to_nat(n)))) : +List<Nat>}:
+  match ls:
+    case LEnd{}:
+      Empty.absurd(
+        {TB.TB.unpack_nat(EV.EV.vget(t, U32.add(G.off_cpack(c, gg), i)))
+         == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(Nil{}, Nat.sub(U32.to_nat(i), U32.to_nat(n)))) : +List<Nat>},
+        NatProof.Nat.not_lt_zero(Nat.sub(U32.to_nat(i), U32.to_nat(n)), hil))
+    case LLast{+w}:
+      match w:
+        case W5{+x0, +x1, +x2, +x3, +x4}:
+          +hn = WL.len1_lt_gg(n, c, hle)
+          +hsub0 : {Nat.sub(U32.to_nat(i), U32.to_nat(n)) == 0n : Nat} =
+            NatProof.Nat.eq_zero_of_le_zero(Nat.sub(U32.to_nat(i), U32.to_nat(n)),
+              NatProof.Nat.is_le_of_lt_succ(Nat.sub(U32.to_nat(i), U32.to_nat(n)), 0n, hil))
+          +eni : {n == i : U32} = WL.eq_g_n_of_sub_zero(n, i, hni, hsub0)
+          +a0 = U32.and(U32.sub(x0, 65), 31)
+          +a1 = U32.and(U32.sub(x1, 65), 31)
+          +a2 = U32.and(U32.sub(x2, 65), 31)
+          +a3 = U32.and(U32.sub(x3, 65), 31)
+          +a4 = U32.and(U32.sub(x4, 65), 31)
+          +t1 = WL.fc_step_v(q1, q2, q3, q4, a0, c, gg, n, t)
+          +hd1 = WL.fc_step_depth(d, q1, q2, q3, q4, a0, c, gg, n, t, hdt)
+          +t2 = WL.fc_step_v(q2, q3, q4, a0, a1, c, gg, n, t1)
+          +hd2 = WL.fc_step_depth(d, q2, q3, q4, a0, a1, c, gg, n, t1, hd1)
+          +t3 = WL.fc_step_v(q3, q4, a0, a1, a2, c, gg, n, t2)
+          +hd3 = WL.fc_step_depth(d, q3, q4, a0, a1, a2, c, gg, n, t2, hd2)
+          +t4 = WL.fc_step_v(q4, a0, a1, a2, a3, c, gg, n, t3)
+          +hd4 = WL.fc_step_depth(d, q4, a0, a1, a2, a3, c, gg, n, t3, hd3)
+          +eunp = WL.w5_fc_step_unpack(d, hlt_d, c, gg, hlay, hfit, hc28, n, hn, x0, x1, x2, x3, x4, hok, t4, hd4)
+          %eni : {TB.TB.unpack_nat(EV.EV.vget(WL.fc_word5_v(W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, t),
+                                              U32.add(G.off_cpack(c, gg), _)))
+                  == WL.map_nat(~(z => Nat.sub(z, 65n)),
+                       WL.word_at(WL.lines_to_words(LLast{W5{x0, x1, x2, x3, x4}}),
+                         Nat.sub(U32.to_nat(i), U32.to_nat(n)))) : +List<Nat>}
+          %Equal.sym(Nat, Nat.sub(U32.to_nat(i), U32.to_nat(n)), 0n, hsub0) : {
+            TB.TB.unpack_nat(EV.EV.vget(WL.fc_word5_v(W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, t),
+                                        U32.add(G.off_cpack(c, gg), n)))
+            == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(WL.lines_to_words(LLast{W5{x0, x1, x2, x3, x4}}), _))
+            : +List<Nat>}
+          eunp
+    case LCons{+w, +rest}:
+      match w:
+        case W5{+x0, +x1, +x2, +x3, +x4}:
+          +hw = Logic.Proof.and_true_l(WL.word5_ok(W5{x0, x1, x2, x3, x4}), WL.lines_ok(rest), hok)
+          +hr = Logic.Proof.and_true_r(WL.word5_ok(W5{x0, x1, x2, x3, x4}), WL.lines_ok(rest), hok)
+          +step = WL.len_succ_c(c, gg, hlay, n, WL.lines_len(rest), hle)
+          +hn = WL.dp_fst({U32.is_lt(n, c) == True{} : Bool},
+            Arr.Arr.DPair<{U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+                          {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool}>,
+            step)
+          +step2 = WL.dp_snd({U32.is_lt(n, c) == True{} : Bool},
+            Arr.Arr.DPair<{U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+                          {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool}>,
+            step)
+          +eadd = WL.dp_fst({U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+            {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool},
+            step2)
+          +hle2 = WL.dp_snd({U32.to_nat(U32.add(n, 1)) == 1n+U32.to_nat(n) : Nat},
+            {Nat.is_le(Nat.add(U32.to_nat(U32.add(n, 1)), WL.lines_len(rest)), U32.to_nat(c)) == True{} : Bool},
+            step2)
+          +a0 = U32.and(U32.sub(x0, 65), 31)
+          +a1 = U32.and(U32.sub(x1, 65), 31)
+          +a2 = U32.and(U32.sub(x2, 65), 31)
+          +a3 = U32.and(U32.sub(x3, 65), 31)
+          +a4 = U32.and(U32.sub(x4, 65), 31)
+          +t5 = WL.fc_word5_v(W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, t)
+          +hd5 = WL.fc_word5_depth(d, W5{x0, x1, x2, x3, x4}, n, q0, q1, q2, q3, q4, c, gg, t, hdt)
+          +t6 = WL.fc_step_v(a0, a1, a2, a3, a4, c, gg, n, t5)
+          +hd6 = WL.fc_step_depth(d, a0, a1, a2, a3, a4, c, gg, n, t5, hd5)
+          WL.fcv_cpack_lcons(d, hlt_d, c, gg, hlay, hfit, hc28, x0, x1, x2, x3, x4, hw, rest, n, hn, eadd, hle2,
+            t5, hd5, t6, hd6, {==}, i, hni, hil, Nat.sub(U32.to_nat(i), U32.to_nat(n)), {==},
+            hni2 => hil_n2 =>
+              WL.fcv_cpack(d, hlt_d, c, gg, hlay, hfit, hc28, rest, hr, U32.add(n, 1), a0, a1, a2, a3, a4, t6, hd6, hle2, i, hni2, hil_n2))
+
+def WL.fill_c_unpack(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    a: Array<U32>, +hd: Arr.Arr.Depth(U32, d, a),
+    +ctext: String, +hval: {M.valid_text(ctext) == True{} : Bool},
+    +hle: {Nat.is_le(List.length(&2, +List<Nat>, M.words_of_text(ctext)), U32.to_nat(c)) == True{} : Bool},
+    +i: U32, +hi: {Nat.is_lt(U32.to_nat(i), List.length(&2, +List<Nat>, M.words_of_text(ctext))) == True{} : Bool}) ->
+  {TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, a)), U32.add(G.off_cpack(c, gg), i)))
+   == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(M.words_of_text(ctext), U32.to_nat(i))) : +List<Nat>}:
+  +hgo = WL.valid_text_is_go(ctext, hval)
+  +hok = WL.parse_lines_ok(ctext, hgo)
+  +ewords = WL.words_of_text_eq(ctext, hval)
+  +ls = WL.parse_lines(ctext)
+  +elen : {List.length(&2, +List<Nat>, M.words_of_text(ctext)) == WL.lines_len(ls) : Nat} =
+    Equal.trans(Nat,
+      List.length(&2, +List<Nat>, M.words_of_text(ctext)),
+      List.length(&2, +List<Nat>, WL.lines_to_words(ls)),
+      WL.lines_len(ls),
+      Equal.cong(+List<+List<Nat>>, Nat, ws => List.length(&2, +List<Nat>, ws),
+        M.words_of_text(ctext), WL.lines_to_words(ls), ewords),
+      WL.lines_to_words_len(ls))
+  +hle_ls : {Nat.is_le(WL.lines_len(ls), U32.to_nat(c)) == True{} : Bool} =
+    %elen : {Nat.is_le(_, U32.to_nat(c)) == True{} : Bool}
+    hle
+  +hi_ls : {Nat.is_lt(U32.to_nat(i), WL.lines_len(ls)) == True{} : Bool} =
+    %elen : {Nat.is_lt(U32.to_nat(i), _) == True{} : Bool}
+    hi
+  WL.with_arr_view_td(
+    {TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, a)), U32.add(G.off_cpack(c, gg), i)))
+     == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(M.words_of_text(ctext), U32.to_nat(i))) : +List<Nat>},
+    a, d, hd,
+    +m0 => +em0 => +hdm => b => +eb =>
+      +evb : {EV.EV.view(b) == m0 : EV.EV.Tr} =
+        Equal.trans(EV.EV.Tr, EV.EV.view(b), EV.EV.view(a), m0,
+          Equal.cong(Array<U32>, EV.EV.Tr, x => EV.EV.view(x), b, a, eb),
+          Equal.sym(EV.EV.Tr, m0, EV.EV.view(a), em0))
+      +eview = WL.fill_c_view(ctext, hval, c, gg, b, m0, evb)
+      +esub0 = WL.nat_sub_zero_r(U32.to_nat(i))
+      +hi_ls0 : {Nat.is_lt(Nat.sub(U32.to_nat(i), 0n), WL.lines_len(ls)) == True{} : Bool} =
+        %Equal.sym(Nat, Nat.sub(U32.to_nat(i), 0n), U32.to_nat(i), esub0) : {
+          Nat.is_lt(_, WL.lines_len(ls)) == True{} : Bool}
+        hi_ls
+      +epack0 = WL.fcv_cpack(d, hlt_d, c, gg, hlay, hfit, hc28, ls, hok, 0, 0, 0, 0, 0, 0, m0, hdm,
+        hle_ls, i, NatProof.Nat.is_le_zero_l(U32.to_nat(i)), hi_ls0)
+      +epack : {TB.TB.unpack_nat(EV.EV.vget(WL.fcv(ls, 0, 0, 0, 0, 0, 0, c, gg, m0),
+                                             U32.add(G.off_cpack(c, gg), i)))
+                == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(WL.lines_to_words(ls), U32.to_nat(i))) : +List<Nat>} =
+        %esub0 : {TB.TB.unpack_nat(EV.EV.vget(WL.fcv(ls, 0, 0, 0, 0, 0, 0, c, gg, m0),
+                                              U32.add(G.off_cpack(c, gg), i)))
+                  == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(WL.lines_to_words(ls), _)) : +List<Nat>}
+        epack0
+      +ea_repl = Equal.trans(+List<Nat>,
+        TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, b)), U32.add(G.off_cpack(c, gg), i))),
+        TB.TB.unpack_nat(EV.EV.vget(WL.fcv(ls, 0, 0, 0, 0, 0, 0, c, gg, m0), U32.add(G.off_cpack(c, gg), i))),
+        WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(M.words_of_text(ctext), U32.to_nat(i))),
+        Equal.cong(EV.EV.Tr, +List<Nat>, tr => TB.TB.unpack_nat(EV.EV.vget(tr, U32.add(G.off_cpack(c, gg), i))),
+          EV.EV.view(T.fill_c(ctext, c, gg, b)), WL.fcv(ls, 0, 0, 0, 0, 0, 0, c, gg, m0), eview),
+        Equal.trans(+List<Nat>,
+          TB.TB.unpack_nat(EV.EV.vget(WL.fcv(ls, 0, 0, 0, 0, 0, 0, c, gg, m0), U32.add(G.off_cpack(c, gg), i))),
+          WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(WL.lines_to_words(ls), U32.to_nat(i))),
+          WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(M.words_of_text(ctext), U32.to_nat(i))),
+          epack,
+          Equal.cong(+List<+List<Nat>>, +List<Nat>,
+            ws => WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(ws, U32.to_nat(i))),
+            WL.lines_to_words(ls), M.words_of_text(ctext),
+            Equal.sym(+List<+List<Nat>>, M.words_of_text(ctext), WL.lines_to_words(ls), ewords))))
+      %eb : {TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, _)), U32.add(G.off_cpack(c, gg), i)))
+             == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(M.words_of_text(ctext), U32.to_nat(i))) : +List<Nat>}
+      ea_repl)
+
+def WL.fill_c_frame(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    a: Array<U32>, +hd: Arr.Arr.Depth(U32, d, a),
+    +ctext: String, +hval: {M.valid_text(ctext) == True{} : Bool},
+    +hle: {Nat.is_le(List.length(&2, +List<Nat>, M.words_of_text(ctext)), U32.to_nat(c)) == True{} : Bool},
+    +j: U32, +hzj: {Arr.Arr.u32_zero_from(d, j) == True{} : Bool},
+    +hj: {WL.outside_c(c, gg, j) == True{} : Bool}) ->
+  {EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, a)), j) == EV.EV.vget(EV.EV.view(a), j) : U32}:
+  +hgo = WL.valid_text_is_go(ctext, hval)
+  +ewords = WL.words_of_text_eq(ctext, hval)
+  +ls = WL.parse_lines(ctext)
+  +elen : {List.length(&2, +List<Nat>, M.words_of_text(ctext)) == WL.lines_len(ls) : Nat} =
+    Equal.trans(Nat,
+      List.length(&2, +List<Nat>, M.words_of_text(ctext)),
+      List.length(&2, +List<Nat>, WL.lines_to_words(ls)),
+      WL.lines_len(ls),
+      Equal.cong(+List<+List<Nat>>, Nat, ws => List.length(&2, +List<Nat>, ws),
+        M.words_of_text(ctext), WL.lines_to_words(ls), ewords),
+      WL.lines_to_words_len(ls))
+  +hle_ls : {Nat.is_le(WL.lines_len(ls), U32.to_nat(c)) == True{} : Bool} =
+    %elen : {Nat.is_le(_, U32.to_nat(c)) == True{} : Bool}
+    hle
+  WL.with_arr_view_td(
+    {EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, a)), j) == EV.EV.vget(EV.EV.view(a), j) : U32},
+    a, d, hd,
+    +m0 => +em0 => +hdm => b => +eb =>
+      +evb : {EV.EV.view(b) == m0 : EV.EV.Tr} =
+        Equal.trans(EV.EV.Tr, EV.EV.view(b), EV.EV.view(a), m0,
+          Equal.cong(Array<U32>, EV.EV.Tr, x => EV.EV.view(x), b, a, eb),
+          Equal.sym(EV.EV.Tr, m0, EV.EV.view(a), em0))
+      +eview = WL.fill_c_view(ctext, hval, c, gg, b, m0, evb)
+      +epres = WL.fcv_preserve_outside(d, hlt_d, c, gg, hlay, hfit, hc28, ls, 0, 0, 0, 0, 0, 0, m0, hdm,
+        hle_ls, j, hzj, hj)
+      +eboth : {EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, b)), j) == EV.EV.vget(EV.EV.view(a), j) : U32} =
+        Equal.trans(U32,
+          EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, b)), j),
+          EV.EV.vget(m0, j),
+          EV.EV.vget(EV.EV.view(a), j),
+          Equal.trans(U32,
+            EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, b)), j),
+            EV.EV.vget(WL.fcv(ls, 0, 0, 0, 0, 0, 0, c, gg, m0), j),
+            EV.EV.vget(m0, j),
+            Equal.cong(EV.EV.Tr, U32, tr => EV.EV.vget(tr, j),
+              EV.EV.view(T.fill_c(ctext, c, gg, b)), WL.fcv(ls, 0, 0, 0, 0, 0, 0, c, gg, m0), eview),
+            epres),
+          Equal.cong(EV.EV.Tr, U32, tr => EV.EV.vget(tr, j), m0, EV.EV.view(a), em0))
+      %eb : {EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, _)), j) == EV.EV.vget(EV.EV.view(a), j) : U32}
+      eboth)
+
+def WL.or_true_l(+a: Bool, +b: Bool, +ha: {a == True{} : Bool}) -> {Bool.or(a, b) == True{} : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      Empty.absurd({Bool.or(False{}, b) == True{} : Bool}, Logic.Proof.false_ne_true(ha))
+
+def WL.or_true_r(+a: Bool, +b: Bool, +hb: {b == True{} : Bool}) -> {Bool.or(a, b) == True{} : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      hb
+
+def WL.gpack_outside_c(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +g: U32, +hg: {U32.is_lt(g, gg) == True{} : Bool}) ->
+  Arr.Arr.DPair<{Arr.Arr.u32_zero_from(d, U32.add(G.off_gpack(c, gg), g)) == True{} : Bool},
+                {WL.outside_c(c, gg, U32.add(G.off_gpack(c, gg), g)) == True{} : Bool}>:
+  +rp = WL.gpack_range(d, c, gg, hlay, hfit, g, hg)
+  +j = U32.add(G.off_gpack(c, gg), g)
+  +hzj = WL.cr_zf(d, G.off_gpack(c, gg), G.off_cpack(c, gg), j, rp)
+  +hlo = WL.cr_lo(d, G.off_gpack(c, gg), G.off_cpack(c, gg), j, rp)
+  +hhi = WL.cr_hi(d, G.off_gpack(c, gg), G.off_cpack(c, gg), j, rp)
+  +hc2g_gp = NatProof.Nat.is_le_trans(U32.to_nat(G.off_c2g(c, gg)),
+    U32.to_nat(G.off_gmask(c, gg)), U32.to_nat(G.off_gpack(c, gg)),
+    WL.off_c2g_le_gmask(c, gg, hlay), WL.off_gmask_le_gpack(c, gg, hlay))
+  +hc2g_j = NatProof.Nat.is_le_trans(U32.to_nat(G.off_c2g(c, gg)),
+    U32.to_nat(G.off_gpack(c, gg)), U32.to_nat(j), hc2g_gp, hlo)
+  +hge : {U32.is_ge(j, G.off_c2g(c, gg)) == True{} : Bool} =
+    Equal.trans(Bool, U32.is_ge(j, G.off_c2g(c, gg)),
+      Nat.is_ge(U32.to_nat(j), U32.to_nat(G.off_c2g(c, gg))), True{},
+      FU.FU.u32_is_ge_nat(j, G.off_c2g(c, gg)),
+      Equal.trans(Bool, Nat.is_ge(U32.to_nat(j), U32.to_nat(G.off_c2g(c, gg))),
+        Nat.is_le(U32.to_nat(G.off_c2g(c, gg)), U32.to_nat(j)), True{},
+        WL.nat_ge_is_le(U32.to_nat(j), U32.to_nat(G.off_c2g(c, gg))), hc2g_j))
+  +hlt : {U32.is_lt(j, G.off_cpack(c, gg)) == True{} : Bool} =
+    TB.TB.u32_lt_of_nat(j, G.off_cpack(c, gg), hhi)
+  +hand = Logic.Proof.and_intro(U32.is_ge(j, G.off_c2g(c, gg)), U32.is_lt(j, G.off_cpack(c, gg)), hge, hlt)
+  +hor2 : {Bool.or(Bool.and(U32.is_ge(j, G.off_c2g(c, gg)), U32.is_lt(j, G.off_cpack(c, gg))),
+                   U32.is_ge(j, G.off_gcls(c, gg))) == True{} : Bool} =
+    WL.or_true_l(
+      Bool.and(U32.is_ge(j, G.off_c2g(c, gg)), U32.is_lt(j, G.off_cpack(c, gg))),
+      U32.is_ge(j, G.off_gcls(c, gg)),
+      hand)
+  +hor1 : {WL.outside_c(c, gg, j) == True{} : Bool} =
+    WL.or_true_r(U32.is_lt(j, G.off_cmask(c, gg)),
+      Bool.or(Bool.and(U32.is_ge(j, G.off_c2g(c, gg)), U32.is_lt(j, G.off_cpack(c, gg))),
+        U32.is_ge(j, G.off_gcls(c, gg))),
+      hor2)
+  Arr.DPair{hzj, hor1}
+
+def WL.fill_c_preserves_gpack(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    a: Array<U32>, +hd: Arr.Arr.Depth(U32, d, a),
+    +ctext: String, +hval: {M.valid_text(ctext) == True{} : Bool},
+    +hle: {Nat.is_le(List.length(&2, +List<Nat>, M.words_of_text(ctext)), U32.to_nat(c)) == True{} : Bool},
+    +g: U32, +hg: {U32.is_lt(g, gg) == True{} : Bool}) ->
+  {EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, a)), U32.add(G.off_gpack(c, gg), g))
+   == EV.EV.vget(EV.EV.view(a), U32.add(G.off_gpack(c, gg), g)) : U32}:
+  +j = U32.add(G.off_gpack(c, gg), g)
+  +p = WL.gpack_outside_c(d, c, gg, hlay, hfit, g, hg)
+  +hzj = WL.dp_fst({Arr.Arr.u32_zero_from(d, j) == True{} : Bool}, {WL.outside_c(c, gg, j) == True{} : Bool}, p)
+  +hj = WL.dp_snd({Arr.Arr.u32_zero_from(d, j) == True{} : Bool}, {WL.outside_c(c, gg, j) == True{} : Bool}, p)
+  WL.fill_c_frame(d, hlt_d, c, gg, hlay, hfit, hc28, a, hd, ctext, hval, hle, j, hzj, hj)
+
+
+
 
 
 
