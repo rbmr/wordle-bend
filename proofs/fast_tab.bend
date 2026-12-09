@@ -1981,3 +1981,151 @@ def TB.d2_eq(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
     hc, hgc, hb, TB.b2n_add2_lt16(q0, q1),
     TB.c_list_lt16(g2, g0, g1, g2, g3, g4, s0, s1, s2, s3, s4),
     hp2)
+
+def TB.b2n_add3_lt16(+a: Bool, +b: Bool, +c: Bool) ->
+  {Nat.is_lt(Nat.add(Nat.add(FU.FU.b2n(a), FU.FU.b2n(b)), FU.FU.b2n(c)), 16n)
+   == True{} : Bool}:
+  NatProof.Nat.is_le_lt_trans(
+    Nat.add(Nat.add(FU.FU.b2n(a), FU.FU.b2n(b)), FU.FU.b2n(c)), 3n, 16n,
+    FT.FT.nat_add_le_add(Nat.add(FU.FU.b2n(a), FU.FU.b2n(b)), 2n,
+      FU.FU.b2n(c), 1n, TB.b2n_add2_le2(a, b), TB.b2n_le1(c)),
+    {==})
+
+# Position 3
+def TB.d3_eq(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    +s0: Nat, +s1: Nat, +s2: Nat, +s3: Nat, +s4: Nat) ->
+  {TB.d_expr(Nat.is_eq(g3, s3),
+     U32.add(FA.FA.b01(Nat.is_eq(g3, s3)),
+       U32.add(FA.FA.b01(Nat.is_eq(s0, g3)),
+         U32.add(FA.FA.b01(Nat.is_eq(s1, g3)),
+           U32.add(FA.FA.b01(Nat.is_eq(s2, g3)), FA.FA.b01(Nat.is_eq(s4, g3)))))),
+     U32.add(FA.FA.b01(Nat.is_eq(g3, s3)),
+       U32.add(U32.mul(FA.FA.b01(Nat.is_eq(g0, s0)), FA.FA.b01(Nat.is_eq(g0, g3))),
+         U32.add(U32.mul(FA.FA.b01(Nat.is_eq(g1, s1)), FA.FA.b01(Nat.is_eq(g1, g3))),
+           U32.add(U32.mul(FA.FA.b01(Nat.is_eq(g2, s2)), FA.FA.b01(Nat.is_eq(g2, g3))),
+                   U32.mul(FA.FA.b01(Nat.is_eq(g4, s4)), FA.FA.b01(Nat.is_eq(g3, g4))))))),
+     U32.add(
+       U32.add(U32.mul(U32.sub(1, FA.FA.b01(Nat.is_eq(g0, s0))), FA.FA.b01(Nat.is_eq(g0, g3))),
+               U32.mul(U32.sub(1, FA.FA.b01(Nat.is_eq(g1, s1))), FA.FA.b01(Nat.is_eq(g1, g3)))),
+       U32.mul(U32.sub(1, FA.FA.b01(Nat.is_eq(g2, s2))), FA.FA.b01(Nat.is_eq(g2, g3)))))
+   == TB.col_b3(TB.col_at(g3, s3,
+        TB.step_pool(g2, s2,
+          TB.step_pool(g1, s1,
+            TB.step_pool(g0, s0,
+              Feedback.non_green(g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))),
+                                 s0 <> (s1 <> (s2 <> (s3 <> (s4 <> Nil{})))))))))) : U32}:
+  +gw : +List<Nat> = g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{}))))
+  +sw : +List<Nat> = s0 <> (s1 <> (s2 <> (s3 <> (s4 <> Nil{}))))
+  +p0 : +List<Nat> = Feedback.non_green(gw, sw)
+  +p1 : +List<Nat> = TB.step_pool(g0, s0, p0)
+  +p2 : +List<Nat> = TB.step_pool(g1, s1, p1)
+  +p3 : +List<Nat> = TB.step_pool(g2, s2, p2)
+  +c3 = U32.add(FA.FA.b01(Nat.is_eq(g3, s3)),
+          U32.add(FA.FA.b01(Nat.is_eq(s0, g3)),
+            U32.add(FA.FA.b01(Nat.is_eq(s1, g3)),
+              U32.add(FA.FA.b01(Nat.is_eq(s2, g3)), FA.FA.b01(Nat.is_eq(s4, g3))))))
+  +gc3 = U32.add(FA.FA.b01(Nat.is_eq(g3, s3)),
+           U32.add(U32.mul(FA.FA.b01(Nat.is_eq(g0, s0)), FA.FA.b01(Nat.is_eq(g0, g3))),
+             U32.add(U32.mul(FA.FA.b01(Nat.is_eq(g1, s1)), FA.FA.b01(Nat.is_eq(g1, g3))),
+               U32.add(U32.mul(FA.FA.b01(Nat.is_eq(g2, s2)), FA.FA.b01(Nat.is_eq(g2, g3))),
+                       U32.mul(FA.FA.b01(Nat.is_eq(g4, s4)), FA.FA.b01(Nat.is_eq(g3, g4)))))))
+  +b3_0 = U32.mul(U32.sub(1, FA.FA.b01(Nat.is_eq(g0, s0))), FA.FA.b01(Nat.is_eq(g0, g3)))
+  +b3_1 = U32.mul(U32.sub(1, FA.FA.b01(Nat.is_eq(g1, s1))), FA.FA.b01(Nat.is_eq(g1, g3)))
+  +b3_2 = U32.mul(U32.sub(1, FA.FA.b01(Nat.is_eq(g2, s2))), FA.FA.b01(Nat.is_eq(g2, g3)))
+  +b3 = U32.add(U32.add(b3_0, b3_1), b3_2)
+  +q0 = Bool.and(Bool.not(Nat.is_eq(g0, s0)), Nat.is_eq(g0, g3))
+  +q1 = Bool.and(Bool.not(Nat.is_eq(g1, s1)), Nat.is_eq(g1, g3))
+  +q2 = Bool.and(Bool.not(Nat.is_eq(g2, s2)), Nat.is_eq(g2, g3))
+  +bn0 = FU.FU.b2n(q0)
+  +bn1 = FU.FU.b2n(q1)
+  +bn2 = FU.FU.b2n(q2)
+  +bn01 = Nat.add(bn0, bn1)
+  +bn3 = Nat.add(bn01, bn2)
+  +k0 = FU.FU.b2n(Nat.is_eq(s0, g3))
+  +k1 = FU.FU.b2n(Nat.is_eq(s1, g3))
+  +k2 = FU.FU.b2n(Nat.is_eq(s2, g3))
+  +k3 = FU.FU.b2n(Nat.is_eq(s3, g3))
+  +k4 = FU.FU.b2n(Nat.is_eq(s4, g3))
+  +hc : {c3 == U32.from_nat(TB.c_list(g3, gw, sw)) : U32} =
+    Equal.trans(U32, c3,
+      U32.from_nat(TB.sum5(k3, k0, k1, k2, k4)),
+      U32.from_nat(TB.c_list(g3, gw, sw)),
+      Equal.trans(U32, c3,
+        U32.add(FA.FA.b01(Nat.is_eq(s3, g3)),
+          U32.add(FA.FA.b01(Nat.is_eq(s0, g3)),
+            U32.add(FA.FA.b01(Nat.is_eq(s1, g3)),
+              U32.add(FA.FA.b01(Nat.is_eq(s2, g3)), FA.FA.b01(Nat.is_eq(s4, g3)))))),
+        U32.from_nat(TB.sum5(k3, k0, k1, k2, k4)),
+        TB.u32_add5_cong(
+          FA.FA.b01(Nat.is_eq(g3, s3)), FA.FA.b01(Nat.is_eq(s3, g3)),
+          FA.FA.b01(Nat.is_eq(s0, g3)), FA.FA.b01(Nat.is_eq(s0, g3)),
+          FA.FA.b01(Nat.is_eq(s1, g3)), FA.FA.b01(Nat.is_eq(s1, g3)),
+          FA.FA.b01(Nat.is_eq(s2, g3)), FA.FA.b01(Nat.is_eq(s2, g3)),
+          FA.FA.b01(Nat.is_eq(s4, g3)), FA.FA.b01(Nat.is_eq(s4, g3)),
+          Equal.cong(Bool, U32, b => FA.FA.b01(b), Nat.is_eq(g3, s3), Nat.is_eq(s3, g3), TB.nat_eq_sym(g3, s3)),
+          {==}, {==}, {==}, {==}),
+        TB.u32_sum5_b01(Nat.is_eq(s3, g3), Nat.is_eq(s0, g3), Nat.is_eq(s1, g3),
+          Nat.is_eq(s2, g3), Nat.is_eq(s4, g3))),
+      Equal.cong(Nat, U32, z => U32.from_nat(z),
+        TB.sum5(k3, k0, k1, k2, k4), TB.c_list(g3, gw, sw),
+        Equal.trans(Nat, TB.sum5(k3, k0, k1, k2, k4), TB.sum5(k0, k1, k2, k3, k4),
+          TB.c_list(g3, gw, sw),
+          TB.sum5_p3(k0, k1, k2, k3, k4),
+          Equal.sym(Nat, TB.c_list(g3, gw, sw), TB.sum5(k0, k1, k2, k3, k4),
+            TB.sum5_zero(k0, k1, k2, k3, k4)))))
+  +m0 = FU.FU.b2n(Bool.and(Nat.is_eq(g0, s0), Nat.is_eq(g3, g0)))
+  +m1 = FU.FU.b2n(Bool.and(Nat.is_eq(g1, s1), Nat.is_eq(g3, g1)))
+  +m2 = FU.FU.b2n(Bool.and(Nat.is_eq(g2, s2), Nat.is_eq(g3, g2)))
+  +m3 = FU.FU.b2n(Bool.and(Nat.is_eq(g3, s3), Nat.is_eq(g3, g3)))
+  +m4 = FU.FU.b2n(Bool.and(Nat.is_eq(g4, s4), Nat.is_eq(g3, g4)))
+  +hgc : {gc3 == U32.from_nat(TB.gc_list(g3, gw, sw)) : U32} =
+    Equal.trans(U32, gc3,
+      U32.from_nat(TB.sum5(m3, m0, m1, m2, m4)),
+      U32.from_nat(TB.gc_list(g3, gw, sw)),
+      Equal.trans(U32, gc3,
+        U32.add(FA.FA.b01(Bool.and(Nat.is_eq(g3, s3), Nat.is_eq(g3, g3))),
+          U32.add(FA.FA.b01(Bool.and(Nat.is_eq(g0, s0), Nat.is_eq(g3, g0))),
+            U32.add(FA.FA.b01(Bool.and(Nat.is_eq(g1, s1), Nat.is_eq(g3, g1))),
+              U32.add(FA.FA.b01(Bool.and(Nat.is_eq(g2, s2), Nat.is_eq(g3, g2))),
+                      FA.FA.b01(Bool.and(Nat.is_eq(g4, s4), Nat.is_eq(g3, g4))))))),
+        U32.from_nat(TB.sum5(m3, m0, m1, m2, m4)),
+        TB.u32_add5_cong(
+          FA.FA.b01(Nat.is_eq(g3, s3)), FA.FA.b01(Bool.and(Nat.is_eq(g3, s3), Nat.is_eq(g3, g3))),
+          U32.mul(FA.FA.b01(Nat.is_eq(g0, s0)), FA.FA.b01(Nat.is_eq(g0, g3))), FA.FA.b01(Bool.and(Nat.is_eq(g0, s0), Nat.is_eq(g3, g0))),
+          U32.mul(FA.FA.b01(Nat.is_eq(g1, s1)), FA.FA.b01(Nat.is_eq(g1, g3))), FA.FA.b01(Bool.and(Nat.is_eq(g1, s1), Nat.is_eq(g3, g1))),
+          U32.mul(FA.FA.b01(Nat.is_eq(g2, s2)), FA.FA.b01(Nat.is_eq(g2, g3))), FA.FA.b01(Bool.and(Nat.is_eq(g2, s2), Nat.is_eq(g3, g2))),
+          U32.mul(FA.FA.b01(Nat.is_eq(g4, s4)), FA.FA.b01(Nat.is_eq(g3, g4))), FA.FA.b01(Bool.and(Nat.is_eq(g4, s4), Nat.is_eq(g3, g4))),
+          TB.gc_self(Nat.is_eq(g3, s3), g3),
+          TB.gc_mul_sym(Nat.is_eq(g0, s0), g0, g3),
+          TB.gc_mul_sym(Nat.is_eq(g1, s1), g1, g3),
+          TB.gc_mul_sym(Nat.is_eq(g2, s2), g2, g3),
+          TB.mul_b01(Nat.is_eq(g4, s4), Nat.is_eq(g3, g4))),
+        TB.u32_sum5_b01(
+          Bool.and(Nat.is_eq(g3, s3), Nat.is_eq(g3, g3)),
+          Bool.and(Nat.is_eq(g0, s0), Nat.is_eq(g3, g0)),
+          Bool.and(Nat.is_eq(g1, s1), Nat.is_eq(g3, g1)),
+          Bool.and(Nat.is_eq(g2, s2), Nat.is_eq(g3, g2)),
+          Bool.and(Nat.is_eq(g4, s4), Nat.is_eq(g3, g4)))),
+      Equal.cong(Nat, U32, z => U32.from_nat(z),
+        TB.sum5(m3, m0, m1, m2, m4), TB.gc_list(g3, gw, sw),
+        Equal.trans(Nat, TB.sum5(m3, m0, m1, m2, m4), TB.sum5(m0, m1, m2, m3, m4),
+          TB.gc_list(g3, gw, sw),
+          TB.sum5_p3(m0, m1, m2, m3, m4),
+          Equal.sym(Nat, TB.gc_list(g3, gw, sw), TB.sum5(m0, m1, m2, m3, m4),
+            TB.sum5_zero(m0, m1, m2, m3, m4)))))
+  +hb01 : {U32.add(b3_0, b3_1) == U32.from_nat(bn01) : U32} =
+    TB.u32_add2_fn(b3_0, b3_1, bn0, bn1,
+      TB.b_term(Nat.is_eq(g0, s0), Nat.is_eq(g0, g3)),
+      TB.b_term(Nat.is_eq(g1, s1), Nat.is_eq(g1, g3)))
+  +hb : {b3 == U32.from_nat(bn3) : U32} =
+    TB.u32_add2_fn(U32.add(b3_0, b3_1), b3_2, bn01, bn2,
+      hb01, TB.b_term(Nat.is_eq(g2, s2), Nat.is_eq(g2, g3)))
+  +hp2 : {TB.count(g3, p2) == Nat.sub(TB.count(g3, p0), bn01) : Nat} =
+    TB.step_sub(g3, g1, s1, p1, TB.count(g3, p0), bn0,
+      TB.step_pool_count(g3, g0, s0, p0))
+  +hp3 : {TB.count(g3, p3) == Nat.sub(TB.count(g3, p0), bn3) : Nat} =
+    TB.step_sub(g3, g2, s2, p2, TB.count(g3, p0), bn01, hp2)
+  TB.pos_digit_eq(g3, s3, gw, sw, p3, c3, gc3, b3, bn3,
+    hc, hgc, hb, TB.b2n_add3_lt16(q0, q1, q2),
+    TB.c_list_lt16(g3, g0, g1, g2, g3, g4, s0, s1, s2, s3, s4),
+    hp3)
