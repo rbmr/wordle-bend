@@ -10612,3 +10612,40 @@ def EI.cells_cleared_from(+a2: EV.EV.Tr, +a: EV.EV.Tr, +src: U32,
       (Equal.trans(U32, EV.EV.vget(a2, EP.EP.at(src, i)),
          EV.EV.vget(a, EP.EP.at(src, i)), x, e0, h0),
        EI.cells_cleared_from(a2, a, src, t, 1n+i, et, ht))
+
+# Apply a continuation to both components of a pair.
+def EI.pair_map(-A: Type, -B: Type, -R: Type, p: A & B, k: A -> B -> R) -> R:
+  match p:
+    case (a, b):
+      k(a, b)
+
+# The table of claims carried into an equal view. Each bucket's two slot claims
+# are carried by `EI.slotok_via`, so one view equation serves both.
+def EI.tt_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +c: U32, +gg: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    +e: {a == a2 : EV.EV.Tr}, tt: EP.EP.TTOk(a, c, gg, G, C)) ->
+  EP.EP.TTOk(a2, c, gg, G, C):
+  +b => +hb =>
+    EI.pair_map(
+      EP.EP.SlotOk(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), G, C),
+      EP.EP.SlotOk(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+        G, C),
+      EP.EP.SlotOk(a2, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), G, C)
+        & EP.EP.SlotOk(a2, U32.add(EP.EP.bucket(c, gg, b), 4),
+            Geo.off_wit(c, gg), G, C),
+      tt(b)(hb),
+      p0 => p4 =>
+        (EI.slotok_via(a, a2, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), G,
+           C, e, p0),
+         EI.slotok_via(a, a2, U32.add(EP.EP.bucket(c, gg, b), 4),
+           Geo.off_wit(c, gg), G, C, e, p4)))
+
+# The invariant carried into an equal view. Both halves are values of their
+# own, so each is carried once.
+def EI.inv_via(+a: EV.EV.Tr, +a2: EV.EV.Tr, +c: U32, +gg: U32,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>, +cur: Nat,
+    +e: {a == a2 : EV.EV.Tr}, inv: EI.Inv(a, c, gg, G, C, cur)) ->
+  EI.Inv(a2, c, gg, G, C, cur):
+  (tt, wb) = inv
+  (EI.tt_via(a, a2, c, gg, G, C, e, tt),
+   EI.wb_via(a, a2, c, gg, cur, e, wb))
