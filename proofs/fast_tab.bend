@@ -10,7 +10,9 @@ import ./array.bend as Arr
 import ./fast_u32.bend as FU
 import ./fast_arith.bend as FA
 import ./fast_tbl.bend as FT
+import ./fast_fb5.bend as FF5
 import ../src/feedback.bend as Feedback
+import ../src/solve_fast.bend as SolveFast
 import ../src/fast/tab.bend as T
 import ../src/fast/arith.bend as A
 
@@ -3184,3 +3186,823 @@ def TB.resp_nat_words(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
       TB.encode_b3_list(Feedback.feedback(gw, sw)),
       Equal.cong(+List<Nat>, U32, x => TB.encode_b3_list(Feedback.feedback(x, sw0)), gw0, gw, eg),
       Equal.cong(+List<Nat>, U32, x => TB.encode_b3_list(Feedback.feedback(gw, x)), sw0, sw, es)))
+
+# ---------------------------------------------------------------------------
+# Section 6: Base-3 decoding, range < 243, and exact bijection with FF5
+# ---------------------------------------------------------------------------
+#
+# `FF5` (`SolveFast.encode_fb5` / `SolveFast.decode_fb5`) uses 2-bit slots
+# (base 4), position 0 least significant, with Gray=0, Yellow=1, Green=2
+# (all-green = 682). `src/fast/tab.bend` uses base 3, position 0 least
+# significant, with Gray=0, Green=1, Yellow=2 (all-green = 121; yellow and
+# green are swapped relative to FF5). `TB.b3_of_fb5` and `TB.fb5_of_b3`
+# translate between the two encodings via the 5-color list and are mutual
+# inverses on every valid 5-color feedback.
+
+def TB.col_b3_nat(c: Feedback.Color) -> Nat:
+  match c:
+    case Feedback.Gray{}:
+      0n
+    case Feedback.Green{}:
+      1n
+    case Feedback.Yellow{}:
+      2n
+
+def TB.col_of_nat(n: Nat) -> Feedback.Color:
+  match n:
+    case 0n:
+      Feedback.Gray{}
+    case 1n:
+      Feedback.Green{}
+    case _:
+      Feedback.Yellow{}
+
+def TB.mul3(n: Nat) -> Nat:
+  match n:
+    case 0n:
+      0n
+    case 1n+p:
+      3n+TB.mul3(p)
+
+def TB.div3(n: Nat) -> Nat:
+  match n:
+    case 0n:
+      0n
+    case 1n:
+      0n
+    case 2n:
+      0n
+    case 3n+p:
+      1n+TB.div3(p)
+
+def TB.mod3(n: Nat) -> Nat:
+  match n:
+    case 0n:
+      0n
+    case 1n:
+      1n
+    case 2n:
+      2n
+    case 3n+p:
+      TB.mod3(p)
+
+def TB.mul3_add(+a: Nat, +b: Nat) ->
+  {TB.mul3(Nat.add(a, b)) == Nat.add(TB.mul3(a), TB.mul3(b)) : Nat}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+p:
+      Equal.cong(Nat, Nat, x => 3n+x,
+        TB.mul3(Nat.add(p, b)), Nat.add(TB.mul3(p), TB.mul3(b)),
+        TB.mul3_add(p, b))
+
+def TB.div3_mul3_0(k: Nat) -> {TB.div3(TB.mul3(k)) == k : Nat}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+p:
+      Equal.cong(Nat, Nat, x => 1n+x, TB.div3(TB.mul3(p)), p, TB.div3_mul3_0(p))
+
+def TB.div3_mul3_1(k: Nat) -> {TB.div3(1n+TB.mul3(k)) == k : Nat}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+p:
+      Equal.cong(Nat, Nat, x => 1n+x, TB.div3(1n+TB.mul3(p)), p, TB.div3_mul3_1(p))
+
+def TB.div3_mul3_2(k: Nat) -> {TB.div3(2n+TB.mul3(k)) == k : Nat}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+p:
+      Equal.cong(Nat, Nat, x => 1n+x, TB.div3(2n+TB.mul3(p)), p, TB.div3_mul3_2(p))
+
+def TB.div3_col(c: Feedback.Color, +k: Nat) ->
+  {TB.div3(Nat.add(TB.col_b3_nat(c), TB.mul3(k))) == k : Nat}:
+  match c:
+    case Feedback.Gray{}:
+      TB.div3_mul3_0(k)
+    case Feedback.Green{}:
+      TB.div3_mul3_1(k)
+    case Feedback.Yellow{}:
+      TB.div3_mul3_2(k)
+
+def TB.mod3_mul3_0(k: Nat) -> {TB.mod3(TB.mul3(k)) == 0n : Nat}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+p:
+      TB.mod3_mul3_0(p)
+
+def TB.mod3_mul3_1(k: Nat) -> {TB.mod3(1n+TB.mul3(k)) == 1n : Nat}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+p:
+      TB.mod3_mul3_1(p)
+
+def TB.mod3_mul3_2(k: Nat) -> {TB.mod3(2n+TB.mul3(k)) == 2n : Nat}:
+  match k:
+    case 0n:
+      {==}
+    case 1n+p:
+      TB.mod3_mul3_2(p)
+
+def TB.mod3_col(c: Feedback.Color, +k: Nat) ->
+  {TB.col_of_nat(TB.mod3(Nat.add(TB.col_b3_nat(c), TB.mul3(k)))) == c : Feedback.Color}:
+  match c:
+    case Feedback.Gray{}:
+      Equal.cong(Nat, Feedback.Color, x => TB.col_of_nat(x),
+        TB.mod3(TB.mul3(k)), 0n, TB.mod3_mul3_0(k))
+    case Feedback.Green{}:
+      Equal.cong(Nat, Feedback.Color, x => TB.col_of_nat(x),
+        TB.mod3(1n+TB.mul3(k)), 1n, TB.mod3_mul3_1(k))
+    case Feedback.Yellow{}:
+      Equal.cong(Nat, Feedback.Color, x => TB.col_of_nat(x),
+        TB.mod3(2n+TB.mul3(k)), 2n, TB.mod3_mul3_2(k))
+
+def TB.col_of_mod3_single(c: Feedback.Color) ->
+  {TB.col_of_nat(TB.mod3(TB.col_b3_nat(c))) == c : Feedback.Color}:
+  match c:
+    case Feedback.Gray{}:
+      {==}
+    case Feedback.Green{}:
+      {==}
+    case Feedback.Yellow{}:
+      {==}
+
+def TB.encode_b3_nat(+c0: Feedback.Color, +c1: Feedback.Color, +c2: Feedback.Color,
+    +c3: Feedback.Color, +c4: Feedback.Color) -> Nat:
+  Nat.add(TB.col_b3_nat(c0),
+    TB.mul3(Nat.add(TB.col_b3_nat(c1),
+      TB.mul3(Nat.add(TB.col_b3_nat(c2),
+        TB.mul3(Nat.add(TB.col_b3_nat(c3), TB.mul3(TB.col_b3_nat(c4)))))))))
+
+def TB.col_b3_fn(c: Feedback.Color) ->
+  {TB.col_b3(c) == U32.from_nat(TB.col_b3_nat(c)) : U32}:
+  match c:
+    case Feedback.Gray{}:
+      {==}
+    case Feedback.Green{}:
+      {==}
+    case Feedback.Yellow{}:
+      {==}
+
+def TB.col_b3_m3(c: Feedback.Color) ->
+  {U32.mul(3, TB.col_b3(c)) == U32.from_nat(TB.mul3(TB.col_b3_nat(c))) : U32}:
+  match c:
+    case Feedback.Gray{}:
+      {==}
+    case Feedback.Green{}:
+      {==}
+    case Feedback.Yellow{}:
+      {==}
+
+def TB.col_b3_m9(c: Feedback.Color) ->
+  {U32.mul(9, TB.col_b3(c)) == U32.from_nat(TB.mul3(TB.mul3(TB.col_b3_nat(c)))) : U32}:
+  match c:
+    case Feedback.Gray{}:
+      {==}
+    case Feedback.Green{}:
+      {==}
+    case Feedback.Yellow{}:
+      {==}
+
+def TB.col_b3_m27(c: Feedback.Color) ->
+  {U32.mul(27, TB.col_b3(c)) == U32.from_nat(TB.mul3(TB.mul3(TB.mul3(TB.col_b3_nat(c))))) : U32}:
+  match c:
+    case Feedback.Gray{}:
+      {==}
+    case Feedback.Green{}:
+      {==}
+    case Feedback.Yellow{}:
+      {==}
+
+def TB.col_b3_m81(c: Feedback.Color) ->
+  {U32.mul(81, TB.col_b3(c)) == U32.from_nat(TB.mul3(TB.mul3(TB.mul3(TB.mul3(TB.col_b3_nat(c)))))) : U32}:
+  match c:
+    case Feedback.Gray{}:
+      {==}
+    case Feedback.Green{}:
+      {==}
+    case Feedback.Yellow{}:
+      {==}
+
+def TB.mul3_le(+a: Nat, +b: Nat, +h: {Nat.is_le(a, b) == True{} : Bool}) ->
+  {Nat.is_le(TB.mul3(a), TB.mul3(b)) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_le(TB.mul3(1n+ap), 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      TB.mul3_le(ap, bp, h)
+
+def TB.col_b3_le2(c: Feedback.Color) ->
+  {Nat.is_le(TB.col_b3_nat(c), 2n) == True{} : Bool}:
+  match c:
+    case Feedback.Gray{}:
+      {==}
+    case Feedback.Green{}:
+      {==}
+    case Feedback.Yellow{}:
+      {==}
+
+def TB.encode_b3_nat_lt243(+c0: Feedback.Color, +c1: Feedback.Color, +c2: Feedback.Color,
+    +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {Nat.is_lt(TB.encode_b3_nat(c0, c1, c2, c3, c4), 243n) == True{} : Bool}:
+  +d0 = TB.col_b3_nat(c0)
+  +d1 = TB.col_b3_nat(c1)
+  +d2 = TB.col_b3_nat(c2)
+  +d3 = TB.col_b3_nat(c3)
+  +d4 = TB.col_b3_nat(c4)
+  +h4 : {Nat.is_le(TB.mul3(d4), 6n) == True{} : Bool} = TB.mul3_le(d4, 2n, TB.col_b3_le2(c4))
+  +h34 = FT.FT.nat_add_le_add(d3, 2n, TB.mul3(d4), 6n, TB.col_b3_le2(c3), h4)
+  +h3 = TB.mul3_le(Nat.add(d3, TB.mul3(d4)), 8n, h34)
+  +h234 = FT.FT.nat_add_le_add(d2, 2n, TB.mul3(Nat.add(d3, TB.mul3(d4))), 24n, TB.col_b3_le2(c2), h3)
+  +h2 = TB.mul3_le(Nat.add(d2, TB.mul3(Nat.add(d3, TB.mul3(d4)))), 26n, h234)
+  +h1234 = FT.FT.nat_add_le_add(d1, 2n, TB.mul3(Nat.add(d2, TB.mul3(Nat.add(d3, TB.mul3(d4))))), 78n, TB.col_b3_le2(c1), h2)
+  +h1 = TB.mul3_le(Nat.add(d1, TB.mul3(Nat.add(d2, TB.mul3(Nat.add(d3, TB.mul3(d4)))))), 80n, h1234)
+  +h0 = FT.FT.nat_add_le_add(d0, 2n, TB.mul3(Nat.add(d1, TB.mul3(Nat.add(d2, TB.mul3(Nat.add(d3, TB.mul3(d4))))))), 240n, TB.col_b3_le2(c0), h1)
+  NatProof.Nat.is_le_lt_trans(TB.encode_b3_nat(c0, c1, c2, c3, c4), 242n, 243n, h0, {==})
+
+def TB.encode_b3_eq_from_nat(+c0: Feedback.Color, +c1: Feedback.Color, +c2: Feedback.Color,
+    +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {TB.encode_b3(c0, c1, c2, c3, c4) == U32.from_nat(TB.encode_b3_nat(c0, c1, c2, c3, c4)) : U32}:
+  +d0 = TB.col_b3_nat(c0)
+  +d1 = TB.col_b3_nat(c1)
+  +d2 = TB.col_b3_nat(c2)
+  +d3 = TB.col_b3_nat(c3)
+  +d4 = TB.col_b3_nat(c4)
+  +n34 = Nat.add(d3, TB.mul3(d4))
+  +n234 = Nat.add(d2, TB.mul3(n34))
+  +n1234 = Nat.add(d1, TB.mul3(n234))
+  +m34 : {Nat.add(TB.mul3(TB.mul3(TB.mul3(d3))), TB.mul3(TB.mul3(TB.mul3(TB.mul3(d4)))))
+          == TB.mul3(TB.mul3(TB.mul3(n34))) : Nat} =
+    Equal.trans(Nat,
+      Nat.add(TB.mul3(TB.mul3(TB.mul3(d3))), TB.mul3(TB.mul3(TB.mul3(TB.mul3(d4))))),
+      TB.mul3(Nat.add(TB.mul3(TB.mul3(d3)), TB.mul3(TB.mul3(TB.mul3(d4))))),
+      TB.mul3(TB.mul3(TB.mul3(n34))),
+      Equal.sym(Nat,
+        TB.mul3(Nat.add(TB.mul3(TB.mul3(d3)), TB.mul3(TB.mul3(TB.mul3(d4))))),
+        Nat.add(TB.mul3(TB.mul3(TB.mul3(d3))), TB.mul3(TB.mul3(TB.mul3(TB.mul3(d4))))),
+        TB.mul3_add(TB.mul3(TB.mul3(d3)), TB.mul3(TB.mul3(TB.mul3(d4))))),
+      Equal.cong(Nat, Nat, x => TB.mul3(x),
+        Nat.add(TB.mul3(TB.mul3(d3)), TB.mul3(TB.mul3(TB.mul3(d4)))),
+        TB.mul3(TB.mul3(n34)),
+        Equal.trans(Nat,
+          Nat.add(TB.mul3(TB.mul3(d3)), TB.mul3(TB.mul3(TB.mul3(d4)))),
+          TB.mul3(Nat.add(TB.mul3(d3), TB.mul3(TB.mul3(d4)))),
+          TB.mul3(TB.mul3(n34)),
+          Equal.sym(Nat,
+            TB.mul3(Nat.add(TB.mul3(d3), TB.mul3(TB.mul3(d4)))),
+            Nat.add(TB.mul3(TB.mul3(d3)), TB.mul3(TB.mul3(TB.mul3(d4)))),
+            TB.mul3_add(TB.mul3(d3), TB.mul3(TB.mul3(d4)))),
+          Equal.cong(Nat, Nat, y => TB.mul3(y),
+            Nat.add(TB.mul3(d3), TB.mul3(TB.mul3(d4))),
+            TB.mul3(n34),
+            Equal.sym(Nat, TB.mul3(n34), Nat.add(TB.mul3(d3), TB.mul3(TB.mul3(d4))),
+              TB.mul3_add(d3, TB.mul3(d4)))))))
+  +m234 : {Nat.add(TB.mul3(TB.mul3(d2)), TB.mul3(TB.mul3(TB.mul3(n34))))
+           == TB.mul3(TB.mul3(n234)) : Nat} =
+    Equal.trans(Nat,
+      Nat.add(TB.mul3(TB.mul3(d2)), TB.mul3(TB.mul3(TB.mul3(n34)))),
+      TB.mul3(Nat.add(TB.mul3(d2), TB.mul3(TB.mul3(n34)))),
+      TB.mul3(TB.mul3(n234)),
+      Equal.sym(Nat,
+        TB.mul3(Nat.add(TB.mul3(d2), TB.mul3(TB.mul3(n34)))),
+        Nat.add(TB.mul3(TB.mul3(d2)), TB.mul3(TB.mul3(TB.mul3(n34)))),
+        TB.mul3_add(TB.mul3(d2), TB.mul3(TB.mul3(n34)))),
+      Equal.cong(Nat, Nat, y => TB.mul3(y),
+        Nat.add(TB.mul3(d2), TB.mul3(TB.mul3(n34))),
+        TB.mul3(n234),
+        Equal.sym(Nat, TB.mul3(n234), Nat.add(TB.mul3(d2), TB.mul3(TB.mul3(n34))),
+          TB.mul3_add(d2, TB.mul3(n34)))))
+  +u34 : {U32.add(U32.mul(27, TB.col_b3(c3)), U32.mul(81, TB.col_b3(c4)))
+          == U32.from_nat(TB.mul3(TB.mul3(TB.mul3(n34)))) : U32} =
+    Equal.trans(U32,
+      U32.add(U32.mul(27, TB.col_b3(c3)), U32.mul(81, TB.col_b3(c4))),
+      U32.from_nat(Nat.add(TB.mul3(TB.mul3(TB.mul3(d3))), TB.mul3(TB.mul3(TB.mul3(TB.mul3(d4)))))),
+      U32.from_nat(TB.mul3(TB.mul3(TB.mul3(n34)))),
+      TB.u32_add2_fn(U32.mul(27, TB.col_b3(c3)), U32.mul(81, TB.col_b3(c4)),
+        TB.mul3(TB.mul3(TB.mul3(d3))), TB.mul3(TB.mul3(TB.mul3(TB.mul3(d4)))),
+        TB.col_b3_m27(c3), TB.col_b3_m81(c4)),
+      Equal.cong(Nat, U32, x => U32.from_nat(x),
+        Nat.add(TB.mul3(TB.mul3(TB.mul3(d3))), TB.mul3(TB.mul3(TB.mul3(TB.mul3(d4))))),
+        TB.mul3(TB.mul3(TB.mul3(n34))), m34))
+  +u234 : {U32.add(U32.mul(9, TB.col_b3(c2)),
+             U32.add(U32.mul(27, TB.col_b3(c3)), U32.mul(81, TB.col_b3(c4))))
+           == U32.from_nat(TB.mul3(TB.mul3(n234))) : U32} =
+    Equal.trans(U32,
+      U32.add(U32.mul(9, TB.col_b3(c2)),
+        U32.add(U32.mul(27, TB.col_b3(c3)), U32.mul(81, TB.col_b3(c4)))),
+      U32.from_nat(Nat.add(TB.mul3(TB.mul3(d2)), TB.mul3(TB.mul3(TB.mul3(n34))))),
+      U32.from_nat(TB.mul3(TB.mul3(n234))),
+      TB.u32_add2_fn(U32.mul(9, TB.col_b3(c2)),
+        U32.add(U32.mul(27, TB.col_b3(c3)), U32.mul(81, TB.col_b3(c4))),
+        TB.mul3(TB.mul3(d2)), TB.mul3(TB.mul3(TB.mul3(n34))),
+        TB.col_b3_m9(c2), u34),
+      Equal.cong(Nat, U32, x => U32.from_nat(x),
+        Nat.add(TB.mul3(TB.mul3(d2)), TB.mul3(TB.mul3(TB.mul3(n34)))),
+        TB.mul3(TB.mul3(n234)), m234))
+  +u01 : {U32.add(TB.col_b3(c0), U32.mul(3, TB.col_b3(c1)))
+          == U32.from_nat(Nat.add(d0, TB.mul3(d1))) : U32} =
+    TB.u32_add2_fn(TB.col_b3(c0), U32.mul(3, TB.col_b3(c1)),
+      d0, TB.mul3(d1), TB.col_b3_fn(c0), TB.col_b3_m3(c1))
+  Equal.trans(U32,
+    TB.encode_b3(c0, c1, c2, c3, c4),
+    U32.from_nat(Nat.add(Nat.add(d0, TB.mul3(d1)), TB.mul3(TB.mul3(n234)))),
+    U32.from_nat(TB.encode_b3_nat(c0, c1, c2, c3, c4)),
+    TB.u32_add2_fn(
+      U32.add(TB.col_b3(c0), U32.mul(3, TB.col_b3(c1))),
+      U32.add(U32.mul(9, TB.col_b3(c2)),
+        U32.add(U32.mul(27, TB.col_b3(c3)), U32.mul(81, TB.col_b3(c4)))),
+      Nat.add(d0, TB.mul3(d1)), TB.mul3(TB.mul3(n234)), u01, u234),
+    Equal.cong(Nat, U32, x => U32.from_nat(x),
+      Nat.add(Nat.add(d0, TB.mul3(d1)), TB.mul3(TB.mul3(n234))),
+      Nat.add(d0, TB.mul3(n1234)),
+      Equal.trans(Nat,
+        Nat.add(Nat.add(d0, TB.mul3(d1)), TB.mul3(TB.mul3(n234))),
+        Nat.add(d0, Nat.add(TB.mul3(d1), TB.mul3(TB.mul3(n234)))),
+        Nat.add(d0, TB.mul3(n1234)),
+        NatProof.NatPrf.add_assoc(d0, TB.mul3(d1), TB.mul3(TB.mul3(n234))),
+        Equal.cong(Nat, Nat, y => Nat.add(d0, y),
+          Nat.add(TB.mul3(d1), TB.mul3(TB.mul3(n234))),
+          TB.mul3(n1234),
+          Equal.sym(Nat, TB.mul3(n1234), Nat.add(TB.mul3(d1), TB.mul3(TB.mul3(n234))),
+            TB.mul3_add(d1, TB.mul3(n234)))))))
+
+def TB.encode_b3_to_nat(+c0: Feedback.Color, +c1: Feedback.Color, +c2: Feedback.Color,
+    +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {U32.to_nat(TB.encode_b3(c0, c1, c2, c3, c4)) == TB.encode_b3_nat(c0, c1, c2, c3, c4) : Nat}:
+  +n = TB.encode_b3_nat(c0, c1, c2, c3, c4)
+  +h256 : {Nat.is_lt(n, 256n) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(n, 243n, 256n,
+      TB.encode_b3_nat_lt243(c0, c1, c2, c3, c4), {==})
+  Equal.trans(Nat,
+    U32.to_nat(TB.encode_b3(c0, c1, c2, c3, c4)),
+    U32.to_nat(U32.from_nat(n)),
+    n,
+    Equal.cong(U32, Nat, u => U32.to_nat(u),
+      TB.encode_b3(c0, c1, c2, c3, c4), U32.from_nat(n),
+      TB.encode_b3_eq_from_nat(c0, c1, c2, c3, c4)),
+    FT.FT.u32_to_nat_from_nat(8n, n, {==}, h256))
+
+def TB.encode_b3_lt_243(+c0: Feedback.Color, +c1: Feedback.Color, +c2: Feedback.Color,
+    +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {U32.is_lt(TB.encode_b3(c0, c1, c2, c3, c4), 243) == True{} : Bool}:
+  Equal.trans(Bool,
+    U32.is_lt(TB.encode_b3(c0, c1, c2, c3, c4), 243),
+    Nat.is_lt(U32.to_nat(TB.encode_b3(c0, c1, c2, c3, c4)), 243n),
+    True{},
+    FU.FU.u32_is_lt_nat(TB.encode_b3(c0, c1, c2, c3, c4), 243),
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(TB.encode_b3(c0, c1, c2, c3, c4)), 243n),
+      Nat.is_lt(TB.encode_b3_nat(c0, c1, c2, c3, c4), 243n),
+      True{},
+      Equal.cong(Nat, Bool, x => Nat.is_lt(x, 243n),
+        U32.to_nat(TB.encode_b3(c0, c1, c2, c3, c4)),
+        TB.encode_b3_nat(c0, c1, c2, c3, c4),
+        TB.encode_b3_to_nat(c0, c1, c2, c3, c4)),
+      TB.encode_b3_nat_lt243(c0, c1, c2, c3, c4)))
+
+def TB.decode_b3_nat(+n0: Nat) -> +List<Feedback.Color>:
+  +n1 = TB.div3(n0)
+  +n2 = TB.div3(n1)
+  +n3 = TB.div3(n2)
+  +n4 = TB.div3(n3)
+  TB.col_of_nat(TB.mod3(n0))
+  <> (TB.col_of_nat(TB.mod3(n1))
+  <> (TB.col_of_nat(TB.mod3(n2))
+  <> (TB.col_of_nat(TB.mod3(n3))
+  <> (TB.col_of_nat(TB.mod3(n4)) <> Nil{}))))
+
+def TB.decode_b3(+u: U32) -> +List<Feedback.Color>:
+  TB.decode_b3_nat(U32.to_nat(u))
+
+def TB.decode_encode_b3_nat(+c0: Feedback.Color, +c1: Feedback.Color, +c2: Feedback.Color,
+    +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {TB.decode_b3_nat(TB.encode_b3_nat(c0, c1, c2, c3, c4))
+   == c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{})))) : +List<Feedback.Color>}:
+  +n4 = TB.col_b3_nat(c4)
+  +n3 = Nat.add(TB.col_b3_nat(c3), TB.mul3(n4))
+  +n2 = Nat.add(TB.col_b3_nat(c2), TB.mul3(n3))
+  +n1 = Nat.add(TB.col_b3_nat(c1), TB.mul3(n2))
+  +n0 = Nat.add(TB.col_b3_nat(c0), TB.mul3(n1))
+  +ed1 : {TB.div3(n0) == n1 : Nat} = TB.div3_col(c0, n1)
+  +ed2 : {TB.div3(TB.div3(n0)) == n2 : Nat} =
+    Equal.trans(Nat, TB.div3(TB.div3(n0)), TB.div3(n1), n2,
+      Equal.cong(Nat, Nat, x => TB.div3(x), TB.div3(n0), n1, ed1),
+      TB.div3_col(c1, n2))
+  +ed3 : {TB.div3(TB.div3(TB.div3(n0))) == n3 : Nat} =
+    Equal.trans(Nat, TB.div3(TB.div3(TB.div3(n0))), TB.div3(n2), n3,
+      Equal.cong(Nat, Nat, x => TB.div3(x), TB.div3(TB.div3(n0)), n2, ed2),
+      TB.div3_col(c2, n3))
+  +ed4 : {TB.div3(TB.div3(TB.div3(TB.div3(n0)))) == n4 : Nat} =
+    Equal.trans(Nat, TB.div3(TB.div3(TB.div3(TB.div3(n0)))), TB.div3(n3), n4,
+      Equal.cong(Nat, Nat, x => TB.div3(x), TB.div3(TB.div3(TB.div3(n0))), n3, ed3),
+      TB.div3_col(c3, n4))
+  +e0 : {TB.col_of_nat(TB.mod3(n0)) == c0 : Feedback.Color} = TB.mod3_col(c0, n1)
+  +e1 : {TB.col_of_nat(TB.mod3(TB.div3(n0))) == c1 : Feedback.Color} =
+    Equal.trans(Feedback.Color,
+      TB.col_of_nat(TB.mod3(TB.div3(n0))), TB.col_of_nat(TB.mod3(n1)), c1,
+      Equal.cong(Nat, Feedback.Color, x => TB.col_of_nat(TB.mod3(x)), TB.div3(n0), n1, ed1),
+      TB.mod3_col(c1, n2))
+  +e2 : {TB.col_of_nat(TB.mod3(TB.div3(TB.div3(n0)))) == c2 : Feedback.Color} =
+    Equal.trans(Feedback.Color,
+      TB.col_of_nat(TB.mod3(TB.div3(TB.div3(n0)))), TB.col_of_nat(TB.mod3(n2)), c2,
+      Equal.cong(Nat, Feedback.Color, x => TB.col_of_nat(TB.mod3(x)), TB.div3(TB.div3(n0)), n2, ed2),
+      TB.mod3_col(c2, n3))
+  +e3 : {TB.col_of_nat(TB.mod3(TB.div3(TB.div3(TB.div3(n0))))) == c3 : Feedback.Color} =
+    Equal.trans(Feedback.Color,
+      TB.col_of_nat(TB.mod3(TB.div3(TB.div3(TB.div3(n0))))), TB.col_of_nat(TB.mod3(n3)), c3,
+      Equal.cong(Nat, Feedback.Color, x => TB.col_of_nat(TB.mod3(x)), TB.div3(TB.div3(TB.div3(n0))), n3, ed3),
+      TB.mod3_col(c3, n4))
+  +e4 : {TB.col_of_nat(TB.mod3(TB.div3(TB.div3(TB.div3(TB.div3(n0)))))) == c4 : Feedback.Color} =
+    Equal.trans(Feedback.Color,
+      TB.col_of_nat(TB.mod3(TB.div3(TB.div3(TB.div3(TB.div3(n0)))))), TB.col_of_nat(TB.mod3(n4)), c4,
+      Equal.cong(Nat, Feedback.Color, x => TB.col_of_nat(TB.mod3(x)), TB.div3(TB.div3(TB.div3(TB.div3(n0)))), n4, ed4),
+      TB.col_of_mod3_single(c4))
+  %e0 : {TB.decode_b3_nat(n0) == _ <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{})))) : +List<Feedback.Color>}
+  %e1 : {TB.decode_b3_nat(n0) == TB.col_of_nat(TB.mod3(n0)) <> (_ <> (c2 <> (c3 <> (c4 <> Nil{})))) : +List<Feedback.Color>}
+  %e2 : {TB.decode_b3_nat(n0) == TB.col_of_nat(TB.mod3(n0)) <> (TB.col_of_nat(TB.mod3(TB.div3(n0))) <> (_ <> (c3 <> (c4 <> Nil{})))) : +List<Feedback.Color>}
+  %e3 : {TB.decode_b3_nat(n0) == TB.col_of_nat(TB.mod3(n0)) <> (TB.col_of_nat(TB.mod3(TB.div3(n0))) <> (TB.col_of_nat(TB.mod3(TB.div3(TB.div3(n0)))) <> (_ <> (c4 <> Nil{})))) : +List<Feedback.Color>}
+  %e4 : {TB.decode_b3_nat(n0) == TB.col_of_nat(TB.mod3(n0)) <> (TB.col_of_nat(TB.mod3(TB.div3(n0))) <> (TB.col_of_nat(TB.mod3(TB.div3(TB.div3(n0)))) <> (TB.col_of_nat(TB.mod3(TB.div3(TB.div3(TB.div3(n0))))) <> (_ <> Nil{})))) : +List<Feedback.Color>}
+  {==}
+
+def TB.decode_encode_b3(+c0: Feedback.Color, +c1: Feedback.Color, +c2: Feedback.Color,
+    +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {TB.decode_b3(TB.encode_b3(c0, c1, c2, c3, c4))
+   == c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{})))) : +List<Feedback.Color>}:
+  Equal.trans(+List<Feedback.Color>,
+    TB.decode_b3(TB.encode_b3(c0, c1, c2, c3, c4)),
+    TB.decode_b3_nat(TB.encode_b3_nat(c0, c1, c2, c3, c4)),
+    c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{})))),
+    Equal.cong(Nat, +List<Feedback.Color>, n => TB.decode_b3_nat(n),
+      U32.to_nat(TB.encode_b3(c0, c1, c2, c3, c4)),
+      TB.encode_b3_nat(c0, c1, c2, c3, c4),
+      TB.encode_b3_to_nat(c0, c1, c2, c3, c4)),
+    TB.decode_encode_b3_nat(c0, c1, c2, c3, c4))
+
+def TB.decode_encode_b3_list(+fb: +List<Feedback.Color>,
+    +h5: {FF5.FF5.is_fb5(fb) == True{} : Bool}) ->
+  {TB.decode_b3(TB.encode_b3_list(fb)) == fb : +List<Feedback.Color>}:
+  match fb:
+    case Nil{}:
+      Empty.absurd({TB.decode_b3(TB.encode_b3_list(Nil{})) == Nil{} : +List<Feedback.Color>},
+        Logic.Proof.false_ne_true(h5))
+    case Con{+c0, +t1}:
+      match t1:
+        case Nil{}:
+          Empty.absurd({TB.decode_b3(TB.encode_b3_list(c0 <> Nil{})) == c0 <> Nil{} : +List<Feedback.Color>},
+            Logic.Proof.false_ne_true(h5))
+        case Con{+c1, +t2}:
+          match t2:
+            case Nil{}:
+              Empty.absurd({TB.decode_b3(TB.encode_b3_list(c0 <> (c1 <> Nil{}))) == c0 <> (c1 <> Nil{}) : +List<Feedback.Color>},
+                Logic.Proof.false_ne_true(h5))
+            case Con{+c2, +t3}:
+              match t3:
+                case Nil{}:
+                  Empty.absurd({TB.decode_b3(TB.encode_b3_list(c0 <> (c1 <> (c2 <> Nil{})))) == c0 <> (c1 <> (c2 <> Nil{})) : +List<Feedback.Color>},
+                    Logic.Proof.false_ne_true(h5))
+                case Con{+c3, +t4}:
+                  match t4:
+                    case Nil{}:
+                      Empty.absurd({TB.decode_b3(TB.encode_b3_list(c0 <> (c1 <> (c2 <> (c3 <> Nil{}))))) == c0 <> (c1 <> (c2 <> (c3 <> Nil{}))) : +List<Feedback.Color>},
+                        Logic.Proof.false_ne_true(h5))
+                    case Con{+c4, +t5}:
+                      match t5:
+                        case Nil{}:
+                          TB.decode_encode_b3(c0, c1, c2, c3, c4)
+                        case Con{+c5, +t6}:
+                          Empty.absurd(
+                            {TB.decode_b3(TB.encode_b3_list(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> (c5 <> t6)))))))
+                             == c0 <> (c1 <> (c2 <> (c3 <> (c4 <> (c5 <> t6))))) : +List<Feedback.Color>},
+                            Logic.Proof.false_ne_true(h5))
+
+# Translators between FF5's 10-bit code and the fast table's base-3 code.
+def TB.b3_of_fb5(+u: U32) -> U32:
+  TB.encode_b3_list(SolveFast.decode_fb5(u))
+
+def TB.fb5_of_b3(+u: U32) -> U32:
+  FF5.FF5.encode_fb5_list(TB.decode_b3(u))
+
+def TB.b3_of_fb5_encode(+c0: Feedback.Color, +c1: Feedback.Color, +c2: Feedback.Color,
+    +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {TB.b3_of_fb5(SolveFast.encode_fb5(c0, c1, c2, c3, c4))
+   == TB.encode_b3(c0, c1, c2, c3, c4) : U32}:
+  Equal.cong(+List<Feedback.Color>, U32, fb => TB.encode_b3_list(fb),
+    SolveFast.decode_fb5(SolveFast.encode_fb5(c0, c1, c2, c3, c4)),
+    c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{})))),
+    FF5.FF5.decode_encode(c0, c1, c2, c3, c4))
+
+def TB.fb5_of_b3_encode(+c0: Feedback.Color, +c1: Feedback.Color, +c2: Feedback.Color,
+    +c3: Feedback.Color, +c4: Feedback.Color) ->
+  {TB.fb5_of_b3(TB.encode_b3(c0, c1, c2, c3, c4))
+   == SolveFast.encode_fb5(c0, c1, c2, c3, c4) : U32}:
+  Equal.cong(+List<Feedback.Color>, U32, fb => FF5.FF5.encode_fb5_list(fb),
+    TB.decode_b3(TB.encode_b3(c0, c1, c2, c3, c4)),
+    c0 <> (c1 <> (c2 <> (c3 <> (c4 <> Nil{})))),
+    TB.decode_encode_b3(c0, c1, c2, c3, c4))
+
+def TB.b3_of_fb5_list(+fb: +List<Feedback.Color>,
+    +h5: {FF5.FF5.is_fb5(fb) == True{} : Bool}) ->
+  {TB.b3_of_fb5(FF5.FF5.encode_fb5_list(fb)) == TB.encode_b3_list(fb) : U32}:
+  Equal.cong(+List<Feedback.Color>, U32, f => TB.encode_b3_list(f),
+    SolveFast.decode_fb5(FF5.FF5.encode_fb5_list(fb)), fb,
+    FF5.FF5.decode_encode_list(fb, h5))
+
+def TB.fb5_of_b3_list(+fb: +List<Feedback.Color>,
+    +h5: {FF5.FF5.is_fb5(fb) == True{} : Bool}) ->
+  {TB.fb5_of_b3(TB.encode_b3_list(fb)) == FF5.FF5.encode_fb5_list(fb) : U32}:
+  Equal.cong(+List<Feedback.Color>, U32, f => FF5.FF5.encode_fb5_list(f),
+    TB.decode_b3(TB.encode_b3_list(fb)), fb,
+    TB.decode_encode_b3_list(fb, h5))
+
+def TB.resp_decode_eq(+gp: U32, +sp: U32) ->
+  {TB.decode_b3(TB.resp_words(gp, sp))
+   == Feedback.feedback(TB.unpack_nat(gp), TB.unpack_nat(sp)) : +List<Feedback.Color>}:
+  +g0 = U32.to_nat(T.fld(gp, 20n))
+  +g1 = U32.to_nat(T.fld(gp, 15n))
+  +g2 = U32.to_nat(T.fld(gp, 10n))
+  +g3 = U32.to_nat(T.fld(gp, 5n))
+  +g4 = U32.to_nat(T.fld(gp, 0n))
+  +s0 = U32.to_nat(T.fld(sp, 20n))
+  +s1 = U32.to_nat(T.fld(sp, 15n))
+  +s2 = U32.to_nat(T.fld(sp, 10n))
+  +s3 = U32.to_nat(T.fld(sp, 5n))
+  +s4 = U32.to_nat(T.fld(sp, 0n))
+  +fb = Feedback.feedback(TB.unpack_nat(gp), TB.unpack_nat(sp))
+  Equal.trans(+List<Feedback.Color>,
+    TB.decode_b3(TB.resp_words(gp, sp)),
+    TB.decode_b3(TB.encode_b3_list(fb)),
+    fb,
+    Equal.cong(U32, +List<Feedback.Color>, u => TB.decode_b3(u),
+      TB.resp_words(gp, sp), TB.encode_b3_list(fb), TB.resp_words_eq(gp, sp)),
+    TB.decode_encode_b3_list(fb,
+      FF5.FF5.feedback_len5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)))
+
+def TB.resp_eq_b3_of_fb5(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    +s0: Nat, +s1: Nat, +s2: Nat, +s3: Nat, +s4: Nat,
+    +hg0: {Nat.is_lt(g0, 32n) == True{} : Bool},
+    +hg1: {Nat.is_lt(g1, 32n) == True{} : Bool},
+    +hg2: {Nat.is_lt(g2, 32n) == True{} : Bool},
+    +hg3: {Nat.is_lt(g3, 32n) == True{} : Bool},
+    +hg4: {Nat.is_lt(g4, 32n) == True{} : Bool},
+    +hs0: {Nat.is_lt(s0, 32n) == True{} : Bool},
+    +hs1: {Nat.is_lt(s1, 32n) == True{} : Bool},
+    +hs2: {Nat.is_lt(s2, 32n) == True{} : Bool},
+    +hs3: {Nat.is_lt(s3, 32n) == True{} : Bool},
+    +hs4: {Nat.is_lt(s4, 32n) == True{} : Bool}) ->
+  {TB.resp_words(
+     T.pack5(U32.from_nat(g0), U32.from_nat(g1), U32.from_nat(g2), U32.from_nat(g3), U32.from_nat(g4)),
+     T.pack5(U32.from_nat(s0), U32.from_nat(s1), U32.from_nat(s2), U32.from_nat(s3), U32.from_nat(s4)))
+   == TB.b3_of_fb5(SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)) : U32}:
+  +gw : +List<Nat> = g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{}))))
+  +sw : +List<Nat> = s0 <> (s1 <> (s2 <> (s3 <> (s4 <> Nil{}))))
+  +fb = Feedback.feedback(gw, sw)
+  +h5 = FF5.FF5.feedback_len5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)
+  Equal.trans(U32,
+    TB.resp_words(
+      T.pack5(U32.from_nat(g0), U32.from_nat(g1), U32.from_nat(g2), U32.from_nat(g3), U32.from_nat(g4)),
+      T.pack5(U32.from_nat(s0), U32.from_nat(s1), U32.from_nat(s2), U32.from_nat(s3), U32.from_nat(s4))),
+    TB.encode_b3_list(fb),
+    TB.b3_of_fb5(SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)),
+    TB.resp_nat_words(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4,
+      hg0, hg1, hg2, hg3, hg4, hs0, hs1, hs2, hs3, hs4),
+    Equal.trans(U32,
+      TB.encode_b3_list(fb),
+      TB.b3_of_fb5(FF5.FF5.encode_fb5_list(fb)),
+      TB.b3_of_fb5(SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)),
+      Equal.sym(U32, TB.b3_of_fb5(FF5.FF5.encode_fb5_list(fb)), TB.encode_b3_list(fb),
+        TB.b3_of_fb5_list(fb, h5)),
+      Equal.cong(U32, U32, u => TB.b3_of_fb5(u),
+        FF5.FF5.encode_fb5_list(fb),
+        SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4),
+        Equal.sym(U32,
+          SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4),
+          FF5.FF5.encode_fb5_list(fb),
+          FF5.FF5.feedback_code5_eq(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)))))
+
+def TB.fb5_of_b3_resp(+g0: Nat, +g1: Nat, +g2: Nat, +g3: Nat, +g4: Nat,
+    +s0: Nat, +s1: Nat, +s2: Nat, +s3: Nat, +s4: Nat,
+    +hg0: {Nat.is_lt(g0, 32n) == True{} : Bool},
+    +hg1: {Nat.is_lt(g1, 32n) == True{} : Bool},
+    +hg2: {Nat.is_lt(g2, 32n) == True{} : Bool},
+    +hg3: {Nat.is_lt(g3, 32n) == True{} : Bool},
+    +hg4: {Nat.is_lt(g4, 32n) == True{} : Bool},
+    +hs0: {Nat.is_lt(s0, 32n) == True{} : Bool},
+    +hs1: {Nat.is_lt(s1, 32n) == True{} : Bool},
+    +hs2: {Nat.is_lt(s2, 32n) == True{} : Bool},
+    +hs3: {Nat.is_lt(s3, 32n) == True{} : Bool},
+    +hs4: {Nat.is_lt(s4, 32n) == True{} : Bool}) ->
+  {TB.fb5_of_b3(TB.resp_words(
+     T.pack5(U32.from_nat(g0), U32.from_nat(g1), U32.from_nat(g2), U32.from_nat(g3), U32.from_nat(g4)),
+     T.pack5(U32.from_nat(s0), U32.from_nat(s1), U32.from_nat(s2), U32.from_nat(s3), U32.from_nat(s4))))
+   == SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4) : U32}:
+  +gw : +List<Nat> = g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{}))))
+  +sw : +List<Nat> = s0 <> (s1 <> (s2 <> (s3 <> (s4 <> Nil{}))))
+  +fb = Feedback.feedback(gw, sw)
+  +h5 = FF5.FF5.feedback_len5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)
+  Equal.trans(U32,
+    TB.fb5_of_b3(TB.resp_words(
+      T.pack5(U32.from_nat(g0), U32.from_nat(g1), U32.from_nat(g2), U32.from_nat(g3), U32.from_nat(g4)),
+      T.pack5(U32.from_nat(s0), U32.from_nat(s1), U32.from_nat(s2), U32.from_nat(s3), U32.from_nat(s4)))),
+    TB.fb5_of_b3(TB.encode_b3_list(fb)),
+    SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4),
+    Equal.cong(U32, U32, u => TB.fb5_of_b3(u),
+      TB.resp_words(
+        T.pack5(U32.from_nat(g0), U32.from_nat(g1), U32.from_nat(g2), U32.from_nat(g3), U32.from_nat(g4)),
+        T.pack5(U32.from_nat(s0), U32.from_nat(s1), U32.from_nat(s2), U32.from_nat(s3), U32.from_nat(s4))),
+      TB.encode_b3_list(fb),
+      TB.resp_nat_words(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4,
+        hg0, hg1, hg2, hg3, hg4, hs0, hs1, hs2, hs3, hs4)),
+    Equal.trans(U32,
+      TB.fb5_of_b3(TB.encode_b3_list(fb)),
+      FF5.FF5.encode_fb5_list(fb),
+      SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4),
+      TB.fb5_of_b3_list(fb, h5),
+      Equal.sym(U32,
+        SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4),
+        FF5.FF5.encode_fb5_list(fb),
+        FF5.FF5.feedback_code5_eq(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4))))
+
+def TB.encode_b3_list_lt_243(+fb: +List<Feedback.Color>,
+    +h5: {FF5.FF5.is_fb5(fb) == True{} : Bool}) ->
+  {U32.is_lt(TB.encode_b3_list(fb), 243) == True{} : Bool}:
+  match fb:
+    case Nil{}:
+      Empty.absurd({U32.is_lt(TB.encode_b3_list(Nil{}), 243) == True{} : Bool},
+        Logic.Proof.false_ne_true(h5))
+    case Con{+c0, +t1}:
+      match t1:
+        case Nil{}:
+          Empty.absurd({U32.is_lt(TB.encode_b3_list(c0 <> Nil{}), 243) == True{} : Bool},
+            Logic.Proof.false_ne_true(h5))
+        case Con{+c1, +t2}:
+          match t2:
+            case Nil{}:
+              Empty.absurd({U32.is_lt(TB.encode_b3_list(c0 <> (c1 <> Nil{})), 243) == True{} : Bool},
+                Logic.Proof.false_ne_true(h5))
+            case Con{+c2, +t3}:
+              match t3:
+                case Nil{}:
+                  Empty.absurd({U32.is_lt(TB.encode_b3_list(c0 <> (c1 <> (c2 <> Nil{}))), 243) == True{} : Bool},
+                    Logic.Proof.false_ne_true(h5))
+                case Con{+c3, +t4}:
+                  match t4:
+                    case Nil{}:
+                      Empty.absurd({U32.is_lt(TB.encode_b3_list(c0 <> (c1 <> (c2 <> (c3 <> Nil{})))), 243) == True{} : Bool},
+                        Logic.Proof.false_ne_true(h5))
+                    case Con{+c4, +t5}:
+                      match t5:
+                        case Nil{}:
+                          TB.encode_b3_lt_243(c0, c1, c2, c3, c4)
+                        case Con{+c5, +t6}:
+                          Empty.absurd(
+                            {U32.is_lt(TB.encode_b3_list(c0 <> (c1 <> (c2 <> (c3 <> (c4 <> (c5 <> t6)))))), 243) == True{} : Bool},
+                            Logic.Proof.false_ne_true(h5))
+
+def TB.resp_lt_243(+gp: U32, +sp: U32) ->
+  {U32.is_lt(TB.resp_words(gp, sp), 243) == True{} : Bool}:
+  +g0 = U32.to_nat(T.fld(gp, 20n))
+  +g1 = U32.to_nat(T.fld(gp, 15n))
+  +g2 = U32.to_nat(T.fld(gp, 10n))
+  +g3 = U32.to_nat(T.fld(gp, 5n))
+  +g4 = U32.to_nat(T.fld(gp, 0n))
+  +s0 = U32.to_nat(T.fld(sp, 20n))
+  +s1 = U32.to_nat(T.fld(sp, 15n))
+  +s2 = U32.to_nat(T.fld(sp, 10n))
+  +s3 = U32.to_nat(T.fld(sp, 5n))
+  +s4 = U32.to_nat(T.fld(sp, 0n))
+  +fb = Feedback.feedback(TB.unpack_nat(gp), TB.unpack_nat(sp))
+  Equal.trans(Bool,
+    U32.is_lt(TB.resp_words(gp, sp), 243),
+    U32.is_lt(TB.encode_b3_list(fb), 243),
+    True{},
+    Equal.cong(U32, Bool, u => U32.is_lt(u, 243),
+      TB.resp_words(gp, sp), TB.encode_b3_list(fb), TB.resp_words_eq(gp, sp)),
+    TB.encode_b3_list_lt_243(fb,
+      FF5.FF5.feedback_len5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)))
+
+def TB.b3_eq_iff_fb5_case(+u: U32, +v: U32, +a: U32, +b: U32,
+    eq1: Bool, eq2: Bool,
+    +he1: {eq1 == U32.is_eq(u, v) : Bool},
+    +he2: {eq2 == U32.is_eq(a, b) : Bool},
+    +hu: {TB.fb5_of_b3(u) == a : U32},
+    +hv: {TB.fb5_of_b3(v) == b : U32},
+    +ha: {TB.b3_of_fb5(a) == u : U32},
+    +hb: {TB.b3_of_fb5(b) == v : U32}) ->
+  {eq1 == eq2 : Bool}:
+  match eq1 eq2:
+    case True{} True{}:
+      {==}
+    case False{} False{}:
+      {==}
+    case True{} False{}:
+      +euv : {u == v : U32} =
+        Arr.Arr.u32_is_eq_true(u, v, Equal.sym(Bool, True{}, U32.is_eq(u, v), he1))
+      +eab : {a == b : U32} =
+        Equal.trans(U32, a, TB.fb5_of_b3(u), b,
+          Equal.sym(U32, TB.fb5_of_b3(u), a, hu),
+          Equal.trans(U32, TB.fb5_of_b3(u), TB.fb5_of_b3(v), b,
+            Equal.cong(U32, U32, x => TB.fb5_of_b3(x), u, v, euv), hv))
+      +et : {U32.is_eq(a, b) == True{} : Bool} =
+        Equal.trans(Bool, U32.is_eq(a, b), U32.is_eq(b, b), True{},
+          Equal.cong(U32, Bool, x => U32.is_eq(x, b), a, b, eab),
+          Arr.Arr.u32_is_eq_refl(b))
+      Empty.absurd({True{} == False{} : Bool},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{}, U32.is_eq(a, b), True{}, he2, et)))
+    case False{} True{}:
+      +eab : {a == b : U32} =
+        Arr.Arr.u32_is_eq_true(a, b, Equal.sym(Bool, True{}, U32.is_eq(a, b), he2))
+      +euv : {u == v : U32} =
+        Equal.trans(U32, u, TB.b3_of_fb5(a), v,
+          Equal.sym(U32, TB.b3_of_fb5(a), u, ha),
+          Equal.trans(U32, TB.b3_of_fb5(a), TB.b3_of_fb5(b), v,
+            Equal.cong(U32, U32, x => TB.b3_of_fb5(x), a, b, eab), hb))
+      +et : {U32.is_eq(u, v) == True{} : Bool} =
+        Equal.trans(Bool, U32.is_eq(u, v), U32.is_eq(v, v), True{},
+          Equal.cong(U32, Bool, x => U32.is_eq(x, v), u, v, euv),
+          Arr.Arr.u32_is_eq_refl(v))
+      Empty.absurd({False{} == True{} : Bool},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{}, U32.is_eq(u, v), True{}, he1, et)))
+
+def TB.b3_eq_iff_fb_eq(+fb1: +List<Feedback.Color>, +fb2: +List<Feedback.Color>,
+    +h1: {FF5.FF5.is_fb5(fb1) == True{} : Bool},
+    +h2: {FF5.FF5.is_fb5(fb2) == True{} : Bool}) ->
+  {U32.is_eq(TB.encode_b3_list(fb1), TB.encode_b3_list(fb2))
+   == Feedback.feedback_eq(fb1, fb2) : Bool}:
+  Equal.trans(Bool,
+    U32.is_eq(TB.encode_b3_list(fb1), TB.encode_b3_list(fb2)),
+    U32.is_eq(FF5.FF5.encode_fb5_list(fb1), FF5.FF5.encode_fb5_list(fb2)),
+    Feedback.feedback_eq(fb1, fb2),
+    TB.b3_eq_iff_fb5_case(
+      TB.encode_b3_list(fb1), TB.encode_b3_list(fb2),
+      FF5.FF5.encode_fb5_list(fb1), FF5.FF5.encode_fb5_list(fb2),
+      U32.is_eq(TB.encode_b3_list(fb1), TB.encode_b3_list(fb2)),
+      U32.is_eq(FF5.FF5.encode_fb5_list(fb1), FF5.FF5.encode_fb5_list(fb2)),
+      {==}, {==},
+      TB.fb5_of_b3_list(fb1, h1), TB.fb5_of_b3_list(fb2, h2),
+      TB.b3_of_fb5_list(fb1, h1), TB.b3_of_fb5_list(fb2, h2)),
+    FF5.FF5.code_eq_iff_fb_eq(fb1, fb2, h1, h2))
+
+def TB.resp_is_121_eq(+gp: U32, +sp: U32) ->
+  {U32.is_eq(TB.resp_words(gp, sp), 121)
+   == Feedback.word_eq(TB.unpack_nat(gp), TB.unpack_nat(sp)) : Bool}:
+  +g0 = U32.to_nat(T.fld(gp, 20n))
+  +g1 = U32.to_nat(T.fld(gp, 15n))
+  +g2 = U32.to_nat(T.fld(gp, 10n))
+  +g3 = U32.to_nat(T.fld(gp, 5n))
+  +g4 = U32.to_nat(T.fld(gp, 0n))
+  +s0 = U32.to_nat(T.fld(sp, 20n))
+  +s1 = U32.to_nat(T.fld(sp, 15n))
+  +s2 = U32.to_nat(T.fld(sp, 10n))
+  +s3 = U32.to_nat(T.fld(sp, 5n))
+  +s4 = U32.to_nat(T.fld(sp, 0n))
+  +gw = TB.unpack_nat(gp)
+  +sw = TB.unpack_nat(sp)
+  +fb = Feedback.feedback(gw, sw)
+  +h5 = FF5.FF5.feedback_len5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)
+  +g5 : +List<Feedback.Color> = Feedback.Green{} <> (Feedback.Green{} <> (Feedback.Green{}
+        <> (Feedback.Green{} <> (Feedback.Green{} <> Nil{}))))
+  +e1 : {U32.is_eq(TB.resp_words(gp, sp), 121)
+         == U32.is_eq(TB.encode_b3_list(fb), TB.encode_b3_list(g5)) : Bool} =
+    Equal.cong(U32, Bool, u => U32.is_eq(u, 121),
+      TB.resp_words(gp, sp), TB.encode_b3_list(fb), TB.resp_words_eq(gp, sp))
+  +e2 : {U32.is_eq(TB.encode_b3_list(fb), TB.encode_b3_list(g5))
+         == U32.is_eq(FF5.FF5.encode_fb5_list(fb), 682) : Bool} =
+    TB.b3_eq_iff_fb5_case(
+      TB.encode_b3_list(fb), TB.encode_b3_list(g5),
+      FF5.FF5.encode_fb5_list(fb), FF5.FF5.encode_fb5_list(g5),
+      U32.is_eq(TB.encode_b3_list(fb), TB.encode_b3_list(g5)),
+      U32.is_eq(FF5.FF5.encode_fb5_list(fb), FF5.FF5.encode_fb5_list(g5)),
+      {==}, {==},
+      TB.fb5_of_b3_list(fb, h5), TB.fb5_of_b3_list(g5, {==}),
+      TB.b3_of_fb5_list(fb, h5), TB.b3_of_fb5_list(g5, {==}))
+  +e3 : {U32.is_eq(FF5.FF5.encode_fb5_list(fb), 682)
+         == U32.is_eq(SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4), 682) : Bool} =
+    Equal.cong(U32, Bool, u => U32.is_eq(u, 682),
+      FF5.FF5.encode_fb5_list(fb),
+      SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4),
+      Equal.sym(U32,
+        SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4),
+        FF5.FF5.encode_fb5_list(fb),
+        FF5.FF5.feedback_code5_eq(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)))
+  Equal.trans(Bool,
+    U32.is_eq(TB.resp_words(gp, sp), 121),
+    U32.is_eq(FF5.FF5.encode_fb5_list(fb), 682),
+    Feedback.word_eq(gw, sw),
+    Equal.trans(Bool,
+      U32.is_eq(TB.resp_words(gp, sp), 121),
+      U32.is_eq(TB.encode_b3_list(fb), TB.encode_b3_list(g5)),
+      U32.is_eq(FF5.FF5.encode_fb5_list(fb), 682), e1, e2),
+    Equal.trans(Bool,
+      U32.is_eq(FF5.FF5.encode_fb5_list(fb), 682),
+      U32.is_eq(SolveFast.feedback_code5(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4), 682),
+      Feedback.word_eq(gw, sw),
+      e3, FF5.FF5.code5_is_682_eq(g0, g1, g2, g3, g4, s0, s1, s2, s3, s4)))
