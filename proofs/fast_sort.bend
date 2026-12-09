@@ -860,3 +860,89 @@ def PS.isort_cnt(+xs: +List<PS.Tri>, +y: PS.Tri) ->
   Equal.trans(Nat, PS.cnt(y, PS.fold(xs, Nil{})),
     Nat.add(PS.cnt(y, Nil{}), PS.cnt(y, xs)), PS.cnt(y, xs),
     PS.fold_cnt(xs, Nil{}, y), {==})
+
+# ---------------------------------------------------------------------------
+# The buffer as a list of tuples
+# ---------------------------------------------------------------------------
+
+# The three keys of a tuple.
+def PS.lb(x: PS.Tri) -> U32:
+  match x:
+    case T{p, e, g}:
+      p
+
+def PS.xp(x: PS.Tri) -> U32:
+  match x:
+    case T{p, e, g}:
+      e
+
+def PS.gi(x: PS.Tri) -> U32:
+  match x:
+    case T{p, e, g}:
+      g
+
+# The tuple whose three cells start at `base + 3j`.
+def PS.tri_at(+m: EV.EV.Tr, +base: U32, +j: U32) -> PS.Tri:
+  T{EV.EV.vget(m, U32.add(base, U32.mul(j, 3))),
+    EV.EV.vget(m, U32.add(U32.add(base, U32.mul(j, 3)), 1)),
+    EV.EV.vget(m, U32.add(U32.add(base, U32.mul(j, 3)), 2))}
+
+# Append one tuple on the right.
+def PS.snoc(xs: +List<PS.Tri>, x: PS.Tri) -> +List<PS.Tri>:
+  match xs:
+    case Nil{}:
+      x <> Nil{}
+    case Con{h, t}:
+      h <> PS.snoc(t, x)
+
+# The `count` tuples at `base`, in slot order.
+def PS.tris(+m: EV.EV.Tr, +base: U32, count: Nat) -> +List<PS.Tri>:
+  match count:
+    case 0n:
+      Nil{}
+    case 1n++c:
+      PS.snoc(PS.tris(m, base, c), PS.tri_at(m, base, U32.from_nat(c)))
+
+# The tuple at slot j is the three cells the code reads.
+def PS.tri_lb_get(a: Array<U32>, +base: U32, +j: U32) ->
+  {PS.lb(PS.tri_at(EV.EV.view(a), base, j))
+   == Arr.Arr.snd(Array<U32>, U32,
+        Array.get(U32, a, U32.add(base, U32.mul(j, 3)))) : U32}:
+  EV.EV.vget_view(a, U32.add(base, U32.mul(j, 3)))
+
+def PS.tri_xp_get(a: Array<U32>, +base: U32, +j: U32) ->
+  {PS.xp(PS.tri_at(EV.EV.view(a), base, j))
+   == Arr.Arr.snd(Array<U32>, U32,
+        Array.get(U32, a, U32.add(U32.add(base, U32.mul(j, 3)), 1))) : U32}:
+  EV.EV.vget_view(a, U32.add(U32.add(base, U32.mul(j, 3)), 1))
+
+def PS.tri_gi_get(a: Array<U32>, +base: U32, +j: U32) ->
+  {PS.gi(PS.tri_at(EV.EV.view(a), base, j))
+   == Arr.Arr.snd(Array<U32>, U32,
+        Array.get(U32, a, U32.add(U32.add(base, U32.mul(j, 3)), 2))) : U32}:
+  EV.EV.vget_view(a, U32.add(U32.add(base, U32.mul(j, 3)), 2))
+
+# Appending one tuple adds one to the length.
+def PS.snoc_len(xs: +List<PS.Tri>, x: PS.Tri) ->
+  {PS.len(PS.snoc(xs, x)) == Nat.add(1n, PS.len(xs)) : Nat}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{h, t}:
+      Equal.trans(Nat, PS.len(h <> PS.snoc(t, x)),
+        Nat.add(1n, PS.len(PS.snoc(t, x))), Nat.add(1n, PS.len(Con{h, t})),
+        {==},
+        Equal.cong(Nat, Nat, z => Nat.add(1n, z), PS.len(PS.snoc(t, x)),
+          Nat.add(1n, PS.len(t)), PS.snoc_len(t, x)))
+
+def PS.tris_len(+m: EV.EV.Tr, +base: U32, count: Nat) ->
+  {PS.len(PS.tris(m, base, count)) == count : Nat}:
+  match count:
+    case 0n:
+      {==}
+    case 1n++c:
+      Equal.trans(Nat, PS.len(PS.tris(m, base, 1n+c)),
+        Nat.add(1n, PS.len(PS.tris(m, base, c))), 1n+c,
+        PS.snoc_len(PS.tris(m, base, c), PS.tri_at(m, base, U32.from_nat(c))),
+        Equal.cong(Nat, Nat, z => Nat.add(1n, z), PS.len(PS.tris(m, base, c)), c,
+          PS.tris_len(m, base, c)))
