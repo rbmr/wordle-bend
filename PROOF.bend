@@ -63,6 +63,7 @@ import ./proofs/fast_ttw.bend as FastTTW
 import ./proofs/fast_wcopy.bend as FastWC
 import ./proofs/fast_ep.bend as FastEP
 import ./proofs/fast_cap.bend as FastCap
+import ./proofs/fast_tab.bend as FastTab
 
 def Bool.disc(b: Bool) -> Type:
   match b:
