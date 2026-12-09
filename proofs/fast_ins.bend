@@ -8088,3 +8088,42 @@ def EI.wr_bucket_gt(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
     cur1, G, C, hside0, hy10, hy20, hs030, zy0, hside4, hy14, hy24, hs430, zy4,
     hdm0, hlay, hlt2, hfit, htot30, hsrc30, hn30, hwt, hNwit, eN, psN, hsd, hs30,
     z0, z1, z2, z3)
+
+# ---------------------------------------------------------------------------
+# The joint form and the invariant
+# ---------------------------------------------------------------------------
+#
+# An invariant over the whole table is a function of the bucket index, and a
+# function value is linear here: it can be applied, but it cannot be copied. So
+# a step that rebuilds both halves of `EI.Inv` needs the inputs of each half to
+# be separate values, while a kept slot's claim needs the old run bounds that
+# the witness half carries. The two halves are therefore read from one claim per
+# bucket (`EI.InvJ`), and the witness half is carried beside it.
+
+# The claim half of every bucket, from the joint form.
+def EI.bucket_tt(+a: EV.EV.Tr, +c: U32, +gg: U32, +b: U32,
+    +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +cur: Nat,
+    bk: EI.BucketOk(a, c, gg, b, G, C, cur)) ->
+  (EP.EP.SlotOk(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg), G, C)
+   & EP.EP.SlotOk(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+       G, C)):
+  (j0, j4) = bk
+  (EI.jslot_ok_of(a, EP.EP.bucket(c, gg, b), Geo.off_wit(c, gg),
+     Geo.wit_size(c), cur, G, C, j0),
+   EI.jslot_ok_of(a, U32.add(EP.EP.bucket(c, gg, b), 4), Geo.off_wit(c, gg),
+     Geo.wit_size(c), cur, G, C, j4))
+
+# The table of claims, from the joint form. Each bucket's claim is applied once.
+def EI.invj_tt(+a: EV.EV.Tr, +c: U32, +gg: U32,
+    +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +cur: Nat,
+    inv: EI.InvJ(a, c, gg, G, C, cur)) -> EP.EP.TTOk(a, c, gg, G, C):
+  +b => +hb =>
+    EI.bucket_tt(a, c, gg, b, G, C, cur, inv(b)(hb))
+
+# The invariant from a joint claim and the witness half.
+def EI.inv_of_parts(+a: EV.EV.Tr, +c: U32, +gg: U32,
+    +G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +cur: Nat,
+    p: EI.InvJ(a, c, gg, G, C, cur) & EI.WitBelow(a, c, gg, cur)) ->
+  EI.Inv(a, c, gg, G, C, cur):
+  (j, w) = p
+  (EI.invj_tt(a, c, gg, G, C, cur, j), w)
