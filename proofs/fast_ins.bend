@@ -8234,3 +8234,121 @@ def EI.nw_bucket_new(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
          U32.add(EP.EP.bucket(c, g, tb), 4), cur1, G, C, j4, hside, hx3, hs030,
          hdm0, hlay, hlt, hfit, htot30, hsrc30, hn30, hcur30, hdst30, hwt, eN,
          pdN, psN, hs30, z0, z1, z2, z3, hs_end, hcle, hcw))
+
+
+
+# The target bucket after a wrapping copy with the second slot written. The
+# clear zeroed the first slot's witness cell, so that slot claims nothing.
+
+def EI.wr_bucket_new_hi(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +tb: U32, +cur1: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    jn: EI.JSlot(EI.vset4(WCP.WC.nwv(
+          WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g,
+          n, hint, 0), s, k1, k2, k3, k4), U32.add(EP.EP.bucket(c, g, tb), 4),
+          Geo.off_wit(c, g), Geo.wit_size(c), cur1, G, C),
+    +hside: {Bool.or(
+        Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+          U32.to_nat(U32.add(EP.EP.bucket(c, g, tb), 2))),
+        Nat.is_lt(U32.to_nat(U32.add(EP.EP.bucket(c, g, tb), 3)),
+          U32.to_nat(s))) == True{} : Bool},
+    +hy1: {Nat.is_le(U32.to_nat(Geo.off_tt(c, g)),
+                     U32.to_nat(U32.add(EP.EP.bucket(c, g, tb), 3)))
+           == True{} : Bool},
+    +hy2: {Nat.is_lt(U32.to_nat(U32.add(EP.EP.bucket(c, g, tb), 3)),
+                     Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+                       U32.to_nat(Geo.tt_size(c)))) == True{} : Bool},
+    +hs030: {U32.is_lt(EP.EP.bucket(c, g, tb), 1073741824) == True{} : Bool},
+    +zy: {Arr.Arr.u32_zero_from(d,
+            U32.add(EP.EP.bucket(c, g, tb), 3)) == True{} : Bool},
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +hNwit: {Nat.is_le(Nat.add(N, 1n), U32.to_nat(Geo.wit_size(c))) == True{}
+             : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hsd: {Nat.is_le(U32.to_nat(src),
+                     U32.to_nat(WCP.WC.dst(c, g, 0))) == True{} : Bool},
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool}) ->
+  EI.BucketOk(EI.vset4(WCP.WC.nwv(
+      WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g, n,
+      hint, 0), s, k1, k2, k3, k4), c, g, tb, G, C, cur1):
+  (EI.wr_zero_slot(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+     EP.EP.bucket(c, g, tb), cur1, G, C, hdm0, hlay, hlt, hfit, htot30, hsrc30,
+     hn30, hwt, hNwit, eN, psN, hsd, hy1, hy2, hs30, hs030, z0, z1, z2, z3, zy,
+     hside), jn)
+
+# The same with the first slot written: the clear zeroed the second slot, at
+# `bucket + 4`.
+def EI.wr_bucket_new_lo(+d: Nat, +c: U32, +g: U32, +m0: EV.EV.Tr, +src: U32,
+    +n: U32, +hint: U32, +v: U32, +N: Nat, +s: U32,
+    +k1: U32, +k2: U32, +k3: U32, +k4: U32, +tb: U32, +cur1: Nat,
+    -G: +List<+List<Nat>>, -C: +List<+List<Nat>>,
+    jn: EI.JSlot(EI.vset4(WCP.WC.nwv(
+          WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g,
+          n, hint, 0), s, k1, k2, k3, k4), EP.EP.bucket(c, g, tb),
+          Geo.off_wit(c, g), Geo.wit_size(c), cur1, G, C),
+    +hside: {Bool.or(
+        Nat.is_lt(Nat.add(U32.to_nat(s), 3n),
+          U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, g, tb), 4), 2))),
+        Nat.is_lt(U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, g, tb), 4), 3)),
+          U32.to_nat(s))) == True{} : Bool},
+    +hy1: {Nat.is_le(U32.to_nat(Geo.off_tt(c, g)),
+                     U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, g, tb), 4), 3)))
+           == True{} : Bool},
+    +hy2: {Nat.is_lt(
+             U32.to_nat(U32.add(U32.add(EP.EP.bucket(c, g, tb), 4), 3)),
+             Nat.add(U32.to_nat(Geo.off_tt(c, g)),
+               U32.to_nat(Geo.tt_size(c)))) == True{} : Bool},
+    +hs030: {U32.is_lt(U32.add(EP.EP.bucket(c, g, tb), 4), 1073741824)
+             == True{} : Bool},
+    +zy: {Arr.Arr.u32_zero_from(d,
+            U32.add(U32.add(EP.EP.bucket(c, g, tb), 4), 3)) == True{} : Bool},
+    +hdm0: EV.EV.TDepth(d, m0),
+    +hlay: {Geo.layout_ok(c, g) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(Geo.total_size(c, g)), FT.FT.pow2(d))
+            == True{} : Bool},
+    +htot30: {U32.is_lt(Geo.total_size(c, g), 1073741824) == True{} : Bool},
+    +hsrc30: {U32.is_lt(src, 1073741824) == True{} : Bool},
+    +hn30: {U32.is_lt(n, 1073741824) == True{} : Bool},
+    +hwt: {Nat.is_lt(U32.to_nat(Geo.off_wit(c, g)),
+                     U32.to_nat(Geo.total_size(c, g))) == True{} : Bool},
+    +hNwit: {Nat.is_le(Nat.add(N, 1n), U32.to_nat(Geo.wit_size(c))) == True{}
+             : Bool},
+    +eN: {U32.to_nat(n) == N : Nat},
+    +psN: Arr.Arr.DPair<{Nat.is_lt(Nat.add(U32.to_nat(src), N), FT.FT.pow2(d))
+                          == True{} : Bool},
+           {Nat.is_le(Nat.add(Nat.add(U32.to_nat(src), N), 1n),
+                      U32.to_nat(Geo.total_size(c, g))) == True{} : Bool}>,
+    +hsd: {Nat.is_le(U32.to_nat(src),
+                     U32.to_nat(WCP.WC.dst(c, g, 0))) == True{} : Bool},
+    +hs30: {U32.is_lt(s, 1073741824) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, s) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, U32.add(s, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, U32.add(s, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, U32.add(s, 3)) == True{} : Bool}) ->
+  EI.BucketOk(EI.vset4(WCP.WC.nwv(
+      WCP.WC.cwv(m0, c, g, EV.EV.vget(m0, W.wwrapcell(c, g))), src, c, g, n,
+      hint, 0), s, k1, k2, k3, k4), c, g, tb, G, C, cur1):
+  (jn,
+   EI.wr_zero_slot(d, c, g, m0, src, n, hint, v, N, s, k1, k2, k3, k4,
+     U32.add(EP.EP.bucket(c, g, tb), 4), cur1, G, C, hdm0, hlay, hlt, hfit,
+     htot30, hsrc30, hn30, hwt, hNwit, eN, psN, hsd, hy1, hy2, hs30, hs030, z0,
+     z1, z2, z3, zy, hside))
