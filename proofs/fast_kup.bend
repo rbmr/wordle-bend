@@ -14232,3 +14232,673 @@ def KU.tblseg_tblok(+t: EV.EV.Tr, +es: +List<KU.Entry>, +pos: U32, +c: U32,
           +eh = KU.tblseg_head(t, pos, c, gg, id2, w2, rst, e)
           +et = KU.tblseg_tail(t, pos, c, gg, id2, w2, rst, e)
           Arr.DPair{eh, KU.tblseg_tblok(t, rst, U32.inc(pos), c, gg, et)}
+
+# ---------------------------------------------------------------------------
+# Section 20: the result cell is untouched by the five profile rows
+# ---------------------------------------------------------------------------
+#
+# The loop's post-scan view writes the result cell first and then five rows of
+# six profile cells. Reading the result cell back therefore walks the writes
+# from the outside in: every profile cell is a different cell, so the six
+# `vset`s of a row are removed with `EV.vget_vset_diff`, and the innermost write
+# is the one read with `EV.vget_vset_same`.
+#
+# The cell bounds come from the layout only: the result cell is below the
+# profile region and every profile cell is below its end. The array depth `d`
+# is a parameter, with the fit fact stated as a Nat bound to avoid normalising
+# a power of two.
+
+# `to_nat` of `2^k` is `FT.pow2(k)`, for a position inside the word.
+def KU.to_nat_pow2_word(+k: Nat, +m: Nat,
+    +hk: {Nat.is_lt(k, m) == True{} : Bool}) ->
+  {Word.to_nat(m, Arr.Arr.pow2_word(k, m)) == FT.FT.pow2(k) : Nat}:
+  match k m:
+    case _ 0n:
+      Empty.absurd(
+        {Word.to_nat(0n, Arr.Arr.pow2_word(k, 0n)) == FT.FT.pow2(k) : Nat},
+        Logic.Proof.false_ne_true(hk))
+    case 0n 1n++mp:
+      Equal.trans(Nat,
+        Word.to_nat(1n+mp, Arr.Arr.pow2_word(0n, 1n+mp)),
+        Nat.add(1n, Nat.double(Word.to_nat(mp, Word.zero(mp)))), 1n,
+        {==},
+        Equal.trans(Nat,
+          Nat.add(1n, Nat.double(Word.to_nat(mp, Word.zero(mp)))),
+          Nat.add(1n, Nat.double(0n)), 1n,
+          Equal.cong(Nat, Nat, z => Nat.add(1n, Nat.double(z)),
+            Word.to_nat(mp, Word.zero(mp)), 0n, FT.FT.word_to_nat_zero(mp)),
+          {==}))
+    case 1n++kp 1n++mp:
+      +ih : {Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)) == FT.FT.pow2(kp)
+             : Nat} = KU.to_nat_pow2_word(kp, mp, hk)
+      +ed : {Nat.double(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)))
+             == Nat.add(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)),
+                 Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))) : Nat} =
+        FT.FT.double_eq_add(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)))
+      Equal.trans(Nat,
+        Word.to_nat(1n+mp, Arr.Arr.pow2_word(1n+kp, 1n+mp)),
+        Nat.double(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))),
+        FT.FT.pow2(1n+kp),
+        {==},
+        Equal.trans(Nat,
+          Nat.double(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))),
+          Nat.add(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)),
+            Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))),
+          FT.FT.pow2(1n+kp),
+          ed,
+          Equal.cong(Nat, Nat, z => Nat.add(z, z),
+            Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)), FT.FT.pow2(kp), ih)))
+
+def KU.to_nat_pow2_u32(+k: Nat,
+    +hk: {Nat.is_lt(k, 32n) == True{} : Bool}) ->
+  {U32.to_nat(Arr.Arr.pow2_u32(k)) == FT.FT.pow2(k) : Nat}:
+  KU.to_nat_pow2_word(k, 32n, hk)
+
+# The sum of the profile offset and a small index stays below `2^30`, because
+# the profile table's own end (`off_mtab`) does.
+def KU.prof_add_lt30(+c: U32, +gg: U32, +i: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hmul31: {U32.is_lt(U32.mul(i, 6), 2147483648) == True{} : Bool},
+    +hsmall: {Nat.is_lt(U32.to_nat(U32.mul(i, 6)),
+                        U32.to_nat(G.prof_size())) == True{} : Bool}) ->
+  {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(i, 6)), 1073741824)
+   == True{} : Bool}:
+  +hoff30 : {U32.is_lt(G.off_prof(c, gg), 1073741824) == True{} : Bool} =
+    GL.GL.off_prof_lt(c, gg, hlay)
+  +hoff31 : {U32.is_lt(G.off_prof(c, gg), 2147483648) == True{} : Bool} =
+    GL.GL.lt31_of_lt30(G.off_prof(c, gg), hoff30)
+  +hprof31 : {U32.is_lt(G.prof_size(), 2147483648) == True{} : Bool} = {==}
+  +e1 : {U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6)))
+         == Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                    U32.to_nat(U32.mul(i, 6))) : Nat} =
+    FU.FU.u32_add_nat(G.off_prof(c, gg), U32.mul(i, 6), hoff31, hmul31)
+  +e2 : {U32.to_nat(U32.add(G.off_prof(c, gg), G.prof_size()))
+         == Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                    U32.to_nat(G.prof_size())) : Nat} =
+    FU.FU.u32_add_nat(G.off_prof(c, gg), G.prof_size(), hoff31, hprof31)
+  +hltn : {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                             U32.to_nat(U32.mul(i, 6))),
+                     Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                             U32.to_nat(G.prof_size()))) == True{} : Bool} =
+    FT.FT.nat_lt_add_l(U32.to_nat(U32.mul(i, 6)),
+      U32.to_nat(G.prof_size()), U32.to_nat(G.off_prof(c, gg)), hsmall)
+  +hltu : {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(i, 6)),
+                     U32.add(G.off_prof(c, gg), G.prof_size())) == True{}
+           : Bool} =
+    Equal.trans(Bool,
+      U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(i, 6)),
+        U32.add(G.off_prof(c, gg), G.prof_size())),
+      Nat.is_lt(U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6))),
+        U32.to_nat(U32.add(G.off_prof(c, gg), G.prof_size()))),
+      True{},
+      FU.FU.u32_is_lt_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6)),
+        U32.add(G.off_prof(c, gg), G.prof_size())),
+      Equal.trans(Bool,
+        Nat.is_lt(U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6))),
+          U32.to_nat(U32.add(G.off_prof(c, gg), G.prof_size()))),
+        Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                          U32.to_nat(U32.mul(i, 6))),
+          Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                  U32.to_nat(G.prof_size()))),
+        True{},
+        Equal.trans(Bool,
+          Nat.is_lt(U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6))),
+            U32.to_nat(U32.add(G.off_prof(c, gg), G.prof_size()))),
+          Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                            U32.to_nat(U32.mul(i, 6))),
+            U32.to_nat(U32.add(G.off_prof(c, gg), G.prof_size()))),
+          Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                            U32.to_nat(U32.mul(i, 6))),
+            Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                    U32.to_nat(G.prof_size()))),
+          Equal.cong(Nat, Bool,
+            z => Nat.is_lt(z,
+              U32.to_nat(U32.add(G.off_prof(c, gg), G.prof_size()))),
+            U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6))),
+            Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                    U32.to_nat(U32.mul(i, 6))), e1),
+          Equal.cong(Nat, Bool,
+            y => Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                                   U32.to_nat(U32.mul(i, 6))), y),
+            U32.to_nat(U32.add(G.off_prof(c, gg), G.prof_size())),
+            Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                    U32.to_nat(G.prof_size())), e2)),
+        hltn))
+  GL.GL.lt_lt_trans(U32.add(G.off_prof(c, gg), U32.mul(i, 6)),
+    U32.add(G.off_prof(c, gg), G.prof_size()), 1073741824, hltu,
+    GL.GL.off_mtab_lt(c, gg, hlay))
+
+# A profile cell is below the end of the profile table.
+def KU.pcell_lt_prof_end(+c: U32, +gg: U32, +i: U32, +q: U32,
+    +hoff31: {U32.is_lt(G.off_prof(c, gg), 2147483648) == True{} : Bool},
+    +hmul31: {U32.is_lt(U32.mul(i, 6), 2147483648) == True{} : Bool},
+    +hprev31: {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(i, 6)),
+                        2147483648) == True{} : Bool},
+    +hq31: {U32.is_lt(q, 2147483648) == True{} : Bool},
+    +hsmall: {Nat.is_lt(Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q)),
+                        U32.to_nat(G.prof_size())) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(P.pcell(c, gg, i, q)),
+             Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                     U32.to_nat(G.prof_size()))) == True{} : Bool}:
+  +e1 : {U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6)))
+         == Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                    U32.to_nat(U32.mul(i, 6))) : Nat} =
+    FU.FU.u32_add_nat(G.off_prof(c, gg), U32.mul(i, 6), hoff31, hmul31)
+  +e2 : {U32.to_nat(P.pcell(c, gg, i, q))
+         == Nat.add(U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6))),
+                    U32.to_nat(q)) : Nat} =
+    FU.FU.u32_add_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6)), q,
+      hprev31, hq31)
+  +e3 : {U32.to_nat(P.pcell(c, gg, i, q))
+         == Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                    Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q)))
+         : Nat} =
+    Equal.trans(Nat, U32.to_nat(P.pcell(c, gg, i, q)),
+      Nat.add(U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6))),
+        U32.to_nat(q)),
+      Nat.add(U32.to_nat(G.off_prof(c, gg)),
+        Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q))),
+      e2,
+      Equal.trans(Nat,
+        Nat.add(U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6))),
+          U32.to_nat(q)),
+        Nat.add(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                        U32.to_nat(U32.mul(i, 6))), U32.to_nat(q)),
+        Nat.add(U32.to_nat(G.off_prof(c, gg)),
+          Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q))),
+        Equal.cong(Nat, Nat, z => Nat.add(z, U32.to_nat(q)),
+          U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6))),
+          Nat.add(U32.to_nat(G.off_prof(c, gg)), U32.to_nat(U32.mul(i, 6))),
+          e1),
+        NatProof.NatPrf.add_assoc(U32.to_nat(G.off_prof(c, gg)),
+          U32.to_nat(U32.mul(i, 6)), U32.to_nat(q))))
+  +hltn : {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                             Nat.add(U32.to_nat(U32.mul(i, 6)),
+                                     U32.to_nat(q))),
+                     Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                             U32.to_nat(G.prof_size()))) == True{} : Bool} =
+    FT.FT.nat_lt_add_l(Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q)),
+      U32.to_nat(G.prof_size()), U32.to_nat(G.off_prof(c, gg)), hsmall)
+  CB.CB.lt_eq_l(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                  U32.to_nat(G.prof_size())),
+    Nat.add(U32.to_nat(G.off_prof(c, gg)),
+      Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q))),
+    U32.to_nat(P.pcell(c, gg, i, q)),
+    Equal.sym(Nat, U32.to_nat(P.pcell(c, gg, i, q)),
+      Nat.add(U32.to_nat(G.off_prof(c, gg)),
+        Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q))), e3),
+    hltn)
+
+# One profile cell is zero from the array depth once the profile table fits.
+def KU.pcell_zf(+d: Nat, +c: U32, +gg: U32, +i: U32, +q: U32,
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool},
+    +hoff31: {U32.is_lt(G.off_prof(c, gg), 2147483648) == True{} : Bool},
+    +hmul31: {U32.is_lt(U32.mul(i, 6), 2147483648) == True{} : Bool},
+    +hprev31: {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(i, 6)),
+                        2147483648) == True{} : Bool},
+    +hq31: {U32.is_lt(q, 2147483648) == True{} : Bool},
+    +hsmall: {Nat.is_lt(Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q)),
+                        U32.to_nat(G.prof_size())) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, P.pcell(c, gg, i, q)) == True{} : Bool}:
+  +hp : {Nat.is_lt(U32.to_nat(P.pcell(c, gg, i, q)),
+                   Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                           U32.to_nat(G.prof_size()))) == True{} : Bool} =
+    KU.pcell_lt_prof_end(c, gg, i, q, hoff31, hmul31, hprev31, hq31, hsmall)
+  FT.FT.u32_zero_from_of_to_nat_lt(d, P.pcell(c, gg, i, q),
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(P.pcell(c, gg, i, q)),
+      Nat.add(U32.to_nat(G.off_prof(c, gg)),
+              U32.to_nat(G.prof_size())), FT.FT.pow2(d), hp,
+      NatProof.Nat.is_le_of_lt(
+        Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                U32.to_nat(G.prof_size())), FT.FT.pow2(d), hfit)))
+
+# The result cell is zero from the array depth as well.
+def KU.kcell_zf(+d: Nat, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, K.kcell(c, gg)) == True{} : Bool}:
+  +hk : {Nat.is_lt(U32.to_nat(K.kcell(c, gg)),
+                   U32.to_nat(G.off_prof(c, gg))) == True{} : Bool} =
+    KU.kcell_lt_prof(c, gg, hlay)
+  +hle : {Nat.is_le(U32.to_nat(G.off_prof(c, gg)),
+                    Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                            U32.to_nat(G.prof_size()))) == True{} : Bool} =
+    FT.FT.nat_le_add_l(U32.to_nat(G.off_prof(c, gg)),
+      U32.to_nat(G.prof_size()))
+  +h1 : {Nat.is_lt(U32.to_nat(K.kcell(c, gg)),
+                   Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                           U32.to_nat(G.prof_size()))) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(K.kcell(c, gg)),
+      U32.to_nat(G.off_prof(c, gg)),
+      Nat.add(U32.to_nat(G.off_prof(c, gg)), U32.to_nat(G.prof_size())),
+      hk, hle)
+  FT.FT.u32_zero_from_of_to_nat_lt(d, K.kcell(c, gg),
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(K.kcell(c, gg)),
+      Nat.add(U32.to_nat(G.off_prof(c, gg)), U32.to_nat(G.prof_size())),
+      FT.FT.pow2(d), h1,
+      NatProof.Nat.is_le_of_lt(
+        Nat.add(U32.to_nat(G.off_prof(c, gg)), U32.to_nat(G.prof_size())),
+        FT.FT.pow2(d), hfit)))
+
+# The six cells of one profile row keep a cell outside them as it was.
+def KU.vget_row_keep(+d: Nat, +t: EV.EV.Tr, +c: U32, +gg: U32, +i: U32,
+    +pr: KU.Pr, +x: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(d, P.pcell(c, gg, i, 0)) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(d, P.pcell(c, gg, i, 1)) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(d, P.pcell(c, gg, i, 2)) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(d, P.pcell(c, gg, i, 3)) == True{} : Bool},
+    +z4: {Arr.Arr.u32_zero_from(d, P.pcell(c, gg, i, 4)) == True{} : Bool},
+    +z5: {Arr.Arr.u32_zero_from(d, P.pcell(c, gg, i, 5)) == True{} : Bool},
+    +zx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +n0: {U32.is_eq(P.pcell(c, gg, i, 0), x) == False{} : Bool},
+    +n1: {U32.is_eq(P.pcell(c, gg, i, 1), x) == False{} : Bool},
+    +n2: {U32.is_eq(P.pcell(c, gg, i, 2), x) == False{} : Bool},
+    +n3: {U32.is_eq(P.pcell(c, gg, i, 3), x) == False{} : Bool},
+    +n4: {U32.is_eq(P.pcell(c, gg, i, 4), x) == False{} : Bool},
+    +n5: {U32.is_eq(P.pcell(c, gg, i, 5), x) == False{} : Bool}) ->
+  {EV.EV.vget(KU.rowSet(t, c, gg, i, pr), x) == EV.EV.vget(t, x) : U32}:
+  +w0 = KU.wq(0, pr, U32.to_nat(i))
+  +w1 = KU.wq(1, pr, U32.to_nat(i))
+  +w2 = KU.wq(2, pr, U32.to_nat(i))
+  +w3 = KU.wq(3, pr, U32.to_nat(i))
+  +w4 = KU.wq(4, pr, U32.to_nat(i))
+  +w5 = KU.wq(5, pr, U32.to_nat(i))
+  +s1 = EV.EV.vset(t, P.pcell(c, gg, i, 0), w0)
+  +s2 = EV.EV.vset(s1, P.pcell(c, gg, i, 1), w1)
+  +s3 = EV.EV.vset(s2, P.pcell(c, gg, i, 2), w2)
+  +s4 = EV.EV.vset(s3, P.pcell(c, gg, i, 3), w3)
+  +s5 = EV.EV.vset(s4, P.pcell(c, gg, i, 4), w4)
+  +s6 = EV.EV.vset(s5, P.pcell(c, gg, i, 5), w5)
+  +hd1 : EV.EV.TDepth(d, s1) =
+    EV.EV.tdepth_vset(d, t, P.pcell(c, gg, i, 0), w0, hd)
+  +hd2 : EV.EV.TDepth(d, s2) =
+    EV.EV.tdepth_vset(d, s1, P.pcell(c, gg, i, 1), w1, hd1)
+  +hd3 : EV.EV.TDepth(d, s3) =
+    EV.EV.tdepth_vset(d, s2, P.pcell(c, gg, i, 2), w2, hd2)
+  +hd4 : EV.EV.TDepth(d, s4) =
+    EV.EV.tdepth_vset(d, s3, P.pcell(c, gg, i, 3), w3, hd3)
+  +hd5 : EV.EV.TDepth(d, s5) =
+    EV.EV.tdepth_vset(d, s4, P.pcell(c, gg, i, 4), w4, hd4)
+  Equal.trans(U32, EV.EV.vget(s6, x), EV.EV.vget(s5, x), EV.EV.vget(t, x),
+    EV.EV.vget_vset_diff(d, s5, P.pcell(c, gg, i, 5), x, w5, hd5, hlt,
+      z5, zx, n5),
+    Equal.trans(U32, EV.EV.vget(s5, x), EV.EV.vget(s4, x), EV.EV.vget(t, x),
+      EV.EV.vget_vset_diff(d, s4, P.pcell(c, gg, i, 4), x, w4, hd4, hlt,
+        z4, zx, n4),
+      Equal.trans(U32, EV.EV.vget(s4, x), EV.EV.vget(s3, x),
+        EV.EV.vget(t, x),
+        EV.EV.vget_vset_diff(d, s3, P.pcell(c, gg, i, 3), x, w3, hd3, hlt,
+          z3, zx, n3),
+        Equal.trans(U32, EV.EV.vget(s3, x), EV.EV.vget(s2, x),
+          EV.EV.vget(t, x),
+          EV.EV.vget_vset_diff(d, s2, P.pcell(c, gg, i, 2), x, w2, hd2, hlt,
+            z2, zx, n2),
+          Equal.trans(U32, EV.EV.vget(s2, x), EV.EV.vget(s1, x),
+            EV.EV.vget(t, x),
+            EV.EV.vget_vset_diff(d, s1, P.pcell(c, gg, i, 1), x, w1, hd1, hlt,
+              z1, zx, n1),
+            EV.EV.vget_vset_diff(d, t, P.pcell(c, gg, i, 0), x, w0, hd, hlt,
+              z0, zx, n0))))))
+
+# A row keeps the depth of its input.
+def KU.rowSet_depth(+d: Nat, +t: EV.EV.Tr, +c: U32, +gg: U32, +i: U32,
+    +pr: KU.Pr, +hd: EV.EV.TDepth(d, t)) ->
+  EV.EV.TDepth(d, KU.rowSet(t, c, gg, i, pr)):
+  +w0 = KU.wq(0, pr, U32.to_nat(i))
+  +w1 = KU.wq(1, pr, U32.to_nat(i))
+  +w2 = KU.wq(2, pr, U32.to_nat(i))
+  +w3 = KU.wq(3, pr, U32.to_nat(i))
+  +w4 = KU.wq(4, pr, U32.to_nat(i))
+  +w5 = KU.wq(5, pr, U32.to_nat(i))
+  +s1 = EV.EV.vset(t, P.pcell(c, gg, i, 0), w0)
+  +s2 = EV.EV.vset(s1, P.pcell(c, gg, i, 1), w1)
+  +s3 = EV.EV.vset(s2, P.pcell(c, gg, i, 2), w2)
+  +s4 = EV.EV.vset(s3, P.pcell(c, gg, i, 3), w3)
+  +s5 = EV.EV.vset(s4, P.pcell(c, gg, i, 4), w4)
+  +s6 = EV.EV.vset(s5, P.pcell(c, gg, i, 5), w5)
+  +hd1 : EV.EV.TDepth(d, s1) =
+    EV.EV.tdepth_vset(d, t, P.pcell(c, gg, i, 0), w0, hd)
+  +hd2 : EV.EV.TDepth(d, s2) =
+    EV.EV.tdepth_vset(d, s1, P.pcell(c, gg, i, 1), w1, hd1)
+  +hd3 : EV.EV.TDepth(d, s3) =
+    EV.EV.tdepth_vset(d, s2, P.pcell(c, gg, i, 2), w2, hd2)
+  +hd4 : EV.EV.TDepth(d, s4) =
+    EV.EV.tdepth_vset(d, s3, P.pcell(c, gg, i, 3), w3, hd3)
+  +hd5 : EV.EV.TDepth(d, s5) =
+    EV.EV.tdepth_vset(d, s4, P.pcell(c, gg, i, 4), w4, hd4)
+  EV.EV.tdepth_vset(d, s5, P.pcell(c, gg, i, 5), w5, hd5)
+
+# Equality of Nats is symmetric.
+def KU.nat_is_eq_comm(+a: Nat, +b: Nat) ->
+  {Nat.is_eq(a, b) == Nat.is_eq(b, a) : Bool}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      KU.nat_is_eq_comm(ap, bp)
+
+def KU.u32_is_eq_sym(+a: U32, +b: U32,
+    +h: {U32.is_eq(a, b) == False{} : Bool}) ->
+  {U32.is_eq(b, a) == False{} : Bool}:
+  +e1 : {U32.is_eq(b, a) == Nat.is_eq(U32.to_nat(b), U32.to_nat(a)) : Bool} =
+    FU.FU.u32_is_eq_nat(b, a)
+  +e2 : {Nat.is_eq(U32.to_nat(b), U32.to_nat(a))
+         == Nat.is_eq(U32.to_nat(a), U32.to_nat(b)) : Bool} =
+    KU.nat_is_eq_comm(U32.to_nat(b), U32.to_nat(a))
+  +e3 : {Nat.is_eq(U32.to_nat(a), U32.to_nat(b)) == False{} : Bool} =
+    Equal.trans(Bool, Nat.is_eq(U32.to_nat(a), U32.to_nat(b)), U32.is_eq(a, b),
+      False{}, Equal.sym(Bool, U32.is_eq(a, b),
+        Nat.is_eq(U32.to_nat(a), U32.to_nat(b)), FU.FU.u32_is_eq_nat(a, b)), h)
+  Equal.trans(Bool, U32.is_eq(b, a), Nat.is_eq(U32.to_nat(b), U32.to_nat(a)),
+    False{}, e1, Equal.trans(Bool, Nat.is_eq(U32.to_nat(b), U32.to_nat(a)),
+      Nat.is_eq(U32.to_nat(a), U32.to_nat(b)), False{}, e2, e3))
+
+# The same distinctness in the order `vget_vset_diff` wants.
+def KU.pcell_neq_kcell(+c: U32, +gg: U32, +i: U32, +q: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hmul: {U32.is_lt(U32.mul(i, 6), 1073741824) == True{} : Bool},
+    +hprev: {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(i, 6)),
+                       1073741824) == True{} : Bool},
+    +hq: {U32.is_lt(q, 1073741824) == True{} : Bool}) ->
+  {U32.is_eq(P.pcell(c, gg, i, q), K.kcell(c, gg)) == False{} : Bool}:
+  KU.u32_is_eq_sym(K.kcell(c, gg), P.pcell(c, gg, i, q),
+    KU.kcell_neq_pcell(c, gg, i, q, hlay, hmul, hprev, hq))
+
+# The result cell survives all five profile rows: read it back from the
+# post-scan view `KU.va4`.
+def KU.row0(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(KU.rowSet(t, c, gg, 0, pr), K.kcell(c, gg))
+   == EV.EV.vget(t, K.kcell(c, gg)) : U32}:
+  +hoff31 : {U32.is_lt(G.off_prof(c, gg), 2147483648) == True{} : Bool} =
+    GL.GL.lt31_of_lt30(G.off_prof(c, gg), GL.GL.off_prof_lt(c, gg, hlay))
+  +hzx : {Arr.Arr.u32_zero_from(d, K.kcell(c, gg)) == True{} : Bool} =
+    KU.kcell_zf(d, c, gg, hlay, hfit)
+  +hp : {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(0, 6)), 1073741824)
+         == True{} : Bool} =
+    KU.prof_add_lt30(c, gg, 0, hlay, {==}, {==})
+  +hp31 : {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(0, 6)), 2147483648)
+            == True{} : Bool} =
+    GL.GL.lt31_of_lt30(U32.add(G.off_prof(c, gg), U32.mul(0, 6)), hp)
+  +z0 = KU.pcell_zf(d, c, gg, 0, 0, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z1 = KU.pcell_zf(d, c, gg, 0, 1, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z2 = KU.pcell_zf(d, c, gg, 0, 2, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z3 = KU.pcell_zf(d, c, gg, 0, 3, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z4 = KU.pcell_zf(d, c, gg, 0, 4, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z5 = KU.pcell_zf(d, c, gg, 0, 5, hfit, hoff31, {==}, hp31, {==}, {==})
+  +n0 = KU.pcell_neq_kcell(c, gg, 0, 0, hlay, {==}, hp, {==})
+  +n1 = KU.pcell_neq_kcell(c, gg, 0, 1, hlay, {==}, hp, {==})
+  +n2 = KU.pcell_neq_kcell(c, gg, 0, 2, hlay, {==}, hp, {==})
+  +n3 = KU.pcell_neq_kcell(c, gg, 0, 3, hlay, {==}, hp, {==})
+  +n4 = KU.pcell_neq_kcell(c, gg, 0, 4, hlay, {==}, hp, {==})
+  +n5 = KU.pcell_neq_kcell(c, gg, 0, 5, hlay, {==}, hp, {==})
+  KU.vget_row_keep(d, t, c, gg, 0, pr, K.kcell(c, gg), hd, hlt,
+    z0, z1, z2, z3, z4, z5, hzx, n0, n1, n2, n3, n4, n5)
+
+def KU.row1(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(KU.rowSet(t, c, gg, 1, pr), K.kcell(c, gg))
+   == EV.EV.vget(t, K.kcell(c, gg)) : U32}:
+  +hoff31 : {U32.is_lt(G.off_prof(c, gg), 2147483648) == True{} : Bool} =
+    GL.GL.lt31_of_lt30(G.off_prof(c, gg), GL.GL.off_prof_lt(c, gg, hlay))
+  +hzx : {Arr.Arr.u32_zero_from(d, K.kcell(c, gg)) == True{} : Bool} =
+    KU.kcell_zf(d, c, gg, hlay, hfit)
+  +hp : {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(1, 6)), 1073741824)
+         == True{} : Bool} =
+    KU.prof_add_lt30(c, gg, 1, hlay, {==}, {==})
+  +hp31 : {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(1, 6)), 2147483648)
+            == True{} : Bool} =
+    GL.GL.lt31_of_lt30(U32.add(G.off_prof(c, gg), U32.mul(1, 6)), hp)
+  +z0 = KU.pcell_zf(d, c, gg, 1, 0, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z1 = KU.pcell_zf(d, c, gg, 1, 1, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z2 = KU.pcell_zf(d, c, gg, 1, 2, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z3 = KU.pcell_zf(d, c, gg, 1, 3, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z4 = KU.pcell_zf(d, c, gg, 1, 4, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z5 = KU.pcell_zf(d, c, gg, 1, 5, hfit, hoff31, {==}, hp31, {==}, {==})
+  +n0 = KU.pcell_neq_kcell(c, gg, 1, 0, hlay, {==}, hp, {==})
+  +n1 = KU.pcell_neq_kcell(c, gg, 1, 1, hlay, {==}, hp, {==})
+  +n2 = KU.pcell_neq_kcell(c, gg, 1, 2, hlay, {==}, hp, {==})
+  +n3 = KU.pcell_neq_kcell(c, gg, 1, 3, hlay, {==}, hp, {==})
+  +n4 = KU.pcell_neq_kcell(c, gg, 1, 4, hlay, {==}, hp, {==})
+  +n5 = KU.pcell_neq_kcell(c, gg, 1, 5, hlay, {==}, hp, {==})
+  KU.vget_row_keep(d, t, c, gg, 1, pr, K.kcell(c, gg), hd, hlt,
+    z0, z1, z2, z3, z4, z5, hzx, n0, n1, n2, n3, n4, n5)
+
+def KU.row2(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(KU.rowSet(t, c, gg, 2, pr), K.kcell(c, gg))
+   == EV.EV.vget(t, K.kcell(c, gg)) : U32}:
+  +hoff31 : {U32.is_lt(G.off_prof(c, gg), 2147483648) == True{} : Bool} =
+    GL.GL.lt31_of_lt30(G.off_prof(c, gg), GL.GL.off_prof_lt(c, gg, hlay))
+  +hzx : {Arr.Arr.u32_zero_from(d, K.kcell(c, gg)) == True{} : Bool} =
+    KU.kcell_zf(d, c, gg, hlay, hfit)
+  +hp : {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(2, 6)), 1073741824)
+         == True{} : Bool} =
+    KU.prof_add_lt30(c, gg, 2, hlay, {==}, {==})
+  +hp31 : {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(2, 6)), 2147483648)
+            == True{} : Bool} =
+    GL.GL.lt31_of_lt30(U32.add(G.off_prof(c, gg), U32.mul(2, 6)), hp)
+  +z0 = KU.pcell_zf(d, c, gg, 2, 0, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z1 = KU.pcell_zf(d, c, gg, 2, 1, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z2 = KU.pcell_zf(d, c, gg, 2, 2, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z3 = KU.pcell_zf(d, c, gg, 2, 3, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z4 = KU.pcell_zf(d, c, gg, 2, 4, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z5 = KU.pcell_zf(d, c, gg, 2, 5, hfit, hoff31, {==}, hp31, {==}, {==})
+  +n0 = KU.pcell_neq_kcell(c, gg, 2, 0, hlay, {==}, hp, {==})
+  +n1 = KU.pcell_neq_kcell(c, gg, 2, 1, hlay, {==}, hp, {==})
+  +n2 = KU.pcell_neq_kcell(c, gg, 2, 2, hlay, {==}, hp, {==})
+  +n3 = KU.pcell_neq_kcell(c, gg, 2, 3, hlay, {==}, hp, {==})
+  +n4 = KU.pcell_neq_kcell(c, gg, 2, 4, hlay, {==}, hp, {==})
+  +n5 = KU.pcell_neq_kcell(c, gg, 2, 5, hlay, {==}, hp, {==})
+  KU.vget_row_keep(d, t, c, gg, 2, pr, K.kcell(c, gg), hd, hlt,
+    z0, z1, z2, z3, z4, z5, hzx, n0, n1, n2, n3, n4, n5)
+
+def KU.row3(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(KU.rowSet(t, c, gg, 3, pr), K.kcell(c, gg))
+   == EV.EV.vget(t, K.kcell(c, gg)) : U32}:
+  +hoff31 : {U32.is_lt(G.off_prof(c, gg), 2147483648) == True{} : Bool} =
+    GL.GL.lt31_of_lt30(G.off_prof(c, gg), GL.GL.off_prof_lt(c, gg, hlay))
+  +hzx : {Arr.Arr.u32_zero_from(d, K.kcell(c, gg)) == True{} : Bool} =
+    KU.kcell_zf(d, c, gg, hlay, hfit)
+  +hp : {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(3, 6)), 1073741824)
+         == True{} : Bool} =
+    KU.prof_add_lt30(c, gg, 3, hlay, {==}, {==})
+  +hp31 : {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(3, 6)), 2147483648)
+            == True{} : Bool} =
+    GL.GL.lt31_of_lt30(U32.add(G.off_prof(c, gg), U32.mul(3, 6)), hp)
+  +z0 = KU.pcell_zf(d, c, gg, 3, 0, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z1 = KU.pcell_zf(d, c, gg, 3, 1, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z2 = KU.pcell_zf(d, c, gg, 3, 2, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z3 = KU.pcell_zf(d, c, gg, 3, 3, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z4 = KU.pcell_zf(d, c, gg, 3, 4, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z5 = KU.pcell_zf(d, c, gg, 3, 5, hfit, hoff31, {==}, hp31, {==}, {==})
+  +n0 = KU.pcell_neq_kcell(c, gg, 3, 0, hlay, {==}, hp, {==})
+  +n1 = KU.pcell_neq_kcell(c, gg, 3, 1, hlay, {==}, hp, {==})
+  +n2 = KU.pcell_neq_kcell(c, gg, 3, 2, hlay, {==}, hp, {==})
+  +n3 = KU.pcell_neq_kcell(c, gg, 3, 3, hlay, {==}, hp, {==})
+  +n4 = KU.pcell_neq_kcell(c, gg, 3, 4, hlay, {==}, hp, {==})
+  +n5 = KU.pcell_neq_kcell(c, gg, 3, 5, hlay, {==}, hp, {==})
+  KU.vget_row_keep(d, t, c, gg, 3, pr, K.kcell(c, gg), hd, hlt,
+    z0, z1, z2, z3, z4, z5, hzx, n0, n1, n2, n3, n4, n5)
+
+def KU.row4(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(KU.rowSet(t, c, gg, 4, pr), K.kcell(c, gg))
+   == EV.EV.vget(t, K.kcell(c, gg)) : U32}:
+  +hoff31 : {U32.is_lt(G.off_prof(c, gg), 2147483648) == True{} : Bool} =
+    GL.GL.lt31_of_lt30(G.off_prof(c, gg), GL.GL.off_prof_lt(c, gg, hlay))
+  +hzx : {Arr.Arr.u32_zero_from(d, K.kcell(c, gg)) == True{} : Bool} =
+    KU.kcell_zf(d, c, gg, hlay, hfit)
+  +hp : {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(4, 6)), 1073741824)
+         == True{} : Bool} =
+    KU.prof_add_lt30(c, gg, 4, hlay, {==}, {==})
+  +hp31 : {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(4, 6)), 2147483648)
+            == True{} : Bool} =
+    GL.GL.lt31_of_lt30(U32.add(G.off_prof(c, gg), U32.mul(4, 6)), hp)
+  +z0 = KU.pcell_zf(d, c, gg, 4, 0, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z1 = KU.pcell_zf(d, c, gg, 4, 1, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z2 = KU.pcell_zf(d, c, gg, 4, 2, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z3 = KU.pcell_zf(d, c, gg, 4, 3, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z4 = KU.pcell_zf(d, c, gg, 4, 4, hfit, hoff31, {==}, hp31, {==}, {==})
+  +z5 = KU.pcell_zf(d, c, gg, 4, 5, hfit, hoff31, {==}, hp31, {==}, {==})
+  +n0 = KU.pcell_neq_kcell(c, gg, 4, 0, hlay, {==}, hp, {==})
+  +n1 = KU.pcell_neq_kcell(c, gg, 4, 1, hlay, {==}, hp, {==})
+  +n2 = KU.pcell_neq_kcell(c, gg, 4, 2, hlay, {==}, hp, {==})
+  +n3 = KU.pcell_neq_kcell(c, gg, 4, 3, hlay, {==}, hp, {==})
+  +n4 = KU.pcell_neq_kcell(c, gg, 4, 4, hlay, {==}, hp, {==})
+  +n5 = KU.pcell_neq_kcell(c, gg, 4, 5, hlay, {==}, hp, {==})
+  KU.vget_row_keep(d, t, c, gg, 4, pr, K.kcell(c, gg), hd, hlt,
+    z0, z1, z2, z3, z4, z5, hzx, n0, n1, n2, n3, n4, n5)
+
+# One row at a time, with the two views of the step named by the `va` ladder
+# instead of a nesting of `rowSet`s: each of these states a single unfolding.
+def KU.res0(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +kn: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(KU.va0(t, pr, c, gg, kn), K.kcell(c, gg))
+   == EV.EV.vget(EV.EV.vset(t, K.kcell(c, gg), KU.resPr(pr, kn)),
+        K.kcell(c, gg)) : U32}:
+  +s0 = EV.EV.vset(t, K.kcell(c, gg), KU.resPr(pr, kn))
+  +hd0 : EV.EV.TDepth(d, s0) =
+    EV.EV.tdepth_vset(d, t, K.kcell(c, gg), KU.resPr(pr, kn), hd)
+  KU.row0(d, s0, pr, c, gg, hd0, hlt, hlay, hfit)
+
+def KU.res1(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +kn: U32,
+    +hd0: EV.EV.TDepth(d, KU.va0(t, pr, c, gg, kn)),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(KU.va1(t, pr, c, gg, kn), K.kcell(c, gg))
+   == EV.EV.vget(KU.va0(t, pr, c, gg, kn), K.kcell(c, gg)) : U32}:
+  KU.row1(d, KU.va0(t, pr, c, gg, kn), pr, c, gg, hd0, hlt, hlay, hfit)
+
+def KU.res2(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +kn: U32,
+    +hd1: EV.EV.TDepth(d, KU.va1(t, pr, c, gg, kn)),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(KU.va2(t, pr, c, gg, kn), K.kcell(c, gg))
+   == EV.EV.vget(KU.va1(t, pr, c, gg, kn), K.kcell(c, gg)) : U32}:
+  KU.row2(d, KU.va1(t, pr, c, gg, kn), pr, c, gg, hd1, hlt, hlay, hfit)
+
+def KU.res3(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +kn: U32,
+    +hd2: EV.EV.TDepth(d, KU.va2(t, pr, c, gg, kn)),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(KU.va3(t, pr, c, gg, kn), K.kcell(c, gg))
+   == EV.EV.vget(KU.va2(t, pr, c, gg, kn), K.kcell(c, gg)) : U32}:
+  KU.row3(d, KU.va2(t, pr, c, gg, kn), pr, c, gg, hd2, hlt, hlay, hfit)
+
+def KU.res4(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +kn: U32,
+    +hd3: EV.EV.TDepth(d, KU.va3(t, pr, c, gg, kn)),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(KU.va4(t, pr, c, gg, kn), K.kcell(c, gg))
+   == EV.EV.vget(KU.va3(t, pr, c, gg, kn), K.kcell(c, gg)) : U32}:
+  KU.row4(d, KU.va3(t, pr, c, gg, kn), pr, c, gg, hd3, hlt, hlay, hfit)
+
+# The result cell survives all five profile rows: read it back from the
+# post-scan view `KU.va4`, one `va` step at a time.
+def KU.res_read(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +kn: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool}) ->
+  {EV.EV.vget(KU.va4(t, pr, c, gg, kn), K.kcell(c, gg))
+   == KU.resPr(pr, kn) : U32}:
+  +s0 = EV.EV.vset(t, K.kcell(c, gg), KU.resPr(pr, kn))
+  +hd0 : EV.EV.TDepth(d, s0) =
+    EV.EV.tdepth_vset(d, t, K.kcell(c, gg), KU.resPr(pr, kn), hd)
+  +e0a : {EV.EV.vget(KU.va0(t, pr, c, gg, kn), K.kcell(c, gg))
+          == EV.EV.vget(s0, K.kcell(c, gg)) : U32} =
+    KU.res0(d, t, pr, c, gg, kn, hd, hlt, hlay, hfit)
+  +e0b : {EV.EV.vget(s0, K.kcell(c, gg)) == KU.resPr(pr, kn) : U32} =
+    EV.EV.vget_vset_same(d, t, K.kcell(c, gg), KU.resPr(pr, kn), hd)
+  +e0 : {EV.EV.vget(KU.va0(t, pr, c, gg, kn), K.kcell(c, gg))
+         == KU.resPr(pr, kn) : U32} =
+    Equal.trans(U32, EV.EV.vget(KU.va0(t, pr, c, gg, kn), K.kcell(c, gg)),
+      EV.EV.vget(s0, K.kcell(c, gg)), KU.resPr(pr, kn), e0a, e0b)
+  +d0 : EV.EV.TDepth(d, KU.va0(t, pr, c, gg, kn)) =
+    KU.rowSet_depth(d, s0, c, gg, 0, pr, hd0)
+  +e1 : {EV.EV.vget(KU.va1(t, pr, c, gg, kn), K.kcell(c, gg))
+         == KU.resPr(pr, kn) : U32} =
+    Equal.trans(U32, EV.EV.vget(KU.va1(t, pr, c, gg, kn), K.kcell(c, gg)),
+      EV.EV.vget(KU.va0(t, pr, c, gg, kn), K.kcell(c, gg)), KU.resPr(pr, kn),
+      KU.res1(d, t, pr, c, gg, kn, d0, hlt, hlay, hfit), e0)
+  +d1 : EV.EV.TDepth(d, KU.va1(t, pr, c, gg, kn)) =
+    KU.rowSet_depth(d, KU.va0(t, pr, c, gg, kn), c, gg, 1, pr, d0)
+  +e2 : {EV.EV.vget(KU.va2(t, pr, c, gg, kn), K.kcell(c, gg))
+         == KU.resPr(pr, kn) : U32} =
+    Equal.trans(U32, EV.EV.vget(KU.va2(t, pr, c, gg, kn), K.kcell(c, gg)),
+      EV.EV.vget(KU.va1(t, pr, c, gg, kn), K.kcell(c, gg)), KU.resPr(pr, kn),
+      KU.res2(d, t, pr, c, gg, kn, d1, hlt, hlay, hfit), e1)
+  +d2 : EV.EV.TDepth(d, KU.va2(t, pr, c, gg, kn)) =
+    KU.rowSet_depth(d, KU.va1(t, pr, c, gg, kn), c, gg, 2, pr, d1)
+  +e3 : {EV.EV.vget(KU.va3(t, pr, c, gg, kn), K.kcell(c, gg))
+         == KU.resPr(pr, kn) : U32} =
+    Equal.trans(U32, EV.EV.vget(KU.va3(t, pr, c, gg, kn), K.kcell(c, gg)),
+      EV.EV.vget(KU.va2(t, pr, c, gg, kn), K.kcell(c, gg)), KU.resPr(pr, kn),
+      KU.res3(d, t, pr, c, gg, kn, d2, hlt, hlay, hfit), e2)
+  +d3 : EV.EV.TDepth(d, KU.va3(t, pr, c, gg, kn)) =
+    KU.rowSet_depth(d, KU.va2(t, pr, c, gg, kn), c, gg, 3, pr, d2)
+  Equal.trans(U32, EV.EV.vget(KU.va4(t, pr, c, gg, kn), K.kcell(c, gg)),
+    EV.EV.vget(KU.va3(t, pr, c, gg, kn), K.kcell(c, gg)), KU.resPr(pr, kn),
+    KU.res4(d, t, pr, c, gg, kn, d3, hlt, hlay, hfit), e3)
