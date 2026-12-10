@@ -8860,3 +8860,95 @@ def PS.s0_done(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
         +inv9 : PS.SrtInv(S9{}, jn, count, m, m0, base, x, a1, w1, 0, 0, 0) =
           Arr.DPair{ev1, Arr.DPair{einv, efr}}
         c9(a1, w1, inv9, hb9)))
+
+def PS.s0_cont(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
+    +m0: EV.EV.Tr, +base: U32, +x: U32,
+    a: Array<U32>, +v: U32, +m: EV.EV.Tr, +klb: U32, +kex: U32, +kg: U32,
+    +hk: {k == U32.from_nat(jn) : U32},
+    +hcnt: {cnt == U32.from_nat(count) : U32},
+    +hjn: {Nat.is_le(jn, count) == True{} : Bool},
+    +hgf: {U32.is_ge(k, cnt) == False{} : Bool},
+    +hk31: {U32.is_lt(k, 2147483648) == True{} : Bool},
+    +hc31: {U32.is_lt(cnt, 2147483648) == True{} : Bool},
+    +d: Nat,
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hcd: {Nat.is_lt(count, FT.FT.pow2(d)) == True{} : Bool},
+    +hb: {Nat.is_le(PS.sneed2(S0{}, rr), 1n+f) == True{} : Bool},
+    inv: PS.SrtInv(S0{}, jn, count, m, m0, base, x, a, v, klb, kex, kg),
+    c1: (@b: Array<U32> -> @w: U32 ->
+         PS.SrtInv(S1{}, jn, count, m, m0, base, x, b, w, 0, 0, 0) ->
+         {Nat.is_le(PS.sneed2(S1{}, rr), f) == True{} : Bool} ->
+         PS.SrtSigma(f, S1{}, k, cnt, count, m0, base, x, 0, 0, 0, (b, w)))) ->
+  PS.SrtSigma(1n+f, S0{}, k, cnt, count, m0, base, x, klb, kex, kg, (a, v)):
+  Arr.DPair{+ev, +r1} = inv
+  Arr.DPair{+etl, +r2} = r1
+  Arr.DPair{+eta, +efr} = r2
+  +idx : U32 = U32.add(base, U32.mul(k, 3))
+  +idxv : U32 = U32.add(base, U32.mul(U32.from_nat(jn), 3))
+  +eidx : {idx == idxv : U32} =
+    Equal.cong(U32, U32, z => U32.add(base, U32.mul(z, 3)), k,
+      U32.from_nat(jn), hk)
+  +hlt1 : {U32.is_lt(k, cnt) == True{} : Bool} =
+    TW.TW.u32_not_ge_lt(k, cnt, hgf)
+  +hnlt : {Nat.is_lt(U32.to_nat(k), U32.to_nat(cnt)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(k), U32.to_nat(cnt)),
+      U32.is_lt(k, cnt), True{},
+      Equal.sym(Bool, U32.is_lt(k, cnt),
+        Nat.is_lt(U32.to_nat(k), U32.to_nat(cnt)), FU.FU.u32_is_lt_nat(k, cnt)),
+      hlt1)
+  +hnp : {Nat.is_lt(jn, FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(jn, count, FT.FT.pow2(d), hjn, hcd)
+  +ekn : {U32.to_nat(k) == jn : Nat} =
+    Equal.trans(Nat, U32.to_nat(k), U32.to_nat(U32.from_nat(jn)), jn,
+      Equal.cong(U32, Nat, U32.to_nat, k, U32.from_nat(jn), hk),
+      FT.FT.u32_to_nat_from_nat(d, jn, hlt, hnp))
+  +ecn : {U32.to_nat(cnt) == count : Nat} =
+    Equal.trans(Nat, U32.to_nat(cnt), U32.to_nat(U32.from_nat(count)), count,
+      Equal.cong(U32, Nat, U32.to_nat, cnt, U32.from_nat(count), hcnt),
+      FT.FT.u32_to_nat_from_nat(d, count, hlt, hcd))
+  +hjlt : {Nat.is_lt(jn, count) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(jn, count),
+      Nat.is_lt(U32.to_nat(k), U32.to_nat(cnt)), True{},
+      Equal.trans(Bool, Nat.is_lt(jn, count), Nat.is_lt(jn, U32.to_nat(cnt)),
+        Nat.is_lt(U32.to_nat(k), U32.to_nat(cnt)),
+        Equal.cong(Nat, Bool, z => Nat.is_lt(jn, z), count, U32.to_nat(cnt),
+          Equal.sym(Nat, U32.to_nat(cnt), count, ecn)),
+        Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(cnt)), jn,
+          U32.to_nat(k), Equal.sym(Nat, U32.to_nat(k), jn, ekn))),
+      hnlt)
+  +hb1 : {Nat.is_le(PS.sneed2(S1{}, rr), f) == True{} : Bool} =
+    NatProof.Nat.le_fuel(PS.sneed2(S1{}, rr), PS.sneed2(S0{}, rr), f,
+      PS.need2_lt(rr, 31n, 32n, {==}), hb)
+  +e00 : {A.ge01(k, cnt) == 0 : U32} =
+    Equal.trans(U32, A.ge01(k, cnt), FA.FA.b01(U32.is_ge(k, cnt)), 0,
+      FA.FA.ge01_eq(k, cnt, hk31, hc31),
+      Equal.cong(Bool, U32, FA.FA.b01, U32.is_ge(k, cnt), False{}, hgf))
+  +eph : {A.sel(A.ge01(k, cnt), 9, 1) == 1 : U32} =
+    Equal.trans(U32, A.sel(A.ge01(k, cnt), 9, 1), A.sel(0, 9, 1), 1,
+      Equal.cong(U32, U32, z => A.sel(z, 9, 1), A.ge01(k, cnt), 0, e00),
+      FA.FA.sel_false(9, 1))
+  PS.srec(count, m0, base, x,
+    P.sort_go(f, 1, k, cnt, base, 0, 0, 0, Array.get(U32, a, idx)),
+    P.sort_go(1n+f, 0, k, cnt, base, klb, kex, kg, (a, v)),
+    PS.sort_next(f, k, cnt, base, 0, 0, 0, 1,
+      A.sel(A.ge01(k, cnt), 9, 1), Equal.sym(U32,
+        A.sel(A.ge01(k, cnt), 9, 1), 1, eph),
+      Array.get(U32, a, idx), Array.get(U32, a, idx), {==}),
+    TW.TW.read_use(
+      q => PS.SrtSigma(f, S1{}, k, cnt, count, m0, base, x, 0, 0, 0, q),
+      a, idx, m, ev,
+      a1 => w1 => e01r => ev1 => ew1 =>
+        +w : U32 = w1
+        +ew : {w == EV.EV.vget(m, idxv) : U32} =
+          Equal.trans(U32, w, EV.EV.vget(m, idx), EV.EV.vget(m, idxv), ew1,
+            Equal.cong(U32, U32, z => EV.EV.vget(m, z), idx, idxv, eidx))
+        +hw0 : {w == PS.lb(PS.tri_at(m, base, U32.from_nat(jn))) : U32} = ew
+        +hw : {w == PS.lb(PS.nth(jn, PS.tris(m0, base, count))) : U32} =
+          Equal.trans(U32, w, PS.lb(PS.tri_at(m, base, U32.from_nat(jn))),
+            PS.lb(PS.nth(jn, PS.tris(m0, base, count))), hw0,
+            Equal.cong(PS.Tri, U32, PS.lb,
+              PS.tri_at(m, base, U32.from_nat(jn)),
+              PS.nth(jn, PS.tris(m0, base, count)), eta))
+        +inv1 : PS.SrtInv(S1{}, jn, count, m, m0, base, x, a1, w, 0, 0, 0) =
+          Arr.DPair{ev1, Arr.DPair{etl, Arr.DPair{eta, Arr.DPair{hw, efr}}}}
+        c1(a1, w, inv1, hb1)))
