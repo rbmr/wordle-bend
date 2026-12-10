@@ -9319,3 +9319,71 @@ def KU.prod5_le(+f0: Nat, +f1: Nat, +f2: Nat, +f3: Nat, +f4: Nat,
     CB.CB.is_le_mul_l(Nat.mul(Nat.mul(Nat.mul(f0, f1), f2), f3),
       Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), f4, b3),
     CB.CB.is_le_mul_r(f4, t4, Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), h4))
+
+# Five multiplications of two-bit values do not wrap: the Nat product of the
+# five `to_nat` values is the `to_nat` of the nested `U32.mul`.
+def KU.u32_prod5_nat(+v0: U32, +v1: U32, +v2: U32, +v3: U32, +v4: U32,
+    +z0: {Arr.Arr.u32_zero_from(2n, v0) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(2n, v1) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(2n, v2) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(2n, v3) == True{} : Bool},
+    +z4: {Arr.Arr.u32_zero_from(2n, v4) == True{} : Bool}) ->
+  {U32.to_nat(U32.mul(U32.mul(U32.mul(U32.mul(v0, v1), v2), v3), v4))
+   == Nat.mul(Nat.mul(Nat.mul(Nat.mul(U32.to_nat(v0), U32.to_nat(v1)),
+        U32.to_nat(v2)), U32.to_nat(v3)), U32.to_nat(v4)) : Nat}:
+  +t0 = U32.to_nat(v0)
+  +t1 = U32.to_nat(v1)
+  +t2 = U32.to_nat(v2)
+  +t3 = U32.to_nat(v3)
+  +t4 = U32.to_nat(v4)
+  +l0 = KU.zf2_to_le3(v0, z0)
+  +l1 = KU.zf2_to_le3(v1, z1)
+  +l2 = KU.zf2_to_le3(v2, z2)
+  +l3 = KU.zf2_to_le3(v3, z3)
+  +l4 = KU.zf2_to_le3(v4, z4)
+  +w1 = U32.mul(v0, v1)
+  +e1 : {U32.to_nat(w1) == Nat.mul(t0, t1) : Nat} =
+    FM.FM.u32_mul_nat(v0, v1, 2n, 2n, z0, z1, {==})
+  +b1 : {Nat.is_le(Nat.mul(t0, t1), 9n) == True{} : Bool} =
+    KU.mul_le9(t0, t1, l0, l1)
+  +g1 : {Nat.is_lt(U32.to_nat(w1), FT.FT.pow2(4n)) == True{} : Bool} =
+    KU.to_nat_lt_pow2(w1, Nat.mul(t0, t1), 9n, 4n, e1, b1, {==})
+  +zw1 : {Arr.Arr.u32_zero_from(4n, w1) == True{} : Bool} =
+    FT.FT.u32_zero_from_of_to_nat_lt(4n, w1, g1)
+  +w2 = U32.mul(w1, v2)
+  +e2a : {U32.to_nat(w2) == Nat.mul(U32.to_nat(w1), t2) : Nat} =
+    FM.FM.u32_mul_nat(w1, v2, 4n, 2n, zw1, z2, {==})
+  +e2 : {U32.to_nat(w2) == Nat.mul(Nat.mul(t0, t1), t2) : Nat} =
+    Equal.trans(Nat, U32.to_nat(w2), Nat.mul(U32.to_nat(w1), t2),
+      Nat.mul(Nat.mul(t0, t1), t2), e2a,
+      Equal.cong(Nat, Nat, z => Nat.mul(z, t2), U32.to_nat(w1),
+        Nat.mul(t0, t1), e1))
+  +b2 : {Nat.is_le(Nat.mul(Nat.mul(t0, t1), t2), 27n) == True{} : Bool} =
+    KU.mul_le27(Nat.mul(t0, t1), t2, b1, l2)
+  +g2 : {Nat.is_lt(U32.to_nat(w2), FT.FT.pow2(6n)) == True{} : Bool} =
+    KU.to_nat_lt_pow2(w2, Nat.mul(Nat.mul(t0, t1), t2), 27n, 6n, e2, b2, {==})
+  +zw2 : {Arr.Arr.u32_zero_from(6n, w2) == True{} : Bool} =
+    FT.FT.u32_zero_from_of_to_nat_lt(6n, w2, g2)
+  +w3 = U32.mul(w2, v3)
+  +e3a : {U32.to_nat(w3) == Nat.mul(U32.to_nat(w2), t3) : Nat} =
+    FM.FM.u32_mul_nat(w2, v3, 6n, 2n, zw2, z3, {==})
+  +e3 : {U32.to_nat(w3) == Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3) : Nat} =
+    Equal.trans(Nat, U32.to_nat(w3), Nat.mul(U32.to_nat(w2), t3),
+      Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), e3a,
+      Equal.cong(Nat, Nat, z => Nat.mul(z, t3), U32.to_nat(w2),
+        Nat.mul(Nat.mul(t0, t1), t2), e2))
+  +b3 : {Nat.is_le(Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), 81n) == True{}
+         : Bool} =
+    KU.mul_le81(Nat.mul(Nat.mul(t0, t1), t2), t3, b2, l3)
+  +g3 : {Nat.is_lt(U32.to_nat(w3), FT.FT.pow2(8n)) == True{} : Bool} =
+    KU.to_nat_lt_pow2(w3, Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3),
+      81n, 8n, e3, b3, {==})
+  +zw3 : {Arr.Arr.u32_zero_from(8n, w3) == True{} : Bool} =
+    FT.FT.u32_zero_from_of_to_nat_lt(8n, w3, g3)
+  +w4 = U32.mul(w3, v4)
+  +e4a : {U32.to_nat(w4) == Nat.mul(U32.to_nat(w3), t4) : Nat} =
+    FM.FM.u32_mul_nat(w3, v4, 8n, 2n, zw3, z4, {==})
+  Equal.trans(Nat, U32.to_nat(w4), Nat.mul(U32.to_nat(w3), t4),
+    Nat.mul(Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), t4), e4a,
+    Equal.cong(Nat, Nat, z => Nat.mul(z, t4), U32.to_nat(w3),
+      Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), e3))
