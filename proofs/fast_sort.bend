@@ -3571,8 +3571,6 @@ def PS.slot_add2(+d: Nat, +x: U32, +k: Nat,
 def PS.vset3_frame(+d: Nat, +m: EV.EV.Tr, +i: U32, +y: PS.Tri, +x: U32,
     +hd: EV.EV.TDepth(d, m),
     +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
-    +hzi: {Arr.Arr.u32_zero_from(31n, i) == True{} : Bool},
-    +hzi1: {Arr.Arr.u32_zero_from(31n, U32.inc(i)) == True{} : Bool},
     +hzd0: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
     +hzd1: {Arr.Arr.u32_zero_from(d, U32.inc(i)) == True{} : Bool},
     +hzd2: {Arr.Arr.u32_zero_from(d, U32.inc(U32.inc(i))) == True{} : Bool},
@@ -3693,8 +3691,6 @@ def PS.tri_at_vset3_lo(+d: Nat, +m: EV.EV.Tr, +i: U32, +base: U32, +k: U32,
     +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
     +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
     +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
-    +hzi: {Arr.Arr.u32_zero_from(31n, i) == True{} : Bool},
-    +hzi1: {Arr.Arr.u32_zero_from(31n, U32.inc(i)) == True{} : Bool},
     +ei: {U32.to_nat(i) == B : Nat},
     +hwb: {Nat.is_lt(Nat.add(B, 2n), FT.FT.pow2(d)) == True{} : Bool},
     +hkj: {Nat.is_lt(U32.to_nat(k), FT.FT.pow2(p)) == True{} : Bool},
@@ -3765,17 +3761,17 @@ def PS.tri_at_vset3_lo(+d: Nat, +m: EV.EV.Tr, +i: U32, +base: U32, +k: U32,
         CB.CB.is_le_add_self_r(B, 2n), hwb))
   +hzd1 : {Arr.Arr.u32_zero_from(d, U32.inc(i)) == True{} : Bool} =
     PS.zf_val(d, U32.inc(i), Nat.add(1n, B), hlt,
-      PS.slot_inc(31n, i, B, {==}, hzi, ei), hB1b)
+      PS.slot_inc(d, i, B, hlt, hzd0, ei), hB1b)
   +hzd2 : {Arr.Arr.u32_zero_from(d, U32.inc(U32.inc(i))) == True{} : Bool} =
     PS.zf_val(d, U32.inc(U32.inc(i)), Nat.add(1n, Nat.add(1n, B)), hlt,
-      PS.slot_inc(31n, U32.inc(i), Nat.add(1n, B), {==}, hzi1,
-        PS.slot_inc(31n, i, B, {==}, hzi, ei)),
+      PS.slot_inc(d, U32.inc(i), Nat.add(1n, B), hlt, hzd1,
+        PS.slot_inc(d, i, B, hlt, hzd0, ei)),
       hB2b)
   +ei1 : {U32.to_nat(U32.inc(i)) == PS.off(1n, B) : Nat} =
-    PS.slot_inc(31n, i, B, {==}, hzi, ei)
+    PS.slot_inc(d, i, B, hlt, hzd0, ei)
   +ei2 : {U32.to_nat(U32.inc(U32.inc(i))) == PS.off(2n, B) : Nat} =
-    PS.slot_inc(31n, U32.inc(i), Nat.add(1n, B), {==}, hzi1,
-      PS.slot_inc(31n, i, B, {==}, hzi, ei))
+    PS.slot_inc(d, U32.inc(i), Nat.add(1n, B), hlt, hzd1,
+      PS.slot_inc(d, i, B, hlt, hzd0, ei))
   +n00 : {U32.is_eq(i, r0) == False{} : Bool} =
     PS.ne_lo(r0, i, A, B, 0n, 0n, er0, ei, {==}, {==}, hsep)
   +n10 : {U32.is_eq(U32.inc(i), r0) == False{} : Bool} =
@@ -3798,14 +3794,14 @@ def PS.tri_at_vset3_lo(+d: Nat, +m: EV.EV.Tr, +i: U32, +base: U32, +k: U32,
     PS.ne_lo(r2, U32.inc(U32.inc(i)), A, B, 2n, 2n, er2, ei2, {==}, {==},
       hsep)
   +f0 : {EV.EV.vget(PS.vset3(m, i, y), r0) == EV.EV.vget(m, r0) : U32} =
-    PS.vset3_frame(d, m, i, y, r0, hd, hlt, hzi, hzi1, hzd0, hzd1, hzd2, hzr0,
-      n00, n10, n20)
+    PS.vset3_frame(d, m, i, y, r0, hd, hlt, hzd0, hzd1, hzd2, hzr0, n00, n10,
+      n20)
   +f1 : {EV.EV.vget(PS.vset3(m, i, y), r1) == EV.EV.vget(m, r1) : U32} =
-    PS.vset3_frame(d, m, i, y, r1, hd, hlt, hzi, hzi1, hzd0, hzd1, hzd2, hzr1,
-      n01, n11, n21)
+    PS.vset3_frame(d, m, i, y, r1, hd, hlt, hzd0, hzd1, hzd2, hzr1, n01, n11,
+      n21)
   +f2 : {EV.EV.vget(PS.vset3(m, i, y), r2) == EV.EV.vget(m, r2) : U32} =
-    PS.vset3_frame(d, m, i, y, r2, hd, hlt, hzi, hzi1, hzd0, hzd1, hzd2, hzr2,
-      n02, n12, n22)
+    PS.vset3_frame(d, m, i, y, r2, hd, hlt, hzd0, hzd1, hzd2, hzr2, n02, n12,
+      n22)
   Equal.trans(PS.Tri, PS.tri_at(PS.vset3(m, i, y), base, k),
     T{EV.EV.vget(PS.vset3(m, i, y), r0), EV.EV.vget(PS.vset3(m, i, y), r1),
       EV.EV.vget(PS.vset3(m, i, y), r2)},
@@ -3829,8 +3825,6 @@ def PS.tri_at_vset3_hi(+d: Nat, +m: EV.EV.Tr, +i: U32, +base: U32, +k: U32,
     +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
     +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
     +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
-    +hzi: {Arr.Arr.u32_zero_from(31n, i) == True{} : Bool},
-    +hzi1: {Arr.Arr.u32_zero_from(31n, U32.inc(i)) == True{} : Bool},
     +ei: {U32.to_nat(i) == B : Nat},
     +hwb: {Nat.is_lt(Nat.add(B, 2n), FT.FT.pow2(d)) == True{} : Bool},
     +hkj: {Nat.is_lt(U32.to_nat(k), FT.FT.pow2(p)) == True{} : Bool},
@@ -3901,17 +3895,17 @@ def PS.tri_at_vset3_hi(+d: Nat, +m: EV.EV.Tr, +i: U32, +base: U32, +k: U32,
         CB.CB.is_le_add_self_r(B, 2n), hwb))
   +hzd1 : {Arr.Arr.u32_zero_from(d, U32.inc(i)) == True{} : Bool} =
     PS.zf_val(d, U32.inc(i), Nat.add(1n, B), hlt,
-      PS.slot_inc(31n, i, B, {==}, hzi, ei), hB1b)
+      PS.slot_inc(d, i, B, hlt, hzd0, ei), hB1b)
   +hzd2 : {Arr.Arr.u32_zero_from(d, U32.inc(U32.inc(i))) == True{} : Bool} =
     PS.zf_val(d, U32.inc(U32.inc(i)), Nat.add(1n, Nat.add(1n, B)), hlt,
-      PS.slot_inc(31n, U32.inc(i), Nat.add(1n, B), {==}, hzi1,
-        PS.slot_inc(31n, i, B, {==}, hzi, ei)),
+      PS.slot_inc(d, U32.inc(i), Nat.add(1n, B), hlt, hzd1,
+        PS.slot_inc(d, i, B, hlt, hzd0, ei)),
       hB2b)
   +ei1 : {U32.to_nat(U32.inc(i)) == PS.off(1n, B) : Nat} =
-    PS.slot_inc(31n, i, B, {==}, hzi, ei)
+    PS.slot_inc(d, i, B, hlt, hzd0, ei)
   +ei2 : {U32.to_nat(U32.inc(U32.inc(i))) == PS.off(2n, B) : Nat} =
-    PS.slot_inc(31n, U32.inc(i), Nat.add(1n, B), {==}, hzi1,
-      PS.slot_inc(31n, i, B, {==}, hzi, ei))
+    PS.slot_inc(d, U32.inc(i), Nat.add(1n, B), hlt, hzd1,
+      PS.slot_inc(d, i, B, hlt, hzd0, ei))
   +n00 : {U32.is_eq(i, r0) == False{} : Bool} =
     PS.ne_hi(r0, i, A, B, 0n, 0n, er0, ei, {==}, {==}, hsep)
   +n10 : {U32.is_eq(U32.inc(i), r0) == False{} : Bool} =
@@ -3934,14 +3928,14 @@ def PS.tri_at_vset3_hi(+d: Nat, +m: EV.EV.Tr, +i: U32, +base: U32, +k: U32,
     PS.ne_hi(r2, U32.inc(U32.inc(i)), A, B, 2n, 2n, er2, ei2, {==}, {==},
       hsep)
   +f0 : {EV.EV.vget(PS.vset3(m, i, y), r0) == EV.EV.vget(m, r0) : U32} =
-    PS.vset3_frame(d, m, i, y, r0, hd, hlt, hzi, hzi1, hzd0, hzd1, hzd2, hzr0,
-      n00, n10, n20)
+    PS.vset3_frame(d, m, i, y, r0, hd, hlt, hzd0, hzd1, hzd2, hzr0, n00, n10,
+      n20)
   +f1 : {EV.EV.vget(PS.vset3(m, i, y), r1) == EV.EV.vget(m, r1) : U32} =
-    PS.vset3_frame(d, m, i, y, r1, hd, hlt, hzi, hzi1, hzd0, hzd1, hzd2, hzr1,
-      n01, n11, n21)
+    PS.vset3_frame(d, m, i, y, r1, hd, hlt, hzd0, hzd1, hzd2, hzr1, n01, n11,
+      n21)
   +f2 : {EV.EV.vget(PS.vset3(m, i, y), r2) == EV.EV.vget(m, r2) : U32} =
-    PS.vset3_frame(d, m, i, y, r2, hd, hlt, hzi, hzi1, hzd0, hzd1, hzd2, hzr2,
-      n02, n12, n22)
+    PS.vset3_frame(d, m, i, y, r2, hd, hlt, hzd0, hzd1, hzd2, hzr2, n02, n12,
+      n22)
   Equal.trans(PS.Tri, PS.tri_at(PS.vset3(m, i, y), base, k),
     T{EV.EV.vget(PS.vset3(m, i, y), r0), EV.EV.vget(PS.vset3(m, i, y), r1),
       EV.EV.vget(PS.vset3(m, i, y), r2)},
