@@ -8733,3 +8733,121 @@ def KU.ge2_G(+l: Nat, +a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
     U32.or(U32.or(ae, U32.and(ao, bu)),
            U32.or(ae, U32.and(ao, KU.b1m(a, bu, cd)))),
     U32.or(U32.and(a, du), U32.and(U32.or(a, du), K.brmask(a))), h1)
+
+def KU.le_of_to_nat_eq3(+u: U32, +e: {U32.to_nat(u) == 3n : Nat}) ->
+  {Nat.is_le(3n, U32.to_nat(u)) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_le(3n, U32.to_nat(u)), Nat.is_le(3n, 3n), True{},
+    Equal.cong(Nat, Bool, z => Nat.is_le(3n, z), U32.to_nat(u), 3n, e),
+    NatProof.Nat.is_le_refl(3n))
+
+def KU.fct_uniq(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32, +l: Nat,
+    g: Bool, y: Bool, r: Bool,
+    +hg: {KU.ubit(l, a) == g : Bool},
+    +hy: {KU.ubit(l, e) == y : Bool},
+    +hr: {KU.ubit(l, bu) == r : Bool}) ->
+  {Nat.is_le(KU.fac3(g, y, r),
+             U32.to_nat(KU.fctm(a, e, du, bu, cd))) == True{} : Bool}:
+  match g y r:
+    case True{} True{} True{}:
+      +hab = KU.ubit_and_t(l, a, e, hg, hy)
+      +h = KU.ubit_and_t(l, U32.and(a, e), bu, hab, hr)
+      +hbit = KU.eq3_A(l, a, e, du, bu, cd, h)
+      KU.le_of_to_nat_eq3(KU.fctm(a, e, du, bu, cd),
+        KU.fctm_eq3_of_bit(a, e, du, bu, cd, l, hbit))
+    case True{} True{} False{}:
+      +hab = KU.ubit_and_t(l, a, e, hg, hy)
+      KU.fctm_ge2_of_bit(a, e, du, bu, cd, l,
+        KU.ge2_A(l, a, e, du, bu, cd, hab))
+    case True{} False{} True{}:
+      +hao = KU.ubit_or_true_l(l, a, e, hg)
+      +h = KU.ubit_and_t(l, U32.or(a, e), bu, hao, hr)
+      KU.fctm_ge2_of_bit(a, e, du, bu, cd, l,
+        KU.ge2_D(l, a, e, du, bu, cd, h))
+    case False{} True{} True{}:
+      +hao = KU.ubit_or_true_r(l, a, e, hy)
+      +h = KU.ubit_and_t(l, U32.or(a, e), bu, hao, hr)
+      KU.fctm_ge2_of_bit(a, e, du, bu, cd, l,
+        KU.ge2_D(l, a, e, du, bu, cd, h))
+    case True{} False{} False{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
+    case False{} True{} False{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
+    case False{} False{} True{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
+    case False{} False{} False{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
+
+def KU.fct_first(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32, +l: Nat,
+    g: Bool, y: Bool, r: Bool,
+    +hg: {KU.ubit(l, a) == g : Bool},
+    +hy: {KU.ubit(l, e) == y : Bool},
+    hr: {r == True{} : Bool} -> {KU.ubit(l, KU.b1m(a, bu, cd)) == True{} : Bool}) ->
+  {Nat.is_le(KU.fac3(g, y, r),
+             U32.to_nat(KU.fctm(a, e, du, bu, cd))) == True{} : Bool}:
+  match g y r:
+    case True{} True{} True{}:
+      +hab = KU.ubit_and_t(l, a, e, hg, hy)
+      +hb1 = hr({==})
+      +h = KU.ubit_and_t(l, U32.and(a, e), KU.b1m(a, bu, cd), hab, hb1)
+      +hbit = KU.eq3_B(l, a, e, du, bu, cd, h)
+      KU.le_of_to_nat_eq3(KU.fctm(a, e, du, bu, cd),
+        KU.fctm_eq3_of_bit(a, e, du, bu, cd, l, hbit))
+    case True{} True{} False{}:
+      +hab = KU.ubit_and_t(l, a, e, hg, hy)
+      KU.fctm_ge2_of_bit(a, e, du, bu, cd, l,
+        KU.ge2_A(l, a, e, du, bu, cd, hab))
+    case True{} False{} True{}:
+      +hao = KU.ubit_or_true_l(l, a, e, hg)
+      +h = KU.ubit_and_t(l, U32.or(a, e), KU.b1m(a, bu, cd), hao, hr({==}))
+      KU.fctm_ge2_of_bit(a, e, du, bu, cd, l,
+        KU.ge2_E(l, a, e, du, bu, cd, h))
+    case False{} True{} True{}:
+      +hao = KU.ubit_or_true_r(l, a, e, hy)
+      +h = KU.ubit_and_t(l, U32.or(a, e), KU.b1m(a, bu, cd), hao, hr({==}))
+      KU.fctm_ge2_of_bit(a, e, du, bu, cd, l,
+        KU.ge2_E(l, a, e, du, bu, cd, h))
+    case True{} False{} False{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
+    case False{} True{} False{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
+    case False{} False{} True{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
+    case False{} False{} False{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
+
+def KU.fct_later(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32, +l: Nat,
+    g: Bool, y: Bool, r: Bool,
+    +hg: {KU.ubit(l, a) == g : Bool},
+    +hy: {KU.ubit(l, du) == y : Bool},
+    hr: {r == True{} : Bool} -> {KU.ubit(l, K.brmask(a)) == True{} : Bool}) ->
+  {Nat.is_le(KU.fac3(g, y, r),
+             U32.to_nat(KU.fctm(a, e, du, bu, cd))) == True{} : Bool}:
+  match g y r:
+    case True{} True{} True{}:
+      +had = KU.ubit_and_t(l, a, du, hg, hy)
+      +h = KU.ubit_and_t(l, U32.and(a, du), K.brmask(a), had, hr({==}))
+      +hbit = KU.eq3_C(l, a, e, du, bu, cd, h)
+      KU.le_of_to_nat_eq3(KU.fctm(a, e, du, bu, cd),
+        KU.fctm_eq3_of_bit(a, e, du, bu, cd, l, hbit))
+    case True{} True{} False{}:
+      +had = KU.ubit_and_t(l, a, du, hg, hy)
+      KU.fctm_ge2_of_bit(a, e, du, bu, cd, l,
+        KU.ge2_F(l, a, e, du, bu, cd, had))
+    case True{} False{} True{}:
+      +hao = KU.ubit_or_true_l(l, a, du, hg)
+      +h = KU.ubit_and_t(l, U32.or(a, du), K.brmask(a), hao, hr({==}))
+      KU.fctm_ge2_of_bit(a, e, du, bu, cd, l,
+        KU.ge2_G(l, a, e, du, bu, cd, h))
+    case False{} True{} True{}:
+      +hao = KU.ubit_or_true_r(l, a, du, hy)
+      +h = KU.ubit_and_t(l, U32.or(a, du), K.brmask(a), hao, hr({==}))
+      KU.fctm_ge2_of_bit(a, e, du, bu, cd, l,
+        KU.ge2_G(l, a, e, du, bu, cd, h))
+    case True{} False{} False{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
+    case False{} True{} False{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
+    case False{} False{} True{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
+    case False{} False{} False{}:
+      KU.fctm_ge1(a, e, du, bu, cd)
