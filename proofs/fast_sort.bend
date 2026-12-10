@@ -7937,6 +7937,148 @@ def PS.ins_gen(+fuel: Nat, +ph: PS.Ph, +k: U32, +klb: U32, +kex: U32,
             hd30, hzb, p, hp, hcnt, h3d, hbd, h3n, hbn, hknp, hk3, hkb, hknx, hout, hzx)
 
 # ---------------------------------------------------------------------------
+# The sort loop
+# ---------------------------------------------------------------------------
+#
+# `P.sort_go` walks j = 1..count-1. At turn j it reads the tuple at slot j,
+# inserts it into the sorted prefix before it with `ins_go`, and moves on. The
+# machine below threads that as a phase enumeration over the sort's own phases
+# 0..4 and 9, and its state is the prefix list, the key's cells read so far and
+# the tuple at the slot the next turn will read.
+
+def PS.tak_len(xs: +List<PS.Tri>) ->
+  {PS.tak(PS.len(xs), xs) == xs : +List<PS.Tri>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => h <> z,
+        PS.tak(PS.len(t), t), t, PS.tak_len(t))
+
+def PS.drp_len(xs: +List<PS.Tri>) ->
+  {PS.drp(PS.len(xs), xs) == Nil{} : +List<PS.Tri>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{h, +t}:
+      PS.drp_len(t)
+
+# The prefix read of a buffer's first `jn` tuples is the prefix itself.
+def PS.tak_tris(+m: EV.EV.Tr, +base: U32, +jn: Nat) ->
+  {PS.tak(jn, PS.tris(m, base, jn)) == PS.tris(m, base, jn) : +List<PS.Tri>}:
+  Equal.trans(+List<PS.Tri>, PS.tak(jn, PS.tris(m, base, jn)),
+    PS.tak(PS.len(PS.tris(m, base, jn)), PS.tris(m, base, jn)),
+    PS.tris(m, base, jn),
+    Equal.cong(Nat, +List<PS.Tri>, z => PS.tak(z, PS.tris(m, base, jn)), jn,
+      PS.len(PS.tris(m, base, jn)),
+      Equal.sym(Nat, PS.len(PS.tris(m, base, jn)), jn,
+        PS.tris_len(m, base, jn))),
+    PS.tak_len(PS.tris(m, base, jn)))
+
+def PS.drp_tris(+m: EV.EV.Tr, +base: U32, +jn: Nat) ->
+  {PS.drp(jn, PS.tris(m, base, jn)) == Nil{} : +List<PS.Tri>}:
+  Equal.trans(+List<PS.Tri>, PS.drp(jn, PS.tris(m, base, jn)),
+    PS.drp(PS.len(PS.tris(m, base, jn)), PS.tris(m, base, jn)), Nil{},
+    Equal.cong(Nat, +List<PS.Tri>, z => PS.drp(z, PS.tris(m, base, jn)), jn,
+      PS.len(PS.tris(m, base, jn)),
+      Equal.sym(Nat, PS.len(PS.tris(m, base, jn)), jn,
+        PS.tris_len(m, base, jn))),
+    PS.drp_len(PS.tris(m, base, jn)))
+
+# One more tuple of a prefix: the pure sort of `jn+1` tuples is the key at that
+# position inserted into the sort of the first `jn`.
+def PS.isort_step(+xs: +List<PS.Tri>, +jn: Nat,
+    +hjn: {Nat.is_lt(jn, PS.len(xs)) == True{} : Bool}) ->
+  {PS.isort(PS.tak(1n+jn, xs))
+   == PS.ins(PS.nth(jn, xs), PS.isort(PS.tak(jn, xs))) : +List<PS.Tri>}:
+  +e1 : {PS.tak(1n+jn, xs)
+         == PS.app(PS.tak(jn, xs), PS.nth(jn, xs) <> Nil{})
+         : +List<PS.Tri>} =
+    PS.tak_snoc(jn, xs, hjn)
+  Equal.trans(+List<PS.Tri>, PS.isort(PS.tak(1n+jn, xs)),
+    PS.isort(PS.app(PS.tak(jn, xs), PS.nth(jn, xs) <> Nil{})),
+    PS.ins(PS.nth(jn, xs), PS.isort(PS.tak(jn, xs))),
+    Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => PS.isort(z),
+      PS.tak(1n+jn, xs),
+      PS.app(PS.tak(jn, xs), PS.nth(jn, xs) <> Nil{}), e1),
+    PS.isort_app1(PS.tak(jn, xs), PS.nth(jn, xs)))
+
+# The content form the insertion reads at a hole at the end of the prefix: the
+# first `jn+1` tuples are that prefix with the key read from slot `jn` at the
+# end.
+def PS.ins_content(+m: EV.EV.Tr, +base: U32, +jn: Nat) ->
+  {PS.tris(m, base, 1n+jn)
+   == PS.app(PS.tak(jn, PS.tris(m, base, jn)),
+        PS.tri_at(m, base, U32.from_nat(jn))
+        <> PS.drp(jn, PS.tris(m, base, jn))) : +List<PS.Tri>}:
+  +etk : {PS.tak(jn, PS.tris(m, base, jn)) == PS.tris(m, base, jn)
+          : +List<PS.Tri>} =
+    PS.tak_tris(m, base, jn)
+  +edr : {PS.drp(jn, PS.tris(m, base, jn)) == Nil{} : +List<PS.Tri>} =
+    PS.drp_tris(m, base, jn)
+  +e1 : {PS.tris(m, base, jn) == PS.tak(jn, PS.tris(m, base, jn))
+         : +List<PS.Tri>} =
+    Equal.sym(+List<PS.Tri>, PS.tak(jn, PS.tris(m, base, jn)),
+      PS.tris(m, base, jn), etk)
+  +e2 : {PS.tri_at(m, base, U32.from_nat(jn)) <> Nil{}
+         == PS.tri_at(m, base, U32.from_nat(jn))
+            <> PS.drp(jn, PS.tris(m, base, jn)) : +List<PS.Tri>} =
+    Equal.cong(+List<PS.Tri>, +List<PS.Tri>,
+      y => PS.tri_at(m, base, U32.from_nat(jn)) <> y, Nil{},
+      PS.drp(jn, PS.tris(m, base, jn)),
+      Equal.sym(+List<PS.Tri>, PS.drp(jn, PS.tris(m, base, jn)), Nil{}, edr))
+  +e3 : {PS.app(PS.tris(m, base, jn),
+            PS.tri_at(m, base, U32.from_nat(jn)) <> Nil{})
+         == PS.app(PS.tak(jn, PS.tris(m, base, jn)),
+            PS.tri_at(m, base, U32.from_nat(jn)) <> Nil{})
+         : +List<PS.Tri>} =
+    Equal.cong(+List<PS.Tri>, +List<PS.Tri>,
+      y => PS.app(y, PS.tri_at(m, base, U32.from_nat(jn)) <> Nil{}),
+      PS.tris(m, base, jn), PS.tak(jn, PS.tris(m, base, jn)), e1)
+  +e4 : {PS.app(PS.tak(jn, PS.tris(m, base, jn)),
+            PS.tri_at(m, base, U32.from_nat(jn)) <> Nil{})
+         == PS.app(PS.tak(jn, PS.tris(m, base, jn)),
+            PS.tri_at(m, base, U32.from_nat(jn))
+            <> PS.drp(jn, PS.tris(m, base, jn))) : +List<PS.Tri>} =
+    Equal.cong(+List<PS.Tri>, +List<PS.Tri>,
+      y => PS.app(PS.tak(jn, PS.tris(m, base, jn)), y),
+      PS.tri_at(m, base, U32.from_nat(jn)) <> Nil{},
+      PS.tri_at(m, base, U32.from_nat(jn))
+      <> PS.drp(jn, PS.tris(m, base, jn)), e2)
+  +e5 : {PS.snoc(PS.tris(m, base, jn), PS.tri_at(m, base, U32.from_nat(jn)))
+         == PS.app(PS.tris(m, base, jn),
+            PS.tri_at(m, base, U32.from_nat(jn)) <> Nil{})
+         : +List<PS.Tri>} =
+    Equal.sym(+List<PS.Tri>,
+      PS.app(PS.tris(m, base, jn),
+        PS.tri_at(m, base, U32.from_nat(jn)) <> Nil{}),
+      PS.snoc(PS.tris(m, base, jn), PS.tri_at(m, base, U32.from_nat(jn))),
+      PS.app_one(PS.tris(m, base, jn), PS.tri_at(m, base, U32.from_nat(jn))))
+  Equal.trans(+List<PS.Tri>, PS.tris(m, base, 1n+jn),
+    PS.snoc(PS.tris(m, base, jn), PS.tri_at(m, base, U32.from_nat(jn))),
+    PS.app(PS.tak(jn, PS.tris(m, base, jn)),
+      PS.tri_at(m, base, U32.from_nat(jn))
+      <> PS.drp(jn, PS.tris(m, base, jn))),
+    {==},
+    Equal.trans(+List<PS.Tri>,
+      PS.snoc(PS.tris(m, base, jn), PS.tri_at(m, base, U32.from_nat(jn))),
+      PS.app(PS.tris(m, base, jn),
+        PS.tri_at(m, base, U32.from_nat(jn)) <> Nil{}),
+      PS.app(PS.tak(jn, PS.tris(m, base, jn)),
+        PS.tri_at(m, base, U32.from_nat(jn))
+        <> PS.drp(jn, PS.tris(m, base, jn))),
+      e5,
+      Equal.trans(+List<PS.Tri>,
+        PS.app(PS.tris(m, base, jn),
+          PS.tri_at(m, base, U32.from_nat(jn)) <> Nil{}),
+        PS.app(PS.tak(jn, PS.tris(m, base, jn)),
+          PS.tri_at(m, base, U32.from_nat(jn)) <> Nil{}),
+        PS.app(PS.tak(jn, PS.tris(m, base, jn)),
+          PS.tri_at(m, base, U32.from_nat(jn))
+          <> PS.drp(jn, PS.tris(m, base, jn))),
+        e3, e4)))
+
+# ---------------------------------------------------------------------------
 # The sort loop's prefix
 # ---------------------------------------------------------------------------
 #
