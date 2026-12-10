@@ -8999,3 +8999,68 @@ def PS.read_dp(+d: Nat, a: Array<U32>, +i: U32, +m: EV.EV.Tr,
       %Equal.sym(EV.EV.Tr, EV.EV.view(a3), m, ev3) : EV.EV.TDepth(d, _)
       hd)
 
+
+# ---------------------------------------------------------------------------
+# The insertion's frame past its region
+# ---------------------------------------------------------------------------
+#
+# A turn of the sort loop inserts the key at slot `j` and writes only the
+# slots up to `j`, so every slot from `1+j` on keeps its tuple. The insertion's
+# result reports the first of those slots; the whole suffix needs the frame at
+# the three cells of each later slot, which is the generic cell frame of
+# `PS.ins_gen` instantiated per cell. The lemmas below build that suffix.
+
+# A suffix past the end of a list is empty.
+def PS.drp_ge_len(k: Nat, xs: +List<PS.Tri>,
+    +h: {Nat.is_le(PS.len(xs), k) == True{} : Bool}) ->
+  {PS.drp(k, xs) == Nil{} : +List<PS.Tri>}:
+  match k xs:
+    case 0n Nil{}:
+      {==}
+    case 0n Con{+h2, +t2}:
+      Empty.absurd({PS.drp(0n, Con{h2, t2}) == Nil{} : +List<PS.Tri>},
+        Logic.Proof.false_ne_true(h))
+    case 1n++kp Nil{}:
+      {==}
+    case 1n++kp Con{+h2, +t2}:
+      PS.drp_ge_len(kp, t2, NatProof.Nat.is_le_succ_inv(PS.len(t2), kp, h))
+
+# Dropping a prefix of a list with one tuple appended drops it from the inner
+# list, as long as the prefix is inside the inner list.
+def PS.drp_snoc(+k: Nat, xs: +List<PS.Tri>, +y: PS.Tri,
+    +h: {Nat.is_le(k, PS.len(xs)) == True{} : Bool}) ->
+  {PS.drp(k, PS.snoc(xs, y)) == PS.snoc(PS.drp(k, xs), y) : +List<PS.Tri>}:
+  match k xs:
+    case 0n _:
+      {==}
+    case 1n++kp Nil{}:
+      Empty.absurd(
+        {PS.drp(1n+kp, PS.snoc(Nil{}, y)) == PS.snoc(PS.drp(1n+kp, Nil{}), y)
+         : +List<PS.Tri>},
+        Logic.Proof.false_ne_true(h))
+    case 1n++kp Con{+h2, +t2}:
+      PS.drp_snoc(kp, t2, y, NatProof.Nat.is_le_succ_inv(kp, PS.len(t2), h))
+
+# A truncated slot is not longer than the whole one.
+def PS.mul3_le(+i: Nat, +c: Nat,
+    +h: {Nat.is_le(i, c) == True{} : Bool}) ->
+  {Nat.is_le(Nat.mul(i, 3n), Nat.mul(c, 3n)) == True{} : Bool}:
+  CB.CB.is_le_mul_l(i, c, 3n, h)
+
+# The buffer's cell bound at a smaller slot.
+def PS.buf_lt(+dd: Nat, +base: U32, +c: Nat, +i: Nat,
+    +hci: {Nat.is_le(i, c) == True{} : Bool},
+    +hbuf: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(c, 3n)), 2n),
+            FT.FT.pow2(dd)) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(i, 3n)), 2n),
+            FT.FT.pow2(dd)) == True{} : Bool}:
+  NatProof.Nat.is_le_lt_trans(
+    Nat.add(Nat.add(U32.to_nat(base), Nat.mul(i, 3n)), 2n),
+    Nat.add(Nat.add(U32.to_nat(base), Nat.mul(c, 3n)), 2n),
+    FT.FT.pow2(dd),
+    NatProof.Nat.is_le_add_r(
+      Nat.add(U32.to_nat(base), Nat.mul(i, 3n)),
+      Nat.add(U32.to_nat(base), Nat.mul(c, 3n)), 2n,
+      NatProof.Nat.is_le_add_l(Nat.mul(i, 3n), Nat.mul(c, 3n),
+        U32.to_nat(base), PS.mul3_le(i, c, hci))),
+    hbuf)
