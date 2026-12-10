@@ -5779,3 +5779,177 @@ def PS.hb_rec(+kp: Nat, +fuel: Nat,
 # recurses at `kp` or stops and writes the key. Fuel is passed as the amount
 # left *after* the four phases, so the recursive call keeps the same fuel.
 
+
+# ---------------------------------------------------------------------------
+# The insertion loop as a phase machine
+# ---------------------------------------------------------------------------
+#
+# `P.ins_go` picks its next phase arithmetically, so at a call site the phase
+# is an arbitrary `U32` term and the checker cannot open the recursion. The
+# proofs thread the phase as a small enumeration instead: `PS.ph` is the `U32`
+# the code passes, and a known constructor lets `P.ins_go` reduce.
+
+type PS.Ph is Data:
+  P0{}
+  P1{}
+  P2{}
+  P3{}
+  P4{}
+  P5{}
+
+def PS.ph(p: PS.Ph) -> U32:
+  match p:
+    case P0{}:
+      0
+    case P1{}:
+      1
+    case P2{}:
+      2
+    case P3{}:
+      3
+    case P4{}:
+      4
+    case P5{}:
+      5
+
+# The fuel a run needs from a phase with `kn` slots still to walk: four phases
+# per slot plus the shift itself, and an entry in the middle of a shift needs
+# the rest of that shift. `PS.sneed(P0{}, kn)` is the `8*kn + 32` the code
+# hands to a whole insertion.
+def PS.sneed(p: PS.Ph, kn: Nat) -> Nat:
+  match p:
+    case P0{}:
+      Nat.add(Nat.mul(kn, 8n), 32n)
+    case P1{}:
+      Nat.add(Nat.mul(kn, 8n), 31n)
+    case P2{}:
+      Nat.add(Nat.mul(kn, 8n), 30n)
+    case P3{}:
+      Nat.add(Nat.mul(kn, 8n), 29n)
+    case P4{}:
+      Nat.add(Nat.mul(kn, 8n), 28n)
+    case P5{}:
+      Nat.add(Nat.mul(kn, 8n), 27n)
+
+# What a run of the phase machine hands back: the array is the code's, and the
+# tuple list and the outside cell are the insertion's.
+def PS.InsG(+fuel: Nat, +p: PS.Ph, +k: U32, +klb: U32, +kex: U32, +kg: U32,
+    +base: U32, +plb: U32, +pex: U32, +pg: U32, -rp: Array<U32> & U32,
+    r: Array<U32>, +j: Nat, +xs: +List<PS.Tri>, +x: U32,
+    +m0: EV.EV.Tr) -> Type:
+  {r == P.ins_go(fuel, PS.ph(p), k, klb, kex, kg, base, plb, pex, pg, rp)
+   : Array<U32>} &
+  PS.InsRes(j, xs, klb, kex, kg, base, x, m0, r)
+
+# The facts the loop carries at each phase: the array is the view `m`, and the
+# values the code read so far are the keys of the tuple before the hole.
+def PS.InsInv(p: PS.Ph, +kn: Nat, +xs: +List<PS.Tri>, +m: EV.EV.Tr,
+    -a: Array<U32>, +v: U32, +plb: U32, +pex: U32, +pg: U32) -> Data:
+  match p:
+    case P0{}:
+      {EV.EV.view(a) == m : EV.EV.Tr}
+    case P1{}:
+      Arr.Arr.DPair<{EV.EV.view(a) == m : EV.EV.Tr},
+        {v == PS.lb(PS.nth(Nat.sub(kn, 1n), xs)) : U32}>
+    case P2{}:
+      Arr.Arr.DPair<{EV.EV.view(a) == m : EV.EV.Tr},
+        Arr.Arr.DPair<{plb == PS.lb(PS.nth(Nat.sub(kn, 1n), xs)) : U32},
+          {v == PS.xp(PS.nth(Nat.sub(kn, 1n), xs)) : U32}>>
+    case P3{}:
+      Arr.Arr.DPair<{EV.EV.view(a) == m : EV.EV.Tr},
+        Arr.Arr.DPair<{plb == PS.lb(PS.nth(Nat.sub(kn, 1n), xs)) : U32},
+          Arr.Arr.DPair<{pex == PS.xp(PS.nth(Nat.sub(kn, 1n), xs)) : U32},
+            {v == PS.gi(PS.nth(Nat.sub(kn, 1n), xs)) : U32}>>>
+    case P4{}:
+      Arr.Arr.DPair<{EV.EV.view(a) == m : EV.EV.Tr},
+        Arr.Arr.DPair<{plb == PS.lb(PS.nth(Nat.sub(kn, 1n), xs)) : U32},
+          Arr.Arr.DPair<{pex == PS.xp(PS.nth(Nat.sub(kn, 1n), xs)) : U32},
+            {pg == PS.gi(PS.nth(Nat.sub(kn, 1n), xs)) : U32}>>>
+    case P5{}:
+      {EV.EV.view(a) == m : EV.EV.Tr}
+
+# ---------------------------------------------------------------------------
+# The fuel of one phase
+# ---------------------------------------------------------------------------
+#
+# The fuel is `1 + f` at every entry, so a step needs the next phase to be
+# strictly cheaper than the current one. Four phases keep the slot and one
+# shift drops it, and `PS.sneed` is arranged so that both are a strict drop.
+
+# One phase later at the same slot: the fuel drops by one.
+def PS.need_lt(+kn: Nat, +a: Nat, +b: Nat,
+    +h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(Nat.mul(kn, 8n), a), Nat.add(Nat.mul(kn, 8n), b))
+   == True{} : Bool}:
+  FT.FT.nat_lt_add_l(a, b, Nat.mul(kn, 8n), h)
+
+# The shift at phase 4 hands the loop to phase 1 one slot nearer the start.
+def PS.need_shift(+kp: Nat) ->
+  {Nat.is_lt(Nat.add(Nat.mul(kp, 8n), 31n),
+             Nat.add(Nat.mul(1n+kp, 8n), 28n)) == True{} : Bool}:
+  +em : {Nat.mul(1n+kp, 8n) == Nat.add(8n, Nat.mul(kp, 8n)) : Nat} =
+    FT.FT.nat_mul_succ(kp, 8n)
+  +e36 : {Nat.add(Nat.mul(1n+kp, 8n), 28n)
+          == Nat.add(Nat.mul(kp, 8n), 36n) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.mul(1n+kp, 8n), 28n),
+      Nat.add(Nat.add(8n, Nat.mul(kp, 8n)), 28n),
+      Nat.add(Nat.mul(kp, 8n), 36n),
+      Equal.cong(Nat, Nat, z => Nat.add(z, 28n), Nat.mul(1n+kp, 8n),
+        Nat.add(8n, Nat.mul(kp, 8n)), em),
+      Equal.trans(Nat, Nat.add(Nat.add(8n, Nat.mul(kp, 8n)), 28n),
+        Nat.add(8n, Nat.add(Nat.mul(kp, 8n), 28n)),
+        Nat.add(Nat.mul(kp, 8n), 36n),
+        NatProof.NatPrf.add_assoc(8n, Nat.mul(kp, 8n), 28n),
+        Equal.trans(Nat, Nat.add(8n, Nat.add(Nat.mul(kp, 8n), 28n)),
+          Nat.add(8n, Nat.add(28n, Nat.mul(kp, 8n))),
+          Nat.add(Nat.mul(kp, 8n), 36n),
+          Equal.cong(Nat, Nat, z => Nat.add(8n, z),
+            Nat.add(Nat.mul(kp, 8n), 28n), Nat.add(28n, Nat.mul(kp, 8n)),
+            NatProof.NatPrf.add_comm(Nat.mul(kp, 8n), 28n)),
+          Equal.trans(Nat, Nat.add(8n, Nat.add(28n, Nat.mul(kp, 8n))),
+            Nat.add(Nat.add(8n, 28n), Nat.mul(kp, 8n)),
+            Nat.add(Nat.mul(kp, 8n), 36n),
+            Equal.sym(Nat, Nat.add(Nat.add(8n, 28n), Nat.mul(kp, 8n)),
+              Nat.add(8n, Nat.add(28n, Nat.mul(kp, 8n))),
+              NatProof.NatPrf.add_assoc(8n, 28n, Nat.mul(kp, 8n))),
+            NatProof.NatPrf.add_comm(Nat.add(8n, 28n), Nat.mul(kp, 8n))))))
+  Equal.trans(Bool,
+    Nat.is_lt(Nat.add(Nat.mul(kp, 8n), 31n),
+      Nat.add(Nat.mul(1n+kp, 8n), 28n)),
+    Nat.is_lt(Nat.add(Nat.mul(kp, 8n), 31n),
+      Nat.add(Nat.mul(kp, 8n), 36n)),
+    True{},
+    Equal.cong(Nat, Bool,
+      z => Nat.is_lt(Nat.add(Nat.mul(kp, 8n), 31n), z),
+      Nat.add(Nat.mul(1n+kp, 8n), 28n), Nat.add(Nat.mul(kp, 8n), 36n), e36),
+    FT.FT.nat_lt_add_l(31n, 36n, Nat.mul(kp, 8n), {==}))
+
+# A counter below `2^p` that is a successor is not zero, so the zero test of
+# phase 0 hands the loop to phase 1.
+def PS.eq01_pos(+p: Nat, +kn: Nat, +k: U32,
+    +hdp: {Nat.is_lt(p, 32n) == True{} : Bool},
+    +hknp: {Nat.is_lt(kn, FT.FT.pow2(p)) == True{} : Bool},
+    +hk: {k == U32.from_nat(kn) : U32},
+    +hpos: {Nat.is_lt(0n, kn) == True{} : Bool}) ->
+  {A.eq01(k, 0) == 0 : U32}:
+  +etn : {U32.to_nat(k) == kn : Nat} =
+    Equal.trans(Nat, U32.to_nat(k), U32.to_nat(U32.from_nat(kn)), kn,
+      Equal.cong(U32, Nat, z => U32.to_nat(z), k, U32.from_nat(kn), hk),
+      FT.FT.u32_to_nat_from_nat(p, kn, hdp, hknp))
+  +hlt0 : {Nat.is_lt(U32.to_nat(0), U32.to_nat(k)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(0), U32.to_nat(k)),
+      Nat.is_lt(0n, U32.to_nat(k)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(k)), U32.to_nat(0), 0n,
+        {==}),
+      Equal.trans(Bool, Nat.is_lt(0n, U32.to_nat(k)), Nat.is_lt(0n, kn), True{},
+        Equal.cong(Nat, Bool, z => Nat.is_lt(0n, z), U32.to_nat(k), kn, etn),
+        hpos))
+  +hne : {U32.is_eq(k, 0) == False{} : Bool} = PS.u32_ne_of_gt(k, 0, hlt0)
+  Equal.trans(U32, A.eq01(k, 0), FA.FA.b01(U32.is_eq(k, 0)), 0,
+    FA.FA.eq01_eq(k, 0),
+    Equal.cong(Bool, U32, FA.FA.b01, U32.is_eq(k, 0), False{}, hne))
+
+# The zero test at slot 0 picks phase 5.
+def PS.eq01_zero() -> {A.eq01(0, 0) == 1 : U32}:
+  Equal.trans(U32, A.eq01(0, 0), FA.FA.b01(U32.is_eq(0, 0)), 1,
+    FA.FA.eq01_eq(0, 0), {==})
