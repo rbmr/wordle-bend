@@ -3140,3 +3140,87 @@ def PS.upd_len(k: Nat, +y: PS.Tri, xs: +List<PS.Tri>,
     case 1n++kp Con{+h, +t}:
       Equal.cong(Nat, Nat, z => Nat.add(1n, z), PS.len(PS.upd(kp, y, t)),
         PS.len(t), PS.upd_len(kp, y, t, PS.lt_succ(kp, PS.len(t), hk)))
+
+# Adding one is the increment.
+def PS.add_one(+x: U32) -> {U32.add(x, 1) == U32.inc(x) : U32}:
+  Equal.trans(U32, U32.add(x, 1), U32.inc(U32.add(x, 0)), U32.inc(x),
+    PS.add_inc_r(x, 0),
+    Equal.cong(U32, U32, z => U32.inc(z), U32.add(x, 0), x, PS.add_zero_r(x)))
+
+# Adding two is the double increment.
+def PS.add_two(+x: U32) -> {U32.add(x, 2) == U32.inc(U32.inc(x)) : U32}:
+  Equal.trans(U32, U32.add(x, 2), U32.inc(U32.add(x, 1)), U32.inc(U32.inc(x)),
+    PS.add_inc_r(x, 1),
+    Equal.cong(U32, U32, z => U32.inc(z), U32.add(x, 1), U32.inc(x),
+      PS.add_one(x)))
+
+# The three cells of a slot are the tuple's three keys.
+def PS.tri_at_concat(+a: U32, +b: U32, +c: U32, +p: U32, +e: U32, +g: U32,
+    +ha: {a == p : U32}, +hb: {b == e : U32}, +hg: {c == g : U32}) ->
+  {T{a, b, c} == T{p, e, g} : PS.Tri}:
+  Equal.trans(PS.Tri, T{a, b, c}, T{p, b, c}, T{p, e, g},
+    Equal.cong(U32, PS.Tri, z => T{z, b, c}, a, p, ha),
+    Equal.trans(PS.Tri, T{p, b, c}, T{p, e, c}, T{p, e, g},
+      Equal.cong(U32, PS.Tri, z => T{p, z, c}, b, e, hb),
+      Equal.cong(U32, PS.Tri, z => T{p, e, z}, c, g, hg)))
+
+# A tuple is its three keys.
+def PS.tri_eta(+x: PS.Tri) -> {T{PS.lb(x), PS.xp(x), PS.gi(x)} == x : PS.Tri}:
+  match x:
+    case T{p, e, g}:
+      {==}
+
+# A tuple read back from the slot it was written to is the tuple. The slot's
+# first cell is the write index, so the other two cells are its successors.
+def PS.tri_at_vset3_same(+d: Nat, +m: EV.EV.Tr, +i: U32, +base: U32, +j: U32,
+    +y: PS.Tri, +hd: EV.EV.TDepth(d, m),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hzi: {Arr.Arr.u32_zero_from(31n, i) == True{} : Bool},
+    +hzi1: {Arr.Arr.u32_zero_from(31n, U32.inc(i)) == True{} : Bool},
+    +hzd0: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +hzd1: {Arr.Arr.u32_zero_from(d, U32.inc(i)) == True{} : Bool},
+    +hzd2: {Arr.Arr.u32_zero_from(d, U32.inc(U32.inc(i))) == True{} : Bool},
+    +hi: {U32.add(base, U32.mul(j, 3)) == i : U32}) ->
+  {PS.tri_at(PS.vset3(m, i, y), base, j) == y : PS.Tri}:
+  +e1 : {U32.add(U32.add(base, U32.mul(j, 3)), 1) == U32.inc(i) : U32} =
+    Equal.trans(U32, U32.add(U32.add(base, U32.mul(j, 3)), 1),
+      U32.inc(U32.add(base, U32.mul(j, 3))), U32.inc(i),
+      PS.add_one(U32.add(base, U32.mul(j, 3))),
+      Equal.cong(U32, U32, z => U32.inc(z), U32.add(base, U32.mul(j, 3)), i, hi))
+  +e2 : {U32.add(U32.add(base, U32.mul(j, 3)), 2) == U32.inc(U32.inc(i))
+         : U32} =
+    Equal.trans(U32, U32.add(U32.add(base, U32.mul(j, 3)), 2),
+      U32.inc(U32.inc(U32.add(base, U32.mul(j, 3)))), U32.inc(U32.inc(i)),
+      PS.add_two(U32.add(base, U32.mul(j, 3))),
+      Equal.cong(U32, U32, z => U32.inc(U32.inc(z)),
+        U32.add(base, U32.mul(j, 3)), i, hi))
+  +ea : {EV.EV.vget(PS.vset3(m, i, y), U32.add(base, U32.mul(j, 3)))
+         == PS.lb(y) : U32} =
+    Equal.trans(U32, EV.EV.vget(PS.vset3(m, i, y), U32.add(base, U32.mul(j, 3))),
+      EV.EV.vget(PS.vset3(m, i, y), i), PS.lb(y),
+      Equal.cong(U32, U32, z => EV.EV.vget(PS.vset3(m, i, y), z),
+        U32.add(base, U32.mul(j, 3)), i, hi),
+      PS.vset3_lb(d, m, i, y, hd, hlt, hzi, hzi1, hzd0, hzd1, hzd2))
+  +eb : {EV.EV.vget(PS.vset3(m, i, y),
+            U32.add(U32.add(base, U32.mul(j, 3)), 1)) == PS.xp(y) : U32} =
+    Equal.trans(U32,
+      EV.EV.vget(PS.vset3(m, i, y), U32.add(U32.add(base, U32.mul(j, 3)), 1)),
+      EV.EV.vget(PS.vset3(m, i, y), U32.inc(i)), PS.xp(y),
+      Equal.cong(U32, U32, z => EV.EV.vget(PS.vset3(m, i, y), z),
+        U32.add(U32.add(base, U32.mul(j, 3)), 1), U32.inc(i), e1),
+      PS.vset3_xp(d, m, i, y, hd, hlt, hzi1, hzd1, hzd2))
+  +eg : {EV.EV.vget(PS.vset3(m, i, y),
+            U32.add(U32.add(base, U32.mul(j, 3)), 2)) == PS.gi(y) : U32} =
+    Equal.trans(U32,
+      EV.EV.vget(PS.vset3(m, i, y), U32.add(U32.add(base, U32.mul(j, 3)), 2)),
+      EV.EV.vget(PS.vset3(m, i, y), U32.inc(U32.inc(i))), PS.gi(y),
+      Equal.cong(U32, U32, z => EV.EV.vget(PS.vset3(m, i, y), z),
+        U32.add(U32.add(base, U32.mul(j, 3)), 2), U32.inc(U32.inc(i)), e2),
+      PS.vset3_gi(d, m, i, y, hd))
+  Equal.trans(PS.Tri, PS.tri_at(PS.vset3(m, i, y), base, j),
+    T{PS.lb(y), PS.xp(y), PS.gi(y)}, y,
+    PS.tri_at_concat(
+      EV.EV.vget(PS.vset3(m, i, y), U32.add(base, U32.mul(j, 3))),
+      EV.EV.vget(PS.vset3(m, i, y), U32.add(U32.add(base, U32.mul(j, 3)), 1)),
+      EV.EV.vget(PS.vset3(m, i, y), U32.add(U32.add(base, U32.mul(j, 3)), 2)),
+      PS.lb(y), PS.xp(y), PS.gi(y), ea, eb, eg), PS.tri_eta(y))
