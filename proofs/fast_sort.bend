@@ -6806,8 +6806,6 @@ def PS.Dec(p: PS.Ph, +dec: Bool, +klb: U32, +kex: U32, +kg: U32, +plb: U32,
     case P5{}:
       Unit
 
-# The shift condition, in the shape the phase machine carries it: only phase 4
-# has one, every other phase carries the unit.
 # The predecessor of a positive counter, and the strict order that says so.
 def PS.succ_kpred(+kn: Nat, +hpos: {Nat.is_lt(0n, kn) == True{} : Bool}) ->
   {Nat.add(1n, PS.kpred(kn)) == kn : Nat}:
@@ -6843,6 +6841,8 @@ def PS.Pos(p: PS.Ph, kn: Nat) -> Data:
     case P4{}:
       {Nat.is_lt(0n, kn) == True{} : Bool}
 
+# The shift condition, in the shape the phase machine carries it: only phase 4
+# has one, every other phase carries the unit.
 def PS.Shift(p: PS.Ph, +klb: U32, +kex: U32, +kg: U32, +plb: U32, +pex: U32,
     +pg: U32) -> Data:
   match p:
