@@ -8586,10 +8586,12 @@ def PS.srec(+count: Nat, +m0: EV.EV.Tr, +base: U32, +x: U32,
 def PS.s1_step(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
     +m0: EV.EV.Tr, +base: U32, +x: U32,
     a: Array<U32>, +v: U32, +m: EV.EV.Tr, +klb: U32, +kex: U32, +kg: U32,
+    +d: Nat, +hd: EV.EV.TDepth(d, m),
     +hk: {k == U32.from_nat(jn) : U32},
     +hb: {Nat.is_le(PS.sneed2(S1{}, rr), 1n+f) == True{} : Bool},
     inv: PS.SrtInv(S1{}, jn, count, m, m0, base, x, a, v, klb, kex, kg),
     c2: (@b: Array<U32> -> @w: U32 ->
+         EV.EV.TDepth(d, m) ->
          PS.SrtInv(S2{}, jn, count, m, m0, base, x, b, w, v, kex, kg) ->
          {Nat.is_le(PS.sneed2(S2{}, rr), f) == True{} : Bool} ->
          PS.SrtSigma(f, S2{}, k, cnt, count, m0, base, x, v, kex, kg,
@@ -8625,15 +8627,17 @@ def PS.s1_step(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
       +inv2 : PS.SrtInv(S2{}, jn, count, m, m0, base, x, a1, w, v, kex, kg) =
         Arr.DPair{ev1, Arr.DPair{etl, Arr.DPair{eta,
           Arr.DPair{evb, Arr.DPair{hw, efr}}}}}
-      c2(a1, w, inv2, hb2))
+      c2(a1, w, hd, inv2, hb2))
 
 def PS.s2_step(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
     +m0: EV.EV.Tr, +base: U32, +x: U32,
     a: Array<U32>, +v: U32, +m: EV.EV.Tr, +klb: U32, +kex: U32, +kg: U32,
+    +d: Nat, +hd: EV.EV.TDepth(d, m),
     +hk: {k == U32.from_nat(jn) : U32},
     +hb: {Nat.is_le(PS.sneed2(S2{}, rr), 1n+f) == True{} : Bool},
     inv: PS.SrtInv(S2{}, jn, count, m, m0, base, x, a, v, klb, kex, kg),
     c3: (@b: Array<U32> -> @w: U32 ->
+         EV.EV.TDepth(d, m) ->
          PS.SrtInv(S3{}, jn, count, m, m0, base, x, b, w, klb, v, kg) ->
          {Nat.is_le(PS.sneed2(S3{}, rr), f) == True{} : Bool} ->
          PS.SrtSigma(f, S3{}, k, cnt, count, m0, base, x, klb, v, kg,
@@ -8670,15 +8674,17 @@ def PS.s2_step(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
       +inv3 : PS.SrtInv(S3{}, jn, count, m, m0, base, x, a1, w, klb, v, kg) =
         Arr.DPair{ev1, Arr.DPair{etl, Arr.DPair{eta,
           Arr.DPair{evb, Arr.DPair{evg, Arr.DPair{hw, efr}}}}}}
-      c3(a1, w, inv3, hb3))
+      c3(a1, w, hd, inv3, hb3))
 
 def PS.s3_step(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
     +m0: EV.EV.Tr, +base: U32, +x: U32,
     a: Array<U32>, +v: U32, +m: EV.EV.Tr, +klb: U32, +kex: U32, +kg: U32,
+    +d: Nat, +hd: EV.EV.TDepth(d, m),
     +hk: {k == U32.from_nat(jn) : U32},
     +hb: {Nat.is_le(PS.sneed2(S3{}, rr), 1n+f) == True{} : Bool},
     inv: PS.SrtInv(S3{}, jn, count, m, m0, base, x, a, v, klb, kex, kg),
     c4: (@b: Array<U32> -> @w: U32 ->
+         EV.EV.TDepth(d, m) ->
          PS.SrtInv(S4{}, jn, count, m, m0, base, x, b, w, klb, kex, v) ->
          {Nat.is_le(PS.sneed2(S4{}, rr), f) == True{} : Bool} ->
          PS.SrtSigma(f, S4{}, k, cnt, count, m0, base, x, klb, kex, v,
@@ -8716,7 +8722,7 @@ def PS.s3_step(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
       +inv4 : PS.SrtInv(S4{}, jn, count, m, m0, base, x, a1, w, klb, kex, v) =
         Arr.DPair{ev1, Arr.DPair{etl, Arr.DPair{eta,
           Arr.DPair{evb, Arr.DPair{evex, Arr.DPair{evg, efr}}}}}}
-      c4(a1, w, inv4, hb4))
+      c4(a1, w, hd, inv4, hb4))
 
 # A comparison below `<=` both ways is an equality.
 def PS.nat_le_antisym(a: Nat, b: Nat,
@@ -8773,10 +8779,12 @@ def PS.s0_done(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
     +d: Nat,
     +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
     +hcd: {Nat.is_lt(count, FT.FT.pow2(d)) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m),
     +hge: {U32.is_ge(k, cnt) == True{} : Bool},
     +hb: {Nat.is_le(PS.sneed2(S0{}, rr), 1n+f) == True{} : Bool},
     inv: PS.SrtInv(S0{}, jn, count, m, m0, base, x, a, v, klb, kex, kg),
     c9: (@b: Array<U32> -> @w: U32 ->
+         EV.EV.TDepth(d, m) ->
          PS.SrtInv(S9{}, jn, count, m, m0, base, x, b, w, 0, 0, 0) ->
          {Nat.is_le(PS.sneed2(S9{}, rr), f) == True{} : Bool} ->
          PS.SrtSigma(f, S9{}, k, cnt, count, m0, base, x, 0, 0, 0, (b, w)))) ->
@@ -8872,7 +8880,7 @@ def PS.s0_done(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
       a1 => w1 => e01r => ev1 => ew1 =>
         +inv9 : PS.SrtInv(S9{}, jn, count, m, m0, base, x, a1, w1, 0, 0, 0) =
           Arr.DPair{ev1, Arr.DPair{einv, efr}}
-        c9(a1, w1, inv9, hb9)))
+        c9(a1, w1, hd, inv9, hb9)))
 
 def PS.s0_cont(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
     +m0: EV.EV.Tr, +base: U32, +x: U32,
@@ -8886,9 +8894,11 @@ def PS.s0_cont(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
     +d: Nat,
     +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
     +hcd: {Nat.is_lt(count, FT.FT.pow2(d)) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m),
     +hb: {Nat.is_le(PS.sneed2(S0{}, rr), 1n+f) == True{} : Bool},
     inv: PS.SrtInv(S0{}, jn, count, m, m0, base, x, a, v, klb, kex, kg),
     c1: (@b: Array<U32> -> @w: U32 ->
+         EV.EV.TDepth(d, m) ->
          PS.SrtInv(S1{}, jn, count, m, m0, base, x, b, w, 0, 0, 0) ->
          {Nat.is_le(PS.sneed2(S1{}, rr), f) == True{} : Bool} ->
          PS.SrtSigma(f, S1{}, k, cnt, count, m0, base, x, 0, 0, 0, (b, w)))) ->
@@ -8964,7 +8974,7 @@ def PS.s0_cont(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
               PS.nth(jn, PS.tris(m0, base, count)), eta))
         +inv1 : PS.SrtInv(S1{}, jn, count, m, m0, base, x, a1, w, 0, 0, 0) =
           Arr.DPair{ev1, Arr.DPair{etl, Arr.DPair{eta, Arr.DPair{hw, efr}}}}
-        c1(a1, w, inv1, hb1)))
+        c1(a1, w, hd, inv1, hb1)))
 
 # ---------------------------------------------------------------------------
 # The depth of the view through one insertion
