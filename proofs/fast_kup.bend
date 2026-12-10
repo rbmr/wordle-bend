@@ -10757,3 +10757,563 @@ def KU.lenw_ewords(+es: +List<KU.Entry>) ->
             KU.lenw(KU.ew(e) <> Nil{}), 1n, {==}),
           Equal.cong(Nat, Nat, z => Nat.add(1n, z),
             KU.lenw(KU.ewords(t)), KU.elent(t), ih)))
+
+# ---------------------------------------------------------------------------
+# Section 12: single-field updates of the reference profile record
+# ---------------------------------------------------------------------------
+
+def KU.pa(pr: KU.Pr, +i: Nat) -> U32:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      match i:
+        case 0n:
+          a0
+        case 1n:
+          a1
+        case 2n:
+          a2
+        case 3n:
+          a3
+        case _:
+          a4
+
+def KU.pe(pr: KU.Pr, +i: Nat) -> U32:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      match i:
+        case 0n:
+          e0
+        case 1n:
+          e1
+        case 2n:
+          e2
+        case 3n:
+          e3
+        case _:
+          e4
+
+def KU.pd(pr: KU.Pr, +i: Nat) -> U32:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      match i:
+        case 0n:
+          d0
+        case 1n:
+          d1
+        case 2n:
+          d2
+        case 3n:
+          d3
+        case _:
+          d4
+
+def KU.setCm(pr: KU.Pr, +v: U32) -> KU.Pr:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      Pr{v, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+         d0, d1, d2, d3, d4}
+
+def KU.setCa(pr: KU.Pr, +v: U32) -> KU.Pr:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      Pr{cm, v, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+         d0, d1, d2, d3, d4}
+
+def KU.setCd(pr: KU.Pr, +v: U32) -> KU.Pr:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      Pr{cm, ca, v, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+         d0, d1, d2, d3, d4}
+
+def KU.setA(pr: KU.Pr, +i: Nat, +v: U32) -> KU.Pr:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      match i:
+        case 0n:
+          Pr{cm, ca, cd, v, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+             d0, d1, d2, d3, d4}
+        case 1n:
+          Pr{cm, ca, cd, a0, v, a2, a3, a4, e0, e1, e2, e3, e4,
+             d0, d1, d2, d3, d4}
+        case 2n:
+          Pr{cm, ca, cd, a0, a1, v, a3, a4, e0, e1, e2, e3, e4,
+             d0, d1, d2, d3, d4}
+        case 3n:
+          Pr{cm, ca, cd, a0, a1, a2, v, a4, e0, e1, e2, e3, e4,
+             d0, d1, d2, d3, d4}
+        case _:
+          Pr{cm, ca, cd, a0, a1, a2, a3, v, e0, e1, e2, e3, e4,
+             d0, d1, d2, d3, d4}
+
+def KU.setE(pr: KU.Pr, +i: Nat, +v: U32) -> KU.Pr:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      match i:
+        case 0n:
+          Pr{cm, ca, cd, a0, a1, a2, a3, a4, v, e1, e2, e3, e4,
+             d0, d1, d2, d3, d4}
+        case 1n:
+          Pr{cm, ca, cd, a0, a1, a2, a3, a4, e0, v, e2, e3, e4,
+             d0, d1, d2, d3, d4}
+        case 2n:
+          Pr{cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, v, e3, e4,
+             d0, d1, d2, d3, d4}
+        case 3n:
+          Pr{cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, v, e4,
+             d0, d1, d2, d3, d4}
+        case _:
+          Pr{cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, v,
+             d0, d1, d2, d3, d4}
+
+def KU.setD(pr: KU.Pr, +i: Nat, +v: U32) -> KU.Pr:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      match i:
+        case 0n:
+          Pr{cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+             v, d1, d2, d3, d4}
+        case 1n:
+          Pr{cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+             d0, v, d2, d3, d4}
+        case 2n:
+          Pr{cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+             d0, d1, v, d3, d4}
+        case 3n:
+          Pr{cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+             d0, d1, d2, v, d4}
+        case _:
+          Pr{cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+             d0, d1, d2, d3, v}
+
+# One position's three accumulators appended to a profile record.
+def KU.stp(+pr: KU.Pr, +i: Nat, +w: +List<Nat>) -> KU.Pr:
+  +b = KU.nbit(KU.nth(i, w))
+  +a = U32.or(KU.pa(pr, i), b)
+  +e = U32.or(KU.pe(pr, i),
+    U32.and(KU.mask_of(w), U32.xor(b, K.maxu())))
+  +d = U32.or(KU.pd(pr, i),
+    U32.and(KU.dup_of(w), U32.xor(b, K.maxu())))
+  KU.setD(KU.setE(KU.setA(pr, i, a), i, e), i, d)
+
+# ---------------------------------------------------------------------------
+# Section 13: one scan phase appends one position to the reference profile
+# ---------------------------------------------------------------------------
+
+def KU.st4_prscan(+P: +List<+List<Nat>>, +Q: +List<+List<Nat>>, +w: +List<Nat>,
+    +hQ: {Q == List.append(&2, +List<Nat>, P, w <> Nil{}) : +List<+List<Nat>>}) ->
+  {KU.stp(KU.PrScan(4, P, Q), 0n, w) == KU.PrScan(5, P, Q) : KU.Pr}:
+  +ha : {KU.prof_a(0n, Q)
+        == U32.or(KU.prof_a(0n, P), KU.nbit(KU.nth(0n, w))) : U32} =
+    Equal.trans(U32, KU.prof_a(0n, Q),
+      KU.prof_a(0n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_a(0n, P), KU.nbit(KU.nth(0n, w))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_a(0n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_a_snoc(0n, P, w))
+  +he : {KU.prof_e(0n, Q)
+        == U32.or(KU.prof_e(0n, P),
+             U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu())))
+        : U32} =
+    Equal.trans(U32, KU.prof_e(0n, Q),
+      KU.prof_e(0n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_e(0n, P),
+        U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_e(0n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_e_snoc(0n, P, w))
+  +hd : {KU.prof_d(0n, Q)
+        == U32.or(KU.prof_d(0n, P),
+             U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu())))
+        : U32} =
+    Equal.trans(U32, KU.prof_d(0n, Q),
+      KU.prof_d(0n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_d(0n, P),
+        U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_d(0n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_d_snoc(0n, P, w))
+  +r1 : KU.Pr =
+    Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q),
+       KU.prof_a(0n, Q), KU.prof_a(1n, P), KU.prof_a(2n, P),
+       KU.prof_a(3n, P), KU.prof_a(4n, P),
+       U32.or(KU.prof_e(0n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))),
+       KU.prof_e(1n, P), KU.prof_e(2n, P), KU.prof_e(3n, P),
+       KU.prof_e(4n, P),
+       U32.or(KU.prof_d(0n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))),
+       KU.prof_d(1n, P), KU.prof_d(2n, P), KU.prof_d(3n, P),
+       KU.prof_d(4n, P)}
+  +r2 : KU.Pr =
+    Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q),
+       KU.prof_a(0n, Q), KU.prof_a(1n, P), KU.prof_a(2n, P),
+       KU.prof_a(3n, P), KU.prof_a(4n, P),
+       KU.prof_e(0n, Q), KU.prof_e(1n, P), KU.prof_e(2n, P),
+       KU.prof_e(3n, P), KU.prof_e(4n, P),
+       U32.or(KU.prof_d(0n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))),
+       KU.prof_d(1n, P), KU.prof_d(2n, P), KU.prof_d(3n, P),
+       KU.prof_d(4n, P)}
+  Equal.trans(KU.Pr, KU.stp(KU.PrScan(4, P, Q), 0n, w), r1,
+    KU.PrScan(5, P, Q),
+    Equal.cong(U32, KU.Pr,
+      x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q),
+              x, KU.prof_a(1n, P), KU.prof_a(2n, P), KU.prof_a(3n, P),
+              KU.prof_a(4n, P),
+              U32.or(KU.prof_e(0n, P),
+                U32.and(KU.mask_of(w),
+                  U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))),
+              KU.prof_e(1n, P), KU.prof_e(2n, P), KU.prof_e(3n, P),
+              KU.prof_e(4n, P),
+              U32.or(KU.prof_d(0n, P),
+                U32.and(KU.dup_of(w),
+                  U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))),
+              KU.prof_d(1n, P), KU.prof_d(2n, P), KU.prof_d(3n, P),
+              KU.prof_d(4n, P)},
+      U32.or(KU.prof_a(0n, P), KU.nbit(KU.nth(0n, w))), KU.prof_a(0n, Q),
+      Equal.sym(U32, KU.prof_a(0n, Q),
+        U32.or(KU.prof_a(0n, P), KU.nbit(KU.nth(0n, w))), ha)),
+    Equal.trans(KU.Pr, r1, r2, KU.PrScan(5, P, Q),
+      Equal.cong(U32, KU.Pr,
+        x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q),
+                KU.prof_a(0n, Q), KU.prof_a(1n, P), KU.prof_a(2n, P),
+                KU.prof_a(3n, P), KU.prof_a(4n, P), x,
+                KU.prof_e(1n, P), KU.prof_e(2n, P), KU.prof_e(3n, P),
+                KU.prof_e(4n, P),
+                U32.or(KU.prof_d(0n, P),
+                  U32.and(KU.dup_of(w),
+                    U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))),
+                KU.prof_d(1n, P), KU.prof_d(2n, P), KU.prof_d(3n, P),
+                KU.prof_d(4n, P)},
+        U32.or(KU.prof_e(0n, P),
+          U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))),
+        KU.prof_e(0n, Q),
+        Equal.sym(U32, KU.prof_e(0n, Q),
+          U32.or(KU.prof_e(0n, P),
+            U32.and(KU.mask_of(w),
+              U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))), he)),
+      Equal.cong(U32, KU.Pr,
+        x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q),
+                KU.prof_a(0n, Q), KU.prof_a(1n, P), KU.prof_a(2n, P),
+                KU.prof_a(3n, P), KU.prof_a(4n, P),
+                KU.prof_e(0n, Q), KU.prof_e(1n, P), KU.prof_e(2n, P),
+                KU.prof_e(3n, P), KU.prof_e(4n, P), x,
+                KU.prof_d(1n, P), KU.prof_d(2n, P), KU.prof_d(3n, P),
+                KU.prof_d(4n, P)},
+        U32.or(KU.prof_d(0n, P),
+          U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))),
+        KU.prof_d(0n, Q),
+        Equal.sym(U32, KU.prof_d(0n, Q),
+          U32.or(KU.prof_d(0n, P),
+            U32.and(KU.dup_of(w),
+              U32.xor(KU.nbit(KU.nth(0n, w)), K.maxu()))), hd))))
+
+def KU.st6_prscan(+P: +List<+List<Nat>>, +Q: +List<+List<Nat>>, +w: +List<Nat>,
+    +hQ: {Q == List.append(&2, +List<Nat>, P, w <> Nil{}) : +List<+List<Nat>>}) ->
+  {KU.stp(KU.PrScan(5, P, Q), 1n, w) == KU.PrScan(6, P, Q) : KU.Pr}:
+  +ha1 : {KU.prof_a(1n, Q)
+        == U32.or(KU.prof_a(1n, P), KU.nbit(KU.nth(1n, w))) : U32} =
+    Equal.trans(U32, KU.prof_a(1n, Q),
+      KU.prof_a(1n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_a(1n, P), KU.nbit(KU.nth(1n, w))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_a(1n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_a_snoc(1n, P, w))
+  +he1 : {KU.prof_e(1n, Q)
+        == U32.or(KU.prof_e(1n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))) : U32} =
+    Equal.trans(U32, KU.prof_e(1n, Q),
+      KU.prof_e(1n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_e(1n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_e(1n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_e_snoc(1n, P, w))
+  +hd1 : {KU.prof_d(1n, Q)
+        == U32.or(KU.prof_d(1n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))) : U32} =
+    Equal.trans(U32, KU.prof_d(1n, Q),
+      KU.prof_d(1n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_d(1n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_d(1n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_d_snoc(1n, P, w))
+  +r1 : KU.Pr = Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, P), KU.prof_a(3n, P), KU.prof_a(4n, P), KU.prof_e(0n, Q), U32.or(KU.prof_e(1n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))), KU.prof_e(2n, P), KU.prof_e(3n, P), KU.prof_e(4n, P), KU.prof_d(0n, Q), U32.or(KU.prof_d(1n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))), KU.prof_d(2n, P), KU.prof_d(3n, P), KU.prof_d(4n, P)}
+  +r2 : KU.Pr = Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, P), KU.prof_a(3n, P), KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, P), KU.prof_e(3n, P), KU.prof_e(4n, P), KU.prof_d(0n, Q), U32.or(KU.prof_d(1n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))), KU.prof_d(2n, P), KU.prof_d(3n, P), KU.prof_d(4n, P)}
+  Equal.trans(KU.Pr, KU.stp(KU.PrScan(5, P, Q), 1n, w), r1,
+    KU.PrScan(6, P, Q),
+    Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), x, KU.prof_a(2n, P), KU.prof_a(3n, P), KU.prof_a(4n, P), KU.prof_e(0n, Q), U32.or(KU.prof_e(1n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))), KU.prof_e(2n, P), KU.prof_e(3n, P), KU.prof_e(4n, P), KU.prof_d(0n, Q), U32.or(KU.prof_d(1n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))), KU.prof_d(2n, P), KU.prof_d(3n, P), KU.prof_d(4n, P)},
+      U32.or(KU.prof_a(1n, P), KU.nbit(KU.nth(1n, w))), KU.prof_a(1n, Q), Equal.sym(U32, KU.prof_a(1n, Q), U32.or(KU.prof_a(1n, P), KU.nbit(KU.nth(1n, w))), ha1)),
+    Equal.trans(KU.Pr, r1, r2, KU.PrScan(6, P, Q),
+      Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, P), KU.prof_a(3n, P), KU.prof_a(4n, P), KU.prof_e(0n, Q), x, KU.prof_e(2n, P), KU.prof_e(3n, P), KU.prof_e(4n, P), KU.prof_d(0n, Q), U32.or(KU.prof_d(1n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))), KU.prof_d(2n, P), KU.prof_d(3n, P), KU.prof_d(4n, P)},
+        U32.or(KU.prof_e(1n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))), KU.prof_e(1n, Q), Equal.sym(U32, KU.prof_e(1n, Q), U32.or(KU.prof_e(1n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))), he1)),
+      Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, P), KU.prof_a(3n, P), KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, P), KU.prof_e(3n, P), KU.prof_e(4n, P), KU.prof_d(0n, Q), x, KU.prof_d(2n, P), KU.prof_d(3n, P), KU.prof_d(4n, P)},
+        U32.or(KU.prof_d(1n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))), KU.prof_d(1n, Q), Equal.sym(U32, KU.prof_d(1n, Q), U32.or(KU.prof_d(1n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(1n, w)), K.maxu()))), hd1))))
+
+def KU.st7_prscan(+P: +List<+List<Nat>>, +Q: +List<+List<Nat>>, +w: +List<Nat>,
+    +hQ: {Q == List.append(&2, +List<Nat>, P, w <> Nil{}) : +List<+List<Nat>>}) ->
+  {KU.stp(KU.PrScan(6, P, Q), 2n, w) == KU.PrScan(7, P, Q) : KU.Pr}:
+  +ha2 : {KU.prof_a(2n, Q)
+        == U32.or(KU.prof_a(2n, P), KU.nbit(KU.nth(2n, w))) : U32} =
+    Equal.trans(U32, KU.prof_a(2n, Q),
+      KU.prof_a(2n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_a(2n, P), KU.nbit(KU.nth(2n, w))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_a(2n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_a_snoc(2n, P, w))
+  +he2 : {KU.prof_e(2n, Q)
+        == U32.or(KU.prof_e(2n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))) : U32} =
+    Equal.trans(U32, KU.prof_e(2n, Q),
+      KU.prof_e(2n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_e(2n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_e(2n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_e_snoc(2n, P, w))
+  +hd2 : {KU.prof_d(2n, Q)
+        == U32.or(KU.prof_d(2n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))) : U32} =
+    Equal.trans(U32, KU.prof_d(2n, Q),
+      KU.prof_d(2n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_d(2n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_d(2n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_d_snoc(2n, P, w))
+  +r1 : KU.Pr = Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, P), KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), U32.or(KU.prof_e(2n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))), KU.prof_e(3n, P), KU.prof_e(4n, P), KU.prof_d(0n, Q), KU.prof_d(1n, Q), U32.or(KU.prof_d(2n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))), KU.prof_d(3n, P), KU.prof_d(4n, P)}
+  +r2 : KU.Pr = Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, P), KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), KU.prof_e(3n, P), KU.prof_e(4n, P), KU.prof_d(0n, Q), KU.prof_d(1n, Q), U32.or(KU.prof_d(2n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))), KU.prof_d(3n, P), KU.prof_d(4n, P)}
+  Equal.trans(KU.Pr, KU.stp(KU.PrScan(6, P, Q), 2n, w), r1,
+    KU.PrScan(7, P, Q),
+    Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), x, KU.prof_a(3n, P), KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), U32.or(KU.prof_e(2n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))), KU.prof_e(3n, P), KU.prof_e(4n, P), KU.prof_d(0n, Q), KU.prof_d(1n, Q), U32.or(KU.prof_d(2n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))), KU.prof_d(3n, P), KU.prof_d(4n, P)},
+      U32.or(KU.prof_a(2n, P), KU.nbit(KU.nth(2n, w))), KU.prof_a(2n, Q), Equal.sym(U32, KU.prof_a(2n, Q), U32.or(KU.prof_a(2n, P), KU.nbit(KU.nth(2n, w))), ha2)),
+    Equal.trans(KU.Pr, r1, r2, KU.PrScan(7, P, Q),
+      Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, P), KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), x, KU.prof_e(3n, P), KU.prof_e(4n, P), KU.prof_d(0n, Q), KU.prof_d(1n, Q), U32.or(KU.prof_d(2n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))), KU.prof_d(3n, P), KU.prof_d(4n, P)},
+        U32.or(KU.prof_e(2n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))), KU.prof_e(2n, Q), Equal.sym(U32, KU.prof_e(2n, Q), U32.or(KU.prof_e(2n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))), he2)),
+      Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, P), KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), KU.prof_e(3n, P), KU.prof_e(4n, P), KU.prof_d(0n, Q), KU.prof_d(1n, Q), x, KU.prof_d(3n, P), KU.prof_d(4n, P)},
+        U32.or(KU.prof_d(2n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))), KU.prof_d(2n, Q), Equal.sym(U32, KU.prof_d(2n, Q), U32.or(KU.prof_d(2n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(2n, w)), K.maxu()))), hd2))))
+
+def KU.st8_prscan(+P: +List<+List<Nat>>, +Q: +List<+List<Nat>>, +w: +List<Nat>,
+    +hQ: {Q == List.append(&2, +List<Nat>, P, w <> Nil{}) : +List<+List<Nat>>}) ->
+  {KU.stp(KU.PrScan(7, P, Q), 3n, w) == KU.PrScan(8, P, Q) : KU.Pr}:
+  +ha3 : {KU.prof_a(3n, Q)
+        == U32.or(KU.prof_a(3n, P), KU.nbit(KU.nth(3n, w))) : U32} =
+    Equal.trans(U32, KU.prof_a(3n, Q),
+      KU.prof_a(3n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_a(3n, P), KU.nbit(KU.nth(3n, w))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_a(3n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_a_snoc(3n, P, w))
+  +he3 : {KU.prof_e(3n, Q)
+        == U32.or(KU.prof_e(3n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))) : U32} =
+    Equal.trans(U32, KU.prof_e(3n, Q),
+      KU.prof_e(3n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_e(3n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_e(3n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_e_snoc(3n, P, w))
+  +hd3 : {KU.prof_d(3n, Q)
+        == U32.or(KU.prof_d(3n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))) : U32} =
+    Equal.trans(U32, KU.prof_d(3n, Q),
+      KU.prof_d(3n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_d(3n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_d(3n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_d_snoc(3n, P, w))
+  +r1 : KU.Pr = Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, Q), KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), U32.or(KU.prof_e(3n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))), KU.prof_e(4n, P), KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q), U32.or(KU.prof_d(3n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))), KU.prof_d(4n, P)}
+  +r2 : KU.Pr = Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, Q), KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), KU.prof_e(3n, Q), KU.prof_e(4n, P), KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q), U32.or(KU.prof_d(3n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))), KU.prof_d(4n, P)}
+  Equal.trans(KU.Pr, KU.stp(KU.PrScan(7, P, Q), 3n, w), r1,
+    KU.PrScan(8, P, Q),
+    Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), x, KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), U32.or(KU.prof_e(3n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))), KU.prof_e(4n, P), KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q), U32.or(KU.prof_d(3n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))), KU.prof_d(4n, P)},
+      U32.or(KU.prof_a(3n, P), KU.nbit(KU.nth(3n, w))), KU.prof_a(3n, Q), Equal.sym(U32, KU.prof_a(3n, Q), U32.or(KU.prof_a(3n, P), KU.nbit(KU.nth(3n, w))), ha3)),
+    Equal.trans(KU.Pr, r1, r2, KU.PrScan(8, P, Q),
+      Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, Q), KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), x, KU.prof_e(4n, P), KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q), U32.or(KU.prof_d(3n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))), KU.prof_d(4n, P)},
+        U32.or(KU.prof_e(3n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))), KU.prof_e(3n, Q), Equal.sym(U32, KU.prof_e(3n, Q), U32.or(KU.prof_e(3n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))), he3)),
+      Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, Q), KU.prof_a(4n, P), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), KU.prof_e(3n, Q), KU.prof_e(4n, P), KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q), x, KU.prof_d(4n, P)},
+        U32.or(KU.prof_d(3n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))), KU.prof_d(3n, Q), Equal.sym(U32, KU.prof_d(3n, Q), U32.or(KU.prof_d(3n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(3n, w)), K.maxu()))), hd3))))
+
+def KU.st9_prscan(+P: +List<+List<Nat>>, +Q: +List<+List<Nat>>, +w: +List<Nat>,
+    +hQ: {Q == List.append(&2, +List<Nat>, P, w <> Nil{}) : +List<+List<Nat>>}) ->
+  {KU.stp(KU.PrScan(8, P, Q), 4n, w) == KU.PrOf(Q) : KU.Pr}:
+  +ha4 : {KU.prof_a(4n, Q)
+        == U32.or(KU.prof_a(4n, P), KU.nbit(KU.nth(4n, w))) : U32} =
+    Equal.trans(U32, KU.prof_a(4n, Q),
+      KU.prof_a(4n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_a(4n, P), KU.nbit(KU.nth(4n, w))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_a(4n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_a_snoc(4n, P, w))
+  +he4 : {KU.prof_e(4n, Q)
+        == U32.or(KU.prof_e(4n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu()))) : U32} =
+    Equal.trans(U32, KU.prof_e(4n, Q),
+      KU.prof_e(4n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_e(4n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu()))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_e(4n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_e_snoc(4n, P, w))
+  +hd4 : {KU.prof_d(4n, Q)
+        == U32.or(KU.prof_d(4n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu()))) : U32} =
+    Equal.trans(U32, KU.prof_d(4n, Q),
+      KU.prof_d(4n, List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_d(4n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu()))),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_d(4n, z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_d_snoc(4n, P, w))
+  +r1 : KU.Pr = Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, Q), KU.prof_a(4n, Q), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), KU.prof_e(3n, Q), U32.or(KU.prof_e(4n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu()))), KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q), KU.prof_d(3n, Q), U32.or(KU.prof_d(4n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu())))}
+  +r2 : KU.Pr = Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, Q), KU.prof_a(4n, Q), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), KU.prof_e(3n, Q), KU.prof_e(4n, Q), KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q), KU.prof_d(3n, Q), U32.or(KU.prof_d(4n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu())))}
+  Equal.trans(KU.Pr, KU.stp(KU.PrScan(8, P, Q), 4n, w), r1,
+    KU.PrOf(Q),
+    Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, Q), x, KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), KU.prof_e(3n, Q), U32.or(KU.prof_e(4n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu()))), KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q), KU.prof_d(3n, Q), U32.or(KU.prof_d(4n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu())))},
+      U32.or(KU.prof_a(4n, P), KU.nbit(KU.nth(4n, w))), KU.prof_a(4n, Q), Equal.sym(U32, KU.prof_a(4n, Q), U32.or(KU.prof_a(4n, P), KU.nbit(KU.nth(4n, w))), ha4)),
+    Equal.trans(KU.Pr, r1, r2, KU.PrOf(Q),
+      Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, Q), KU.prof_a(4n, Q), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), KU.prof_e(3n, Q), x, KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q), KU.prof_d(3n, Q), U32.or(KU.prof_d(4n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu())))},
+        U32.or(KU.prof_e(4n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu()))), KU.prof_e(4n, Q), Equal.sym(U32, KU.prof_e(4n, Q), U32.or(KU.prof_e(4n, P),
+         U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu()))), he4)),
+      Equal.cong(U32, KU.Pr, x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q), KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q), KU.prof_a(3n, Q), KU.prof_a(4n, Q), KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q), KU.prof_e(3n, Q), KU.prof_e(4n, Q), KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q), KU.prof_d(3n, Q), x},
+        U32.or(KU.prof_d(4n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu()))), KU.prof_d(4n, Q), Equal.sym(U32, KU.prof_d(4n, Q), U32.or(KU.prof_d(4n, P),
+         U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(4n, w)), K.maxu()))), hd4))))
+
+def KU.pcm(pr: KU.Pr) -> U32:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      cm
+
+def KU.pca(pr: KU.Pr) -> U32:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      ca
+
+def KU.pcd(pr: KU.Pr) -> U32:
+  match pr:
+    case Pr{cm,ca,cd,a0,a1,a2,a3,a4,e0,e1,e2,e3,e4,d0,d1,d2,d3,d4}:
+      cd
+
+def KU.st2(+pr: KU.Pr, +w: +List<Nat>) -> KU.Pr:
+  KU.setCa(KU.setCm(pr, U32.or(KU.pcm(pr), KU.mask_of(w))),
+    U32.and(KU.pca(pr), KU.mask_of(w)))
+
+def KU.st3(+pr: KU.Pr, +w: +List<Nat>) -> KU.Pr:
+  KU.setCd(pr, U32.or(KU.pcd(pr), KU.dup_of(w)))
+
+def KU.st3_prscan(+P: +List<+List<Nat>>, +Q: +List<+List<Nat>>, +w: +List<Nat>,
+    +hQ: {Q == List.append(&2, +List<Nat>, P, w <> Nil{}) : +List<+List<Nat>>}) ->
+  {KU.st2(KU.PrScan(2, P, Q), w) == KU.PrScan(3, P, Q) : KU.Pr}:
+  +hcm : {KU.prof_cm(Q)
+          == U32.or(KU.prof_cm(P), KU.mask_of(w)) : U32} =
+    Equal.trans(U32, KU.prof_cm(Q),
+      KU.prof_cm(List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_cm(P), KU.mask_of(w)),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_cm(z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_cm_snoc(P, w))
+  +hci : {KU.prof_ci(Q)
+          == U32.and(KU.prof_ci(P), KU.mask_of(w)) : U32} =
+    Equal.trans(U32, KU.prof_ci(Q),
+      KU.prof_ci(List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.and(KU.prof_ci(P), KU.mask_of(w)),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_ci(z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_ci_snoc(P, w))
+  +r1 : KU.Pr =
+    Pr{KU.prof_cm(Q), U32.and(KU.prof_ci(P), KU.mask_of(w)),
+       KU.prof_cd(P),
+       KU.prof_a(0n, P), KU.prof_a(1n, P), KU.prof_a(2n, P),
+       KU.prof_a(3n, P), KU.prof_a(4n, P),
+       KU.prof_e(0n, P), KU.prof_e(1n, P), KU.prof_e(2n, P),
+       KU.prof_e(3n, P), KU.prof_e(4n, P),
+       KU.prof_d(0n, P), KU.prof_d(1n, P), KU.prof_d(2n, P),
+       KU.prof_d(3n, P), KU.prof_d(4n, P)}
+  Equal.trans(KU.Pr, KU.st2(KU.PrScan(2, P, Q), w), r1,
+    KU.PrScan(3, P, Q),
+    Equal.cong(U32, KU.Pr,
+      x => Pr{x, U32.and(KU.prof_ci(P), KU.mask_of(w)), KU.prof_cd(P),
+              KU.prof_a(0n, P), KU.prof_a(1n, P), KU.prof_a(2n, P),
+              KU.prof_a(3n, P), KU.prof_a(4n, P),
+              KU.prof_e(0n, P), KU.prof_e(1n, P), KU.prof_e(2n, P),
+              KU.prof_e(3n, P), KU.prof_e(4n, P),
+              KU.prof_d(0n, P), KU.prof_d(1n, P), KU.prof_d(2n, P),
+              KU.prof_d(3n, P), KU.prof_d(4n, P)},
+      U32.or(KU.prof_cm(P), KU.mask_of(w)), KU.prof_cm(Q),
+      Equal.sym(U32, KU.prof_cm(Q),
+        U32.or(KU.prof_cm(P), KU.mask_of(w)), hcm)),
+    Equal.cong(U32, KU.Pr,
+      x => Pr{KU.prof_cm(Q), x, KU.prof_cd(P),
+              KU.prof_a(0n, P), KU.prof_a(1n, P), KU.prof_a(2n, P),
+              KU.prof_a(3n, P), KU.prof_a(4n, P),
+              KU.prof_e(0n, P), KU.prof_e(1n, P), KU.prof_e(2n, P),
+              KU.prof_e(3n, P), KU.prof_e(4n, P),
+              KU.prof_d(0n, P), KU.prof_d(1n, P), KU.prof_d(2n, P),
+              KU.prof_d(3n, P), KU.prof_d(4n, P)},
+      U32.and(KU.prof_ci(P), KU.mask_of(w)), KU.prof_ci(Q),
+      Equal.sym(U32, KU.prof_ci(Q),
+        U32.and(KU.prof_ci(P), KU.mask_of(w)), hci)))
+
+def KU.st_cd_prscan(+P: +List<+List<Nat>>, +Q: +List<+List<Nat>>, +w: +List<Nat>,
+    +hQ: {Q == List.append(&2, +List<Nat>, P, w <> Nil{}) : +List<+List<Nat>>}) ->
+  {KU.st3(KU.PrScan(3, P, Q), w) == KU.PrScan(4, P, Q) : KU.Pr}:
+  +hcd : {KU.prof_cd(Q)
+          == U32.or(KU.prof_cd(P), KU.dup_of(w)) : U32} =
+    Equal.trans(U32, KU.prof_cd(Q),
+      KU.prof_cd(List.append(&2, +List<Nat>, P, w <> Nil{})),
+      U32.or(KU.prof_cd(P), KU.dup_of(w)),
+      Equal.cong(+List<+List<Nat>>, U32, z => KU.prof_cd(z), Q,
+        List.append(&2, +List<Nat>, P, w <> Nil{}), hQ),
+      KU.prof_cd_snoc(P, w))
+  Equal.cong(U32, KU.Pr,
+    x => Pr{KU.prof_cm(Q), KU.prof_ci(Q), x,
+            KU.prof_a(0n, P), KU.prof_a(1n, P), KU.prof_a(2n, P),
+            KU.prof_a(3n, P), KU.prof_a(4n, P),
+            KU.prof_e(0n, P), KU.prof_e(1n, P), KU.prof_e(2n, P),
+            KU.prof_e(3n, P), KU.prof_e(4n, P),
+            KU.prof_d(0n, P), KU.prof_d(1n, P), KU.prof_d(2n, P),
+            KU.prof_d(3n, P), KU.prof_d(4n, P)},
+    U32.or(KU.prof_cd(P), KU.dup_of(w)), KU.prof_cd(Q),
+    Equal.sym(U32, KU.prof_cd(Q),
+      U32.or(KU.prof_cd(P), KU.dup_of(w)), hcd))
