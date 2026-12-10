@@ -7692,3 +7692,66 @@ def PS.ins_gen(+fuel: Nat, +ph: PS.Ph, +k: U32, +klb: U32, +kex: U32,
           PS.p5_code(f, k, klb, kex, kg, base, plb, pex, pg, a, v, d, m, hd, inv,
             x, m0, fr, j, xs, ht, kn, hk, hlen, hknj, hcontent, hg, hl, hlt,
             hd30, hzb, p, hp, hcnt, h3d, hbd, hknp, hk3, hkb, hknx, hout, hzx)
+
+# ---------------------------------------------------------------------------
+# The sort loop's prefix
+# ---------------------------------------------------------------------------
+#
+# `P.sort_go` walks j = 1..count-1 and inserts the tuple at slot j into the
+# sorted prefix before it, so its invariant is `app(isort(tak(j, xs)), drp(j,
+# xs))` over the buffer's tuple list. The lemmas below are the list arithmetic
+# of that invariant and of the fuel of one turn of the loop.
+
+# The fuel one turn of the loop drops: phase 4 with one turn to go hands the
+# loop back to phase 0 with one turn fewer.
+def PS.need_shift0(+k: Nat) ->
+  {Nat.is_lt(Nat.add(Nat.mul(k, 8n), 32n),
+             Nat.add(Nat.mul(1n+k, 8n), 28n)) == True{} : Bool}:
+  +em : {Nat.mul(1n+k, 8n) == Nat.add(8n, Nat.mul(k, 8n)) : Nat} =
+    FT.FT.nat_mul_succ(k, 8n)
+  +e36 : {Nat.add(Nat.mul(1n+k, 8n), 28n)
+          == Nat.add(Nat.mul(k, 8n), 36n) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.mul(1n+k, 8n), 28n),
+      Nat.add(Nat.add(8n, Nat.mul(k, 8n)), 28n),
+      Nat.add(Nat.mul(k, 8n), 36n),
+      Equal.cong(Nat, Nat, z => Nat.add(z, 28n), Nat.mul(1n+k, 8n),
+        Nat.add(8n, Nat.mul(k, 8n)), em),
+      Equal.trans(Nat, Nat.add(Nat.add(8n, Nat.mul(k, 8n)), 28n),
+        Nat.add(8n, Nat.add(Nat.mul(k, 8n), 28n)),
+        Nat.add(Nat.mul(k, 8n), 36n),
+        NatProof.NatPrf.add_assoc(8n, Nat.mul(k, 8n), 28n),
+        Equal.trans(Nat, Nat.add(8n, Nat.add(Nat.mul(k, 8n), 28n)),
+          Nat.add(8n, Nat.add(28n, Nat.mul(k, 8n))),
+          Nat.add(Nat.mul(k, 8n), 36n),
+          Equal.cong(Nat, Nat, z => Nat.add(8n, z),
+            Nat.add(Nat.mul(k, 8n), 28n), Nat.add(28n, Nat.mul(k, 8n)),
+            NatProof.NatPrf.add_comm(Nat.mul(k, 8n), 28n)),
+          Equal.trans(Nat, Nat.add(8n, Nat.add(28n, Nat.mul(k, 8n))),
+            Nat.add(Nat.add(8n, 28n), Nat.mul(k, 8n)),
+            Nat.add(Nat.mul(k, 8n), 36n),
+            Equal.sym(Nat, Nat.add(Nat.add(8n, 28n), Nat.mul(k, 8n)),
+              Nat.add(8n, Nat.add(28n, Nat.mul(k, 8n))),
+              NatProof.NatPrf.add_assoc(8n, 28n, Nat.mul(k, 8n))),
+            NatProof.NatPrf.add_comm(Nat.add(8n, 28n), Nat.mul(k, 8n))))))
+  Equal.trans(Bool,
+    Nat.is_lt(Nat.add(Nat.mul(k, 8n), 32n),
+      Nat.add(Nat.mul(1n+k, 8n), 28n)),
+    Nat.is_lt(Nat.add(Nat.mul(k, 8n), 32n),
+      Nat.add(Nat.mul(k, 8n), 36n)),
+    True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(Nat.add(Nat.mul(k, 8n), 32n), z),
+      Nat.add(Nat.mul(1n+k, 8n), 28n), Nat.add(Nat.mul(k, 8n), 36n), e36),
+    FT.FT.nat_lt_add_l(32n, 36n, Nat.mul(k, 8n), {==}))
+
+# One more tuple of a prefix: the prefix of a list appended to another keeps
+# one tuple of the second list.
+def PS.tak_app1(xs: +List<PS.Tri>, ys: +List<PS.Tri>) ->
+  {PS.tak(1n+PS.len(xs), PS.app(xs, ys))
+   == PS.app(xs, PS.tak(1n, ys)) : +List<PS.Tri>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+hd, +tl}:
+      Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => hd <> z,
+        PS.tak(1n+PS.len(tl), PS.app(tl, ys)), PS.app(tl, PS.tak(1n, ys)),
+        PS.tak_app1(tl, ys))
