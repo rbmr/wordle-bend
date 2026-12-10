@@ -11805,19 +11805,37 @@ def KU.fv4(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +kn: U32) -> EV.EV.Tr:
     c, gg, 0, pr), c, gg, 1, pr), c, gg, 2, pr), c, gg, 3, pr), c, gg, 4, pr)
 
 # The view read on entering each phase, from the view `t` on entering the loop.
+# The post-scan views, one row at a time so that each phase compares with the
+# next one by a single unfolding.
+def KU.va0(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +kn: U32) -> EV.EV.Tr:
+  KU.rowSet(EV.EV.vset(t, K.kcell(c, gg), KU.resPr(pr, kn)), c, gg, 0, pr)
+
+def KU.va1(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +kn: U32) -> EV.EV.Tr:
+  KU.rowSet(KU.va0(t, pr, c, gg, kn), c, gg, 1, pr)
+
+def KU.va2(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +kn: U32) -> EV.EV.Tr:
+  KU.rowSet(KU.va1(t, pr, c, gg, kn), c, gg, 2, pr)
+
+def KU.va3(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +kn: U32) -> EV.EV.Tr:
+  KU.rowSet(KU.va2(t, pr, c, gg, kn), c, gg, 3, pr)
+
+def KU.va4(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +kn: U32) -> EV.EV.Tr:
+  KU.rowSet(KU.va3(t, pr, c, gg, kn), c, gg, 4, pr)
+
+# The post-scan view on entering each finish phase: the rows already written.
 def KU.VAt(p: KU.SPh, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
     +kn: U32) -> EV.EV.Tr:
   match p:
     case F17{}:
-      KU.fv0(t, pr, c, gg, kn)
+      KU.va0(t, pr, c, gg, kn)
     case F18{}:
-      KU.fv1(t, pr, c, gg, kn)
+      KU.va1(t, pr, c, gg, kn)
     case F19{}:
-      KU.fv2(t, pr, c, gg, kn)
+      KU.va2(t, pr, c, gg, kn)
     case F20{}:
-      KU.fv3(t, pr, c, gg, kn)
+      KU.va3(t, pr, c, gg, kn)
     case FE{}:
-      KU.fv4(t, pr, c, gg, kn)
+      KU.va4(t, pr, c, gg, kn)
     case _:
       t
 
@@ -11858,7 +11876,7 @@ def KU.needc_pos(p: KU.SPh) -> {Nat.is_le(1n, KU.needc(p)) == True{} : Bool}:
 # The whole loop's goal: the view of the result is the post-scan record.
 def KU.KFin(+t: EV.EV.Tr, +S: +List<+List<Nat>>, +c: U32, +gg: U32, +kn: U32,
     r: Array<U32>) -> Data:
-  {EV.EV.view(r) == KU.fv4(t, KU.PrOf(S), c, gg, kn) : EV.EV.Tr}
+  {EV.EV.view(r) == KU.va4(t, KU.PrOf(S), c, gg, kn) : EV.EV.Tr}
 
 # `KU.G` is the loop's goal at a phase, as one type: the code's `kup` from here
 # ends with the post-scan view. Written as a def so that the same goal can be
@@ -13231,3 +13249,68 @@ def KU.step_f20(+t: EV.EV.Tr, +S: +List<+List<Nat>>, +c: U32, +gg: U32,
       KU.row_read_use(t, S, c, gg, kn, f, 11, j, o, s0, a2p, 4,
         KU.prj(s0), m, eW,
         a10 => +v10 => ev10 => next((a10, v10), ev10))
+
+def KU.step_fe(+t: EV.EV.Tr, +S: +List<+List<Nat>>, +c: U32, +gg: U32,
+    +kn: U32, +f: Nat, +j: U32, +o: U32, s: KU.St,
+    rp: Array<U32> & U32, +m: EV.EV.Tr,
+    +epr: {KU.prj(s) == KU.PrOf(S) : KU.Pr},
+    +em: {m == KU.va3(t, KU.prj(s), c, gg, kn) : EV.EV.Tr},
+    +eW: {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, rp))
+          == KU.rowSet(m, c, gg, 4, KU.prj(s)) : EV.EV.Tr}) ->
+  KU.G(t, S, c, gg, kn, 1n+f, 11, j, o, s, rp):
+  match s:
+    case St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      +s0 : KU.St = St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+        e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}
+      +pr : KU.Pr = KU.prj(s0)
+      +e1 : {KU.kupS(1n+f, 11, j, o, kn, c, gg, s0, rp)
+             == Arr.Arr.fst(Array<U32>, U32, rp) : Array<U32>} =
+        KU.kup_fe(s0, 1n+f, j, o, kn, c, gg, rp)
+      +e3 : {KU.va3(t, pr, c, gg, kn) == KU.va3(t, KU.PrOf(S), c, gg, kn)
+             : EV.EV.Tr} =
+        Equal.cong(KU.Pr, EV.EV.Tr, z => KU.va3(t, z, c, gg, kn), pr,
+          KU.PrOf(S), epr)
+      +eA : {KU.rowSet(m, c, gg, 4, pr)
+             == KU.rowSet(KU.va3(t, pr, c, gg, kn), c, gg, 4, pr)
+             : EV.EV.Tr} =
+        Equal.cong(EV.EV.Tr, EV.EV.Tr, z => KU.rowSet(z, c, gg, 4, pr), m,
+          KU.va3(t, pr, c, gg, kn), em)
+      +eB1 : {KU.rowSet(KU.va3(t, pr, c, gg, kn), c, gg, 4, pr)
+              == KU.rowSet(KU.va3(t, KU.PrOf(S), c, gg, kn), c, gg, 4, pr)
+              : EV.EV.Tr} =
+        Equal.cong(EV.EV.Tr, EV.EV.Tr, z => KU.rowSet(z, c, gg, 4, pr),
+          KU.va3(t, pr, c, gg, kn), KU.va3(t, KU.PrOf(S), c, gg, kn), e3)
+      +eB2 : {KU.rowSet(KU.va3(t, KU.PrOf(S), c, gg, kn), c, gg, 4, pr)
+              == KU.rowSet(KU.va3(t, KU.PrOf(S), c, gg, kn), c, gg, 4,
+                   KU.PrOf(S)) : EV.EV.Tr} =
+        Equal.cong(KU.Pr, EV.EV.Tr,
+          z => KU.rowSet(KU.va3(t, KU.PrOf(S), c, gg, kn), c, gg, 4, z),
+          pr, KU.PrOf(S), epr)
+      +eC : {KU.rowSet(KU.va3(t, KU.PrOf(S), c, gg, kn), c, gg, 4,
+                 KU.PrOf(S)) == KU.va4(t, KU.PrOf(S), c, gg, kn)
+             : EV.EV.Tr} =
+        {==}
+      Equal.trans(EV.EV.Tr,
+        EV.EV.view(KU.kupS(1n+f, 11, j, o, kn, c, gg, s0, rp)),
+        EV.EV.view(Arr.Arr.fst(Array<U32>, U32, rp)),
+        KU.va4(t, KU.PrOf(S), c, gg, kn),
+        Equal.cong(Array<U32>, EV.EV.Tr, z => EV.EV.view(z),
+          KU.kupS(1n+f, 11, j, o, kn, c, gg, s0, rp),
+          Arr.Arr.fst(Array<U32>, U32, rp), e1),
+        Equal.trans(EV.EV.Tr,
+          EV.EV.view(Arr.Arr.fst(Array<U32>, U32, rp)),
+          KU.rowSet(m, c, gg, 4, pr),
+          KU.va4(t, KU.PrOf(S), c, gg, kn), eW,
+          Equal.trans(EV.EV.Tr, KU.rowSet(m, c, gg, 4, pr),
+            KU.rowSet(KU.va3(t, pr, c, gg, kn), c, gg, 4, pr),
+            KU.va4(t, KU.PrOf(S), c, gg, kn), eA,
+            Equal.trans(EV.EV.Tr,
+              KU.rowSet(KU.va3(t, pr, c, gg, kn), c, gg, 4, pr),
+              KU.rowSet(KU.va3(t, KU.PrOf(S), c, gg, kn), c, gg, 4, pr),
+              KU.va4(t, KU.PrOf(S), c, gg, kn), eB1,
+              Equal.trans(EV.EV.Tr,
+                KU.rowSet(KU.va3(t, KU.PrOf(S), c, gg, kn), c, gg, 4, pr),
+                KU.rowSet(KU.va3(t, KU.PrOf(S), c, gg, kn), c, gg, 4,
+                  KU.PrOf(S)),
+                KU.va4(t, KU.PrOf(S), c, gg, kn), eB2, eC)))))
