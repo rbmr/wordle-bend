@@ -4889,3 +4889,69 @@ def PS.nth_tris(+m: EV.EV.Tr, +base: U32, +c: Nat, +j: Nat,
   {PS.nth(j, PS.tris(m, base, c))
    == PS.tri_at(m, base, U32.from_nat(j)) : PS.Tri}:
   PS.nth_tris_go(m, base, c, j, Nat.cmp(j, NatProof.NatPrf.pred(c)), {==}, hj)
+
+# The suffix of a list starts with the tuple at the cut.
+def PS.drp_cons(+j: Nat, xs: +List<PS.Tri>,
+    +hj: {Nat.is_lt(j, PS.len(xs)) == True{} : Bool}) ->
+  {PS.drp(j, xs) == PS.nth(j, xs) <> PS.drp(1n+j, xs) : +List<PS.Tri>}:
+  match j xs:
+    case 0n Nil{}:
+      Empty.absurd({PS.drp(0n, Nil{}) == PS.nth(0n, Nil{}) <> PS.drp(1n, Nil{})
+                    : +List<PS.Tri>}, PS.lt_zero(0n, hj))
+    case 0n Con{+h, +t}:
+      {==}
+    case 1n++jp Nil{}:
+      Empty.absurd({PS.drp(1n+jp, Nil{})
+                    == PS.nth(1n+jp, Nil{}) <> PS.drp(1n+(1n+jp), Nil{})
+                    : +List<PS.Tri>}, PS.lt_zero(1n+jp, hj))
+    case 1n++jp Con{+h, +t}:
+      PS.drp_cons(jp, t, hj)
+
+# Appending one tuple is the same as appending a one-element list.
+def PS.app_one(xs: +List<PS.Tri>, +x: PS.Tri) ->
+  {PS.app(xs, x <> Nil{}) == PS.snoc(xs, x) : +List<PS.Tri>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => h <> z,
+        PS.app(t, x <> Nil{}), PS.snoc(t, x), PS.app_one(t, x))
+
+# Appending one tuple keeps a bound on the list.
+def PS.le_all_snoc(xs: +List<PS.Tri>, +x: PS.Tri, +key: PS.Tri,
+    +h: {PS.le_all(key, xs) == True{} : Bool},
+    +hx: {PS.le(x, key) == True{} : Bool}) ->
+  {PS.le_all(key, PS.snoc(xs, x)) == True{} : Bool}:
+  match xs:
+    case Nil{}:
+      Logic.Proof.and_intro(PS.le(x, key), True{}, hx, {==})
+    case Con{+h2, +t}:
+      Logic.Proof.and_intro(PS.le(h2, key),
+        PS.le_all(key, PS.snoc(t, x)),
+        Logic.Proof.and_true_l(PS.le(h2, key), PS.le_all(key, t), h),
+        PS.le_all_snoc(t, x, key, Logic.Proof.and_true_r(PS.le(h2, key),
+          PS.le_all(key, t), h), hx))
+
+# A bound at the tuple before a cut, together with sortedness, bounds the
+# prefix up to the cut: this is what the insertion knows when it stops.
+def PS.le_all_tak_succ(+j: Nat, +xs: +List<PS.Tri>, +key: PS.Tri,
+    +hs: {PS.Sorted(xs) == True{} : Bool},
+    +hj: {Nat.is_lt(j, PS.len(xs)) == True{} : Bool},
+    +hle: {PS.le(PS.nth(j, xs), key) == True{} : Bool}) ->
+  {PS.le_all(key, PS.tak(1n+j, xs)) == True{} : Bool}:
+  +hbelow : {PS.le_all(PS.nth(j, xs), PS.tak(j, xs)) == True{} : Bool} =
+    PS.sorted_le_all_tak(j, xs, hs, hj)
+  +hmono : {PS.le_all(key, PS.tak(j, xs)) == True{} : Bool} =
+    PS.le_all_mono(j, xs, PS.nth(j, xs), key, hle, hbelow)
+  +e1 : {PS.tak(1n+j, xs) == PS.snoc(PS.tak(j, xs), PS.nth(j, xs))
+          : +List<PS.Tri>} =
+    Equal.trans(+List<PS.Tri>,
+      PS.tak(1n+j, xs),
+      PS.app(PS.tak(j, xs), PS.nth(j, xs) <> Nil{}),
+      PS.snoc(PS.tak(j, xs), PS.nth(j, xs)),
+      PS.tak_snoc(j, xs, hj), PS.app_one(PS.tak(j, xs), PS.nth(j, xs)))
+  Equal.trans(Bool, PS.le_all(key, PS.tak(1n+j, xs)),
+    PS.le_all(key, PS.snoc(PS.tak(j, xs), PS.nth(j, xs))), True{},
+    Equal.cong(+List<PS.Tri>, Bool, z => PS.le_all(key, z),
+      PS.tak(1n+j, xs), PS.snoc(PS.tak(j, xs), PS.nth(j, xs)), e1),
+    PS.le_all_snoc(PS.tak(j, xs), PS.nth(j, xs), key, hmono, hle))
