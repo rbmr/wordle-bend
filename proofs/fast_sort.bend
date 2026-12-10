@@ -9281,3 +9281,257 @@ def PS.ins_cell_at(+d: Nat, +j: Nat, +xs: +List<PS.Tri>, +klb: U32,
       NatProof.Nat.is_lt_succ_self(j), hout, hzxs, hzkey, hzx, hpos, dec,
       edec, sh, PS.ins_sneed_hb(j, k, hk, p, hp, hcnt), Arr.DPair{
         EV.EV.view_unview(m), {==}}))
+
+# Every slot from `1+j` on keeps its tuple: the three cells of the slot are
+# outside the insertion's region, so each of them is the one the view had
+# before the insertion.
+def PS.slot_after_ins(+d: Nat, +j: Nat, +xs: +List<PS.Tri>, +klb: U32,
+    +kex: U32, +kg: U32, +base: U32, +v: U32, +m: EV.EV.Tr,
+    +hd: EV.EV.TDepth(d, m), +i: Nat, +count: Nat, +p: Nat,
+    +hi: {Nat.is_le(Nat.add(1n, j), i) == True{} : Bool},
+    +hic: {Nat.is_lt(i, count) == True{} : Bool},
+    +hcntp: {Nat.is_lt(count, FT.FT.pow2(p)) == True{} : Bool},
+    +hbuf: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +k: U32,
+    +hk: {k == U32.from_nat(j) : U32},
+    +hlen: {PS.len(xs) == j : Nat},
+    +hs: {PS.Sorted(xs) == True{} : Bool},
+    +hg: {PS.gt_all(T{klb, kex, kg}, PS.drp(j, xs)) == True{} : Bool},
+    +hcontent: {PS.tris(m, base, 1n+j)
+                == PS.app(PS.tak(j, xs), T{klb, kex, kg} <> PS.drp(j, xs))
+                : +List<PS.Tri>},
+    +hzxs: {PS.zfall(d, xs) == True{} : Bool},
+    +hzkey: {PS.zf3d(d, T{klb, kex, kg}) == True{} : Bool},
+    +hpos: {Nat.is_lt(0n, j) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
+    +hp: {Nat.is_le(Nat.add(p, 2n), 31n) == True{} : Bool},
+    +dec: Bool, +edec: PS.Dec(P0{}, dec, klb, kex, kg, 0, 0, 0, v),
+    +sh: PS.Shift(P0{}, klb, kex, kg, 0, 0, 0)) ->
+  {PS.tri_at(EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0,
+      k, klb, kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))), base,
+      U32.from_nat(i))
+   == PS.tri_at(m, base, U32.from_nat(i)) : PS.Tri}:
+  +hdp : {Nat.is_lt(p, 32n) == True{} : Bool} = PS.p_lt32(p, hp)
+  +hlc : {Nat.is_le(i, count) == True{} : Bool} =
+    NatProof.Nat.is_le_of_lt(i, count, hic)
+  +hip : {Nat.is_lt(i, FT.FT.pow2(p)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(i, count, FT.FT.pow2(p), hic,
+      NatProof.Nat.is_le_of_lt(count, FT.FT.pow2(p), hcntp))
+  +ej : {U32.to_nat(U32.from_nat(i)) == i : Nat} =
+    FT.FT.u32_to_nat_from_nat(p, i, hdp, hip)
+  +hj : {Nat.is_lt(U32.to_nat(U32.from_nat(i)), FT.FT.pow2(p)) == True{}
+         : Bool} =
+    PS.lt_eq_l(U32.to_nat(U32.from_nat(i)), i, FT.FT.pow2(p), ej, hip)
+  +h2a : {Nat.is_le(Nat.mul(count, 3n),
+      Nat.add(U32.to_nat(base), Nat.mul(count, 3n))) == True{} : Bool} =
+    NatProof.Nat.is_le_add_self_l(U32.to_nat(base), Nat.mul(count, 3n))
+  +h2b : {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n)) == True{}
+      : Bool} =
+    CB.CB.is_le_add_self_r(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n)
+  +h2c : {Nat.is_le(Nat.mul(count, 3n),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n)) == True{}
+      : Bool} =
+    NatProof.Nat.is_le_trans(Nat.mul(count, 3n),
+      Nat.add(U32.to_nat(base), Nat.mul(count, 3n)),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n), h2a, h2b)
+  +h2 : {Nat.is_lt(Nat.mul(count, 3n), FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(Nat.mul(count, 3n),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+      FT.FT.pow2(d), h2c, hbuf)
+  +h3i : {Nat.is_lt(Nat.mul(i, 3n), FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(Nat.mul(i, 3n), Nat.mul(count, 3n),
+      FT.FT.pow2(d), PS.mul3_le(i, count, hlc), h2)
+  +hm : {Nat.is_lt(Nat.mul(U32.to_nat(U32.from_nat(i)), 3n), FT.FT.pow2(d))
+         == True{} : Bool} =
+    PS.lt_eq_l(Nat.mul(U32.to_nat(U32.from_nat(i)), 3n), Nat.mul(i, 3n),
+      FT.FT.pow2(d),
+      Equal.cong(Nat, Nat, z => Nat.mul(z, 3n), U32.to_nat(U32.from_nat(i)),
+        i, ej), h3i)
+  +B : Nat = Nat.add(U32.to_nat(base), Nat.mul(i, 3n))
+  +ei : {U32.to_nat(U32.add(base, U32.mul(U32.from_nat(i), 3))) == B : Nat} =
+    Equal.trans(Nat, U32.to_nat(U32.add(base, U32.mul(U32.from_nat(i), 3))),
+      Nat.add(U32.to_nat(base), Nat.mul(U32.to_nat(U32.from_nat(i)), 3n)), B,
+      PS.slot_val(d, base, U32.from_nat(i), p, hlt, hd30, hzb, hj, hp, hm),
+      Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(base), Nat.mul(z, 3n)),
+        U32.to_nat(U32.from_nat(i)), i, ej))
+  +hwb : {Nat.is_lt(Nat.add(B, 2n), FT.FT.pow2(d)) == True{} : Bool} =
+    PS.buf_lt(d, base, count, i, hlc, hbuf)
+  +hB2 : {Nat.is_lt(B, Nat.add(B, 2n)) == True{} : Bool} = PS.lt_add2(B)
+  +hB : {Nat.is_lt(B, FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(B, Nat.add(B, 2n), FT.FT.pow2(d), hB2,
+      NatProof.Nat.is_le_of_lt(Nat.add(B, 2n), FT.FT.pow2(d), hwb))
+  +hz0 : {Arr.Arr.u32_zero_from(d,
+            U32.add(base, U32.mul(U32.from_nat(i), 3))) == True{} : Bool} =
+    PS.zf_val(d, U32.add(base, U32.mul(U32.from_nat(i), 3)), B, hlt, ei, hB)
+  +e1 : {U32.to_nat(U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 1))
+         == Nat.add(B, 1n) : Nat} =
+    PS.slot_add1(d, U32.add(base, U32.mul(U32.from_nat(i), 3)), B, hlt, hd30,
+      hz0, ei)
+  +hB1 : {Nat.is_lt(Nat.add(B, 1n), FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(B, 1n), Nat.add(B, 2n),
+      FT.FT.pow2(d), FT.FT.nat_lt_add_l(1n, 2n, B, {==}),
+      NatProof.Nat.is_le_of_lt(Nat.add(B, 2n), FT.FT.pow2(d), hwb))
+  +hz1 : {Arr.Arr.u32_zero_from(d,
+            U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 1))
+          == True{} : Bool} =
+    PS.zf_val(d, U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 1),
+      Nat.add(B, 1n), hlt, e1, hB1)
+  +e2 : {U32.to_nat(U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 2))
+         == Nat.add(B, 2n) : Nat} =
+    PS.slot_add2(d, U32.add(base, U32.mul(U32.from_nat(i), 3)), B, hlt, hd30,
+      hz0, ei)
+  +hz2 : {Arr.Arr.u32_zero_from(d,
+            U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 2))
+          == True{} : Bool} =
+    PS.zf_val(d, U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 2),
+      Nat.add(B, 2n), hlt, e2, hwb)
+  +hle : {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(Nat.add(1n, j), 3n)), B)
+          == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(Nat.mul(Nat.add(1n, j), 3n), Nat.mul(i, 3n),
+      U32.to_nat(base), PS.mul3_le(Nat.add(1n, j), i, hi))
+  +hout0 : {PS.outside(U32.add(base, U32.mul(U32.from_nat(i), 3)), base, 1n+j)
+            == True{} : Bool} =
+    PS.outside_of(base, 1n+j, U32.add(base, U32.mul(U32.from_nat(i), 3)), B,
+      ei, hle)
+  +hle1 : {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(Nat.add(1n, j), 3n)),
+      Nat.add(B, 1n)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(base),
+        Nat.mul(Nat.add(1n, j), 3n)), B, Nat.add(B, 1n), hle,
+      CB.CB.is_le_add_self_r(B, 1n))
+  +hout1 : {PS.outside(U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 1),
+      base, 1n+j) == True{} : Bool} =
+    PS.outside_of(base, 1n+j,
+      U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 1), Nat.add(B, 1n),
+      e1, hle1)
+  +hle2 : {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(Nat.add(1n, j), 3n)),
+      Nat.add(B, 2n)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(base),
+        Nat.mul(Nat.add(1n, j), 3n)), B, Nat.add(B, 2n), hle,
+      CB.CB.is_le_add_self_r(B, 2n))
+  +hout2 : {PS.outside(U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 2),
+      base, 1n+j) == True{} : Bool} =
+    PS.outside_of(base, 1n+j,
+      U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 2), Nat.add(B, 2n),
+      e2, hle2)
+  +hcnt : {Nat.is_lt(Nat.add(1n, j), FT.FT.pow2(p)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(1n, j), count, FT.FT.pow2(p),
+      NatProof.Nat.is_le_lt_trans(Nat.add(1n, j), i, count, hi, hic),
+      NatProof.Nat.is_le_of_lt(count, FT.FT.pow2(p), hcntp))
+  +hknp : {Nat.is_lt(j, FT.FT.pow2(p)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(j, Nat.add(1n, j), FT.FT.pow2(p),
+      NatProof.Nat.is_lt_succ_self(j),
+      NatProof.Nat.is_le_of_lt(Nat.add(1n, j), FT.FT.pow2(p), hcnt))
+  +hlj : {Nat.is_le(Nat.add(1n, j), count) == True{} : Bool} =
+    NatProof.Nat.is_le_of_lt(Nat.add(1n, j), count,
+      NatProof.Nat.is_le_lt_trans(Nat.add(1n, j), i, count, hi, hic))
+  +hcnj : {Nat.is_le(Nat.mul(Nat.add(1n, j), 3n),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n)) == True{}
+      : Bool} =
+    NatProof.Nat.is_le_trans(Nat.mul(Nat.add(1n, j), 3n),
+      Nat.mul(count, 3n),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+      PS.mul3_le(Nat.add(1n, j), count, hlj), h2c)
+  +h3d : {Nat.is_le(Nat.mul(Nat.add(1n, j), 3n), FT.FT.pow2(d)) == True{}
+          : Bool} =
+    NatProof.Nat.is_le_trans(Nat.mul(Nat.add(1n, j), 3n),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+      FT.FT.pow2(d), hcnj, NatProof.Nat.is_le_of_lt(
+        Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+        FT.FT.pow2(d), hbuf))
+  +hbd : {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(Nat.add(1n, j), 3n)),
+      FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(
+      Nat.add(U32.to_nat(base), Nat.mul(Nat.add(1n, j), 3n)),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+      FT.FT.pow2(d),
+      NatProof.Nat.is_le_trans(
+        Nat.add(U32.to_nat(base), Nat.mul(Nat.add(1n, j), 3n)),
+        Nat.add(U32.to_nat(base), Nat.mul(count, 3n)),
+        Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+        NatProof.Nat.is_le_add_l(Nat.mul(Nat.add(1n, j), 3n),
+          Nat.mul(count, 3n), U32.to_nat(base),
+          PS.mul3_le(Nat.add(1n, j), count, hlj)),
+        h2b),
+      NatProof.Nat.is_le_of_lt(
+        Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+        FT.FT.pow2(d), hbuf))
+  +h3n : {Nat.is_lt(Nat.mul(Nat.add(1n, j), 3n), FT.FT.pow2(d)) == True{}
+          : Bool} =
+    NatProof.Nat.is_le_lt_trans(Nat.mul(Nat.add(1n, j), 3n),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+      FT.FT.pow2(d), hcnj, hbuf)
+  +hbn : {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base),
+        Nat.mul(Nat.add(1n, j), 3n)), 2n), FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(Nat.add(1n, j), 3n)), 2n),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+      FT.FT.pow2(d),
+      NatProof.Nat.is_le_add_r(
+        Nat.add(U32.to_nat(base), Nat.mul(Nat.add(1n, j), 3n)),
+        Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n,
+        NatProof.Nat.is_le_add_l(Nat.mul(Nat.add(1n, j), 3n),
+          Nat.mul(count, 3n), U32.to_nat(base),
+          PS.mul3_le(Nat.add(1n, j), count, hlj))),
+      hbuf)
+  +hk3 : {Nat.is_lt(Nat.mul(j, 3n), FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(Nat.mul(j, 3n),
+      Nat.mul(Nat.add(1n, j), 3n), FT.FT.pow2(d),
+      PS.mul3_le(j, Nat.add(1n, j),
+        NatProof.Nat.is_le_of_lt(j, Nat.add(1n, j),
+          NatProof.Nat.is_lt_succ_self(j))), h3n)
+  +hkb : {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(j, 3n)), 2n),
+          FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(j, 3n)), 2n),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(Nat.add(1n, j), 3n)), 2n),
+      FT.FT.pow2(d),
+      NatProof.Nat.is_le_add_r(
+        Nat.add(U32.to_nat(base), Nat.mul(j, 3n)),
+        Nat.add(U32.to_nat(base), Nat.mul(Nat.add(1n, j), 3n)), 2n,
+        NatProof.Nat.is_le_add_l(Nat.mul(j, 3n),
+          Nat.mul(Nat.add(1n, j), 3n), U32.to_nat(base),
+          PS.mul3_le(j, Nat.add(1n, j),
+            NatProof.Nat.is_le_of_lt(j, Nat.add(1n, j),
+              NatProof.Nat.is_lt_succ_self(j))))),
+      hbn)
+  +f0 : {EV.EV.vget(EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n),
+        32n), 0, k, klb, kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))),
+      U32.add(base, U32.mul(U32.from_nat(i), 3)))
+      == EV.EV.vget(m, U32.add(base, U32.mul(U32.from_nat(i), 3))) : U32} =
+    PS.ins_cell_at(d, j, xs, klb, kex, kg, base, v, m, hd,
+      U32.add(base, U32.mul(U32.from_nat(i), 3)), hout0, hz0, k, hk, hlen, hs,
+      hg, hcontent, hzxs, hzkey, hpos, hlt, hd30, hzb, p, hp, hcnt, hknp, h3d,
+      hbd, h3n, hbn, hk3, hkb, dec, edec, sh)
+  +f1 : {EV.EV.vget(EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n),
+        32n), 0, k, klb, kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))),
+      U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 1))
+      == EV.EV.vget(m, U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 1))
+      : U32} =
+    PS.ins_cell_at(d, j, xs, klb, kex, kg, base, v, m, hd,
+      U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 1), hout1, hz1, k, hk,
+      hlen, hs, hg, hcontent, hzxs, hzkey, hpos, hlt, hd30, hzb, p, hp, hcnt,
+      hknp, h3d, hbd, h3n, hbn, hk3, hkb, dec, edec, sh)
+  +f2 : {EV.EV.vget(EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n),
+        32n), 0, k, klb, kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))),
+      U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 2))
+      == EV.EV.vget(m, U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 2))
+      : U32} =
+    PS.ins_cell_at(d, j, xs, klb, kex, kg, base, v, m, hd,
+      U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 2), hout2, hz2, k, hk,
+      hlen, hs, hg, hcontent, hzxs, hzkey, hpos, hlt, hd30, hzb, p, hp, hcnt,
+      hknp, h3d, hbd, h3n, hbn, hk3, hkb, dec, edec, sh)
+  +C0 : U32 = U32.add(base, U32.mul(U32.from_nat(i), 3))
+  +C1 : U32 = U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 1)
+  +C2 : U32 = U32.add(U32.add(base, U32.mul(U32.from_nat(i), 3)), 2)
+  PS.tri_at_concat(
+    EV.EV.vget(EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n),
+      0, k, klb, kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))), C0),
+    EV.EV.vget(EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n),
+      0, k, klb, kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))), C1),
+    EV.EV.vget(EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n),
+      0, k, klb, kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))), C2),
+    EV.EV.vget(m, C0), EV.EV.vget(m, C1), EV.EV.vget(m, C2), f0, f1, f2)
