@@ -9887,3 +9887,185 @@ def KU.classes_le_code_min(+w: +List<Nat>, +S: +List<+List<Nat>>, +k: U32,
             KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),KU.prof_bu(S),KU.prof_cd(S)))),
         U32.to_nat(k)), 243n), efull),
     hm)
+
+# ---------------------------------------------------------------------------
+# Section 6: Bitwise algebra for the profile accumulators
+# ---------------------------------------------------------------------------
+#
+# The reference profiles fold with `and`/`or`, while `kup` updates one
+# accumulator at a time, so the append lemmas below need commutativity and
+# associativity of the 32-bit operations. They are proven pointwise on words.
+
+def KU.b_and_comm(a: Bool, b: Bool) ->
+  {Bool.and(a, b) == Bool.and(b, a) : Bool}:
+  match a b:
+    case True{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case False{} True{}:
+      {==}
+    case False{} False{}:
+      {==}
+
+def KU.b_and_assoc(a: Bool, b: Bool, c: Bool) ->
+  {Bool.and(Bool.and(a, b), c) == Bool.and(a, Bool.and(b, c)) : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def KU.b_or_comm(a: Bool, b: Bool) ->
+  {Bool.or(a, b) == Bool.or(b, a) : Bool}:
+  match a b:
+    case True{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case False{} True{}:
+      {==}
+    case False{} False{}:
+      {==}
+
+def KU.b_or_assoc(a: Bool, b: Bool, c: Bool) ->
+  {Bool.or(Bool.or(a, b), c) == Bool.or(a, Bool.or(b, c)) : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def KU.w_and_comm(+m: Nat, +a: Word(m), +b: Word(m)) ->
+  {Word.and(m, a, b) == Word.and(m, b, a) : Word(m)}:
+  match m:
+    case 0n:
+      match a b:
+        case WNil{} WNil{}:
+          {==}
+    case 1n++p:
+      match a b:
+        case WCon{+ab, +at} WCon{+bb, +bt}:
+          Equal.trans(Word(1n+p),
+            WCon{Bool.and(ab, bb), Word.and(p, at, bt)},
+            WCon{Bool.and(bb, ab), Word.and(p, at, bt)},
+            WCon{Bool.and(bb, ab), Word.and(p, bt, at)},
+            Equal.cong(Bool, Word(1n+p),
+              x => WCon{x, Word.and(p, at, bt)},
+              Bool.and(ab, bb), Bool.and(bb, ab), KU.b_and_comm(ab, bb)),
+            Equal.cong(Word(p), Word(1n+p),
+              x => WCon{Bool.and(bb, ab), x},
+              Word.and(p, at, bt), Word.and(p, bt, at),
+              KU.w_and_comm(p, at, bt)))
+
+def KU.w_and_assoc(+m: Nat, +a: Word(m), +b: Word(m), +c: Word(m)) ->
+  {Word.and(m, Word.and(m, a, b), c)
+   == Word.and(m, a, Word.and(m, b, c)) : Word(m)}:
+  match m:
+    case 0n:
+      match a b c:
+        case WNil{} WNil{} WNil{}:
+          {==}
+    case 1n++p:
+      match a b c:
+        case WCon{+ab, +at} WCon{+bb, +bt} WCon{+cb, +ct}:
+          Equal.trans(Word(1n+p),
+            WCon{Bool.and(Bool.and(ab, bb), cb),
+                 Word.and(p, Word.and(p, at, bt), ct)},
+            WCon{Bool.and(ab, Bool.and(bb, cb)),
+                 Word.and(p, Word.and(p, at, bt), ct)},
+            WCon{Bool.and(ab, Bool.and(bb, cb)),
+                 Word.and(p, at, Word.and(p, bt, ct))},
+            Equal.cong(Bool, Word(1n+p),
+              x => WCon{x, Word.and(p, Word.and(p, at, bt), ct)},
+              Bool.and(Bool.and(ab, bb), cb), Bool.and(ab, Bool.and(bb, cb)),
+              KU.b_and_assoc(ab, bb, cb)),
+            Equal.cong(Word(p), Word(1n+p),
+              x => WCon{Bool.and(ab, Bool.and(bb, cb)), x},
+              Word.and(p, Word.and(p, at, bt), ct),
+              Word.and(p, at, Word.and(p, bt, ct)),
+              KU.w_and_assoc(p, at, bt, ct)))
+
+def KU.w_or_comm(+m: Nat, +a: Word(m), +b: Word(m)) ->
+  {Word.or(m, a, b) == Word.or(m, b, a) : Word(m)}:
+  match m:
+    case 0n:
+      match a b:
+        case WNil{} WNil{}:
+          {==}
+    case 1n++p:
+      match a b:
+        case WCon{+ab, +at} WCon{+bb, +bt}:
+          Equal.trans(Word(1n+p),
+            WCon{Bool.or(ab, bb), Word.or(p, at, bt)},
+            WCon{Bool.or(bb, ab), Word.or(p, at, bt)},
+            WCon{Bool.or(bb, ab), Word.or(p, bt, at)},
+            Equal.cong(Bool, Word(1n+p),
+              x => WCon{x, Word.or(p, at, bt)},
+              Bool.or(ab, bb), Bool.or(bb, ab), KU.b_or_comm(ab, bb)),
+            Equal.cong(Word(p), Word(1n+p),
+              x => WCon{Bool.or(bb, ab), x},
+              Word.or(p, at, bt), Word.or(p, bt, at),
+              KU.w_or_comm(p, at, bt)))
+
+def KU.w_or_assoc(+m: Nat, +a: Word(m), +b: Word(m), +c: Word(m)) ->
+  {Word.or(m, Word.or(m, a, b), c)
+   == Word.or(m, a, Word.or(m, b, c)) : Word(m)}:
+  match m:
+    case 0n:
+      match a b c:
+        case WNil{} WNil{} WNil{}:
+          {==}
+    case 1n++p:
+      match a b c:
+        case WCon{+ab, +at} WCon{+bb, +bt} WCon{+cb, +ct}:
+          Equal.trans(Word(1n+p),
+            WCon{Bool.or(Bool.or(ab, bb), cb),
+                 Word.or(p, Word.or(p, at, bt), ct)},
+            WCon{Bool.or(ab, Bool.or(bb, cb)),
+                 Word.or(p, Word.or(p, at, bt), ct)},
+            WCon{Bool.or(ab, Bool.or(bb, cb)),
+                 Word.or(p, at, Word.or(p, bt, ct))},
+            Equal.cong(Bool, Word(1n+p),
+              x => WCon{x, Word.or(p, Word.or(p, at, bt), ct)},
+              Bool.or(Bool.or(ab, bb), cb), Bool.or(ab, Bool.or(bb, cb)),
+              KU.b_or_assoc(ab, bb, cb)),
+            Equal.cong(Word(p), Word(1n+p),
+              x => WCon{Bool.or(ab, Bool.or(bb, cb)), x},
+              Word.or(p, Word.or(p, at, bt), ct),
+              Word.or(p, at, Word.or(p, bt, ct)),
+              KU.w_or_assoc(p, at, bt, ct)))
+
+def KU.u32_and_comm(+a: U32, +b: U32) ->
+  {U32.and(a, b) == U32.and(b, a) : U32}:
+  match a b:
+    case U32{+wa} U32{+wb}:
+      Equal.cong(Word(32n), U32, x => U32{x},
+        Word.and(32n, wa, wb), Word.and(32n, wb, wa),
+        KU.w_and_comm(32n, wa, wb))
+
+def KU.u32_and_assoc(+a: U32, +b: U32, +c: U32) ->
+  {U32.and(U32.and(a, b), c) == U32.and(a, U32.and(b, c)) : U32}:
+  match a b c:
+    case U32{+wa} U32{+wb} U32{+wc}:
+      Equal.cong(Word(32n), U32, x => U32{x},
+        Word.and(32n, Word.and(32n, wa, wb), wc),
+        Word.and(32n, wa, Word.and(32n, wb, wc)),
+        KU.w_and_assoc(32n, wa, wb, wc))
+
+def KU.u32_or_comm(+a: U32, +b: U32) ->
+  {U32.or(a, b) == U32.or(b, a) : U32}:
+  match a b:
+    case U32{+wa} U32{+wb}:
+      Equal.cong(Word(32n), U32, x => U32{x},
+        Word.or(32n, wa, wb), Word.or(32n, wb, wa),
+        KU.w_or_comm(32n, wa, wb))
+
+def KU.u32_or_assoc(+a: U32, +b: U32, +c: U32) ->
+  {U32.or(U32.or(a, b), c) == U32.or(a, U32.or(b, c)) : U32}:
+  match a b c:
+    case U32{+wa} U32{+wb} U32{+wc}:
+      Equal.cong(Word(32n), U32, x => U32{x},
+        Word.or(32n, Word.or(32n, wa, wb), wc),
+        Word.or(32n, wa, Word.or(32n, wb, wc)),
+        KU.w_or_assoc(32n, wa, wb, wc))
