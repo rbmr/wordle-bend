@@ -5199,3 +5199,107 @@ def PS.upd_shift(+c: Nat, +xs: +List<PS.Tri>, +y: PS.Tri, +prev: PS.Tri,
     eL, Equal.sym(+List<PS.Tri>,
       PS.app(PS.tak(c, xs), prev <> PS.drp(c, xs)),
       PS.app(PS.tak(c, xs), prev <> (prev <> PS.drp(1n+c, xs))), eR))
+
+# ---------------------------------------------------------------------------
+# The insertion's fuel and result
+# ---------------------------------------------------------------------------
+#
+# The run lemma below is an induction on the number of remaining steps. The
+# result it produces is the tuple list of the buffer after the insertion and
+# the frame at one outside cell `x`; the cell is a parameter, so the frame is a
+# plain equality of U32s that the induction can use repeatedly.
+
+# The three cells of a tuple fit in `d` bits.
+def PS.zf3d(+d: Nat, x: PS.Tri) -> Bool:
+  match x:
+    case T{p, e, g}:
+      Bool.and(Arr.Arr.u32_zero_from(d, p),
+        Bool.and(Arr.Arr.u32_zero_from(d, e), Arr.Arr.u32_zero_from(d, g)))
+
+# Every tuple of the list fits in `d` bits.
+def PS.zfall(+d: Nat, xs: +List<PS.Tri>) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case Con{h, t}:
+      Bool.and(PS.zf3d(d, h), PS.zfall(d, t))
+
+# The three cells of a tuple with a bit bound fit in `d` bits.
+def PS.zf3_lb(+d: Nat, +x: PS.Tri,
+    +hz: {PS.zf3d(d, x) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, PS.lb(x)) == True{} : Bool}:
+  match x:
+    case T{p, e, g}:
+      Logic.Proof.and_true_l(Arr.Arr.u32_zero_from(d, p),
+        Bool.and(Arr.Arr.u32_zero_from(d, e), Arr.Arr.u32_zero_from(d, g)), hz)
+
+def PS.zf3_xp(+d: Nat, +x: PS.Tri,
+    +hz: {PS.zf3d(d, x) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, PS.xp(x)) == True{} : Bool}:
+  match x:
+    case T{p, e, g}:
+      Logic.Proof.and_true_l(Arr.Arr.u32_zero_from(d, e),
+        Arr.Arr.u32_zero_from(d, g),
+        Logic.Proof.and_true_r(Arr.Arr.u32_zero_from(d, p),
+          Bool.and(Arr.Arr.u32_zero_from(d, e), Arr.Arr.u32_zero_from(d, g)), hz))
+
+def PS.zf3_gi(+d: Nat, +x: PS.Tri,
+    +hz: {PS.zf3d(d, x) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, PS.gi(x)) == True{} : Bool}:
+  match x:
+    case T{p, e, g}:
+      Logic.Proof.and_true_r(Arr.Arr.u32_zero_from(d, e),
+        Arr.Arr.u32_zero_from(d, g),
+        Logic.Proof.and_true_r(Arr.Arr.u32_zero_from(d, p),
+          Bool.and(Arr.Arr.u32_zero_from(d, e), Arr.Arr.u32_zero_from(d, g)), hz))
+
+# A tuple of a list all of whose tuples fit in `d` bits fits in `d` bits.
+def PS.zfall_nth(+d: Nat, +ys: +List<PS.Tri>, i: Nat,
+    +hz: {PS.zfall(d, ys) == True{} : Bool},
+    +hi: {Nat.is_lt(i, PS.len(ys)) == True{} : Bool}) ->
+  {PS.zf3d(d, PS.nth(i, ys)) == True{} : Bool}:
+  match ys i:
+    case Nil{} _:
+      Empty.absurd({PS.zf3d(d, PS.nth(i, Nil{})) == True{} : Bool},
+        PS.lt_zero(i, hi))
+    case Con{+h, +t} 0n:
+      Logic.Proof.and_true_l(PS.zf3d(d, h), PS.zfall(d, t), hz)
+    case Con{+h, +t} 1n++ip:
+      PS.zfall_nth(d, t, ip,
+        Logic.Proof.and_true_r(PS.zf3d(d, h), PS.zfall(d, t), hz), hi)
+
+# The cells of a tuple below `2^30` are below `2^31`, the bound the code's
+# `tgt` needs.
+def PS.lt31_lb(+d: Nat, +x: PS.Tri,
+    +hz: {PS.zf3d(d, x) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool}) ->
+  {U32.is_lt(PS.lb(x), 2147483648) == True{} : Bool}:
+  GL.GL.lt31_of_lt30(PS.lb(x), PS.lt30_zf(d, PS.lb(x), hd30, hd, PS.zf3_lb(d, x, hz)))
+
+def PS.lt31_xp(+d: Nat, +x: PS.Tri,
+    +hz: {PS.zf3d(d, x) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool}) ->
+  {U32.is_lt(PS.xp(x), 2147483648) == True{} : Bool}:
+  GL.GL.lt31_of_lt30(PS.xp(x), PS.lt30_zf(d, PS.xp(x), hd30, hd, PS.zf3_xp(d, x, hz)))
+
+def PS.lt31_gi(+d: Nat, +x: PS.Tri,
+    +hz: {PS.zf3d(d, x) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool}) ->
+  {U32.is_lt(PS.gi(x), 2147483648) == True{} : Bool}:
+  GL.GL.lt31_of_lt30(PS.gi(x), PS.lt30_zf(d, PS.gi(x), hd30, hd, PS.zf3_gi(d, x, hz)))
+
+# A cell outside the tuple region of `cnt` tuples at `base`.
+def PS.outside(+x: U32, +base: U32, cnt: Nat) -> Bool:
+  Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(base)),
+    Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(cnt, 3n)), U32.to_nat(x)))
+
+# The result of the insertion: the tuple list of the first `1+j` tuples is the
+# pure insertion and the outside cell `x` is unchanged.
+def PS.InsRes(+j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32, +kg: U32,
+    +base: U32, +x: U32, +m0: EV.EV.Tr, r: Array<U32>) -> Type:
+  {PS.tris(EV.EV.view(r), base, 1n+j) == PS.ins(T{klb, kex, kg}, xs)
+   : +List<PS.Tri>} &
+  {EV.EV.vget(EV.EV.view(r), x) == EV.EV.vget(m0, x) : U32}
