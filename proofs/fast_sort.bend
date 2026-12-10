@@ -9923,7 +9923,7 @@ def PS.ins_suf_at(-a: Array<U32>, +v: U32, +base: U32, +klb: U32, +kex: U32,
     +hp: {Nat.is_le(Nat.add(p, 2n), 31n) == True{} : Bool},
     +dec: Bool, +edec: PS.Dec(P0{}, dec, klb, kex, kg, 0, 0, 0, v),
     +sh: PS.Shift(P0{}, klb, kex, kg, 0, 0, 0),
-    r: Array<U32>,
+    -r: Array<U32>,
     +er: {r == P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb, kex,
             kg, base, 0, 0, 0, (a, v)) : Array<U32>},
     dp: &a1: Array<U32> -> &a2: Array<U32> ->
@@ -9991,3 +9991,22 @@ def PS.ins_suf_at(-a: Array<U32>, +v: U32, +base: U32, +klb: U32, +kex: U32,
       EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb,
         kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))), evr),
     got)
+
+# The depth fact follows an equality of views.
+def PS.td_transport(+d: Nat, -t1: EV.EV.Tr, -t2: EV.EV.Tr,
+    +e: {t1 == t2 : EV.EV.Tr}, +h: EV.EV.TDepth(d, t1)) ->
+  EV.EV.TDepth(d, t2):
+  %e : EV.EV.TDepth(d, _)
+  h
+
+# Phase 9 of the loop returns the array of the pair it is handed.
+def PS.s9_fst(+f: Nat, +k2: U32, +cnt: U32, +base: U32, -a: Array<U32>,
+    +v: U32) ->
+  {a == P.sort_go(f, 9, k2, cnt, base, 0, 0, 0, (a, v)) : Array<U32>}:
+  match f:
+    case 0n:
+      {==}
+    case 1n+g:
+      {==}
+
+# Phase 4 of the loop once the insertion's decision says the run is
