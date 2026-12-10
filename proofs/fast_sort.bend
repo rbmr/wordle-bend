@@ -1989,3 +1989,201 @@ def PS.idx_nat(+d: Nat, +a: U32, k: Nat,
               Nat.add(U32.to_nat(a), 1n),
               NatProof.NatPrf.add_comm(1n, U32.to_nat(a))),
             NatProof.NatPrf.add_assoc(U32.to_nat(a), 1n, j)))))
+
+# ---------------------------------------------------------------------------
+# The copy of the tuple list (`cpt`)
+# ---------------------------------------------------------------------------
+#
+# `cpt` walks the source and the destination of a copy one cell at a time. The
+# target is stated as a view built by the same walk: `PS.cpy` writes the first
+# k source cells over the first k destination cells, so a step of the code is
+# one step of `PS.cpy` and a cell outside the destination range is untouched.
+
+# The view after copying the first k cells of s at src to dst.
+def PS.cpy(+t: EV.EV.Tr, +s: EV.EV.Tr, +src: U32, +dst: U32, k: Nat) -> EV.EV.Tr:
+  match k:
+    case 0n:
+      t
+    case 1n++j:
+      EV.EV.vset(PS.cpy(t, s, src, dst, j), U32.add(dst, U32.from_nat(j)),
+        EV.EV.vget(s, U32.add(src, U32.from_nat(j))))
+
+# Writing cells keeps the depth of the view.
+def PS.cpy_depth(+d: Nat, +t: EV.EV.Tr, +s: EV.EV.Tr, +src: U32, +dst: U32,
+    +k: Nat, +hd: EV.EV.TDepth(d, t)) ->
+  EV.EV.TDepth(d, PS.cpy(t, s, src, dst, k)):
+  match k:
+    case 0n:
+      hd
+    case 1n++j:
+      EV.EV.tdepth_vset(d, PS.cpy(t, s, src, dst, j),
+        U32.add(dst, U32.from_nat(j)),
+        EV.EV.vget(s, U32.add(src, U32.from_nat(j))),
+        PS.cpy_depth(d, t, s, src, dst, j, hd))
+
+# The copied cell holds its source cell.
+def PS.cpy_cell(+d: Nat, +t: EV.EV.Tr, +s: EV.EV.Tr, +src: U32, +dst: U32,
+    +j: Nat, +hd: EV.EV.TDepth(d, t)) ->
+  {EV.EV.vget(PS.cpy(t, s, src, dst, 1n+j), U32.add(dst, U32.from_nat(j)))
+   == EV.EV.vget(s, U32.add(src, U32.from_nat(j))) : U32}:
+  EV.EV.vget_vset_same(d, PS.cpy(t, s, src, dst, j),
+    U32.add(dst, U32.from_nat(j)),
+    EV.EV.vget(s, U32.add(src, U32.from_nat(j))),
+    PS.cpy_depth(d, t, s, src, dst, j, hd))
+
+# A bound below `b` is below the successor of `b`.
+def PS.le_succ_r(a: Nat, +b: Nat,
+    +h: {Nat.is_le(a, b) == True{} : Bool}) ->
+  {Nat.is_le(a, 1n+b) == True{} : Bool}:
+  match a b:
+    case 0n _:
+      NatProof.Nat.is_le_zero_l(1n+b)
+    case 1n++ap 0n:
+      Empty.absurd({Nat.is_le(1n+ap, 1n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n++ap 1n++bp:
+      PS.le_succ_r(ap, bp, h)
+
+# A sum is below the same sum with a larger second summand.
+def PS.lt_add_succ_r(+a: Nat, +j: Nat) ->
+  {Nat.is_lt(Nat.add(a, j), Nat.add(a, 1n+j)) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_lt(Nat.add(a, j), Nat.add(a, 1n+j)),
+    Nat.is_lt(Nat.add(a, j), 1n+Nat.add(a, j)), True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(Nat.add(a, j), z),
+      Nat.add(a, 1n+j), Nat.add(1n, Nat.add(a, j)),
+      NatProof.NatPrf.add_succ(a, j)),
+    NatProof.Nat.is_lt_succ_self(Nat.add(a, j)))
+
+# A number is at most itself plus a number.
+def PS.le_add_r(+a: Nat, j: Nat) -> {Nat.is_le(a, Nat.add(a, j)) == True{} : Bool}:
+  match j:
+    case 0n:
+      Equal.trans(Bool, Nat.is_le(a, Nat.add(a, 0n)), Nat.is_le(a, a), True{},
+        Equal.cong(Nat, Bool, z => Nat.is_le(a, z), Nat.add(a, 0n), a,
+          NatProof.NatPrf.add_zero(a)),
+        NatProof.Nat.is_le_refl(a))
+    case 1n++jp:
+      Equal.trans(Bool, Nat.is_le(a, Nat.add(a, 1n+jp)),
+        Nat.is_le(a, 1n+Nat.add(a, jp)), True{},
+        Equal.cong(Nat, Bool, z => Nat.is_le(a, z), Nat.add(a, 1n+jp),
+          Nat.add(1n, Nat.add(a, jp)), NatProof.NatPrf.add_succ(a, jp)),
+        PS.le_succ_r(a, Nat.add(a, jp), PS.le_add_r(a, jp)))
+
+# A sum with a smaller second summand stays below a bound.
+def PS.lt_add_succ(+D: Nat, +j: Nat, +P: Nat,
+    +h: {Nat.is_lt(Nat.add(D, 1n+j), P) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(D, j), P) == True{} : Bool}:
+  NatProof.Nat.is_le_lt_trans(Nat.add(D, j), Nat.add(D, 1n+j), P,
+    NatProof.Nat.is_le_add_l(j, 1n+j, D,
+      NatProof.Nat.is_le_of_lt(j, 1n+j, NatProof.Nat.is_lt_succ_self(j))), h)
+
+# Replacing the right disjunct of an or by a weaker one.
+def PS.or_second(+a: Bool, +b1: Bool, +b2: Bool,
+    hbb: {b1 == True{} : Bool} -> {b2 == True{} : Bool},
+    +h: {Bool.or(a, b1) == True{} : Bool}) -> {Bool.or(a, b2) == True{} : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      hbb(h)
+
+# Eliminate a Bool-or into a Type-valued branch.
+def PS.or_elim(-T: Type, +a: Bool, +b: Bool,
+    h: {Bool.or(a, b) == True{} : Bool},
+    kt: {a == True{} : Bool} -> T, kf: {b == True{} : Bool} -> T) -> T:
+  match a:
+    case True{}:
+      kt({==})
+    case False{}:
+      match b:
+        case True{}:
+          kf({==})
+        case False{}:
+          Empty.absurd(T, Logic.Proof.false_ne_true(h))
+
+# A cell outside the copied range keeps its value.
+def PS.cpy_frame(+d: Nat, +t: EV.EV.Tr, +s: EV.EV.Tr, +src: U32, +dst: U32,
+    +k: Nat, +x: U32,
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hzd: {Arr.Arr.u32_zero_from(d, dst) == True{} : Bool},
+    +hb: {Nat.is_lt(Nat.add(U32.to_nat(dst), k), FT.FT.pow2(d)) == True{}
+         : Bool},
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hout: {Bool.or(Nat.is_lt(U32.to_nat(x), U32.to_nat(dst)),
+                    Nat.is_le(Nat.add(U32.to_nat(dst), k), U32.to_nat(x)))
+            == True{} : Bool}) ->
+  {EV.EV.vget(PS.cpy(t, s, src, dst, k), x) == EV.EV.vget(t, x) : U32}:
+  match k:
+    case 0n:
+      {==}
+    case 1n++j:
+      +hbj : {Nat.is_lt(Nat.add(U32.to_nat(dst), j), FT.FT.pow2(d))
+              == True{} : Bool} =
+        PS.lt_add_succ(U32.to_nat(dst), j, FT.FT.pow2(d), hb)
+      +hj : {Nat.is_lt(j, FT.FT.pow2(d)) == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(j, Nat.add(U32.to_nat(dst), j),
+          FT.FT.pow2(d), NatProof.Nat.is_le_add_self_l(U32.to_nat(dst), j),
+          hbj)
+      +ecell : {U32.to_nat(U32.add(dst, U32.from_nat(j)))
+                == Nat.add(U32.to_nat(dst), j) : Nat} =
+        PS.idx_nat(d, dst, j, hlt, hzd, hj, hbj)
+      +hzcell : {Arr.Arr.u32_zero_from(d, U32.add(dst, U32.from_nat(j)))
+                 == True{} : Bool} =
+        FT.FT.u32_zero_from_of_to_nat_lt(d, U32.add(dst, U32.from_nat(j)),
+          Equal.trans(Bool,
+            Nat.is_lt(U32.to_nat(U32.add(dst, U32.from_nat(j))), FT.FT.pow2(d)),
+            Nat.is_lt(Nat.add(U32.to_nat(dst), j), FT.FT.pow2(d)), True{},
+            Equal.cong(Nat, Bool, z => Nat.is_lt(z, FT.FT.pow2(d)),
+              U32.to_nat(U32.add(dst, U32.from_nat(j))),
+              Nat.add(U32.to_nat(dst), j), ecell),
+            hbj))
+      +hneq : {U32.is_eq(U32.add(dst, U32.from_nat(j)), x) == False{} : Bool} =
+        PS.or_elim({U32.is_eq(U32.add(dst, U32.from_nat(j)), x) == False{}
+                    : Bool},
+          Nat.is_lt(U32.to_nat(x), U32.to_nat(dst)),
+          Nat.is_le(Nat.add(U32.to_nat(dst), 1n+j), U32.to_nat(x)),
+          hout,
+          ha => GL.GL.ne_idx_sym(U32.add(dst, U32.from_nat(j)), x,
+            Equal.trans(Bool,
+              Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.add(dst, U32.from_nat(j)))),
+              Nat.is_lt(U32.to_nat(x), Nat.add(U32.to_nat(dst), j)), True{},
+              Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(x), z),
+                U32.to_nat(U32.add(dst, U32.from_nat(j))),
+                Nat.add(U32.to_nat(dst), j), ecell),
+              NatProof.Nat.is_lt_le_trans(U32.to_nat(x), U32.to_nat(dst),
+                Nat.add(U32.to_nat(dst), j), ha,
+                PS.le_add_r(U32.to_nat(dst), j)))),
+          hb2 => GL.GL.ne_idx(U32.add(dst, U32.from_nat(j)), x,
+            Equal.trans(Bool,
+              Nat.is_lt(U32.to_nat(U32.add(dst, U32.from_nat(j))),
+                U32.to_nat(x)),
+              Nat.is_lt(Nat.add(U32.to_nat(dst), j), U32.to_nat(x)), True{},
+              Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(x)),
+                U32.to_nat(U32.add(dst, U32.from_nat(j))),
+                Nat.add(U32.to_nat(dst), j), ecell),
+              NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(dst), j),
+                Nat.add(U32.to_nat(dst), 1n+j), U32.to_nat(x),
+                PS.lt_add_succ_r(U32.to_nat(dst), j), hb2))))
+      +ecellw : {EV.EV.vget(
+                  EV.EV.vset(PS.cpy(t, s, src, dst, j),
+                    U32.add(dst, U32.from_nat(j)),
+                    EV.EV.vget(s, U32.add(src, U32.from_nat(j)))), x)
+                == EV.EV.vget(PS.cpy(t, s, src, dst, j), x) : U32} =
+        EV.EV.vget_vset_diff(d, PS.cpy(t, s, src, dst, j),
+          U32.add(dst, U32.from_nat(j)), x,
+          EV.EV.vget(s, U32.add(src, U32.from_nat(j))),
+          PS.cpy_depth(d, t, s, src, dst, j, hd), hlt, hzcell, hzx, hneq)
+      +ih : {EV.EV.vget(PS.cpy(t, s, src, dst, j), x) == EV.EV.vget(t, x) : U32} =
+        PS.cpy_frame(d, t, s, src, dst, j, x, hd, hlt, hzd, hbj, hzx,
+          PS.or_second(Nat.is_lt(U32.to_nat(x), U32.to_nat(dst)),
+            Nat.is_le(Nat.add(U32.to_nat(dst), 1n+j), U32.to_nat(x)),
+            Nat.is_le(Nat.add(U32.to_nat(dst), j), U32.to_nat(x)),
+            hb2 => NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(dst), j),
+              Nat.add(U32.to_nat(dst), 1n+j), U32.to_nat(x),
+              NatProof.Nat.is_le_add_l(j, 1n+j, U32.to_nat(dst),
+                NatProof.Nat.is_le_of_lt(j, 1n+j,
+                  NatProof.Nat.is_lt_succ_self(j))), hb2),
+            hout))
+      Equal.trans(U32, EV.EV.vget(PS.cpy(t, s, src, dst, 1n+j), x),
+        EV.EV.vget(PS.cpy(t, s, src, dst, j), x), EV.EV.vget(t, x), ecellw, ih)
