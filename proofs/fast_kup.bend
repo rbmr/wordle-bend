@@ -11406,3 +11406,90 @@ def KU.need(+ph: U32, +r: Nat) -> Nat:
       Nat.add(Nat.mul(9n, r), 6n)
     case _:
       5n
+
+# ---------------------------------------------------------------------------
+# Section 15: the six profile masks each post-scan phase writes
+# ---------------------------------------------------------------------------
+
+def KU.wq0(+pr: KU.Pr, +i: Nat) -> U32:
+  +bu = U32.xor(KU.pca(pr), K.maxu())
+  +a = KU.pa(pr, i)
+  +e = KU.pe(pr, i)
+  +ae = U32.and(a, e)
+  +ao = U32.or(a, e)
+  U32.or(ae, U32.and(ao, bu))
+
+def KU.wq1(+pr: KU.Pr, +i: Nat) -> U32:
+  +bu = U32.xor(KU.pca(pr), K.maxu())
+  +a = KU.pa(pr, i)
+  +e = KU.pe(pr, i)
+  U32.and(U32.and(a, e), bu)
+
+def KU.wq2(+pr: KU.Pr, +i: Nat) -> U32:
+  +bu = U32.xor(KU.pca(pr), K.maxu())
+  +b1b = U32.or(bu, KU.pcd(pr))
+  +a = KU.pa(pr, i)
+  +e = KU.pe(pr, i)
+  +br = K.brmask(a)
+  +b1 = U32.and(br, b1b)
+  +ae = U32.and(a, e)
+  +ao = U32.or(a, e)
+  U32.or(ae, U32.and(ao, b1))
+
+def KU.wq3(+pr: KU.Pr, +i: Nat) -> U32:
+  +bu = U32.xor(KU.pca(pr), K.maxu())
+  +b1b = U32.or(bu, KU.pcd(pr))
+  +a = KU.pa(pr, i)
+  +e = KU.pe(pr, i)
+  +br = K.brmask(a)
+  +b1 = U32.and(br, b1b)
+  U32.and(U32.and(a, e), b1)
+
+def KU.wq4(+pr: KU.Pr, +i: Nat) -> U32:
+  +a = KU.pa(pr, i)
+  +d = KU.pd(pr, i)
+  +br = K.brmask(a)
+  +ad = U32.and(a, d)
+  +ado = U32.or(a, d)
+  U32.or(ad, U32.and(ado, br))
+
+def KU.wq5(+pr: KU.Pr, +i: Nat) -> U32:
+  +a = KU.pa(pr, i)
+  +d = KU.pd(pr, i)
+  +br = K.brmask(a)
+  U32.and(U32.and(a, d), br)
+
+def KU.wq(+q: U32, +pr: KU.Pr, +i: Nat) -> U32:
+  match q:
+    case 0:
+      KU.wq0(pr, i)
+    case 1:
+      KU.wq1(pr, i)
+    case 2:
+      KU.wq2(pr, i)
+    case 3:
+      KU.wq3(pr, i)
+    case 4:
+      KU.wq4(pr, i)
+    case _:
+      KU.wq5(pr, i)
+
+def KU.rowSet(+t: EV.EV.Tr, +c: U32, +gg: U32, +i: U32, +pr: KU.Pr) ->
+  EV.EV.Tr:
+  EV.EV.vset(EV.EV.vset(EV.EV.vset(EV.EV.vset(EV.EV.vset(EV.EV.vset(t,
+    P.pcell(c, gg, i, 0), KU.wq(0, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 1), KU.wq(1, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 2), KU.wq(2, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 3), KU.wq(3, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 4), KU.wq(4, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 5), KU.wq(5, pr, U32.to_nat(i)))
+
+def KU.postView(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +k: U32) ->
+  EV.EV.Tr:
+  KU.rowSet(KU.rowSet(KU.rowSet(KU.rowSet(KU.rowSet(
+    EV.EV.vset(t, K.kcell(c, gg), KU.resPr(pr, k)),
+    c, gg, 0, pr), c, gg, 1, pr), c, gg, 2, pr), c, gg, 3, pr), c, gg, 4, pr)
+
+def KU.FinishGoal(a: Array<U32>, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +k: U32) -> Data:
+  {EV.EV.view(a) == KU.postView(t, pr, c, gg, k) : EV.EV.Tr}
