@@ -11940,3 +11940,1042 @@ def KU.kup_zero(+p: KU.SPh, +j: U32, +o: U32, +kn: U32, +c: U32, +gg: U32,
     case FE{}:
       Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 11, j, o, s, rp),
         KU.need_zero_absurd(FE{}, R, hneed, {==}))
+
+# ---------------------------------------------------------------------------
+# Section 18: the fuel induction over the fifteen phases of `kup`
+# ---------------------------------------------------------------------------
+#
+# The loop carries the code's 21 registers as one `KU.St`, the phase as
+# `KU.SPh`, and the reference prefix/scan invariant. `ecV`, `emV`, `edV` and
+# `exV` name the value a register (or the read pair) must hold at each phase;
+# their equations are the small per-phase facts the step bodies use.
+
+def KU.ecV(p: KU.SPh, +id: U32, +cid: U32) -> U32:
+  match p:
+    case K2{}:
+      id
+    case K3{}:
+      id
+    case K4{}:
+      id
+    case K5{}:
+      id
+    case K6{}:
+      id
+    case K7{}:
+      id
+    case K8{}:
+      id
+    case F9{}:
+      id
+    case F17{}:
+      id
+    case F18{}:
+      id
+    case F19{}:
+      id
+    case F20{}:
+      id
+    case FE{}:
+      id
+    case _:
+      cid
+
+def KU.emV(p: KU.SPh, +w: +List<Nat>, +mw: U32) -> U32:
+  match p:
+    case K3{}:
+      KU.mask_of(w)
+    case K4{}:
+      KU.mask_of(w)
+    case K5{}:
+      KU.mask_of(w)
+    case K6{}:
+      KU.mask_of(w)
+    case K7{}:
+      KU.mask_of(w)
+    case K8{}:
+      KU.mask_of(w)
+    case F9{}:
+      KU.mask_of(w)
+    case F17{}:
+      KU.mask_of(w)
+    case F18{}:
+      KU.mask_of(w)
+    case F19{}:
+      KU.mask_of(w)
+    case F20{}:
+      KU.mask_of(w)
+    case FE{}:
+      KU.mask_of(w)
+    case _:
+      mw
+
+def KU.edV(p: KU.SPh, +w: +List<Nat>, +dw: U32) -> U32:
+  match p:
+    case K4{}:
+      KU.dup_of(w)
+    case K5{}:
+      KU.dup_of(w)
+    case K6{}:
+      KU.dup_of(w)
+    case K7{}:
+      KU.dup_of(w)
+    case K8{}:
+      KU.dup_of(w)
+    case F9{}:
+      KU.dup_of(w)
+    case F17{}:
+      KU.dup_of(w)
+    case F18{}:
+      KU.dup_of(w)
+    case F19{}:
+      KU.dup_of(w)
+    case F20{}:
+      KU.dup_of(w)
+    case FE{}:
+      KU.dup_of(w)
+    case _:
+      dw
+
+def KU.exV(p: KU.SPh, +id: U32, +w: +List<Nat>, +vid: U32) -> U32:
+  match p:
+    case K1{}:
+      id
+    case K2{}:
+      KU.mask_of(w)
+    case K3{}:
+      KU.dup_of(w)
+    case K4{}:
+      KU.nbit(KU.nth(0n, w))
+    case K5{}:
+      KU.nbit(KU.nth(1n, w))
+    case K6{}:
+      KU.nbit(KU.nth(2n, w))
+    case K7{}:
+      KU.nbit(KU.nth(3n, w))
+    case K8{}:
+      KU.nbit(KU.nth(4n, w))
+    case _:
+      vid
+
+def KU.setCmCaSt(s: KU.St, +v: U32) -> KU.St:
+  match s:
+    case St{cand, m, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      St{cand, v, dup, U32.or(cm, v), U32.and(ca, v), cd,
+         a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}
+
+def KU.setCdSt(s: KU.St, +v: U32) -> KU.St:
+  match s:
+    case St{cand, m, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      St{cand, m, v, cm, ca, U32.or(cd, v),
+         a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}
+
+def KU.setPos0(s: KU.St, +v: U32, +m: U32, +dup: U32) -> KU.St:
+  match s:
+    case St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      St{cand, m0, dup0, cm, ca, cd,
+         U32.or(a0, v), a1, a2, a3, a4,
+         U32.or(e0, U32.and(m, U32.xor(v, K.maxu()))), e1, e2, e3, e4,
+         U32.or(d0, U32.and(dup, U32.xor(v, K.maxu()))), d1, d2, d3, d4}
+
+def KU.setPos1(s: KU.St, +v: U32, +m: U32, +dup: U32) -> KU.St:
+  match s:
+    case St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      St{cand, m0, dup0, cm, ca, cd,
+         a0, U32.or(a1, v), a2, a3, a4,
+         e0, U32.or(e1, U32.and(m, U32.xor(v, K.maxu()))), e2, e3, e4,
+         d0, U32.or(d1, U32.and(dup, U32.xor(v, K.maxu()))), d2, d3, d4}
+
+def KU.setPos2(s: KU.St, +v: U32, +m: U32, +dup: U32) -> KU.St:
+  match s:
+    case St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      St{cand, m0, dup0, cm, ca, cd,
+         a0, a1, U32.or(a2, v), a3, a4,
+         e0, e1, U32.or(e2, U32.and(m, U32.xor(v, K.maxu()))), e3, e4,
+         d0, d1, U32.or(d2, U32.and(dup, U32.xor(v, K.maxu()))), d3, d4}
+
+def KU.setPos3(s: KU.St, +v: U32, +m: U32, +dup: U32) -> KU.St:
+  match s:
+    case St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      St{cand, m0, dup0, cm, ca, cd,
+         a0, a1, a2, U32.or(a3, v), a4,
+         e0, e1, e2, U32.or(e3, U32.and(m, U32.xor(v, K.maxu()))), e4,
+         d0, d1, d2, U32.or(d3, U32.and(dup, U32.xor(v, K.maxu()))), d4}
+
+def KU.setPos4(s: KU.St, +v: U32, +m: U32, +dup: U32) -> KU.St:
+  match s:
+    case St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      St{cand, m0, dup0, cm, ca, cd,
+         a0, a1, a2, a3, U32.or(a4, v),
+         e0, e1, e2, e3, U32.or(e4, U32.and(m, U32.xor(v, K.maxu()))),
+         d0, d1, d2, d3, U32.or(d4, U32.and(dup, U32.xor(v, K.maxu())))}
+
+def KU.st2_eq(+s: KU.St, +v: U32, +w: +List<Nat>,
+    +hv: {v == KU.mask_of(w) : U32}) ->
+  {KU.prj(KU.setCmCaSt(s, v)) == KU.st2(KU.prj(s), w) : KU.Pr}:
+  match s:
+    case St{cand, m, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      +hv2 : {KU.mask_of(w) == v : U32} =
+        Equal.sym(U32, v, KU.mask_of(w), hv)
+      %hv2 : {KU.prj(KU.setCmCaSt(St{cand, m, dup, cm, ca, cd,
+                        a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+                        d0, d1, d2, d3, d4}, _))
+               == KU.st2(KU.prj(St{cand, m, dup, cm, ca, cd,
+                        a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+                        d0, d1, d2, d3, d4}), w) : KU.Pr}
+      {==}
+
+def KU.st3_eq(+s: KU.St, +v: U32, +w: +List<Nat>,
+    +hv: {v == KU.dup_of(w) : U32}) ->
+  {KU.prj(KU.setCdSt(s, v)) == KU.st3(KU.prj(s), w) : KU.Pr}:
+  match s:
+    case St{cand, m, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      +hv2 : {KU.dup_of(w) == v : U32} =
+        Equal.sym(U32, v, KU.dup_of(w), hv)
+      %hv2 : {KU.prj(KU.setCdSt(St{cand, m, dup, cm, ca, cd,
+                        a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+                        d0, d1, d2, d3, d4}, _))
+               == KU.st3(KU.prj(St{cand, m, dup, cm, ca, cd,
+                        a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+                        d0, d1, d2, d3, d4}), w) : KU.Pr}
+      {==}
+
+def KU.stp0_eq(+s: KU.St, +v: U32, +m: U32, +dup: U32, +w: +List<Nat>,
+    +hv: {v == KU.nbit(KU.nth(0n, w)) : U32},
+    +hm: {m == KU.mask_of(w) : U32},
+    +hd: {dup == KU.dup_of(w) : U32}) ->
+  {KU.prj(KU.setPos0(s, v, m, dup)) == KU.stp(KU.prj(s), 0n, w) : KU.Pr}:
+  match s:
+    case St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      +hv2 : {KU.nbit(KU.nth(0n, w)) == v : U32} =
+        Equal.sym(U32, v, KU.nbit(KU.nth(0n, w)), hv)
+      +hm2 : {KU.mask_of(w) == m : U32} =
+        Equal.sym(U32, m, KU.mask_of(w), hm)
+      +hd2 : {KU.dup_of(w) == dup : U32} =
+        Equal.sym(U32, dup, KU.dup_of(w), hd)
+      %hv2 : {KU.prj(KU.setPos0(St{cand, m0, dup0, cm, ca, cd,
+                        a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+                        d0, d1, d2, d3, d4}, _, m, dup))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd,
+                        a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+                        d0, d1, d2, d3, d4}), 0n, w) : KU.Pr}
+      %hm2 : {KU.prj(KU.setPos0(St{cand, m0, dup0, cm, ca, cd,
+                        a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+                        d0, d1, d2, d3, d4}, KU.nbit(KU.nth(0n, w)), _, dup))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd,
+                        a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+                        d0, d1, d2, d3, d4}), 0n, w) : KU.Pr}
+      %hd2 : {KU.prj(KU.setPos0(St{cand, m0, dup0, cm, ca, cd,
+                        a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+                        d0, d1, d2, d3, d4}, KU.nbit(KU.nth(0n, w)),
+                        KU.mask_of(w), _))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd,
+                        a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+                        d0, d1, d2, d3, d4}), 0n, w) : KU.Pr}
+      {==}
+
+def KU.stp1_eq(+s: KU.St, +v: U32, +m: U32, +dup: U32, +w: +List<Nat>,
+    +hv: {v == KU.nbit(KU.nth(1n, w)) : U32},
+    +hm: {m == KU.mask_of(w) : U32},
+    +hd: {dup == KU.dup_of(w) : U32}) ->
+  {KU.prj(KU.setPos1(s, v, m, dup)) == KU.stp(KU.prj(s), 1n, w) : KU.Pr}:
+  match s:
+    case St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      +hv2 : {KU.nbit(KU.nth(1n, w)) == v : U32} =
+        Equal.sym(U32, v, KU.nbit(KU.nth(1n, w)), hv)
+      +hm2 : {KU.mask_of(w) == m : U32} =
+        Equal.sym(U32, m, KU.mask_of(w), hm)
+      +hd2 : {KU.dup_of(w) == dup : U32} =
+        Equal.sym(U32, dup, KU.dup_of(w), hd)
+      %hv2 : {KU.prj(KU.setPos1(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, _, m, dup))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 1n, w) : KU.Pr}
+      %hm2 : {KU.prj(KU.setPos1(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, KU.nbit(KU.nth(1n, w)), _, dup))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 1n, w) : KU.Pr}
+      %hd2 : {KU.prj(KU.setPos1(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, KU.nbit(KU.nth(1n, w)), KU.mask_of(w), _))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 1n, w) : KU.Pr}
+      {==}
+
+def KU.stp2_eq(+s: KU.St, +v: U32, +m: U32, +dup: U32, +w: +List<Nat>,
+    +hv: {v == KU.nbit(KU.nth(2n, w)) : U32},
+    +hm: {m == KU.mask_of(w) : U32},
+    +hd: {dup == KU.dup_of(w) : U32}) ->
+  {KU.prj(KU.setPos2(s, v, m, dup)) == KU.stp(KU.prj(s), 2n, w) : KU.Pr}:
+  match s:
+    case St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      +hv2 : {KU.nbit(KU.nth(2n, w)) == v : U32} =
+        Equal.sym(U32, v, KU.nbit(KU.nth(2n, w)), hv)
+      +hm2 : {KU.mask_of(w) == m : U32} =
+        Equal.sym(U32, m, KU.mask_of(w), hm)
+      +hd2 : {KU.dup_of(w) == dup : U32} =
+        Equal.sym(U32, dup, KU.dup_of(w), hd)
+      %hv2 : {KU.prj(KU.setPos2(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, _, m, dup))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 2n, w) : KU.Pr}
+      %hm2 : {KU.prj(KU.setPos2(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, KU.nbit(KU.nth(2n, w)), _, dup))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 2n, w) : KU.Pr}
+      %hd2 : {KU.prj(KU.setPos2(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, KU.nbit(KU.nth(2n, w)), KU.mask_of(w), _))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 2n, w) : KU.Pr}
+      {==}
+
+def KU.stp3_eq(+s: KU.St, +v: U32, +m: U32, +dup: U32, +w: +List<Nat>,
+    +hv: {v == KU.nbit(KU.nth(3n, w)) : U32},
+    +hm: {m == KU.mask_of(w) : U32},
+    +hd: {dup == KU.dup_of(w) : U32}) ->
+  {KU.prj(KU.setPos3(s, v, m, dup)) == KU.stp(KU.prj(s), 3n, w) : KU.Pr}:
+  match s:
+    case St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      +hv2 : {KU.nbit(KU.nth(3n, w)) == v : U32} =
+        Equal.sym(U32, v, KU.nbit(KU.nth(3n, w)), hv)
+      +hm2 : {KU.mask_of(w) == m : U32} =
+        Equal.sym(U32, m, KU.mask_of(w), hm)
+      +hd2 : {KU.dup_of(w) == dup : U32} =
+        Equal.sym(U32, dup, KU.dup_of(w), hd)
+      %hv2 : {KU.prj(KU.setPos3(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, _, m, dup))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 3n, w) : KU.Pr}
+      %hm2 : {KU.prj(KU.setPos3(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, KU.nbit(KU.nth(3n, w)), _, dup))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 3n, w) : KU.Pr}
+      %hd2 : {KU.prj(KU.setPos3(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, KU.nbit(KU.nth(3n, w)), KU.mask_of(w), _))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 3n, w) : KU.Pr}
+      {==}
+
+def KU.stp4_eq(+s: KU.St, +v: U32, +m: U32, +dup: U32, +w: +List<Nat>,
+    +hv: {v == KU.nbit(KU.nth(4n, w)) : U32},
+    +hm: {m == KU.mask_of(w) : U32},
+    +hd: {dup == KU.dup_of(w) : U32}) ->
+  {KU.prj(KU.setPos4(s, v, m, dup)) == KU.stp(KU.prj(s), 4n, w) : KU.Pr}:
+  match s:
+    case St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      +hv2 : {KU.nbit(KU.nth(4n, w)) == v : U32} =
+        Equal.sym(U32, v, KU.nbit(KU.nth(4n, w)), hv)
+      +hm2 : {KU.mask_of(w) == m : U32} =
+        Equal.sym(U32, m, KU.mask_of(w), hm)
+      +hd2 : {KU.dup_of(w) == dup : U32} =
+        Equal.sym(U32, dup, KU.dup_of(w), hd)
+      %hv2 : {KU.prj(KU.setPos4(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, _, m, dup))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 4n, w) : KU.Pr}
+      %hm2 : {KU.prj(KU.setPos4(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, KU.nbit(KU.nth(4n, w)), _, dup))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 4n, w) : KU.Pr}
+      %hd2 : {KU.prj(KU.setPos4(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}, KU.nbit(KU.nth(4n, w)), KU.mask_of(w), _))
+               == KU.stp(KU.prj(St{cand, m0, dup0, cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}), 4n, w) : KU.Pr}
+      {==}
+
+def KU.lt_add_succ(+n: Nat, +e: Nat) ->
+  {Nat.is_lt(n, Nat.add(n, Nat.add(1n, e))) == True{} : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+np:
+      KU.lt_add_succ(np, e)
+
+def KU.succ_add_pos(+n: Nat, +e: Nat,
+    +h: {Nat.is_lt(n, Nat.add(n, e)) == True{} : Bool}) ->
+  {Nat.is_lt(0n, e) == True{} : Bool}:
+  match e:
+    case 0n:
+      +h0 : {Nat.is_lt(n, n) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(n, n), Nat.is_lt(n, Nat.add(n, 0n)),
+          True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(n, z), n, Nat.add(n, 0n),
+            Equal.sym(Nat, Nat.add(n, 0n), n, NatProof.NatPrf.add_zero(n))),
+          h)
+      Empty.absurd({Nat.is_lt(0n, 0n) == True{} : Bool},
+        NatProof.Nat.not_lt_self(n, h0))
+    case 1n+ep:
+      {==}
+
+def KU.succ_add_zero(+n: Nat, +e: Nat,
+    +h: {Nat.is_lt(n, Nat.add(n, e)) == False{} : Bool}) ->
+  {e == 0n : Nat}:
+  match e:
+    case 0n:
+      {==}
+    case 1n+ep:
+      Empty.absurd({1n+ep == 0n : Nat},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{},
+          Nat.is_lt(n, Nat.add(n, Nat.add(1n, ep))), True{},
+          Equal.sym(Bool, Nat.is_lt(n, Nat.add(n, Nat.add(1n, ep))), False{},
+            h),
+          KU.lt_add_succ(n, ep))))
+
+def KU.lenw_decomp(+P: +List<+List<Nat>>, +w: +List<Nat>, +R: +List<KU.Entry>,
+    +S: +List<+List<Nat>>, +j: U32,
+    +eS: {List.append(&2, +List<Nat>, P, w <> KU.ewords(R)) == S
+          : +List<+List<Nat>>},
+    +eJ: {U32.to_nat(j) == KU.lenw(P) : Nat},
+    +hj: {U32.to_nat(U32.inc(j)) == Nat.add(1n, U32.to_nat(j)) : Nat}) ->
+  {KU.lenw(S)
+   == Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)) : Nat}:
+  +eSlen : {KU.lenw(S)
+            == KU.lenw(List.append(&2, +List<Nat>, P, w <> KU.ewords(R)))
+            : Nat} =
+    Equal.cong(+List<+List<Nat>>, Nat, z => KU.lenw(z),
+      S, List.append(&2, +List<Nat>, P, w <> KU.ewords(R)),
+      Equal.sym(+List<+List<Nat>>, List.append(&2, +List<Nat>, P,
+        w <> KU.ewords(R)), S, eS))
+  +e1 : {KU.lenw(List.append(&2, +List<Nat>, P, w <> KU.ewords(R)))
+         == Nat.add(KU.lenw(P), KU.lenw(w <> KU.ewords(R))) : Nat} =
+    KU.lenw_append(P, w <> KU.ewords(R))
+  +et : {KU.lenw(w <> KU.ewords(R)) == Nat.add(1n, KU.elent(R)) : Nat} =
+    Equal.trans(Nat, KU.lenw(w <> KU.ewords(R)),
+      Nat.add(1n, KU.lenw(KU.ewords(R))), Nat.add(1n, KU.elent(R)),
+      {==},
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z), KU.lenw(KU.ewords(R)),
+        KU.elent(R), KU.lenw_ewords(R)))
+  +e2 : {KU.lenw(List.append(&2, +List<Nat>, P, w <> KU.ewords(R)))
+         == Nat.add(U32.to_nat(j), Nat.add(1n, KU.elent(R))) : Nat} =
+    Equal.trans(Nat,
+      KU.lenw(List.append(&2, +List<Nat>, P, w <> KU.ewords(R))),
+      Nat.add(KU.lenw(P), KU.lenw(w <> KU.ewords(R))),
+      Nat.add(U32.to_nat(j), Nat.add(1n, KU.elent(R))),
+      e1,
+      Equal.trans(Nat, Nat.add(KU.lenw(P), KU.lenw(w <> KU.ewords(R))),
+        Nat.add(U32.to_nat(j), KU.lenw(w <> KU.ewords(R))),
+        Nat.add(U32.to_nat(j), Nat.add(1n, KU.elent(R))),
+        Equal.cong(Nat, Nat, z => Nat.add(z, KU.lenw(w <> KU.ewords(R))),
+          KU.lenw(P), U32.to_nat(j), Equal.sym(Nat, U32.to_nat(j),
+            KU.lenw(P), eJ)),
+        Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(j), z),
+          KU.lenw(w <> KU.ewords(R)), Nat.add(1n, KU.elent(R)), et)))
+  +e3 : {Nat.add(U32.to_nat(j), Nat.add(1n, KU.elent(R)))
+         == Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)) : Nat} =
+    Equal.trans(Nat, Nat.add(U32.to_nat(j), Nat.add(1n, KU.elent(R))),
+      Nat.add(Nat.add(U32.to_nat(j), 1n), KU.elent(R)),
+      Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)),
+      Equal.sym(Nat, Nat.add(Nat.add(U32.to_nat(j), 1n), KU.elent(R)),
+        Nat.add(U32.to_nat(j), Nat.add(1n, KU.elent(R))),
+        NatProof.NatPrf.add_assoc(U32.to_nat(j), 1n, KU.elent(R))),
+      Equal.trans(Nat, Nat.add(Nat.add(U32.to_nat(j), 1n), KU.elent(R)),
+        Nat.add(Nat.add(1n, U32.to_nat(j)), KU.elent(R)),
+        Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)),
+        Equal.cong(Nat, Nat, z => Nat.add(z, KU.elent(R)),
+          Nat.add(U32.to_nat(j), 1n), Nat.add(1n, U32.to_nat(j)),
+          NatProof.NatPrf.add_comm(U32.to_nat(j), 1n)),
+        Equal.cong(Nat, Nat, z => Nat.add(z, KU.elent(R)),
+          Nat.add(1n, U32.to_nat(j)), U32.to_nat(U32.inc(j)),
+          Equal.sym(Nat, U32.to_nat(U32.inc(j)),
+            Nat.add(1n, U32.to_nat(j)), hj))))
+  Equal.trans(Nat, KU.lenw(S),
+    Nat.add(U32.to_nat(j), Nat.add(1n, KU.elent(R))),
+    Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)),
+    Equal.trans(Nat, KU.lenw(S),
+      KU.lenw(List.append(&2, +List<Nat>, P, w <> KU.ewords(R))),
+      Nat.add(U32.to_nat(j), Nat.add(1n, KU.elent(R))), eSlen, e2),
+    e3)
+
+def KU.hok_nat(+o: U32, +kn: U32,
+    +ho: {U32.is_lt(o, 1073741824) == True{} : Bool},
+    +hkn: {U32.is_lt(kn, 1073741824) == True{} : Bool},
+    +hok: {U32.is_lt(U32.add(o, kn), 1073741824) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(U32.to_nat(o), U32.to_nat(kn)),
+             U32.to_nat(1073741824)) == True{} : Bool}:
+  +hokN : {Nat.is_lt(U32.to_nat(U32.add(o, kn)),
+                    U32.to_nat(1073741824)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.add(o, kn)),
+        U32.to_nat(1073741824)), U32.is_lt(U32.add(o, kn), 1073741824),
+      True{},
+      Equal.sym(Bool, U32.is_lt(U32.add(o, kn), 1073741824),
+        Nat.is_lt(U32.to_nat(U32.add(o, kn)), U32.to_nat(1073741824)),
+        FU.FU.u32_is_lt_nat(U32.add(o, kn), 1073741824)),
+      hok)
+  +eadd : {U32.to_nat(U32.add(o, kn))
+           == Nat.add(U32.to_nat(o), U32.to_nat(kn)) : Nat} =
+    GL.GL.add_nat(o, kn, ho, hkn)
+  Equal.trans(Bool,
+    Nat.is_lt(Nat.add(U32.to_nat(o), U32.to_nat(kn)),
+      U32.to_nat(1073741824)),
+    Nat.is_lt(U32.to_nat(U32.add(o, kn)), U32.to_nat(1073741824)),
+    True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(1073741824)),
+      Nat.add(U32.to_nat(o), U32.to_nat(kn)),
+      U32.to_nat(U32.add(o, kn)),
+      Equal.sym(Nat, U32.to_nat(U32.add(o, kn)),
+        Nat.add(U32.to_nat(o), U32.to_nat(kn)), eadd)),
+    hokN)
+
+def KU.bound_o(+o: U32, +kn: U32,
+    +ho: {U32.is_lt(o, 1073741824) == True{} : Bool},
+    +hkn: {U32.is_lt(kn, 1073741824) == True{} : Bool},
+    +hok: {U32.is_lt(U32.add(o, kn), 1073741824) == True{} : Bool}) ->
+  {U32.is_lt(o, 1073741824) == True{} : Bool}:
+  +hokA =KU.hok_nat(o, kn, ho, hkn, hok)
+  +hleO : {Nat.is_le(U32.to_nat(o),
+             Nat.add(U32.to_nat(o), U32.to_nat(kn))) == True{} : Bool} =
+    FT.FT.nat_le_add_l(U32.to_nat(o), U32.to_nat(kn))
+  +holtO : {Nat.is_lt(U32.to_nat(o), U32.to_nat(1073741824))
+            == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(U32.to_nat(o),
+      Nat.add(U32.to_nat(o), U32.to_nat(kn)),
+      U32.to_nat(1073741824), hleO, hokA)
+  Equal.trans(Bool, U32.is_lt(o, 1073741824),
+    Nat.is_lt(U32.to_nat(o), U32.to_nat(1073741824)), True{},
+    FU.FU.u32_is_lt_nat(o, 1073741824), holtO)
+
+def KU.bound_j(+j: U32, +kn: U32,
+    +hkn: {U32.is_lt(kn, 1073741824) == True{} : Bool},
+    +eJK: {U32.is_lt(j, kn) == True{} : Bool}) ->
+  {U32.is_lt(j, 1073741824) == True{} : Bool}:
+  +hjk : {Nat.is_lt(U32.to_nat(j), U32.to_nat(kn)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(j), U32.to_nat(kn)),
+      U32.is_lt(j, kn), True{},
+      Equal.sym(Bool, U32.is_lt(j, kn),
+        Nat.is_lt(U32.to_nat(j), U32.to_nat(kn)),
+        FU.FU.u32_is_lt_nat(j, kn)), eJK)
+  +hknN : {Nat.is_lt(U32.to_nat(kn), U32.to_nat(1073741824))
+           == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(kn), U32.to_nat(1073741824)),
+      U32.is_lt(kn, 1073741824), True{},
+      Equal.sym(Bool, U32.is_lt(kn, 1073741824),
+        Nat.is_lt(U32.to_nat(kn), U32.to_nat(1073741824)),
+        FU.FU.u32_is_lt_nat(kn, 1073741824)), hkn)
+  +hknLe : {Nat.is_le(U32.to_nat(kn), U32.to_nat(1073741824))
+            == True{} : Bool} =
+    NatProof.Nat.is_le_of_lt(U32.to_nat(kn), U32.to_nat(1073741824), hknN)
+  +hjb : {Nat.is_lt(U32.to_nat(j), U32.to_nat(1073741824))
+          == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(j), U32.to_nat(kn),
+      U32.to_nat(1073741824), hjk, hknLe)
+  Equal.trans(Bool, U32.is_lt(j, 1073741824),
+    Nat.is_lt(U32.to_nat(j), U32.to_nat(1073741824)), True{},
+    FU.FU.u32_is_lt_nat(j, 1073741824), hjb)
+
+def KU.bound_inc(+j: U32, +kn: U32,
+    +hkn: {U32.is_lt(kn, 1073741824) == True{} : Bool},
+    +hinc: {U32.is_lt(U32.inc(j), kn) == True{} : Bool}) ->
+  {U32.is_lt(U32.inc(j), 1073741824) == True{} : Bool}:
+  GL.GL.lt_lt_trans(U32.inc(j), kn, 1073741824, hinc, hkn)
+def KU.bound_add(+o: U32, +j: U32, +kn: U32,
+    +ho: {U32.is_lt(o, 1073741824) == True{} : Bool},
+    +hkn: {U32.is_lt(kn, 1073741824) == True{} : Bool},
+    +hok: {U32.is_lt(U32.add(o, kn), 1073741824) == True{} : Bool},
+    +hj: {U32.is_lt(j, 1073741824) == True{} : Bool},
+    +eJK: {U32.is_lt(j, kn) == True{} : Bool}) ->
+  {U32.is_lt(U32.add(o, j), 1073741824) == True{} : Bool}:
+  +hokA =KU.hok_nat(o, kn, ho, hkn, hok)
+  +hjk : {Nat.is_lt(U32.to_nat(j), U32.to_nat(kn)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(j), U32.to_nat(kn)),
+      U32.is_lt(j, kn), True{},
+      Equal.sym(Bool, U32.is_lt(j, kn),
+        Nat.is_lt(U32.to_nat(j), U32.to_nat(kn)),
+        FU.FU.u32_is_lt_nat(j, kn)), eJK)
+  +hjkLe : {Nat.is_le(U32.to_nat(j), U32.to_nat(kn)) == True{} : Bool} =
+    NatProof.Nat.is_le_of_lt(U32.to_nat(j), U32.to_nat(kn), hjk)
+  +hadj : {U32.to_nat(U32.add(o, j))
+           == Nat.add(U32.to_nat(o), U32.to_nat(j)) : Nat} =
+    GL.GL.add_nat(o, j, ho, hj)
+  +haddLe : {Nat.is_le(Nat.add(U32.to_nat(o), U32.to_nat(j)),
+                       Nat.add(U32.to_nat(o), U32.to_nat(kn)))
+             == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(U32.to_nat(j), U32.to_nat(kn), U32.to_nat(o),
+      hjkLe)
+  +haddLt : {Nat.is_lt(Nat.add(U32.to_nat(o), U32.to_nat(j)),
+                       U32.to_nat(1073741824)) == True{} : Bool} =
+    NatProof.Nat.is_le_lt_trans(Nat.add(U32.to_nat(o), U32.to_nat(j)),
+      Nat.add(U32.to_nat(o), U32.to_nat(kn)),
+      U32.to_nat(1073741824), haddLe, hokA)
+  +haddNat : {Nat.is_lt(U32.to_nat(U32.add(o, j)),
+                        U32.to_nat(1073741824)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.add(o, j)),
+        U32.to_nat(1073741824)),
+      Nat.is_lt(Nat.add(U32.to_nat(o), U32.to_nat(j)),
+        U32.to_nat(1073741824)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(1073741824)),
+        U32.to_nat(U32.add(o, j)),
+        Nat.add(U32.to_nat(o), U32.to_nat(j)), hadj),
+      haddLt)
+  Equal.trans(Bool, U32.is_lt(U32.add(o, j), 1073741824),
+    Nat.is_lt(U32.to_nat(U32.add(o, j)), U32.to_nat(1073741824)), True{},
+    FU.FU.u32_is_lt_nat(U32.add(o, j), 1073741824), haddNat)
+
+def KU.elent_pos_of_more(+P: +List<+List<Nat>>, +w: +List<Nat>,
+    +R: +List<KU.Entry>, +S: +List<+List<Nat>>, +j: U32, +kn: U32,
+    +eS: {List.append(&2, +List<Nat>, P, w <> KU.ewords(R)) == S
+          : +List<+List<Nat>>},
+    +eJ: {U32.to_nat(j) == KU.lenw(P) : Nat},
+    +eK: {U32.to_nat(kn) == KU.lenw(S) : Nat},
+    +hjinc: {U32.to_nat(U32.inc(j)) == Nat.add(1n, U32.to_nat(j)) : Nat},
+    +hmore: {U32.is_lt(U32.inc(j), kn) == True{} : Bool}) ->
+  {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}:
+  +hmoreN : {Nat.is_lt(U32.to_nat(U32.inc(j)), U32.to_nat(kn))
+             == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.inc(j)), U32.to_nat(kn)),
+      U32.is_lt(U32.inc(j), kn), True{},
+      Equal.sym(Bool, U32.is_lt(U32.inc(j), kn),
+        Nat.is_lt(U32.to_nat(U32.inc(j)), U32.to_nat(kn)),
+        FU.FU.u32_is_lt_nat(U32.inc(j), kn)), hmore)
+  +edecomp =KU.lenw_decomp(P, w, R, S, j, eS, eJ, hjinc)
+  +eK2 : {U32.to_nat(kn)
+          == Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)) : Nat} =
+    Equal.trans(Nat, U32.to_nat(kn), KU.lenw(S),
+      Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)), eK, edecomp)
+  +hmoreA : {Nat.is_lt(U32.to_nat(U32.inc(j)),
+                       Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)))
+             == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.inc(j)),
+        Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R))),
+      Nat.is_lt(U32.to_nat(U32.inc(j)), U32.to_nat(kn)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(U32.inc(j)), z),
+        Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)), U32.to_nat(kn),
+        Equal.sym(Nat, U32.to_nat(kn),
+          Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)), eK2)),
+      hmoreN)
+  KU.succ_add_pos(U32.to_nat(U32.inc(j)), KU.elent(R), hmoreA)
+
+def KU.elent_zero_of_done(+P: +List<+List<Nat>>, +w: +List<Nat>,
+    +R: +List<KU.Entry>, +S: +List<+List<Nat>>, +j: U32, +kn: U32,
+    +eS: {List.append(&2, +List<Nat>, P, w <> KU.ewords(R)) == S
+          : +List<+List<Nat>>},
+    +eJ: {U32.to_nat(j) == KU.lenw(P) : Nat},
+    +eK: {U32.to_nat(kn) == KU.lenw(S) : Nat},
+    +hjinc: {U32.to_nat(U32.inc(j)) == Nat.add(1n, U32.to_nat(j)) : Nat},
+    +hdone: {U32.is_lt(U32.inc(j), kn) == False{} : Bool}) ->
+  {KU.elent(R) == 0n : Nat}:
+  +hdoneN : {Nat.is_lt(U32.to_nat(U32.inc(j)), U32.to_nat(kn))
+             == False{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.inc(j)), U32.to_nat(kn)),
+      U32.is_lt(U32.inc(j), kn), False{},
+      Equal.sym(Bool, U32.is_lt(U32.inc(j), kn),
+        Nat.is_lt(U32.to_nat(U32.inc(j)), U32.to_nat(kn)),
+        FU.FU.u32_is_lt_nat(U32.inc(j), kn)), hdone)
+  +edecomp =KU.lenw_decomp(P, w, R, S, j, eS, eJ, hjinc)
+  +eK2 : {U32.to_nat(kn)
+          == Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)) : Nat} =
+    Equal.trans(Nat, U32.to_nat(kn), KU.lenw(S),
+      Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)), eK, edecomp)
+  +hdoneA : {Nat.is_lt(U32.to_nat(U32.inc(j)),
+                       Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)))
+             == False{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.inc(j)),
+        Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R))),
+      Nat.is_lt(U32.to_nat(U32.inc(j)), U32.to_nat(kn)), False{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(U32.inc(j)), z),
+        Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)), U32.to_nat(kn),
+        Equal.sym(Nat, U32.to_nat(kn),
+          Nat.add(U32.to_nat(U32.inc(j)), KU.elent(R)), eK2)),
+      hdoneN)
+  KU.succ_add_zero(U32.to_nat(U32.inc(j)), KU.elent(R), hdoneA)
+
+def KU.tbl_shift(+t: EV.EV.Tr, +c: U32, +gg: U32, +R: +List<KU.Entry>,
+    +p1: U32, +p2: U32, +h: {p1 == p2 : U32},
+    +e: KU.TblOk(t, p1, c, gg, R)) -> KU.TblOk(t, p2, c, gg, R):
+  %h : KU.TblOk(t, _, c, gg, R)
+  e
+
+def KU.nat_eq_of_le_not_lt(+a: Nat, +b: Nat,
+    +hle: {Nat.is_le(a, b) == True{} : Bool},
+    +hlt: {Nat.is_lt(a, b) == False{} : Bool}) -> {a == b : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      Empty.absurd({0n == 1n+bp : Nat}, Logic.Proof.true_ne_false(hlt))
+    case 1n+ap 0n:
+      Empty.absurd({1n+ap == 0n : Nat}, Logic.Proof.false_ne_true(hle))
+    case 1n+ap 1n+bp:
+      Equal.cong(Nat, Nat, z => 1n+z, ap, bp,
+        KU.nat_eq_of_le_not_lt(ap, bp, hle, hlt))
+
+def KU.is_le_succ_of_lt(+a: Nat, +b: Nat,
+    +h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(1n, a), b) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.is_le(Nat.add(1n, 0n), 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 0n 1n+bp:
+      match bp:
+        case 0n:
+          {==}
+        case 1n+bp2:
+          {==}
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_le(Nat.add(1n, 1n+ap), 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      KU.is_le_succ_of_lt(ap, bp, h)
+
+def KU.hf_f1(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>, +R: +List<KU.Entry>,
+    +e: KU.TblOk(t, pos, c, gg, Con{Ent{id, w}, R})) -> {EV.EV.vget(t, pos) == id : U32}:
+  match e:
+    case Arr.DPair{+hf, +r0}:
+      Arr.DPair{+h1, +hr} = hf
+      h1
+
+def KU.hf_f2(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>, +R: +List<KU.Entry>,
+    +e: KU.TblOk(t, pos, c, gg, Con{Ent{id, w}, R})) -> {EV.EV.vget(t, U32.add(G.off_cmask(c, gg), id)) == KU.mask_of(w) : U32}:
+  match e:
+    case Arr.DPair{+hf, +r0}:
+      Arr.DPair{+h1, +r1} = hf
+      Arr.DPair{+h2, +hr} = r1
+      h2
+
+def KU.hf_f3(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>, +R: +List<KU.Entry>,
+    +e: KU.TblOk(t, pos, c, gg, Con{Ent{id, w}, R})) -> {EV.EV.vget(t, U32.add(G.off_cdup(c, gg), id)) == KU.dup_of(w) : U32}:
+  match e:
+    case Arr.DPair{+hf, +r0}:
+      Arr.DPair{+h1, +r1} = hf
+      Arr.DPair{+h2, +r2} = r1
+      Arr.DPair{+h3, +hr} = r2
+      h3
+
+def KU.hf_f4(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>, +R: +List<KU.Entry>,
+    +e: KU.TblOk(t, pos, c, gg, Con{Ent{id, w}, R})) -> {EV.EV.vget(t, U32.add(G.off_cat(c, gg), U32.mul(5, id))) == KU.nbit(KU.nth(0n, w)) : U32}:
+  match e:
+    case Arr.DPair{+hf, +r0}:
+      Arr.DPair{+h1, +r1} = hf
+      Arr.DPair{+h2, +r2} = r1
+      Arr.DPair{+h3, +r3} = r2
+      Arr.DPair{+h4, +hr} = r3
+      h4
+
+def KU.hf_f5(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>, +R: +List<KU.Entry>,
+    +e: KU.TblOk(t, pos, c, gg, Con{Ent{id, w}, R})) -> {EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, id)), 1)) == KU.nbit(KU.nth(1n, w)) : U32}:
+  match e:
+    case Arr.DPair{+hf, +r0}:
+      Arr.DPair{+h1, +r1} = hf
+      Arr.DPair{+h2, +r2} = r1
+      Arr.DPair{+h3, +r3} = r2
+      Arr.DPair{+h4, +r4} = r3
+      Arr.DPair{+h5, +hr} = r4
+      h5
+
+def KU.hf_f6(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>, +R: +List<KU.Entry>,
+    +e: KU.TblOk(t, pos, c, gg, Con{Ent{id, w}, R})) -> {EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, id)), 2)) == KU.nbit(KU.nth(2n, w)) : U32}:
+  match e:
+    case Arr.DPair{+hf, +r0}:
+      Arr.DPair{+h1, +r1} = hf
+      Arr.DPair{+h2, +r2} = r1
+      Arr.DPair{+h3, +r3} = r2
+      Arr.DPair{+h4, +r4} = r3
+      Arr.DPair{+h5, +r5} = r4
+      Arr.DPair{+h6, +hr} = r5
+      h6
+
+def KU.hf_f7(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>, +R: +List<KU.Entry>,
+    +e: KU.TblOk(t, pos, c, gg, Con{Ent{id, w}, R})) -> {EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, id)), 3)) == KU.nbit(KU.nth(3n, w)) : U32}:
+  match e:
+    case Arr.DPair{+hf, +r0}:
+      Arr.DPair{+h1, +r1} = hf
+      Arr.DPair{+h2, +r2} = r1
+      Arr.DPair{+h3, +r3} = r2
+      Arr.DPair{+h4, +r4} = r3
+      Arr.DPair{+h5, +r5} = r4
+      Arr.DPair{+h6, +r6} = r5
+      Arr.DPair{+h7, +hr} = r6
+      h7
+
+def KU.hf_f8(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>, +R: +List<KU.Entry>,
+    +e: KU.TblOk(t, pos, c, gg, Con{Ent{id, w}, R})) -> {EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, id)), 4)) == KU.nbit(KU.nth(4n, w)) : U32}:
+  match e:
+    case Arr.DPair{+hf, +r0}:
+      Arr.DPair{+h1, +r1} = hf
+      Arr.DPair{+h2, +r2} = r1
+      Arr.DPair{+h3, +r3} = r2
+      Arr.DPair{+h4, +r4} = r3
+      Arr.DPair{+h5, +r5} = r4
+      Arr.DPair{+h6, +r6} = r5
+      Arr.DPair{+h7, +r7} = r6
+      Arr.DPair{+h8, +hr} = r7
+      h8
+
+def KU.tbl_tail(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>, +R: +List<KU.Entry>,
+    +e: KU.TblOk(t, pos, c, gg, Con{Ent{id, w}, R})) ->
+  KU.TblOk(t, U32.inc(pos), c, gg, R):
+  match e:
+    case Arr.DPair{+hf, +r}:
+      r
+
+def KU.head_id(+R: +List<KU.Entry>,
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) -> U32:
+  match R:
+    case Nil{}:
+      Empty.absurd(U32, NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t}:
+      KU.eid(e)
+
+def KU.head_word(+R: +List<KU.Entry>,
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) -> +List<Nat>:
+  match R:
+    case Nil{}:
+      Empty.absurd(+List<Nat>, NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t}:
+      KU.ew(e)
+
+def KU.tail_entries(+R: +List<KU.Entry>,
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) -> +List<KU.Entry>:
+  match R:
+    case Nil{}:
+      Empty.absurd(+List<KU.Entry>, NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t}:
+      t
+
+def KU.nf1(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +R: +List<KU.Entry>,
+    +eT: KU.TblOk(t, pos, c, gg, R),
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) ->
+  {EV.EV.vget(t, pos) == KU.head_id(R, hpos) : U32}:
+  match R:
+    case Nil{}:
+      Empty.absurd({EV.EV.vget(t, pos) == KU.head_id(Nil{}, hpos) : U32},
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      match e:
+        case Ent{id2, w2}:
+          KU.hf_f1(t, pos, c, gg, id2, w2, t1, eT)
+
+def KU.nf2(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +R: +List<KU.Entry>,
+    +eT: KU.TblOk(t, pos, c, gg, R),
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) ->
+  {EV.EV.vget(t, U32.add(G.off_cmask(c, gg), KU.head_id(R, hpos)))
+   == KU.mask_of(KU.head_word(R, hpos)) : U32}:
+  match R:
+    case Nil{}:
+      Empty.absurd({EV.EV.vget(t,
+          U32.add(G.off_cmask(c, gg), KU.head_id(Nil{}, hpos)))
+        == KU.mask_of(KU.head_word(Nil{}, hpos)) : U32},
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      match e:
+        case Ent{id2, w2}:
+          KU.hf_f2(t, pos, c, gg, id2, w2, t1, eT)
+
+def KU.nf3(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +R: +List<KU.Entry>,
+    +eT: KU.TblOk(t, pos, c, gg, R),
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) ->
+  {EV.EV.vget(t, U32.add(G.off_cdup(c, gg), KU.head_id(R, hpos)))
+   == KU.dup_of(KU.head_word(R, hpos)) : U32}:
+  match R:
+    case Nil{}:
+      Empty.absurd({EV.EV.vget(t,
+          U32.add(G.off_cdup(c, gg), KU.head_id(Nil{}, hpos)))
+        == KU.dup_of(KU.head_word(Nil{}, hpos)) : U32},
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      match e:
+        case Ent{id2, w2}:
+          KU.hf_f3(t, pos, c, gg, id2, w2, t1, eT)
+
+def KU.nf4(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +R: +List<KU.Entry>,
+    +eT: KU.TblOk(t, pos, c, gg, R),
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) ->
+  {EV.EV.vget(t, U32.add(G.off_cat(c, gg),
+      U32.mul(5, KU.head_id(R, hpos))))
+   == KU.nbit(KU.nth(0n, KU.head_word(R, hpos))) : U32}:
+  match R:
+    case Nil{}:
+      Empty.absurd({EV.EV.vget(t, U32.add(G.off_cat(c, gg),
+          U32.mul(5, KU.head_id(Nil{}, hpos))))
+        == KU.nbit(KU.nth(0n, KU.head_word(Nil{}, hpos))) : U32},
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      match e:
+        case Ent{id2, w2}:
+          KU.hf_f4(t, pos, c, gg, id2, w2, t1, eT)
+
+def KU.nf5(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +R: +List<KU.Entry>,
+    +eT: KU.TblOk(t, pos, c, gg, R),
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) ->
+  {EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg),
+      U32.mul(5, KU.head_id(R, hpos))), 1))
+   == KU.nbit(KU.nth(1n, KU.head_word(R, hpos))) : U32}:
+  match R:
+    case Nil{}:
+      Empty.absurd({EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg),
+          U32.mul(5, KU.head_id(Nil{}, hpos))), 1))
+        == KU.nbit(KU.nth(1n, KU.head_word(Nil{}, hpos))) : U32},
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      match e:
+        case Ent{id2, w2}:
+          KU.hf_f5(t, pos, c, gg, id2, w2, t1, eT)
+
+def KU.nf6(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +R: +List<KU.Entry>,
+    +eT: KU.TblOk(t, pos, c, gg, R),
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) ->
+  {EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg),
+      U32.mul(5, KU.head_id(R, hpos))), 2))
+   == KU.nbit(KU.nth(2n, KU.head_word(R, hpos))) : U32}:
+  match R:
+    case Nil{}:
+      Empty.absurd({EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg),
+          U32.mul(5, KU.head_id(Nil{}, hpos))), 2))
+        == KU.nbit(KU.nth(2n, KU.head_word(Nil{}, hpos))) : U32},
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      match e:
+        case Ent{id2, w2}:
+          KU.hf_f6(t, pos, c, gg, id2, w2, t1, eT)
+
+def KU.nf7(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +R: +List<KU.Entry>,
+    +eT: KU.TblOk(t, pos, c, gg, R),
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) ->
+  {EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg),
+      U32.mul(5, KU.head_id(R, hpos))), 3))
+   == KU.nbit(KU.nth(3n, KU.head_word(R, hpos))) : U32}:
+  match R:
+    case Nil{}:
+      Empty.absurd({EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg),
+          U32.mul(5, KU.head_id(Nil{}, hpos))), 3))
+        == KU.nbit(KU.nth(3n, KU.head_word(Nil{}, hpos))) : U32},
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      match e:
+        case Ent{id2, w2}:
+          KU.hf_f7(t, pos, c, gg, id2, w2, t1, eT)
+
+def KU.nf8(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +R: +List<KU.Entry>,
+    +eT: KU.TblOk(t, pos, c, gg, R),
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) ->
+  {EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg),
+      U32.mul(5, KU.head_id(R, hpos))), 4))
+   == KU.nbit(KU.nth(4n, KU.head_word(R, hpos))) : U32}:
+  match R:
+    case Nil{}:
+      Empty.absurd({EV.EV.vget(t, U32.add(U32.add(G.off_cat(c, gg),
+          U32.mul(5, KU.head_id(Nil{}, hpos))), 4))
+        == KU.nbit(KU.nth(4n, KU.head_word(Nil{}, hpos))) : U32},
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      match e:
+        case Ent{id2, w2}:
+          KU.hf_f8(t, pos, c, gg, id2, w2, t1, eT)
+
+def KU.ntbl(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +R: +List<KU.Entry>,
+    +eT: KU.TblOk(t, pos, c, gg, R),
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) ->
+  KU.TblOk(t, U32.inc(pos), c, gg, KU.tail_entries(R, hpos)):
+  match R:
+    case Nil{}:
+      Empty.absurd(KU.TblOk(t, U32.inc(pos), c, gg,
+          KU.tail_entries(Nil{}, hpos)),
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      match e:
+        case Ent{id2, w2}:
+          KU.tbl_tail(t, pos, c, gg, id2, w2, t1, eT)
+
+def KU.es_advance(+P: +List<+List<Nat>>, +w: +List<Nat>, +R: +List<KU.Entry>,
+    +S: +List<+List<Nat>>,
+    +eS: {List.append(&2, +List<Nat>, P, w <> KU.ewords(R)) == S
+          : +List<+List<Nat>>},
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) ->
+  {List.append(&2, +List<Nat>, KU.pQ(P, w),
+     KU.head_word(R, hpos) <> KU.ewords(KU.tail_entries(R, hpos))) == S
+   : +List<+List<Nat>>}:
+  match R:
+    case Nil{}:
+      Empty.absurd({List.append(&2, +List<Nat>, KU.pQ(P, w),
+          KU.head_word(Nil{}, hpos) <> KU.ewords(
+            KU.tail_entries(Nil{}, hpos))) == S : +List<+List<Nat>>},
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      match e:
+        case Ent{id2, w2}:
+          Equal.trans(+List<+List<Nat>>,
+            List.append(&2, +List<Nat>, KU.pQ(P, w),
+              w2 <> KU.ewords(t1)),
+            List.append(&2, +List<Nat>, P,
+              List.append(&2, +List<Nat>, w <> Nil{}, w2 <> KU.ewords(t1))),
+            S,
+            KU.list_append_assoc(P, w <> Nil{}, w2 <> KU.ewords(t1)),
+            eS)
+
+def KU.nil_of_elent_zero(+R: +List<KU.Entry>,
+    +hz: {KU.elent(R) == 0n : Nat}) -> {R == Nil{} : +List<KU.Entry>}:
+  match R:
+    case Nil{}:
+      {==}
+    case Con{+e, +t1}:
+      Empty.absurd({Con{e, t1} == Nil{} : +List<KU.Entry>},
+        NatProof.NatPrf.zero_ne_succ(KU.elent(t1),
+          Equal.sym(Nat, 1n+KU.elent(t1), 0n, hz)))
+
+def KU.need_advance(+R: +List<KU.Entry>,
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool}) ->
+  {KU.need(K8{}, R)
+   == Nat.add(1n, KU.need(K0{}, KU.tail_entries(R, hpos))) : Nat}:
+  match R:
+    case Nil{}:
+      Empty.absurd({KU.need(K8{}, Nil{})
+          == Nat.add(1n, KU.need(K0{}, KU.tail_entries(Nil{}, hpos)))
+          : Nat},
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      {==}
+
+def KU.need_done(+R: +List<KU.Entry>,
+    +hR: {R == Nil{} : +List<KU.Entry>}) ->
+  {KU.need(K8{}, R)
+   == Nat.add(1n, KU.need(F9{}, Nil{})) : Nat}:
+  +e1 : {KU.need(K8{}, R) == KU.need(K8{}, Nil{}) : Nat} =
+    Equal.cong(+List<KU.Entry>, Nat, z => KU.need(K8{}, z), R, Nil{}, hR)
+  Equal.trans(Nat, KU.need(K8{}, R), KU.need(K8{}, Nil{}),
+    Nat.add(1n, KU.need(F9{}, Nil{})), e1, {==})
+
+def KU.tbl_rew(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32,
+    +R1: +List<KU.Entry>, +R2: +List<KU.Entry>,
+    +h: {R1 == R2 : +List<KU.Entry>}, +e: KU.TblOk(t, pos, c, gg, R1)) ->
+  KU.TblOk(t, pos, c, gg, R2):
+  %h : KU.TblOk(t, pos, c, gg, _)
+  e
+
+def KU.hneed_next(+R: +List<KU.Entry>, +f: Nat,
+    +hpos: {Nat.is_lt(0n, KU.elent(R)) == True{} : Bool},
+    +hneed: {Nat.is_le(KU.need(K8{}, R), 1n+f) == True{} : Bool}) ->
+  {Nat.is_le(KU.need(K0{}, KU.tail_entries(R, hpos)), f) == True{} : Bool}:
+  match R:
+    case Nil{}:
+      Empty.absurd({Nat.is_le(KU.need(K0{},
+          KU.tail_entries(Nil{}, hpos)), f) == True{} : Bool},
+        NatProof.Nat.not_lt_self(0n, hpos))
+    case Con{+e, +t1}:
+      match e:
+        case Ent{id2, w2}:
+          # `need(K8, R) = 16 + 9m` and `need(K0, t1) = 15 + 9m`, so the
+          # `K8` bound is the successor's bound shifted by one unit of fuel.
+          +hadv : {KU.need(K8{}, Con{Ent{id2, w2}, t1})
+                   == Nat.add(1n, KU.need(K0{}, t1)) : Nat} =
+            KU.need_advance(Con{Ent{id2, w2}, t1}, hpos)
+          +hs : {Nat.is_le(Nat.add(1n, KU.need(K0{}, t1)), 1n+f)
+                 == True{} : Bool} =
+            Equal.trans(Bool,
+              Nat.is_le(Nat.add(1n, KU.need(K0{}, t1)), 1n+f),
+              Nat.is_le(KU.need(K8{}, Con{Ent{id2, w2}, t1}), 1n+f),
+              True{},
+              Equal.cong(Nat, Bool, z => Nat.is_le(z, 1n+f),
+                KU.need(K8{}, Con{Ent{id2, w2}, t1}),
+                Nat.add(1n, KU.need(K0{}, t1)),
+                Equal.sym(Nat, Nat.add(1n, KU.need(K0{}, t1)),
+                  KU.need(K8{}, Con{Ent{id2, w2}, t1}), hadv)),
+              hneed)
+          NatProof.Nat.is_le_succ_inv(KU.need(K0{}, t1), f, hs)
+
+def KU.hneed_done(+R: +List<KU.Entry>, +f: Nat,
+    +hz: {KU.elent(R) == 0n : Nat},
+    +hneed: {Nat.is_le(KU.need(K8{}, R), 1n+f) == True{} : Bool}) ->
+  {Nat.is_le(KU.need(F9{}, Nil{}), f) == True{} : Bool}:
+  match R:
+    case Nil{}:
+      NatProof.Nat.is_le_succ_inv(KU.need(F9{}, Nil{}), f, hneed)
+    case Con{+e, +t1}:
+      Empty.absurd({Nat.is_le(KU.need(F9{}, Nil{}), f) == True{} : Bool},
+        NatProof.NatPrf.zero_ne_succ(KU.elent(t1),
+          Equal.sym(Nat, 1n+KU.elent(t1), 0n, hz)))
