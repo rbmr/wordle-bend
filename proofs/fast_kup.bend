@@ -9387,3 +9387,68 @@ def KU.u32_prod5_nat(+v0: U32, +v1: U32, +v2: U32, +v3: U32, +v4: U32,
     Nat.mul(Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), t4), e4a,
     Equal.cong(Nat, Nat, z => Nat.mul(z, t4), U32.to_nat(w3),
       Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), e3))
+
+# A valid five-letter word has all letters below 32.
+def KU.word_lt32_of_word5_ok(+w: +List<Nat>,
+    +hw: {KU.word5_ok(w) == True{} : Bool}) ->
+  {KU.word_lt32(w) == True{} : Bool}:
+  match w:
+    case Con{+l0, Con{+l1, Con{+l2, Con{+l3, Con{+l4, Nil{}}}}}}:
+      +hrest0 = Bool.and(Nat.is_lt(l1, 26n),
+        Bool.and(Nat.is_lt(l2, 26n),
+          Bool.and(Nat.is_lt(l3, 26n), Nat.is_lt(l4, 26n))))
+      +ha0 = Logic.Proof.and_true_l(Nat.is_lt(l0, 26n), hrest0, hw)
+      +h10 = Logic.Proof.and_true_r(Nat.is_lt(l0, 26n), hrest0, hw)
+      +hrest1 = Bool.and(Nat.is_lt(l2, 26n),
+        Bool.and(Nat.is_lt(l3, 26n), Nat.is_lt(l4, 26n)))
+      +ha1 = Logic.Proof.and_true_l(Nat.is_lt(l1, 26n), hrest1, h10)
+      +h11 = Logic.Proof.and_true_r(Nat.is_lt(l1, 26n), hrest1, h10)
+      +hrest2 = Bool.and(Nat.is_lt(l3, 26n), Nat.is_lt(l4, 26n))
+      +ha2 = Logic.Proof.and_true_l(Nat.is_lt(l2, 26n), hrest2, h11)
+      +h12 = Logic.Proof.and_true_r(Nat.is_lt(l2, 26n), hrest2, h11)
+      +ha3 = Logic.Proof.and_true_l(Nat.is_lt(l3, 26n), Nat.is_lt(l4, 26n), h12)
+      +ha4 = Logic.Proof.and_true_r(Nat.is_lt(l3, 26n), Nat.is_lt(l4, 26n), h12)
+      +h0 = NatProof.Nat.is_lt_le_trans(l0, 26n, 32n, ha0, {==})
+      +h1 = NatProof.Nat.is_lt_le_trans(l1, 26n, 32n, ha1, {==})
+      +h2 = NatProof.Nat.is_lt_le_trans(l2, 26n, 32n, ha2, {==})
+      +h3 = NatProof.Nat.is_lt_le_trans(l3, 26n, 32n, ha3, {==})
+      +h4 = NatProof.Nat.is_lt_le_trans(l4, 26n, 32n, ha4, {==})
+      +hb4 = Logic.Proof.and_intro(Nat.is_lt(l4, 32n), True{}, h4, {==})
+      +hb3 = Logic.Proof.and_intro(Nat.is_lt(l3, 32n),
+        Bool.and(Nat.is_lt(l4, 32n), True{}), h3, hb4)
+      +hb2 = Logic.Proof.and_intro(Nat.is_lt(l2, 32n),
+        Bool.and(Nat.is_lt(l3, 32n),
+          Bool.and(Nat.is_lt(l4, 32n), True{})), h2, hb3)
+      +hb1 = Logic.Proof.and_intro(Nat.is_lt(l1, 32n),
+        Bool.and(Nat.is_lt(l2, 32n),
+          Bool.and(Nat.is_lt(l3, 32n),
+            Bool.and(Nat.is_lt(l4, 32n), True{}))), h1, hb2)
+      Logic.Proof.and_intro(Nat.is_lt(l0, 32n),
+        Bool.and(Nat.is_lt(l1, 32n),
+          Bool.and(Nat.is_lt(l2, 32n),
+            Bool.and(Nat.is_lt(l3, 32n),
+              Bool.and(Nat.is_lt(l4, 32n), True{})))), h0, hb1)
+    case Nil{}:
+      {==}
+    case Con{+h0, Nil{}}:
+      Empty.absurd({KU.word_lt32(Con{h0, Nil{}}) == True{} : Bool},
+        Logic.Proof.false_ne_true(hw))
+    case Con{+h0, Con{+h1, Nil{}}}:
+      Empty.absurd({KU.word_lt32(Con{h0, Con{h1, Nil{}}}) == True{} : Bool},
+        Logic.Proof.false_ne_true(hw))
+    case Con{+h0, Con{+h1, Con{+h2, Nil{}}}}:
+      Empty.absurd({KU.word_lt32(Con{h0, Con{h1, Con{h2, Nil{}}}}) == True{}
+                    : Bool}, Logic.Proof.false_ne_true(hw))
+    case Con{+h0, Con{+h1, Con{+h2, Con{+h3, Nil{}}}}}:
+      Empty.absurd({KU.word_lt32(Con{h0, Con{h1, Con{h2, Con{h3, Nil{}}}}})
+                    == True{} : Bool}, Logic.Proof.false_ne_true(hw))
+    case Con{+h0, Con{+h1, Con{+h2, Con{+h3, Con{+h4x, Con{+h5, +r}}}}}}:
+      Empty.absurd({KU.word_lt32(
+          Con{h0, Con{h1, Con{h2, Con{h3, Con{h4x, Con{h5, r}}}}}})
+        == True{} : Bool}, Logic.Proof.false_ne_true(hw))
+
+# Every position of a valid five-letter word is below 32.
+def KU.nth_lt32_word5(+w: +List<Nat>, +i: Nat,
+    +hw: {KU.word5_ok(w) == True{} : Bool}) ->
+  {Nat.is_lt(KU.nth(i, w), 32n) == True{} : Bool}:
+  KU.nth_lt32_word(w, i, KU.word_lt32_of_word5_ok(w, hw))
