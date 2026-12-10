@@ -4955,3 +4955,77 @@ def PS.le_all_tak_succ(+j: Nat, +xs: +List<PS.Tri>, +key: PS.Tri,
     Equal.cong(+List<PS.Tri>, Bool, z => PS.le_all(key, z),
       PS.tak(1n+j, xs), PS.snoc(PS.tak(j, xs), PS.nth(j, xs)), e1),
     PS.le_all_snoc(PS.tak(j, xs), PS.nth(j, xs), key, hmono, hle))
+
+# ---------------------------------------------------------------------------
+# The last write of the insertion
+# ---------------------------------------------------------------------------
+#
+# Phase 5 writes the key into the slot the loop stopped at. The list before the
+# write is the original prefix with the key's slot duplicated; the bounds the
+# loop carries say that every tuple before the slot is at most the key and
+# every tuple from the slot on is greater, so the write is the insertion.
+
+def PS.ins_write5(+d: Nat, +m: EV.EV.Tr, +base: U32, +j: Nat, +kn: Nat,
+    +y: PS.Tri, +key: PS.Tri, +xs: +List<PS.Tri>,
+    +hd: EV.EV.TDepth(d, m),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
+    +p: Nat,
+    +hp: {Nat.is_le(Nat.add(p, 2n), 31n) == True{} : Bool},
+    +h1j: {Nat.is_lt(1n+j, FT.FT.pow2(p)) == True{} : Bool},
+    +h3d: {Nat.is_le(Nat.mul(1n+j, 3n), FT.FT.pow2(d)) == True{} : Bool},
+    +hbd: {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(1n+j, 3n)),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +hkn: {Nat.is_lt(kn, 1n+j) == True{} : Bool},
+    +hknp: {Nat.is_lt(kn, FT.FT.pow2(p)) == True{} : Bool},
+    +hk3: {Nat.is_lt(Nat.mul(kn, 3n), FT.FT.pow2(d)) == True{} : Bool},
+    +hkb: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(kn, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +hcontent: {PS.tris(m, base, 1n+j)
+                == PS.app(PS.tak(kn, xs), y <> PS.drp(kn, xs))
+                : +List<PS.Tri>},
+    +hg: {PS.gt_all(key, PS.drp(kn, xs)) == True{} : Bool},
+    +hl: {PS.le_all(key, PS.tak(kn, xs)) == True{} : Bool},
+    +hlen: {PS.len(xs) == j : Nat}) ->
+  {PS.tris(PS.vset3(m, U32.add(base, U32.mul(U32.from_nat(kn), 3)), key),
+     base, 1n+j)
+   == PS.ins(key, xs) : +List<PS.Tri>}:
+  +hklen : {Nat.is_le(kn, PS.len(xs)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(kn, j, PS.len(xs),
+      Equal.sym(Nat, PS.len(xs), j, hlen),
+      NatProof.Nat.is_le_of_lt_succ(kn, j, hkn))
+  +eupd : {PS.tris(PS.vset3(m, U32.add(base, U32.mul(U32.from_nat(kn), 3)),
+        key), base, 1n+j)
+           == PS.upd(kn, key, PS.tris(m, base, 1n+j)) : +List<PS.Tri>} =
+    PS.tris_vset3_at(d, m, base, kn, key, 1n+j, hd, hlt, hd30, hzb, p, hp,
+      h1j, h3d, hbd, hkn, hknp, hk3, hkb)
+  +eu2 : {PS.upd(kn, key, PS.tris(m, base, 1n+j))
+          == PS.upd(kn, key, PS.app(PS.tak(kn, xs),
+               y <> PS.drp(kn, xs))) : +List<PS.Tri>} =
+    Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => PS.upd(kn, key, z),
+      PS.tris(m, base, 1n+j),
+      PS.app(PS.tak(kn, xs), y <> PS.drp(kn, xs)), hcontent)
+  +eu3 : {PS.upd(kn, key, PS.app(PS.tak(kn, xs), y <> PS.drp(kn, xs)))
+          == PS.app(PS.tak(kn, xs), key <> PS.drp(kn, xs))
+          : +List<PS.Tri>} =
+    PS.upd_at(kn, xs, y, key, hklen)
+  +eins : {PS.ins(key, xs)
+           == PS.app(PS.tak(kn, xs), key <> PS.drp(kn, xs))
+           : +List<PS.Tri>} =
+    PS.ins_at(xs, key, kn, PS.gt_hd(xs, key), {==}, hl, hg)
+  Equal.trans(+List<PS.Tri>,
+    PS.tris(PS.vset3(m, U32.add(base, U32.mul(U32.from_nat(kn), 3)), key),
+      base, 1n+j),
+    PS.upd(kn, key, PS.tris(m, base, 1n+j)),
+    PS.ins(key, xs), eupd,
+    Equal.trans(+List<PS.Tri>,
+      PS.upd(kn, key, PS.tris(m, base, 1n+j)),
+      PS.app(PS.tak(kn, xs), key <> PS.drp(kn, xs)),
+      PS.ins(key, xs),
+      Equal.trans(+List<PS.Tri>,
+        PS.upd(kn, key, PS.tris(m, base, 1n+j)),
+        PS.upd(kn, key, PS.app(PS.tak(kn, xs), y <> PS.drp(kn, xs))),
+        PS.app(PS.tak(kn, xs), key <> PS.drp(kn, xs)), eu2, eu3),
+      Equal.sym(+List<PS.Tri>, PS.ins(key, xs),
+        PS.app(PS.tak(kn, xs), key <> PS.drp(kn, xs)), eins)))
