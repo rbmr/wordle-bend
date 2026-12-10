@@ -9200,3 +9200,84 @@ def PS.unview_view(a: Array<U32>) -> {EV.EV.unview(EV.EV.view(a)) == a : Array<U
             EV.EV.unview(EV.EV.view(xs)), xs, PS.unview_view(xs)),
           Equal.cong(Array<U32>, Array<U32>, z => ANode{xs, z},
             EV.EV.unview(EV.EV.view(ys)), ys, PS.unview_view(ys))))
+
+# The fuel the code hands the insertion is the bound of its first phase.
+def PS.ins_sneed_hb(+j: Nat, +k: U32, +hk: {k == U32.from_nat(j) : U32},
+    +p: Nat, +hp: {Nat.is_le(Nat.add(p, 2n), 31n) == True{} : Bool},
+    +hcnt: {Nat.is_lt(1n+j, FT.FT.pow2(p)) == True{} : Bool}) ->
+  {Nat.is_le(PS.sneed(P0{}, j),
+             Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n)) == True{} : Bool}:
+  +hdp : {Nat.is_lt(p, 32n) == True{} : Bool} = PS.p_lt32(p, hp)
+  +hknp0 : {Nat.is_lt(j, FT.FT.pow2(p)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(j, 1n+j, FT.FT.pow2(p),
+      NatProof.Nat.is_lt_succ_self(j),
+      NatProof.Nat.is_le_of_lt(1n+j, FT.FT.pow2(p), hcnt))
+  +ekn : {U32.to_nat(k) == j : Nat} =
+    Equal.trans(Nat, U32.to_nat(k), U32.to_nat(U32.from_nat(j)), j,
+      Equal.cong(U32, Nat, U32.to_nat, k, U32.from_nat(j), hk),
+      FT.FT.u32_to_nat_from_nat(p, j, hdp, hknp0))
+  +emul : {Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n)
+           == Nat.add(Nat.mul(j, 8n), 32n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(z, 8n), 32n), U32.to_nat(k), j,
+      ekn)
+  Equal.trans(Bool, Nat.is_le(Nat.add(Nat.mul(j, 8n), 32n),
+      Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n)),
+    Nat.is_le(Nat.add(Nat.mul(j, 8n), 32n), Nat.add(Nat.mul(j, 8n), 32n)),
+    True{},
+    Equal.cong(Nat, Bool, z => Nat.is_le(Nat.add(Nat.mul(j, 8n), 32n), z),
+      Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n),
+      Nat.add(Nat.mul(j, 8n), 32n), emul),
+    NatProof.Nat.is_le_refl(Nat.add(Nat.mul(j, 8n), 32n)))
+
+# The same frame with the array rebuilt from the view: the run reads the view,
+# so the code term it belongs to is the code's call on `EV.unview(m)`, and the
+# fact is a statement about the view alone.
+def PS.ins_cell_at(+d: Nat, +j: Nat, +xs: +List<PS.Tri>, +klb: U32,
+    +kex: U32, +kg: U32, +base: U32, +v: U32, +m: EV.EV.Tr,
+    +hd: EV.EV.TDepth(d, m), +x: U32,
+    +hout: {PS.outside(x, base, 1n+j) == True{} : Bool},
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +k: U32,
+    +hk: {k == U32.from_nat(j) : U32},
+    +hlen: {PS.len(xs) == j : Nat},
+    +hs: {PS.Sorted(xs) == True{} : Bool},
+    +hg: {PS.gt_all(T{klb, kex, kg}, PS.drp(j, xs)) == True{} : Bool},
+    +hcontent: {PS.tris(m, base, 1n+j)
+                == PS.app(PS.tak(j, xs), T{klb, kex, kg} <> PS.drp(j, xs))
+                : +List<PS.Tri>},
+    +hzxs: {PS.zfall(d, xs) == True{} : Bool},
+    +hzkey: {PS.zf3d(d, T{klb, kex, kg}) == True{} : Bool},
+    +hpos: {Nat.is_lt(0n, j) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
+    +p: Nat, +hp: {Nat.is_le(Nat.add(p, 2n), 31n) == True{} : Bool},
+    +hcnt: {Nat.is_lt(1n+j, FT.FT.pow2(p)) == True{} : Bool},
+    +hknp: {Nat.is_lt(j, FT.FT.pow2(p)) == True{} : Bool},
+    +h3d: {Nat.is_le(Nat.mul(1n+j, 3n), FT.FT.pow2(d)) == True{} : Bool},
+    +hbd: {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(1n+j, 3n)),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +h3n: {Nat.is_lt(Nat.mul(1n+j, 3n), FT.FT.pow2(d)) == True{} : Bool},
+    +hbn: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(1n+j, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +hk3: {Nat.is_lt(Nat.mul(j, 3n), FT.FT.pow2(d)) == True{} : Bool},
+    +hkb: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(j, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +dec: Bool, +edec: PS.Dec(P0{}, dec, klb, kex, kg, 0, 0, 0, v),
+    +sh: PS.Shift(P0{}, klb, kex, kg, 0, 0, 0)) ->
+  {EV.EV.vget(EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0,
+      k, klb, kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))), x)
+   == EV.EV.vget(m, x) : U32}:
+  PS.ins_frame_of(d, j, xs, klb, kex, kg, base, x, v, m, k,
+    EV.EV.unview(m),
+    P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb, kex, kg,
+      base, 0, 0, 0, (EV.EV.unview(m), v)),
+    {==},
+    PS.ins_gen(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), P0{}, k, klb, kex,
+      kg, base, 0, 0, 0, EV.EV.unview(m), v, d, m, hd, x, m, {==}, j, xs,
+      T{klb, kex, kg}, j, hk, hlen,
+      NatProof.Nat.is_le_refl(j), hs, hg, hcontent, hlt, hd30, hzb, p, hp,
+      hcnt, h3d, hbd, h3n, hbn, hknp, hk3, hkb,
+      NatProof.Nat.is_lt_succ_self(j), hout, hzxs, hzkey, hzx, hpos, dec,
+      edec, sh, PS.ins_sneed_hb(j, k, hk, p, hp, hcnt), Arr.DPair{
+        EV.EV.view_unview(m), {==}}))
