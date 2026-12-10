@@ -9622,3 +9622,101 @@ def KU.classes_le_prod_min(+w: +List<Nat>, +S: +List<+List<Nat>>, +k: U32,
           KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),KU.prof_bu(S),KU.prof_cd(S))),
           KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),KU.prof_bu(S),KU.prof_cd(S)))),
       U32.to_nat(k)), 243n, hm1, h243)
+
+# The minimum is the left argument when it is smaller.
+def KU.nat_min_eq_l_of_lt(+a: Nat, +b: Nat,
+    +h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.min(a, b) == a : Nat}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.min(0n, 0n) == 0n : Nat},
+        Logic.Proof.false_ne_true(h))
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      Empty.absurd({Nat.min(1n+ap, 0n) == 1n+ap : Nat},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      Equal.cong(Nat, Nat, z => 1n+z, Nat.min(ap, bp), ap,
+        KU.nat_min_eq_l_of_lt(ap, bp, h))
+
+# The minimum is the right argument when the left is not smaller.
+def KU.nat_min_eq_r_of_not_lt(+a: Nat, +b: Nat,
+    +h: {Nat.is_lt(a, b) == False{} : Bool}) ->
+  {Nat.min(a, b) == b : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      Empty.absurd({Nat.min(0n, 1n+bp) == 1n+bp : Nat},
+        Logic.Proof.true_ne_false(h))
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      Equal.cong(Nat, Nat, z => 1n+z, Nat.min(ap, bp), bp,
+        KU.nat_min_eq_r_of_not_lt(ap, bp, h))
+
+# `U32.min` picks the left argument when its comparison is true.
+def KU.u32_min_true(+a: U32, +b: U32, q: Bool,
+    +eu: {q == U32.is_lt(a, b) : Bool},
+    +hq: {q == True{} : Bool}) ->
+  {U32.min(a, b) == a : U32}:
+  match a b:
+    case U32{+x} U32{+y}:
+      +h : {U32.is_lt(U32{x}, U32{y}) == True{} : Bool} =
+        Equal.trans(Bool, U32.is_lt(U32{x}, U32{y}), q, True{},
+          Equal.sym(Bool, q, U32.is_lt(U32{x}, U32{y}), eu), hq)
+      Equal.trans(U32, U32.min(U32{x}, U32{y}),
+        Bool.pick(U32, True{}, U32{x}, U32{y}), U32{x},
+        Equal.cong(Bool, U32, z => Bool.pick(U32, z, U32{x}, U32{y}),
+          U32.is_lt(U32{x}, U32{y}), True{}, h), {==})
+
+# `U32.min` picks the right argument when its comparison is false.
+def KU.u32_min_false(+a: U32, +b: U32, q: Bool,
+    +eu: {q == U32.is_lt(a, b) : Bool},
+    +hq: {q == False{} : Bool}) ->
+  {U32.min(a, b) == b : U32}:
+  match a b:
+    case U32{+x} U32{+y}:
+      +h : {U32.is_lt(U32{x}, U32{y}) == False{} : Bool} =
+        Equal.trans(Bool, U32.is_lt(U32{x}, U32{y}), q, False{},
+          Equal.sym(Bool, q, U32.is_lt(U32{x}, U32{y}), eu), hq)
+      Equal.trans(U32, U32.min(U32{x}, U32{y}),
+        Bool.pick(U32, False{}, U32{x}, U32{y}), U32{y},
+        Equal.cong(Bool, U32, z => Bool.pick(U32, z, U32{x}, U32{y}),
+          U32.is_lt(U32{x}, U32{y}), False{}, h), {==})
+
+def KU.u32_min_nat_q(+a: U32, +b: U32, q: Bool,
+    +eu: {q == U32.is_lt(a, b) : Bool},
+    +en: {q == Nat.is_lt(U32.to_nat(a), U32.to_nat(b)) : Bool}) ->
+  {U32.to_nat(U32.min(a, b))
+   == Nat.min(U32.to_nat(a), U32.to_nat(b)) : Nat}:
+  match q:
+    case True{}:
+      +hlt : {Nat.is_lt(U32.to_nat(a), U32.to_nat(b)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(U32.to_nat(a), U32.to_nat(b)), q, True{},
+          Equal.sym(Bool, q, Nat.is_lt(U32.to_nat(a), U32.to_nat(b)), en), {==})
+      +hm = KU.nat_min_eq_l_of_lt(U32.to_nat(a), U32.to_nat(b), hlt)
+      +em = KU.u32_min_true(a, b, q, eu, {==})
+      Equal.trans(Nat, U32.to_nat(U32.min(a, b)), U32.to_nat(a),
+        Nat.min(U32.to_nat(a), U32.to_nat(b)),
+        Equal.cong(U32, Nat, U32.to_nat, U32.min(a, b), a, em),
+        Equal.sym(Nat, Nat.min(U32.to_nat(a), U32.to_nat(b)),
+          U32.to_nat(a), hm))
+    case False{}:
+      +hlt : {Nat.is_lt(U32.to_nat(a), U32.to_nat(b)) == False{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(U32.to_nat(a), U32.to_nat(b)), q, False{},
+          Equal.sym(Bool, q, Nat.is_lt(U32.to_nat(a), U32.to_nat(b)), en), {==})
+      +hm = KU.nat_min_eq_r_of_not_lt(U32.to_nat(a), U32.to_nat(b), hlt)
+      +em = KU.u32_min_false(a, b, q, eu, {==})
+      Equal.trans(Nat, U32.to_nat(U32.min(a, b)), U32.to_nat(b),
+        Nat.min(U32.to_nat(a), U32.to_nat(b)),
+        Equal.cong(U32, Nat, U32.to_nat, U32.min(a, b), b, em),
+        Equal.sym(Nat, Nat.min(U32.to_nat(a), U32.to_nat(b)),
+          U32.to_nat(b), hm))
+
+# `U32.min` agrees with `Nat.min` through `to_nat`.
+def KU.u32_min_nat(+a: U32, +b: U32) ->
+  {U32.to_nat(U32.min(a, b))
+   == Nat.min(U32.to_nat(a), U32.to_nat(b)) : Nat}:
+  KU.u32_min_nat_q(a, b, U32.is_lt(a, b), {==}, FU.FU.u32_is_lt_nat(a, b))
