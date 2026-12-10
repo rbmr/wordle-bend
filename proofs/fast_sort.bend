@@ -6251,11 +6251,14 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
     +hb: {Nat.is_le(PS.sneed(P3{}, kn), 1n+f) == True{} : Bool},
     inv: PS.InsInv(P3{}, kn, xs, m, a, v, plb, pex, pg),
     c4: (@b: Array<U32> -> @w: U32 ->
+         {PS.tgt_b(T{plb, pex, v}, T{klb, kex, kg}) == True{} : Bool} ->
          PS.InsInv(P4{}, kn, xs, m, b, w, plb, pex, v) ->
+         {Nat.is_le(PS.sneed(P4{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P4{}, k, klb, kex, kg, base, plb, pex, v, (b, w), j, xs,
            x, m0)),
     c5: (@b: Array<U32> -> @w: U32 ->
          PS.InsInv(P5{}, kn, xs, m, b, w, plb, pex, v) ->
+         {Nat.is_le(PS.sneed(P5{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P5{}, k, klb, kex, kg, base, plb, pex, v, (b, w), j, xs,
            x, m0))) ->
   PS.GenS(1n+f, P3{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0):
@@ -6315,6 +6318,9 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
         PS.sel_tgt(T{plb, pex, v}, T{klb, kex, kg}, hplb2, hpex2, hpg2, hklb,
           hkex, hkg)
       +idx : U32 = U32.add(base, U32.mul(k, 3))
+          +hd4 : {Nat.is_le(PS.sneed(P4{}, kn), f) == True{} : Bool} =
+            NatProof.Nat.le_fuel(PS.sneed(P4{}, kn), PS.sneed(P3{}, kn), f,
+              PS.need_lt(kn, 28n, 29n, {==}), hb)
           +dT : {PS.tgt_b(T{plb, pex, v}, T{klb, kex, kg}) == True{}
                  : Bool} =
             Equal.sym(Bool, dec, PS.tgt_b(T{plb, pex, v}, T{klb, kex, kg}),
@@ -6346,7 +6352,7 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
                   PS.code_next(f, k, klb, kex, kg, base, plb, pex, v,
                     A.sel(P.tgt(plb, pex, v, klb, kex, kg), 4, 5), 4, eph4,
                     Array.get(U32, a, idx), (a4, w3), e03)),
-                c4(a4, w3, inv4)))
+                c4(a4, w3, dT, inv4, hd4)))
         case False{}:
           match kn:
             case 0n:
@@ -6406,6 +6412,9 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
                  : Bool} =
             Equal.sym(Bool, dec, PS.tgt_b(T{plb, pex, v}, T{klb, kex, kg}),
               edec)
+          +hd5 : {Nat.is_le(PS.sneed(P5{}, kn), f) == True{} : Bool} =
+            NatProof.Nat.le_fuel(PS.sneed(P5{}, kn), PS.sneed(P3{}, kn), f,
+              PS.need_lt(kn, 27n, 29n, {==}), hb)
           +eph5 : {A.sel(P.tgt(plb, pex, v, klb, kex, kg), 4, 5) == 5 : U32} =
             Equal.trans(U32, A.sel(P.tgt(plb, pex, v, klb, kex, kg), 4, 5),
               FA.FA.pick(PS.tgt_b(T{plb, pex, v}, T{klb, kex, kg}), 4, 5),
@@ -6433,7 +6442,7 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
                   PS.code_next(f, k, klb, kex, kg, base, plb, pex, v,
                     A.sel(P.tgt(plb, pex, v, klb, kex, kg), 4, 5), 5, eph5,
                     Array.get(U32, a, idx), (a4, w3), e03)),
-                c5(a4, w3, inv5)))
+                c5(a4, w3, inv5, hd5)))
 
 # ---------------------------------------------------------------------------
 # Phases 0, 1 and 2: the three reads
@@ -6460,6 +6469,7 @@ def PS.p0_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
     inv: PS.InsInv(P0{}, kn, xs, m, a, v, plb, pex, pg),
     c1: (@b: Array<U32> -> @w: U32 ->
          PS.InsInv(P1{}, kn, xs, m, b, w, 0, 0, 0) ->
+         {Nat.is_le(PS.sneed(P1{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P1{}, k, klb, kex, kg, base, 0, 0, 0, (b, w), j, xs, x,
            m0))) ->
   PS.GenS(1n+f, P0{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x,
@@ -6541,7 +6551,7 @@ def PS.p0_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                   PS.code_next(f, k, klb, kex, kg, base, 0, 0, 0,
                     A.sel(A.eq01(k, 0), 5, 1), 1, esel, Array.get(U32, a, i0),
                     (a1, w), e01)),
-                c1(a1, w, inv1)))
+                c1(a1, w, inv1, hbf)))
 def PS.p1_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
     +plb: U32, +pex: U32, +pg: U32, a: Array<U32>, +v: U32,
     +d: Nat, +m: EV.EV.Tr, +x: U32, +m0: EV.EV.Tr,
@@ -6557,6 +6567,7 @@ def PS.p1_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
     inv: PS.InsInv(P1{}, kn, xs, m, a, v, plb, pex, pg),
     c2: (@b: Array<U32> -> @w: U32 ->
          PS.InsInv(P2{}, kn, xs, m, b, w, v, 0, 0) ->
+         {Nat.is_le(PS.sneed(P2{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P2{}, k, klb, kex, kg, base, v, 0, 0, (b, w), j, xs, x,
            m0))) ->
   PS.GenS(1n+f, P1{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x,
@@ -6635,7 +6646,7 @@ def PS.p1_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
               P.ins_go(f, 2, k, klb, kex, kg, base, v, 0, 0, (a1, w)),
               PS.code_next(f, k, klb, kex, kg, base, v, 0, 0, 2, 2, {==},
                 Array.get(U32, a, i1), (a1, w), e01)),
-            c2(a1, w, inv2)))
+            c2(a1, w, inv2, hbf)))
 def PS.p2_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
     +plb: U32, +pex: U32, +pg: U32, a: Array<U32>, +v: U32,
     +d: Nat, +m: EV.EV.Tr, +x: U32, +m0: EV.EV.Tr,
@@ -6653,6 +6664,7 @@ def PS.p2_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
          PS.InsInv(P3{}, kn, xs, m, b, w, plb, v, 0) ->
          @dec: Bool ->
          {dec == PS.tgt_b(T{plb, v, w}, T{klb, kex, kg}) : Bool} ->
+         {Nat.is_le(PS.sneed(P3{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P3{}, k, klb, kex, kg, base, plb, v, 0, (b, w), j, xs, x,
            m0))) ->
   PS.GenS(1n+f, P2{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x,
@@ -6734,8 +6746,8 @@ def PS.p2_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
               P.ins_go(f, 3, k, klb, kex, kg, base, plb, v, 0, (a1, w)),
               PS.code_next(f, k, klb, kex, kg, base, plb, v, 0, 3, 3, {==},
                 Array.get(U32, a, i2), (a1, w), e01)),
-            c3(a1, w, inv3, PS.tgt_b(T{plb, v, w}, T{klb, kex, kg}),
-              {==})))
+            c3(a1, w, inv3, PS.tgt_b(T{plb, v, w}, T{klb, kex, kg}), {==},
+              hbf)))
 
 # The fuel of the last shift: phase 4 with one slot to go hands the loop to
 # phase 5 with none.
