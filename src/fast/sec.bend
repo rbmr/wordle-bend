@@ -172,8 +172,8 @@ def cnt_go(+fuel: Nat, +ph: U32, +j: U32, +lim: U32, +g: U32, +i: U32,
 
 def cnt(+g: U32, +sb: U32, +n: U32, +skip: U32, +dep: U32,
         +c: U32, +gg: U32, a: Array<U32>) -> Array<U32>:
-  +fuel = Nat.add(Nat.add(Nat.mul(U32.to_nat(n), 8n), 68n),
-                  Nat.mul(U32.to_nat(n), 4n))
+  +fuel = Nat.add(Nat.add(Nat.add(Nat.mul(U32.to_nat(n), 8n), 68n),
+                  Nat.mul(U32.to_nat(n), 4n)), 243n)
   cnt_go(fuel, 9, 0, 0, g, 0, n, sb, skip, dep, c, gg, 0, 0, 0, 0, 0, 0, 0,
          Array.get(U32, a, dirty(dep, c, gg)))
 

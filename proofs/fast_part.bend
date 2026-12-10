@@ -5240,7 +5240,8 @@ def SP.cntv(+fuel: Nat, +ph: U32, +j: U32, +lim: U32, +g: U32, +i: U32,
           EV.EV.vset(m7, S.dirty(dep, c, gg), t)
 
 def SP.cnt_fuel(+n: U32) -> Nat:
-  Nat.add(Nat.add(Nat.mul(U32.to_nat(n), 8n), 68n), Nat.mul(U32.to_nat(n), 4n))
+  Nat.add(Nat.add(Nat.add(Nat.mul(U32.to_nat(n), 8n), 68n),
+                  Nat.mul(U32.to_nat(n), 4n)), 243n)
 
 def SP.cntv_run(+g: U32, +sb: U32, +n: U32, +skip: U32, +dep: U32,
     +c: U32, +gg: U32, +m: EV.EV.Tr) -> EV.EV.Tr:
@@ -7088,9 +7089,10 @@ def SP.nat_add_mul_r(+a: Nat, +b: Nat, +n: Nat) ->
           Nat.add(Nat.mul(np, a), Nat.mul(np, b)), Nat.mul(np, Nat.add(a, b)), ih))
 
 def SP.cnt_fuel_eq_12(+n: U32) ->
-  {SP.cnt_fuel(n) == 1n+Nat.add(Nat.add(Nat.mul(9n, U32.to_nat(n)), 66n),
+  {SP.cnt_fuel(n) == 1n+Nat.add(Nat.add(Nat.add(Nat.mul(9n, U32.to_nat(n)), 66n), 243n),
                                 Nat.add(Nat.mul(3n, U32.to_nat(n)), 1n)) : Nat}:
   +N = U32.to_nat(n)
+  +Y = Nat.add(Nat.mul(N, 8n), Nat.mul(N, 4n))
   +e1 : {Nat.add(Nat.add(Nat.mul(N, 8n), 68n), Nat.mul(N, 4n))
          == Nat.add(Nat.add(Nat.mul(N, 8n), Nat.mul(N, 4n)), 68n) : Nat} =
     Equal.trans(Nat,
@@ -7108,6 +7110,15 @@ def SP.cnt_fuel_eq_12(+n: U32) ->
         Equal.sym(Nat, Nat.add(Nat.add(Nat.mul(N, 8n), Nat.mul(N, 4n)), 68n),
           Nat.add(Nat.mul(N, 8n), Nat.add(Nat.mul(N, 4n), 68n)),
           NatProof.NatPrf.add_assoc(Nat.mul(N, 8n), Nat.mul(N, 4n), 68n))))
+  +e1n : {SP.cnt_fuel(n) == Nat.add(Y, 311n) : Nat} =
+    Equal.trans(Nat,
+      SP.cnt_fuel(n),
+      Nat.add(Nat.add(Y, 68n), 243n),
+      Nat.add(Y, 311n),
+      Equal.cong(Nat, Nat, z => Nat.add(z, 243n),
+        Nat.add(Nat.add(Nat.mul(N, 8n), 68n), Nat.mul(N, 4n)),
+        Nat.add(Y, 68n), e1),
+      NatProof.NatPrf.add_assoc(Y, 68n, 243n))
   +e2 : {Nat.add(Nat.mul(N, 8n), Nat.mul(N, 4n)) == Nat.mul(12n, N) : Nat} =
     Equal.trans(Nat, Nat.add(Nat.mul(N, 8n), Nat.mul(N, 4n)), Nat.mul(N, 12n), Nat.mul(12n, N),
       SP.nat_add_mul_r(8n, 4n, N), CB.CB.mul_comm(N, 12n))
@@ -7160,68 +7171,106 @@ def SP.cnt_fuel_eq_12(+n: U32) ->
             NatProof.NatPrf.add_assoc(Nat.mul(9n, N), Nat.mul(3n, N), 67n)))),
       Equal.cong(Nat, Nat, z => Nat.add(z, 67n),
         Nat.add(Nat.mul(9n, N), Nat.mul(3n, N)), Nat.mul(12n, N), e3))
-  Equal.trans(Nat, SP.cnt_fuel(n), Nat.add(Nat.mul(12n, N), 68n),
-    1n+Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)),
-    Equal.trans(Nat, SP.cnt_fuel(n), Nat.add(Nat.add(Nat.mul(N, 8n), Nat.mul(N, 4n)), 68n),
-      Nat.add(Nat.mul(12n, N), 68n), e1,
-      Equal.cong(Nat, Nat, z => Nat.add(z, 68n),
-        Nat.add(Nat.mul(N, 8n), Nat.mul(N, 4n)), Nat.mul(12n, N), e2)),
-    Equal.trans(Nat, Nat.add(Nat.mul(12n, N), 68n),
-      1n+Nat.add(Nat.mul(12n, N), 67n),
-      1n+Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)),
-      NatProof.NatPrf.add_succ(Nat.mul(12n, N), 67n),
-      Equal.cong(Nat, Nat, z => 1n+z, Nat.add(Nat.mul(12n, N), 67n),
-        Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)),
-        Equal.sym(Nat, Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)),
-          Nat.add(Nat.mul(12n, N), 67n), e4))))
+  +e4n : {Nat.add(Nat.add(Nat.add(Nat.mul(9n, N), 66n), 243n), Nat.add(Nat.mul(3n, N), 1n))
+          == Nat.add(Nat.mul(12n, N), 310n) : Nat} =
+    Equal.trans(Nat,
+      Nat.add(Nat.add(Nat.add(Nat.mul(9n, N), 66n), 243n), Nat.add(Nat.mul(3n, N), 1n)),
+      Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(243n, Nat.add(Nat.mul(3n, N), 1n))),
+      Nat.add(Nat.mul(12n, N), 310n),
+      NatProof.NatPrf.add_assoc(Nat.add(Nat.mul(9n, N), 66n), 243n, Nat.add(Nat.mul(3n, N), 1n)),
+      Equal.trans(Nat,
+        Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(243n, Nat.add(Nat.mul(3n, N), 1n))),
+        Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.add(Nat.mul(3n, N), 1n), 243n)),
+        Nat.add(Nat.mul(12n, N), 310n),
+        Equal.cong(Nat, Nat, z => Nat.add(Nat.add(Nat.mul(9n, N), 66n), z),
+          Nat.add(243n, Nat.add(Nat.mul(3n, N), 1n)),
+          Nat.add(Nat.add(Nat.mul(3n, N), 1n), 243n),
+          NatProof.NatPrf.add_comm(243n, Nat.add(Nat.mul(3n, N), 1n))),
+        Equal.trans(Nat,
+          Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.add(Nat.mul(3n, N), 1n), 243n)),
+          Nat.add(Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)), 243n),
+          Nat.add(Nat.mul(12n, N), 310n),
+          Equal.sym(Nat,
+            Nat.add(Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)), 243n),
+            Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.add(Nat.mul(3n, N), 1n), 243n)),
+            NatProof.NatPrf.add_assoc(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n), 243n)),
+          Equal.trans(Nat,
+            Nat.add(Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)), 243n),
+            Nat.add(Nat.add(Nat.mul(12n, N), 67n), 243n),
+            Nat.add(Nat.mul(12n, N), 310n),
+            Equal.cong(Nat, Nat, z => Nat.add(z, 243n),
+              Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)),
+              Nat.add(Nat.mul(12n, N), 67n), e4),
+            NatProof.NatPrf.add_assoc(Nat.mul(12n, N), 67n, 243n)))))
+  Equal.trans(Nat, SP.cnt_fuel(n), Nat.add(Nat.mul(12n, N), 311n),
+    1n+Nat.add(Nat.add(Nat.add(Nat.mul(9n, N), 66n), 243n), Nat.add(Nat.mul(3n, N), 1n)),
+    Equal.trans(Nat, SP.cnt_fuel(n), Nat.add(Y, 311n), Nat.add(Nat.mul(12n, N), 311n),
+      e1n,
+      Equal.cong(Nat, Nat, z => Nat.add(z, 311n), Y, Nat.mul(12n, N), e2)),
+    Equal.trans(Nat, Nat.add(Nat.mul(12n, N), 311n),
+      1n+Nat.add(Nat.mul(12n, N), 310n),
+      1n+Nat.add(Nat.add(Nat.add(Nat.mul(9n, N), 66n), 243n), Nat.add(Nat.mul(3n, N), 1n)),
+      NatProof.NatPrf.add_succ(Nat.mul(12n, N), 310n),
+      Equal.cong(Nat, Nat, z => 1n+z, Nat.add(Nat.mul(12n, N), 310n),
+        Nat.add(Nat.add(Nat.add(Nat.mul(9n, N), 66n), 243n), Nat.add(Nat.mul(3n, N), 1n)),
+        Equal.sym(Nat, Nat.add(Nat.add(Nat.add(Nat.mul(9n, N), 66n), 243n), Nat.add(Nat.mul(3n, N), 1n)),
+          Nat.add(Nat.mul(12n, N), 310n), e4n))))
 
 def SP.cnt_fuel_after(+n: U32, +lim: U32) -> Nat:
-  Nat.sub(Nat.add(Nat.add(Nat.mul(9n, U32.to_nat(n)), 66n),
+  Nat.sub(Nat.add(Nat.add(Nat.add(Nat.mul(9n, U32.to_nat(n)), 66n), 243n),
                   Nat.add(Nat.mul(3n, U32.to_nat(n)), 1n)),
           U32.to_nat(lim))
 
+# The kept count from the previous scan is below 255 by `SP.cnt_inv`, which is
+# below the room `9*n + 66 + 243` in the count fuel for every `n`.
+def SP.dirty_bound(+m0: EV.EV.Tr, +dep: U32, +c: U32, +gg: U32, +n: U32,
+    +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(EV.EV.vget(m0, S.dirty(dep, c, gg))),
+             Nat.add(Nat.add(Nat.mul(9n, U32.to_nat(n)), 66n), 243n)) == True{} : Bool}:
+  +lim = EV.EV.vget(m0, S.dirty(dep, c, gg))
+  +L = U32.to_nat(lim)
+  +N = U32.to_nat(n)
+  +A = Nat.add(Nat.mul(9n, N), 66n)
+  +hlt255 : {U32.is_lt(lim, 255) == True{} : Bool} =
+    Logic.Proof.and_true_l(U32.is_lt(lim, 255),
+      Bool.and(SP.ne_lt_255(m0, dep, c, gg, L),
+               SP.cnt_zero_outside_go(m0, m0, dep, c, gg, L, 0n, 255n)), hinv)
+  +hL255 : {Nat.is_le(L, 255n) == True{} : Bool} =
+    NatProof.Nat.is_le_of_lt(L, 255n, SP.nat_lt_of_u32(lim, 255, hlt255))
+  +h255_309 : {Nat.is_le(255n, 309n) == True{} : Bool} = {==}
+  +hL309 : {Nat.is_le(L, 309n) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(L, 255n, 309n, hL255, h255_309)
+  +h309raw : {Nat.is_le(Nat.add(66n, 243n), Nat.add(A, 243n)) == True{} : Bool} =
+    FT.FT.nat_add_le_add(66n, A, 243n, 243n,
+      FT.FT.nat_le_add_r(Nat.mul(9n, N), 66n), NatProof.Nat.is_le_refl(243n))
+  +h309 : {Nat.is_le(309n, Nat.add(A, 243n)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(A, 243n), Nat.add(66n, 243n), 309n, {==}, h309raw)
+  NatProof.Nat.is_le_trans(L, 309n, Nat.add(A, 243n), hL309, h309)
+
 def SP.cnt_fuel_split(+n: U32, +lim: U32,
-    +hn: {U32.is_lt(n, 65536) == True{} : Bool},
-    +hlim: {U32.is_le(lim, U32.add(U32.mul(9, n), 66)) == True{} : Bool}) ->
+    +hlim: {Nat.is_le(U32.to_nat(lim), Nat.add(Nat.add(Nat.mul(9n, U32.to_nat(n)), 66n), 243n)) == True{} : Bool}) ->
   Arr.Arr.DPair<
     {SP.cnt_fuel(n) == 1n+Nat.add(U32.to_nat(lim), SP.cnt_fuel_after(n, lim)) : Nat},
     {Nat.is_le(Nat.add(Nat.mul(3n, U32.to_nat(n)), 1n), SP.cnt_fuel_after(n, lim)) == True{} : Bool}>:
   +N = U32.to_nat(n)
   +L = U32.to_nat(lim)
-  +hzn = SP.u32_zero_from_of_lt_pow2(16n, n, {==}, hn)
-  +em9 : {U32.to_nat(U32.mul(9, n)) == Nat.mul(9n, N) : Nat} =
-    FM.FM.u32_mul_nat(9, n, 4n, 16n, {==}, hzn, {==})
-  +h9n_lt : {U32.is_lt(U32.mul(9, n), 1073741824) == True{} : Bool} =
-    SP.u32_mul_lt_pow2(9, n, 4n, 16n, 30n, {==}, hzn, {==}, {==})
-  +ea : {U32.to_nat(U32.add(U32.mul(9, n), 66)) == Nat.add(Nat.mul(9n, N), 66n) : Nat} =
-    Equal.trans(Nat, U32.to_nat(U32.add(U32.mul(9, n), 66)),
-      Nat.add(U32.to_nat(U32.mul(9, n)), 66n), Nat.add(Nat.mul(9n, N), 66n),
-      GL.GL.add_nat(U32.mul(9, n), 66, h9n_lt, {==}),
-      Equal.cong(Nat, Nat, z => Nat.add(z, 66n), U32.to_nat(U32.mul(9, n)), Nat.mul(9n, N), em9))
-  +hL_le : {Nat.is_le(L, Nat.add(Nat.mul(9n, N), 66n)) == True{} : Bool} =
-    NatProof.Nat.is_le_eq_r(L, U32.to_nat(U32.add(U32.mul(9, n), 66)),
-      Nat.add(Nat.mul(9n, N), 66n), ea, SP.nat_le_of_u32(lim, U32.add(U32.mul(9, n), 66), hlim))
-  +h_add_le : {Nat.is_le(Nat.add(L, Nat.add(Nat.mul(3n, N), 1n)),
-                         Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n))) == True{} : Bool} =
-    NatProof.Nat.is_le_add_r(L, Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n), hL_le)
-  +hL_tot : {Nat.is_le(L, Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n))) == True{} : Bool} =
-    NatProof.Nat.is_le_trans(L, Nat.add(Nat.mul(9n, N), 66n),
-      Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)), hL_le,
-      FT.FT.nat_le_add_l(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)))
+  +A = Nat.add(Nat.mul(9n, N), 66n)
+  +TT = Nat.add(Nat.add(A, 243n), Nat.add(Nat.mul(3n, N), 1n))
+  +h_add_le : {Nat.is_le(Nat.add(L, Nat.add(Nat.mul(3n, N), 1n)), TT) == True{} : Bool} =
+    NatProof.Nat.is_le_add_r(L, Nat.add(A, 243n), Nat.add(Nat.mul(3n, N), 1n), hlim)
+  +hL_tot : {Nat.is_le(L, TT) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(L, Nat.add(A, 243n), TT, hlim,
+      FT.FT.nat_le_add_l(Nat.add(A, 243n), Nat.add(Nat.mul(3n, N), 1n)))
   +eq_fuel : {SP.cnt_fuel(n) == 1n+Nat.add(L, SP.cnt_fuel_after(n, lim)) : Nat} =
-    Equal.trans(Nat, SP.cnt_fuel(n),
-      1n+Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)),
+    Equal.trans(Nat, SP.cnt_fuel(n), 1n+TT,
       1n+Nat.add(L, SP.cnt_fuel_after(n, lim)),
       SP.cnt_fuel_eq_12(n),
-      Equal.cong(Nat, Nat, z => 1n+z,
-        Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)),
+      Equal.cong(Nat, Nat, z => 1n+z, TT,
         Nat.add(L, SP.cnt_fuel_after(n, lim)),
-        Equal.sym(Nat, Nat.add(L, SP.cnt_fuel_after(n, lim)),
-          Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)),
-          SP.nat_add_sub_eq(L, Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)), hL_tot))))
+        Equal.sym(Nat, Nat.add(L, SP.cnt_fuel_after(n, lim)), TT,
+          SP.nat_add_sub_eq(L, TT, hL_tot))))
   +hle_after : {Nat.is_le(Nat.add(Nat.mul(3n, N), 1n), SP.cnt_fuel_after(n, lim)) == True{} : Bool} =
-    SP.nat_le_sub_of_add_le(L, Nat.add(Nat.mul(3n, N), 1n),
-      Nat.add(Nat.add(Nat.mul(9n, N), 66n), Nat.add(Nat.mul(3n, N), 1n)), h_add_le)
+    SP.nat_le_sub_of_add_le(L, Nat.add(Nat.mul(3n, N), 1n), TT, h_add_le)
   Arr.DPair{eq_fuel, hle_after}
 
 # ---------------------------------------------------------------------------
@@ -9616,7 +9665,6 @@ def SP.cntv_run_spec(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +hzi: {Arr.Arr.u32_zero_from(d, idx) == True{} : Bool},
     +hdj: {SP.cnt_disj(dep, c, gg, idx) == True{} : Bool}) ->
@@ -9626,7 +9674,6 @@ def SP.cntv_run_spec(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
   +lim = EV.EV.vget(m0, S.dirty(dep, c, gg))
   +L = U32.to_nat(lim)
   +N = U32.to_nat(n)
-  +hn65 : {U32.is_lt(n, 65536) == True{} : Bool} = SP.u32_le_lt_trans(n, c, 65536, hnle, hc)
   +hlim255 = Logic.Proof.and_true_l(U32.is_lt(lim, 255),
                Bool.and(SP.ne_lt_255(m0, dep, c, gg, L),
                         SP.cnt_zero_outside_go(m0, m0, dep, c, gg, L, 0n, 255n)), hinv)
@@ -9637,7 +9684,7 @@ def SP.cntv_run_spec(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
               SP.cnt_zero_outside_go(m0, m0, dep, c, gg, L, 0n, 255n), hinv_r)
   +hczo0 = Logic.Proof.and_true_r(SP.ne_lt_255(m0, dep, c, gg, L),
              SP.cnt_zero_outside_go(m0, m0, dep, c, gg, L, 0n, 255n), hinv_r)
-  +fsp = SP.cnt_fuel_split(n, lim, hn65, hlim_fuel)
+  +fsp = SP.cnt_fuel_split(n, lim, SP.dirty_bound(m0, dep, c, gg, n, hinv))
   +f_after = SP.cnt_fuel_after(n, lim)
   +efuel = SP.dfst(
              {SP.cnt_fuel(n) == 1n+Nat.add(L, f_after) : Nat},
@@ -9769,7 +9816,6 @@ def SP.cnt_ok(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +c: U32, +gg: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0)) ->
   SP.CntPost(m0, EV.EV.view(S.cnt(g, sb, n, SP.noskip(), dep, c, gg, a)), g, sb, n, dep, c, gg):
   +ev = SP.cnt_view(g, sb, n, SP.noskip(), dep, c, gg, a, m0, evm)
@@ -9782,7 +9828,7 @@ def SP.cnt_ok(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +c: U32, +gg: U32,
     {EV.EV.vget(SP.cntv_run(g, sb, n, SP.noskip(), dep, c, gg, m0), sb) == EV.EV.vget(m0, sb) : U32},
     SP.cntv_run_spec(d, m0, g, sb, n, dep, c, gg, sb,
       hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-      hids, hfb, hinv, hlim_fuel, hd,
+      hids, hfb, hinv, hd,
       SP.zf_of_lt_cnt(d, c, gg, sb, hlay, hdlt, hfit, hsb_nat),
       SP.cnt_disj_of_lt_cnt(dep, c, gg, sb, hlay, hdep, hsb_nat)))
 
@@ -9825,7 +9871,6 @@ def SP.cnt_inv_post(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +c: U32, +gg
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0)) ->
   {SP.cnt_inv(EV.EV.view(S.cnt(g, sb, n, SP.noskip(), dep, c, gg, a)), dep, c, gg) == True{} : Bool}:
   +ev = SP.cnt_view(g, sb, n, SP.noskip(), dep, c, gg, a, m0, evm)
@@ -9840,7 +9885,7 @@ def SP.cnt_inv_post(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +c: U32, +gg
       {EV.EV.vget(SP.cntv_run(g, sb, n, SP.noskip(), dep, c, gg, m0), sb) == EV.EV.vget(m0, sb) : U32},
       SP.cntv_run_spec(d, m0, g, sb, n, dep, c, gg, sb,
         hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-        hids, hfb, hinv, hlim_fuel, hd,
+        hids, hfb, hinv, hd,
         SP.zf_of_lt_cnt(d, c, gg, sb, hlay, hdlt, hfit, hsb_nat),
         SP.cnt_disj_of_lt_cnt(dep, c, gg, sb, hlay, hdep, hsb_nat))))
 
@@ -9860,7 +9905,6 @@ def SP.cnt_frame(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +c: U32, +gg: U
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +hzi: {Arr.Arr.u32_zero_from(d, idx) == True{} : Bool},
     +hdj: {SP.cnt_disj(dep, c, gg, idx) == True{} : Bool}) ->
@@ -9874,7 +9918,7 @@ def SP.cnt_frame(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +c: U32, +gg: U
     {EV.EV.vget(SP.cntv_run(g, sb, n, SP.noskip(), dep, c, gg, m0), idx) == EV.EV.vget(m0, idx) : U32},
     SP.cntv_run_spec(d, m0, g, sb, n, dep, c, gg, idx,
       hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-      hids, hfb, hinv, hlim_fuel, hd, hzi, hdj))
+      hids, hfb, hinv, hd, hzi, hdj))
 
 # ===========================================================================
 # Part 3: `S.scatter` view mirror, stable bucketing invariant, and frame
@@ -13272,7 +13316,6 @@ def SP.cells_sb_eq_cnt(rem: Nat, +d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: 
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +hjr: {Nat.is_le(Nat.add(j, rem), U32.to_nat(n)) == True{} : Bool}) ->
   {SP.cells_from(SP.cntv_run(g, sb, n, SP.noskip(), dep, c, gg, m0), sb, rem, j)
@@ -13291,7 +13334,7 @@ def SP.cells_sb_eq_cnt(rem: Nat, +d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: 
                {EV.EV.vget(m1, idx) == EV.EV.vget(m0, idx) : U32},
                SP.cntv_run_spec(d, m0, g, sb, n, dep, c, gg, idx,
                  hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-                 hids, hfb, hinv, hlim_fuel, hd,
+                 hids, hfb, hinv, hd,
                  SP.zf_of_lt_cnt(d, c, gg, idx, hlay, hdlt, hfit, hlt),
                  SP.cnt_disj_of_lt_cnt(dep, c, gg, idx, hlay, hdep, hlt)))
       +hjr2 : {Nat.is_le(Nat.add(1n+j, rp), U32.to_nat(n)) == True{} : Bool} =
@@ -13299,7 +13342,7 @@ def SP.cells_sb_eq_cnt(rem: Nat, +d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: 
           Equal.sym(Nat, Nat.add(1n+j, rp), Nat.add(j, 1n+rp), SP.add_succ_shift(j, rp)), hjr)
       +ih = SP.cells_sb_eq_cnt(rp, d, m0, g, sb, n, dep, c, gg, 1n+j,
               hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-              hids, hfb, hinv, hlim_fuel, hd, hjr2)
+              hids, hfb, hinv, hd, hjr2)
       Equal.trans(+List<U32>,
         EV.EV.vget(m1, idx) <> SP.cells_from(m1, sb, rp, 1n+j),
         EV.EV.vget(m0, idx) <> SP.cells_from(m1, sb, rp, 1n+j),
@@ -13372,7 +13415,6 @@ def SP.fb_at_eq_cnt(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +hx: {U32.is_lt(x, c) == True{} : Bool}) ->
   {SP.fb_at(SP.cntv_run(g, sb, n, SP.noskip(), dep, c, gg, m0), c, g, x) == SP.fb_at(m0, c, g, x) : U32}:
@@ -13386,7 +13428,7 @@ def SP.fb_at_eq_cnt(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
           {EV.EV.vget(m1, wid) == EV.EV.vget(m0, wid) : U32},
           SP.cntv_run_spec(d, m0, g, sb, n, dep, c, gg, wid,
             hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-            hids, hfb, hinv, hlim_fuel, hd,
+            hids, hfb, hinv, hd,
             SP.zf_of_lt_cnt(d, c, gg, wid, hlay, hdlt, hfit, hlt),
             SP.cnt_disj_of_lt_cnt(dep, c, gg, wid, hlay, hdep, hlt)))
   SP.fb_at_eq_of_word_eq(m0, m1, c, g, x, ew)
@@ -13435,7 +13477,6 @@ def SP.map_fb_eq_m2(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +htpos: {U32.is_lt(0, t) == True{} : Bool},
     +ht256: {U32.is_lt(t, 256) == True{} : Bool},
@@ -13458,10 +13499,10 @@ def SP.map_fb_eq_m2(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
                 hlay, hdlt, hfit, hdep, hc, hgg, hg, htpos, ht256, hlt255, hnd, hd1, hx),
               SP.fb_at_eq_cnt(d, m0, g, sb, n, dep, c, gg, x,
                 hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-                hids, hfb, hinv, hlim_fuel, hd, hx))
+                hids, hfb, hinv, hd, hx))
       +et = SP.map_fb_eq_m2(d, m0, g, sb, n, dep, dst, c, gg, t, xt,
               hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-              hids, hfb, hinv, hlim_fuel, hd, htpos, ht256, hlt255, hnd, hxt)
+              hids, hfb, hinv, hd, htpos, ht256, hlt255, hnd, hxt)
       Equal.trans(+List<U32>,
         SP.fb_at(m2, c, g, x) <> SP.map_fb(m2, c, g, xt),
         SP.fb_at(m0, c, g, x) <> SP.map_fb(m2, c, g, xt),
@@ -13487,7 +13528,6 @@ def SP.filter_fb_eq_m2(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +htpos: {U32.is_lt(0, t) == True{} : Bool},
     +ht256: {U32.is_lt(t, 256) == True{} : Bool},
@@ -13510,10 +13550,10 @@ def SP.filter_fb_eq_m2(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
                 hlay, hdlt, hfit, hdep, hc, hgg, hg, htpos, ht256, hlt255, hnd, hd1, hx),
               SP.fb_at_eq_cnt(d, m0, g, sb, n, dep, c, gg, x,
                 hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-                hids, hfb, hinv, hlim_fuel, hd, hx))
+                hids, hfb, hinv, hd, hx))
       +et = SP.filter_fb_eq_m2(d, m0, g, sb, n, dep, dst, c, gg, t, r, xt,
               hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-              hids, hfb, hinv, hlim_fuel, hd, htpos, ht256, hlt255, hnd, hxt)
+              hids, hfb, hinv, hd, htpos, ht256, hlt255, hnd, hxt)
       Equal.trans(+List<U32>,
         SP.cons_if(U32.is_eq(SP.fb_at(m2, c, g, x), r), x, SP.filter_fb(m2, c, g, r, xt)),
         SP.cons_if(U32.is_eq(SP.fb_at(m0, c, g, x), r), x, SP.filter_fb(m2, c, g, r, xt)),
@@ -14261,7 +14301,6 @@ def SP.part_m2_ready(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0)) ->
   SP.PartM2Ready(d, m0, g, sb, n, dep, dst, c, gg):
   +N = U32.to_nat(n)
@@ -14280,7 +14319,7 @@ def SP.part_m2_ready(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
               {EV.EV.vget(m1, sb) == EV.EV.vget(m0, sb) : U32},
               SP.cntv_run_spec(d, m0, g, sb, n, dep, c, gg, sb,
                 hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-                hids, hfb, hinv, hlim_fuel, hd,
+                hids, hfb, hinv, hd,
                 SP.zf_of_lt_cnt(d, c, gg, sb, hlay, hdlt, hfit, hsb_nat),
                 SP.cnt_disj_of_lt_cnt(dep, c, gg, sb, hlay, hdep, hsb_nat)))
   +ht_len = SP.cp_tlen(m0, m1, g, sb, n, dep, c, gg, hpost1)
@@ -14349,13 +14388,13 @@ def SP.part_m2_ready(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
         NatProof.Nat.is_le_refl(N)),
       SP.cells_sb_eq_cnt(N, d, m0, g, sb, n, dep, c, gg, 0n,
         hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-        hids, hfb, hinv, hlim_fuel, hd, NatProof.Nat.is_le_refl(N)))
+        hids, hfb, hinv, hd, NatProof.Nat.is_le_refl(N)))
   +eR2 : {SP.map_fb(m2, c, g, SP.cells(m2, sb, N)) == R : +List<U32>} =
     Equal.trans(+List<U32>, SP.map_fb(m2, c, g, SP.cells(m2, sb, N)), SP.map_fb(m2, c, g, S), R,
       Equal.cong(+List<U32>, +List<U32>, z => SP.map_fb(m2, c, g, z), SP.cells(m2, sb, N), S, eS2),
       SP.map_fb_eq_m2(d, m0, g, sb, n, dep, dst, c, gg, t, S,
         hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-        hids, hfb, hinv, hlim_fuel, hd, htpos, ht256, hlt255_1, hnd_1, hids))
+        hids, hfb, hinv, hd, htpos, ht256, hlt255_1, hnd_1, hids))
   +ene21 : {SP.cells(m2, S.ne_at(dep, c, gg), T) == SP.cells(m1, S.ne_at(dep, c, gg), T) : +List<U32>} =
     SP.ne_cells_eq_offs(T, d, t, dep, dst, c, gg, m1, 0n,
       hlay, hdlt, hfit, hdep, htpos, ht256, hlt255_1, hnd_1, hd1, NatProof.Nat.is_le_refl(T))
@@ -14430,7 +14469,6 @@ def SP.partv_run_ok_go(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +hq: {Nat.is_lt(q, List.length(&2, U32, SP.dedup_first(SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))))) == True{} : Bool},
     rdy: SP.PartM2Ready(d, m0, g, sb, n, dep, dst, c, gg)) ->
@@ -14631,7 +14669,7 @@ def SP.partv_run_ok_go(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
             Equal.cong(+List<U32>, +List<U32>, z => SP.filter_fb(m2, c, g, rq2, z), SP.cells(m2, sb, N), S, eS2),
             SP.filter_fb_eq_m2(d, m0, g, sb, n, dep, dst, c, gg, t1, rq2, S,
               hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-              hids, hfb, hinv, hlim_fuel, hd, htpos, ht256, hlt255_1, hnd_1, hids)),
+              hids, hfb, hinv, hd, htpos, ht256, hlt255_1, hnd_1, hids)),
           Equal.cong(U32, +List<U32>, z => SP.filter_fb(m0, c, g, z, S), rq2, rq3, Equal.sym(U32, rq3, rq2, erq32)))
       +g5 : {SP.cells(m3, oq3, U32.to_nat(kq3)) == SP.filter_fb(m0, c, g, rq3, S) : +List<U32>} =
         Equal.trans(+List<U32>,
@@ -14736,16 +14774,15 @@ def SP.partv_run_ok(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +hq: {Nat.is_lt(q, List.length(&2, U32, SP.dedup_first(SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))))) == True{} : Bool}) ->
   SP.PartPost(m0, SP.partv_run(g, sb, n, dep, dst, c, gg, m0), g, sb, n, dep, dst, c, gg, q):
   SP.partv_run_ok_go(d, m0, g, sb, n, dep, dst, c, gg, q,
     hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi, hdst_lo, hdst_lt, hdst_hi,
-    hdisj_sd, hids, hfb, hinv, hlim_fuel, hd, hq,
+    hdisj_sd, hids, hfb, hinv, hd, hq,
     SP.part_m2_ready(d, m0, g, sb, n, dep, dst, c, gg,
       hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi, hdst_lt, hdst_hi,
-      hids, hfb, hinv, hlim_fuel, hd))
+      hids, hfb, hinv, hd))
 
 # Pure-view combined frame for `SP.partv_run`.
 def SP.partv_run_frame_go(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
@@ -14768,7 +14805,6 @@ def SP.partv_run_frame_go(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +hzi: {Arr.Arr.u32_zero_from(d, idx) == True{} : Bool},
     +hdj: {SP.part_disj(dep, dst, n, c, gg, idx) == True{} : Bool},
@@ -14838,7 +14874,7 @@ def SP.partv_run_frame_go(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
           {EV.EV.vget(m1, idx) == EV.EV.vget(m0, idx) : U32},
           SP.cntv_run_spec(d, m0, g, sb, n, dep, c, gg, idx,
             hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
-            hids, hfb, hinv, hlim_fuel, hd, hzi, hcdj))
+            hids, hfb, hinv, hd, hzi, hcdj))
       +ef2 : {EV.EV.vget(m2, idx) == EV.EV.vget(m1, idx) : U32} =
         SP.offsv_run_frame(d, t1, dep, dst, c, gg, m1, idx,
           hlay, hdlt, hfit, hdep, htpos, ht256, hlt255_1, hnd_1, hd1, hzi,
@@ -14877,17 +14913,16 @@ def SP.partv_run_frame(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +hzi: {Arr.Arr.u32_zero_from(d, idx) == True{} : Bool},
     +hdj: {SP.part_disj(dep, dst, n, c, gg, idx) == True{} : Bool}) ->
   {EV.EV.vget(SP.partv_run(g, sb, n, dep, dst, c, gg, m0), idx) == EV.EV.vget(m0, idx) : U32}:
   SP.partv_run_frame_go(d, m0, g, sb, n, dep, dst, c, gg, idx,
     hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi, hdst_lo, hdst_lt, hdst_hi,
-    hdisj_sd, hids, hfb, hinv, hlim_fuel, hd, hzi, hdj,
+    hdisj_sd, hids, hfb, hinv, hd, hzi, hdj,
     SP.part_m2_ready(d, m0, g, sb, n, dep, dst, c, gg,
       hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi, hdst_lt, hdst_hi,
-      hids, hfb, hinv, hlim_fuel, hd))
+      hids, hfb, hinv, hd))
 
 # ---------------------------------------------------------------------------
 # Public combined theorems on `EV.view(SP.part_run(...))`
@@ -14922,7 +14957,6 @@ def SP.part_ok(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +dst: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +hq: {Nat.is_lt(q, List.length(&2, U32, SP.dedup_first(SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))))) == True{} : Bool}) ->
   SP.PartPost(m0, EV.EV.view(SP.part_run(g, sb, n, dep, dst, c, gg, a)), g, sb, n, dep, dst, c, gg, q):
@@ -14932,7 +14966,7 @@ def SP.part_ok(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +dst: U32,
     SP.PartPost(m0, _, g, sb, n, dep, dst, c, gg, q)
   SP.partv_run_ok(d, m0, g, sb, n, dep, dst, c, gg, q,
     hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi, hdst_lo, hdst_lt, hdst_hi,
-    hdisj_sd, hids, hfb, hinv, hlim_fuel, hd, hq)
+    hdisj_sd, hids, hfb, hinv, hd, hq)
 
 # 4b. Combined frame of `SP.part_run`: any in-range cell `idx` outside `[dst, dst+n)`,
 #     `cnt[dep]`, `off[dep]`, `cur[dep]`, `ne[dep]`, `ent[dep]`, `{pkcell, n3cell, sqcell}`
@@ -14958,7 +14992,6 @@ def SP.part_frame(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +dst: U32,
     +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
     +hfb: {SP.list_all_lt(243, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
     +hinv: {SP.cnt_inv(m0, dep, c, gg) == True{} : Bool},
-    +hlim_fuel: {U32.is_le(EV.EV.vget(m0, S.dirty(dep, c, gg)), U32.add(U32.mul(9, n), 66)) == True{} : Bool},
     +hd: EV.EV.TDepth(d, m0),
     +hzi: {Arr.Arr.u32_zero_from(d, idx) == True{} : Bool},
     +hdj: {SP.part_disj(dep, dst, n, c, gg, idx) == True{} : Bool}) ->
@@ -14969,4 +15002,4 @@ def SP.part_frame(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +dst: U32,
     {EV.EV.vget(_, idx) == EV.EV.vget(m0, idx) : U32}
   SP.partv_run_frame(d, m0, g, sb, n, dep, dst, c, gg, idx,
     hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi, hdst_lo, hdst_lt, hdst_hi,
-    hdisj_sd, hids, hfb, hinv, hlim_fuel, hd, hzi, hdj)
+    hdisj_sd, hids, hfb, hinv, hd, hzi, hdj)
