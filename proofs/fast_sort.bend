@@ -1388,3 +1388,313 @@ def PS.ins_at(+xs: +List<PS.Tri>, +x: PS.Tri, k: Nat,
               PS.ins_at(t, x, j, PS.gt_hd(t, x), {==},
                 Logic.Proof.and_true_r(PS.le(h, x), PS.le_all(x, PS.tak(j, t)), hl),
                 hg)))
+
+# ---------------------------------------------------------------------------
+# Lists of tuples: positions, prefixes and suffixes
+# ---------------------------------------------------------------------------
+#
+# The loop lemmas read the tuple at a slot and write it back. These are the
+# pure list facts those steps rest on: the tuple at a position, the prefix and
+# suffix of the insertion point, and how the pure sort of a list grows by one
+# tuple on the right.
+
+def PS.nth(j: Nat, xs: +List<PS.Tri>) -> PS.Tri:
+  match j xs:
+    case 0n Nil{}:
+      T{0, 0, 0}
+    case 0n Con{h, t}:
+      h
+    case 1n+jp Nil{}:
+      T{0, 0, 0}
+    case 1n+jp Con{h, t}:
+      PS.nth(jp, t)
+
+def PS.nzero() -> {PS.nth(0n, Nil{}) == T{0, 0, 0} : PS.Tri}:
+  {==}
+
+# A tuple position below a length is in range: `lt` of a successor is `lt`.
+def PS.lt_succ(a: Nat, b: Nat, +h: {Nat.is_lt(1n+a, 1n+b) == True{} : Bool}) ->
+  {Nat.is_lt(a, b) == True{} : Bool}:
+  h
+
+# No Nat is below zero.
+def PS.lt_zero_false(j: Nat) -> {Nat.is_lt(j, 0n) == False{} : Bool}:
+  match j:
+    case 0n:
+      {==}
+    case 1n+jp:
+      {==}
+
+# A position below zero is impossible.
+def PS.lt_zero(j: Nat, +h: {Nat.is_lt(j, 0n) == True{} : Bool}) -> Empty:
+  Logic.Proof.false_ne_true(Equal.trans(Bool, False{}, Nat.is_lt(j, 0n), True{},
+    Equal.sym(Bool, Nat.is_lt(j, 0n), False{}, PS.lt_zero_false(j)), h))
+
+# The head of the suffix after the first j tuples is the tuple at j.
+def PS.nth0_drp(j: Nat, xs: +List<PS.Tri>) ->
+  {PS.nth(0n, PS.drp(j, xs)) == PS.nth(j, xs) : PS.Tri}:
+  match j xs:
+    case 0n _:
+      {==}
+    case 1n+jp Nil{}:
+      {==}
+    case 1n+jp Con{h, t}:
+      PS.nth0_drp(jp, t)
+
+# The first c tuples contain the tuple at a position below c.
+def PS.nth_tak(c: Nat, j: Nat, xs: +List<PS.Tri>,
+    +hj: {Nat.is_lt(j, c) == True{} : Bool}) ->
+  {PS.nth(j, PS.tak(c, xs)) == PS.nth(j, xs) : PS.Tri}:
+  match c j xs:
+    case 0n _ _:
+      Empty.absurd({PS.nth(j, PS.tak(0n, xs)) == PS.nth(j, xs) : PS.Tri},
+        PS.lt_zero(j, hj))
+    case 1n++cp 0n Nil{}:
+      {==}
+    case 1n++cp 0n Con{+h, +t}:
+      {==}
+    case 1n++cp 1n++jp Nil{}:
+      {==}
+    case 1n++cp 1n++jp Con{+h, +t}:
+      PS.nth_tak(cp, jp, t, PS.lt_succ(jp, cp, hj))
+
+# The prefix of the first c tuples of a list of at least c tuples holds c.
+def PS.len_tak(c: Nat, xs: +List<PS.Tri>,
+    +hc: {Nat.is_le(c, PS.len(xs)) == True{} : Bool}) ->
+  {PS.len(PS.tak(c, xs)) == c : Nat}:
+  match c xs:
+    case 0n _:
+      {==}
+    case 1n++cp Nil{}:
+      Empty.absurd({PS.len(PS.tak(1n+cp, Nil{})) == 1n+cp : Nat},
+        Logic.Proof.false_ne_true(hc))
+    case 1n++cp Con{+h, +t}:
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z), PS.len(PS.tak(cp, t)),
+        cp, PS.len_tak(cp, t, hc))
+
+# The position of a tuple past the first `len xs` of an append.
+def PS.nth_app_ge(xs: +List<PS.Tri>, ys: +List<PS.Tri>, i: Nat) ->
+  {PS.nth(Nat.add(PS.len(xs), i), PS.app(xs, ys)) == PS.nth(i, ys)
+   : PS.Tri}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      PS.nth_app_ge(t, ys, i)
+
+# A position inside the first list of an append.
+def PS.nth_app_lt(xs: +List<PS.Tri>, ys: +List<PS.Tri>, j: Nat,
+    +hj: {Nat.is_lt(j, PS.len(xs)) == True{} : Bool}) ->
+  {PS.nth(j, PS.app(xs, ys)) == PS.nth(j, xs) : PS.Tri}:
+  match xs j:
+    case Nil{} _:
+      Empty.absurd({PS.nth(j, PS.app(Nil{}, ys)) == PS.nth(j, Nil{})
+                    : PS.Tri}, PS.lt_zero(j, hj))
+    case Con{+h, +t} 0n:
+      {==}
+    case Con{+h, +t} 1n++jp:
+      PS.nth_app_lt(t, ys, jp, hj)
+
+# An append puts no tuple before the ones already there.
+def PS.nth_snoc_lt(xs: +List<PS.Tri>, x: PS.Tri, j: Nat,
+    +hj: {Nat.is_lt(j, PS.len(xs)) == True{} : Bool}) ->
+  {PS.nth(j, PS.snoc(xs, x)) == PS.nth(j, xs) : PS.Tri}:
+  match xs j:
+    case Nil{} _:
+      Empty.absurd({PS.nth(j, PS.snoc(Nil{}, x)) == PS.nth(j, Nil{})
+                    : PS.Tri}, PS.lt_zero(j, hj))
+    case Con{+h, +t} 0n:
+      {==}
+    case Con{+h, +t} 1n++jp:
+      PS.nth_snoc_lt(t, x, jp, hj)
+
+# The tuple an append puts last is the one at the length of the input.
+def PS.nth_snoc_end(xs: +List<PS.Tri>, x: PS.Tri) ->
+  {PS.nth(PS.len(xs), PS.snoc(xs, x)) == x : PS.Tri}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      PS.nth_snoc_end(t, x)
+
+# A tuple of a list all of whose tuples are at most x is at most x.
+def PS.nth_le_all(+x: PS.Tri, ys: +List<PS.Tri>, i: Nat,
+    +hl: {PS.le_all(x, ys) == True{} : Bool},
+    +hi: {Nat.is_lt(i, PS.len(ys)) == True{} : Bool}) ->
+  {PS.le(PS.nth(i, ys), x) == True{} : Bool}:
+  match ys i:
+    case Nil{} _:
+      Empty.absurd({PS.le(PS.nth(i, Nil{}), x) == True{} : Bool},
+        PS.lt_zero(i, hi))
+    case Con{+h, +t} 0n:
+      Logic.Proof.and_true_l(PS.le(h, x), PS.le_all(x, t), hl)
+    case Con{+h, +t} 1n++ip:
+      PS.nth_le_all(x, t, ip, Logic.Proof.and_true_r(PS.le(h, x),
+        PS.le_all(x, t), hl), hi)
+
+# A tuple of a list all of whose tuples are greater than x is greater than x.
+def PS.nth_gt_all(+x: PS.Tri, ys: +List<PS.Tri>, i: Nat,
+    +hg: {PS.gt_all(x, ys) == True{} : Bool},
+    +hi: {Nat.is_lt(i, PS.len(ys)) == True{} : Bool}) ->
+  {PS.tgt_b(PS.nth(i, ys), x) == True{} : Bool}:
+  match ys i:
+    case Nil{} _:
+      Empty.absurd({PS.tgt_b(PS.nth(i, Nil{}), x) == True{} : Bool},
+        PS.lt_zero(i, hi))
+    case Con{+h, +t} 0n:
+      Logic.Proof.and_true_l(PS.tgt_b(h, x), PS.gt_all(x, t), hg)
+    case Con{+h, +t} 1n++ip:
+      PS.nth_gt_all(x, t, ip, Logic.Proof.and_true_r(PS.tgt_b(h, x),
+        PS.gt_all(x, t), hg), hi)
+
+# Position j replaced by x; past the end the list is unchanged.
+def PS.upd(j: Nat, x: PS.Tri, xs: +List<PS.Tri>) -> +List<PS.Tri>:
+  match j xs:
+    case 0n Nil{}:
+      Nil{}
+    case 0n Con{h, t}:
+      x <> t
+    case 1n+jp Nil{}:
+      Nil{}
+    case 1n+jp Con{h, t}:
+      h <> PS.upd(jp, x, t)
+
+# The prefix and the suffix put together are the list itself.
+def PS.app_tak_drp(c: Nat, xs: +List<PS.Tri>) ->
+  {PS.app(PS.tak(c, xs), PS.drp(c, xs)) == xs : +List<PS.Tri>}:
+  match c xs:
+    case 0n _:
+      {==}
+    case 1n++cp Nil{}:
+      {==}
+    case 1n++cp Con{+h, +t}:
+      Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => h <> z,
+        PS.app(PS.tak(cp, t), PS.drp(cp, t)), t, PS.app_tak_drp(cp, t))
+
+# Replacing the tuple at the insertion point, in the split form the code builds.
+def PS.upd_at(k: Nat, xs: +List<PS.Tri>, y0: PS.Tri, y: PS.Tri,
+    +hk: {Nat.is_le(k, PS.len(xs)) == True{} : Bool}) ->
+  {PS.upd(k, y, PS.app(PS.tak(k, xs), y0 <> PS.drp(k, xs)))
+   == PS.app(PS.tak(k, xs), y <> PS.drp(k, xs)) : +List<PS.Tri>}:
+  match k xs:
+    case 0n Nil{}:
+      {==}
+    case 0n Con{+h, +t}:
+      {==}
+    case 1n++kp Nil{}:
+      Empty.absurd({PS.upd(1n+kp, y, PS.app(PS.tak(1n+kp, Nil{}),
+                     y0 <> PS.drp(1n+kp, Nil{})))
+                    == PS.app(PS.tak(1n+kp, Nil{}),
+                         y <> PS.drp(1n+kp, Nil{})) : +List<PS.Tri>},
+        Logic.Proof.false_ne_true(hk))
+    case 1n++kp Con{+h, +t}:
+      Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => h <> z,
+        PS.upd(kp, y, PS.app(PS.tak(kp, t), y0 <> PS.drp(kp, t))),
+        PS.app(PS.tak(kp, t), y <> PS.drp(kp, t)),
+        PS.upd_at(kp, t, y0, y, hk))
+
+# A shift moves the tuple at the insertion point one place right, so the split
+# at k and the split at k-1 hold the same tuples.
+def PS.shift_id(j: Nat, xs: +List<PS.Tri>, w: PS.Tri,
+    +hw: {w == PS.nth(j, xs) : PS.Tri},
+    +hj: {Nat.is_lt(j, PS.len(xs)) == True{} : Bool}) ->
+  {PS.app(PS.tak(1n+j, xs), w <> PS.drp(1n+j, xs))
+   == PS.app(PS.tak(j, xs), w <> PS.drp(j, xs)) : +List<PS.Tri>}:
+  match j xs:
+    case 0n Nil{}:
+      Empty.absurd({PS.app(PS.tak(1n, Nil{}), w <> PS.drp(1n, Nil{}))
+                    == PS.app(PS.tak(0n, Nil{}),
+                         w <> PS.drp(0n, Nil{})) : +List<PS.Tri>},
+        PS.lt_zero(0n, hj))
+    case 0n Con{+h, +t}:
+      +e1 : {h <> (w <> t) == h <> (h <> t) : +List<PS.Tri>} =
+        Equal.cong(PS.Tri, +List<PS.Tri>, z => h <> (z <> t), w, h, hw)
+      +e2 : {w <> (h <> t) == h <> (h <> t) : +List<PS.Tri>} =
+        Equal.cong(PS.Tri, +List<PS.Tri>, z => z <> (h <> t), w, h, hw)
+      Equal.trans(+List<PS.Tri>, h <> (w <> t), h <> (h <> t), w <> (h <> t),
+        e1, Equal.sym(+List<PS.Tri>, w <> (h <> t), h <> (h <> t), e2))
+    case 1n++jp Nil{}:
+      Empty.absurd({PS.app(PS.tak(1n+1n+jp, Nil{}),
+                     w <> PS.drp(1n+1n+jp, Nil{}))
+                    == PS.app(PS.tak(1n+jp, Nil{}),
+                         w <> PS.drp(1n+jp, Nil{})) : +List<PS.Tri>},
+        PS.lt_zero(1n+jp, hj))
+    case 1n++jp Con{+h, +t}:
+      Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => h <> z,
+        PS.app(PS.tak(1n+jp, t), w <> PS.drp(1n+jp, t)),
+        PS.app(PS.tak(jp, t), w <> PS.drp(jp, t)),
+        PS.shift_id(jp, t, w, hw, hj))
+
+# The prefix of length j and the tuple at j make the prefix of length j+1.
+def PS.tak_snoc(j: Nat, xs: +List<PS.Tri>,
+    +hj: {Nat.is_lt(j, PS.len(xs)) == True{} : Bool}) ->
+  {PS.tak(1n+j, xs) == PS.app(PS.tak(j, xs), PS.nth(j, xs) <> Nil{})
+   : +List<PS.Tri>}:
+  match j xs:
+    case 0n Nil{}:
+      Empty.absurd({PS.tak(1n, Nil{}) == PS.app(PS.tak(0n, Nil{}),
+                    PS.nth(0n, Nil{}) <> Nil{}) : +List<PS.Tri>},
+        PS.lt_zero(0n, hj))
+    case 0n Con{+h, +t}:
+      {==}
+    case 1n++jp Nil{}:
+      Empty.absurd({PS.tak(1n+1n+jp, Nil{})
+                    == PS.app(PS.tak(1n+jp, Nil{}),
+                         PS.nth(1n+jp, Nil{}) <> Nil{}) : +List<PS.Tri>},
+        PS.lt_zero(1n+jp, hj))
+    case 1n++jp Con{+h, +t}:
+      Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => h <> z,
+        PS.tak(1n+jp, t),
+        PS.app(PS.tak(jp, t), PS.nth(jp, t) <> Nil{}),
+        PS.tak_snoc(jp, t, hj))
+
+# Every tuple of a prefix is a tuple of the list, in order.
+def PS.le_all_tak(c: Nat, xs: +List<PS.Tri>, +x: PS.Tri,
+    +h: {PS.le_all(x, xs) == True{} : Bool}) ->
+  {PS.le_all(x, PS.tak(c, xs)) == True{} : Bool}:
+  match c xs:
+    case 0n _:
+      {==}
+    case 1n++cp Nil{}:
+      {==}
+    case 1n++cp Con{+h2, +t}:
+      Logic.Proof.and_intro(PS.le(h2, x), PS.le_all(x, PS.tak(cp, t)),
+        Logic.Proof.and_true_l(PS.le(h2, x), PS.le_all(x, t), h),
+        PS.le_all_tak(cp, t, x, Logic.Proof.and_true_r(PS.le(h2, x),
+          PS.le_all(x, t), h)))
+
+# Every tuple of a suffix is a tuple of the list.
+def PS.gt_all_drp(c: Nat, xs: +List<PS.Tri>, +x: PS.Tri,
+    +h: {PS.gt_all(x, xs) == True{} : Bool}) ->
+  {PS.gt_all(x, PS.drp(c, xs)) == True{} : Bool}:
+  match c xs:
+    case 0n _:
+      h
+    case 1n++cp Nil{}:
+      {==}
+    case 1n++cp Con{+h2, +t}:
+      PS.gt_all_drp(cp, t, x, Logic.Proof.and_true_r(PS.tgt_b(h2, x),
+        PS.gt_all(x, t), h))
+
+# A tuple greater than x and a list of such tuples make such a list.
+def PS.gt_all_cons(ys: +List<PS.Tri>, +x: PS.Tri, +y: PS.Tri,
+    +hy: {PS.tgt_b(y, x) == True{} : Bool},
+    +h: {PS.gt_all(x, ys) == True{} : Bool}) ->
+  {PS.gt_all(x, y <> ys) == True{} : Bool}:
+  Logic.Proof.and_intro(PS.tgt_b(y, x), PS.gt_all(x, ys), hy, h)
+
+# The fold of an append of one tuple inserts it.
+def PS.fold_app1(xs: +List<PS.Tri>, acc: +List<PS.Tri>, +x: PS.Tri) ->
+  {PS.fold(PS.app(xs, x <> Nil{}), acc)
+   == PS.ins(x, PS.fold(xs, acc)) : +List<PS.Tri>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      PS.fold_app1(t, PS.ins(h, acc), x)
+
+# The pure sort of an append of one tuple is its insertion at the end.
+def PS.isort_app1(xs: +List<PS.Tri>, +x: PS.Tri) ->
+  {PS.isort(PS.app(xs, x <> Nil{}))
+   == PS.ins(x, PS.isort(xs)) : +List<PS.Tri>}:
+  PS.fold_app1(xs, Nil{}, x)
