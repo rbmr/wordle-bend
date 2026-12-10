@@ -10583,3 +10583,177 @@ def KU.kcell_neq_pcell(+c: U32, +gg: U32, +i: U32, +q: U32,
     NatProof.Nat.is_lt_le_trans(U32.to_nat(K.kcell(c, gg)),
       U32.to_nat(G.off_prof(c, gg)), U32.to_nat(P.pcell(c, gg, i, q)), hk, hp)
   GL.GL.ne_idx(K.kcell(c, gg), P.pcell(c, gg, i, q), hlt)
+
+# ---------------------------------------------------------------------------
+# Section 11: lengths, list algebra, and position arithmetic for the scan
+# ---------------------------------------------------------------------------
+
+# All 32 bits zero: `u32_zero_from 32` holds trivially.
+def KU.wzf_full(+m: Nat, +w: Word(m)) ->
+  {Arr.Arr.word_zero_from(m, m, w) == True{} : Bool}:
+  match m w:
+    case 0n WNil{}:
+      {==}
+    case 1n++mp WCon{+b, +t}:
+      KU.wzf_full(mp, t)
+
+def KU.zf_full(+u: U32) ->
+  {Arr.Arr.u32_zero_from(32n, u) == True{} : Bool}:
+  match u:
+    case U32{+w}:
+      KU.wzf_full(32n, w)
+
+# A U32 below 2^31 has bits 31 and above zero.
+def KU.zf_of_lt(+u: U32,
+    +h: {U32.is_lt(u, 2147483648) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(31n, u) == True{} : Bool}:
+  +hp : {Arr.Arr.pow2_u32(31n) == 2147483648 : U32} = {==}
+  +hlt : {U32.is_lt(u, Arr.Arr.pow2_u32(31n)) == True{} : Bool} =
+    Equal.trans(Bool, U32.is_lt(u, Arr.Arr.pow2_u32(31n)),
+      U32.is_lt(u, 2147483648), True{},
+      Equal.cong(U32, Bool, z => U32.is_lt(u, z), Arr.Arr.pow2_u32(31n),
+        2147483648, hp), h)
+  Arr.Arr.u32_zero_from_lt(31n, u, KU.zf_full(u), {==}, hlt)
+
+# `inc u` as a Nat, for a U32 below 2^30.
+def KU.inc_nat30(+u: U32,
+    +hu: {U32.is_lt(u, 1073741824) == True{} : Bool}) ->
+  {U32.to_nat(U32.inc(u)) == Nat.add(1n, U32.to_nat(u)) : Nat}:
+  +hu31 : {U32.is_lt(u, 2147483648) == True{} : Bool} =
+    GL.GL.lt31_of_lt30(u, hu)
+  FT.FT.u32_inc_to_nat(31n, u, {==}, KU.zf_of_lt(u, hu31))
+
+def KU.one_nat() -> {U32.to_nat(1) == 1n : Nat}:
+  {==}
+
+# A Nat equality of two U32s below 2^32 is a U32 equality.
+def KU.u32_eq_of_nat_eq(+x: U32, +y: U32,
+    +h: {U32.to_nat(x) == U32.to_nat(y) : Nat}) -> {x == y : U32}:
+  +hi : {Nat.is_eq(U32.to_nat(x), U32.to_nat(y)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_eq(U32.to_nat(x), U32.to_nat(y)),
+      Nat.is_eq(U32.to_nat(y), U32.to_nat(y)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_eq(z, U32.to_nat(y)),
+        U32.to_nat(x), U32.to_nat(y), h),
+      NatProof.NatPrf.is_eq_refl(U32.to_nat(y)))
+  Arr.Arr.u32_is_eq_true(x, y,
+    Equal.trans(Bool, U32.is_eq(x, y),
+      Nat.is_eq(U32.to_nat(x), U32.to_nat(y)), True{},
+      FU.FU.u32_is_eq_nat(x, y), hi))
+
+# `a + (b + 1) == (a + b) + 1` for offsets that stay below 2^30.
+def KU.add_inc_r(+a: U32, +b: U32,
+    +ha: {U32.is_lt(a, 1073741824) == True{} : Bool},
+    +hb: {U32.is_lt(b, 1073741824) == True{} : Bool},
+    +hbi: {U32.is_lt(U32.inc(b), 1073741824) == True{} : Bool},
+    +hab: {U32.is_lt(U32.add(a, b), 1073741824) == True{} : Bool}) ->
+  {U32.add(a, U32.inc(b)) == U32.inc(U32.add(a, b)) : U32}:
+  +hbn : {U32.to_nat(U32.inc(b)) == Nat.add(1n, U32.to_nat(b)) : Nat} =
+    KU.inc_nat30(b, hb)
+  +han : {U32.to_nat(U32.add(a, U32.inc(b)))
+          == Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))) : Nat} =
+    Equal.trans(Nat, U32.to_nat(U32.add(a, U32.inc(b))),
+      Nat.add(U32.to_nat(a), U32.to_nat(U32.inc(b))),
+      Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))),
+      GL.GL.add_nat(a, U32.inc(b), ha, hbi),
+      Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(a), z),
+        U32.to_nat(U32.inc(b)), Nat.add(1n, U32.to_nat(b)), hbn))
+  +hay : {U32.to_nat(U32.inc(U32.add(a, b)))
+          == Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))) : Nat} =
+    Equal.trans(Nat, U32.to_nat(U32.inc(U32.add(a, b))),
+      Nat.add(1n, U32.to_nat(U32.add(a, b))),
+      Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))),
+      KU.inc_nat30(U32.add(a, b), hab),
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z), U32.to_nat(U32.add(a, b)),
+        Nat.add(U32.to_nat(a), U32.to_nat(b)),
+        GL.GL.add_nat(a, b, ha, hb)))
+  +hmid : {Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b)))
+           == Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))) : Nat} =
+    Equal.trans(Nat, Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))),
+      Nat.add(Nat.add(U32.to_nat(a), 1n), U32.to_nat(b)),
+      Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))),
+      Equal.sym(Nat, Nat.add(Nat.add(U32.to_nat(a), 1n), U32.to_nat(b)),
+        Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))),
+        NatProof.NatPrf.add_assoc(U32.to_nat(a), 1n, U32.to_nat(b))),
+      Equal.trans(Nat, Nat.add(Nat.add(U32.to_nat(a), 1n), U32.to_nat(b)),
+        Nat.add(Nat.add(1n, U32.to_nat(a)), U32.to_nat(b)),
+        Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))),
+        Equal.cong(Nat, Nat, z => Nat.add(z, U32.to_nat(b)),
+          Nat.add(U32.to_nat(a), 1n), Nat.add(1n, U32.to_nat(a)),
+          NatProof.NatPrf.add_comm(U32.to_nat(a), 1n)),
+        NatProof.NatPrf.add_assoc(1n, U32.to_nat(a), U32.to_nat(b))))
+  KU.u32_eq_of_nat_eq(U32.add(a, U32.inc(b)), U32.inc(U32.add(a, b)),
+    Equal.trans(Nat, U32.to_nat(U32.add(a, U32.inc(b))),
+      Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))),
+      U32.to_nat(U32.inc(U32.add(a, b))), han,
+      Equal.trans(Nat, Nat.add(U32.to_nat(a), Nat.add(1n, U32.to_nat(b))),
+        Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))),
+        U32.to_nat(U32.inc(U32.add(a, b))), hmid,
+        Equal.sym(Nat, U32.to_nat(U32.inc(U32.add(a, b))),
+          Nat.add(1n, Nat.add(U32.to_nat(a), U32.to_nat(b))), hay))))
+
+# Associativity of list append for word lists.
+def KU.list_append_assoc(+xs: +List<+List<Nat>>, +ys: +List<+List<Nat>>,
+    +zs: +List<+List<Nat>>) ->
+  {List.append(&2, +List<Nat>, List.append(&2, +List<Nat>, xs, ys), zs)
+   == List.append(&2, +List<Nat>, xs, List.append(&2, +List<Nat>, ys, zs))
+   : +List<+List<Nat>>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      Equal.cong(+List<+List<Nat>>, +List<+List<Nat>>, l => h <> l,
+        List.append(&2, +List<Nat>, List.append(&2, +List<Nat>, t, ys), zs),
+        List.append(&2, +List<Nat>, t, List.append(&2, +List<Nat>, ys, zs)),
+        KU.list_append_assoc(t, ys, zs))
+
+def KU.lenw_append(+A: +List<+List<Nat>>, +B: +List<+List<Nat>>) ->
+  {KU.lenw(List.append(&2, +List<Nat>, A, B))
+   == Nat.add(KU.lenw(A), KU.lenw(B)) : Nat}:
+  match A:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      +ih : {KU.lenw(List.append(&2, +List<Nat>, t, B))
+             == Nat.add(KU.lenw(t), KU.lenw(B)) : Nat} =
+        KU.lenw_append(t, B)
+      Equal.trans(Nat, KU.lenw(List.append(&2, +List<Nat>, h <> t, B)),
+        Nat.add(1n, Nat.add(KU.lenw(t), KU.lenw(B))),
+        Nat.add(KU.lenw(h <> t), KU.lenw(B)),
+        Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+          KU.lenw(List.append(&2, +List<Nat>, t, B)),
+          Nat.add(KU.lenw(t), KU.lenw(B)), ih),
+        Equal.sym(Nat, Nat.add(KU.lenw(h <> t), KU.lenw(B)),
+          Nat.add(1n, Nat.add(KU.lenw(t), KU.lenw(B))),
+          NatProof.NatPrf.add_assoc(1n, KU.lenw(t), KU.lenw(B))))
+
+# One appended word adds one to the length.
+def KU.lenw_app_one(+A: +List<+List<Nat>>, +w: +List<Nat>) ->
+  {KU.lenw(List.append(&2, +List<Nat>, A, w <> Nil{}))
+   == Nat.add(KU.lenw(A), 1n) : Nat}:
+  Equal.trans(Nat, KU.lenw(List.append(&2, +List<Nat>, A, w <> Nil{})),
+    Nat.add(KU.lenw(A), KU.lenw(w <> Nil{})),
+    Nat.add(KU.lenw(A), 1n),
+    KU.lenw_append(A, w <> Nil{}),
+    Equal.cong(Nat, Nat, z => Nat.add(KU.lenw(A), z),
+      KU.lenw(w <> Nil{}), 1n, {==}))
+
+def KU.lenw_ewords(+es: +List<KU.Entry>) ->
+  {KU.lenw(KU.ewords(es)) == KU.elent(es) : Nat}:
+  match es:
+    case Nil{}:
+      {==}
+    case Con{+e, +t}:
+      +ih : {KU.lenw(KU.ewords(t)) == KU.elent(t) : Nat} =
+        KU.lenw_ewords(t)
+      Equal.trans(Nat, KU.lenw(KU.ewords(Con{e, t})),
+        Nat.add(KU.lenw(KU.ew(e) <> Nil{}), KU.lenw(KU.ewords(t))),
+        1n+KU.elent(t),
+        KU.lenw_append(KU.ew(e) <> Nil{}, KU.ewords(t)),
+        Equal.trans(Nat,
+          Nat.add(KU.lenw(KU.ew(e) <> Nil{}), KU.lenw(KU.ewords(t))),
+          Nat.add(1n, KU.lenw(KU.ewords(t))),
+          1n+KU.elent(t),
+          Equal.cong(Nat, Nat, z => Nat.add(z, KU.lenw(KU.ewords(t))),
+            KU.lenw(KU.ew(e) <> Nil{}), 1n, {==}),
+          Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+            KU.lenw(KU.ewords(t)), KU.elent(t), ih)))
