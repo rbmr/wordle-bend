@@ -1698,3 +1698,152 @@ def PS.isort_app1(xs: +List<PS.Tri>, +x: PS.Tri) ->
   {PS.isort(PS.app(xs, x <> Nil{}))
    == PS.ins(x, PS.isort(xs)) : +List<PS.Tri>}:
   PS.fold_app1(xs, Nil{}, x)
+
+# The sort's own ordering agrees with itself, so a bound and the sortedness of
+# a list give the bound on its prefix: this is what the insertion needs to see
+# that every tuple before the insertion point is at most the key.
+
+# The tail of a sorted list is sorted.
+def PS.sorted_tl(xs: +List<PS.Tri>,
+    +h: {PS.Sorted(xs) == True{} : Bool}) ->
+  {PS.Sorted(PS.drp(1n, xs)) == True{} : Bool}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{k, t}:
+      match t:
+        case Nil{}:
+          {==}
+        case Con{+k2, +u}:
+          Logic.Proof.and_true_r(PS.le(k, k2), PS.SortedT(u, k2), h)
+
+def PS.cmpp_self(c: Cmp, d: Cmp, +ec: {c == EQ{} : Cmp},
+    +ed: {d == EQ{} : Cmp}) -> {PS.cmpp(c, d, EQ{}) == EQ{} : Cmp}:
+  Equal.trans(Cmp, PS.cmpp(c, d, EQ{}), PS.cmpp(EQ{}, EQ{}, EQ{}), EQ{},
+    Equal.trans(Cmp, PS.cmpp(c, d, EQ{}), PS.cmpp(EQ{}, d, EQ{}),
+      PS.cmpp(EQ{}, EQ{}, EQ{}),
+      Equal.cong(Cmp, Cmp, z => PS.cmpp(z, d, EQ{}), c, EQ{}, ec),
+      Equal.cong(Cmp, Cmp, z => PS.cmpp(EQ{}, z, EQ{}), d, EQ{}, ed)),
+    {==})
+
+# A list compared with itself is equal.
+def PS.llex_self(xs: +List<Nat>) -> {PS.llex(xs, xs) == EQ{} : Cmp}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      Equal.trans(Cmp, PS.cmpp(Nat.cmp(h, h), PS.llex(t, t), EQ{}),
+        PS.cmpp(EQ{}, EQ{}, EQ{}), EQ{},
+        PS.cmpp_self(Nat.cmp(h, h), PS.llex(t, t), PS.ncmp_self(h),
+          PS.llex_self(t)),
+        {==})
+
+# A tuple is at most itself.
+def PS.le_refl(+x: PS.Tri) -> {PS.le(x, x) == True{} : Bool}:
+  Equal.trans(Bool, PS.le(x, x), Cmp.is_le(EQ{}), True{},
+    Equal.cong(Cmp, Bool, Cmp.is_le, PS.llex(PS.keys(x), PS.keys(x)),
+      EQ{}, PS.llex_self(PS.keys(x))),
+    {==})
+
+# Every tuple of the list is at least x.
+def PS.ge_all(+x: PS.Tri, xs: +List<PS.Tri>) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case Con{h, t}:
+      Bool.and(PS.le(x, h), PS.ge_all(x, t))
+
+# A bound at most the head of a tail bounds the whole tail from below.
+def PS.sortedT_ge_all(t: +List<PS.Tri>, +k: PS.Tri,
+    +k2: PS.Tri,
+    +hle: {PS.le(k, k2) == True{} : Bool},
+    +h: {PS.SortedT(t, k2) == True{} : Bool}) ->
+  {PS.ge_all(k, t) == True{} : Bool}:
+  match t:
+    case Nil{}:
+      {==}
+    case Con{+k3, +u}:
+      +hk23 : {PS.le(k2, k3) == True{} : Bool} =
+        Logic.Proof.and_true_l(PS.le(k2, k3), PS.SortedT(u, k3), h)
+      +hk3 : {PS.le(k, k3) == True{} : Bool} =
+        PS.le_trans(k, k2, k3, hle, hk23)
+      Logic.Proof.and_intro(PS.le(k, k3), PS.ge_all(k, u), hk3,
+        PS.sortedT_ge_all(u, k, k3, hk3,
+          Logic.Proof.and_true_r(PS.le(k2, k3), PS.SortedT(u, k3), h)))
+
+# The head of a sorted tail is below every tuple of it.
+def PS.sortedT_ge_hd(t: +List<PS.Tri>, +k: PS.Tri,
+    +h: {PS.SortedT(t, k) == True{} : Bool}) ->
+  {PS.ge_all(k, t) == True{} : Bool}:
+  PS.sortedT_ge_all(t, k, k, PS.le_refl(k), h)
+
+# A tuple at least every tuple of a list is at least every tuple of a prefix.
+def PS.ge_all_nth(+x: PS.Tri, t: +List<PS.Tri>, i: Nat,
+    +hg: {PS.ge_all(x, t) == True{} : Bool},
+    +hi: {Nat.is_lt(i, PS.len(t)) == True{} : Bool}) ->
+  {PS.le(x, PS.nth(i, t)) == True{} : Bool}:
+  match t i:
+    case Nil{} _:
+      Empty.absurd({PS.le(x, PS.nth(i, Nil{})) == True{} : Bool},
+        PS.lt_zero(i, hi))
+    case Con{+h, +u} 0n:
+      Logic.Proof.and_true_l(PS.le(x, h), PS.ge_all(x, u), hg)
+    case Con{+h, +u} 1n++ip:
+      PS.ge_all_nth(x, u, ip,
+        Logic.Proof.and_true_r(PS.le(x, h), PS.ge_all(x, u), hg), hi)
+
+# Every tuple before position j of a sorted list is at most the tuple at j.
+def PS.sorted_le_all_tak(j: Nat, xs: +List<PS.Tri>,
+    +hs: {PS.Sorted(xs) == True{} : Bool},
+    +hj: {Nat.is_lt(j, PS.len(xs)) == True{} : Bool}) ->
+  {PS.le_all(PS.nth(j, xs), PS.tak(j, xs)) == True{} : Bool}:
+  match j xs:
+    case 0n _:
+      {==}
+    case 1n++jp Nil{}:
+      Empty.absurd({PS.le_all(PS.nth(1n+jp, Nil{}),
+                    PS.tak(1n+jp, Nil{})) == True{} : Bool},
+        PS.lt_zero(1n+jp, hj))
+    case 1n++jp Con{+k, +t}:
+      match t:
+        case Nil{}:
+          Empty.absurd({PS.le_all(PS.nth(1n+jp, Con{k, Nil{}}),
+                        PS.tak(1n+jp, Con{k, Nil{}})) == True{} : Bool},
+            PS.lt_zero(jp, hj))
+        case Con{+k2, +u}:
+          +htl : {PS.Sorted(Con{k2, u}) == True{} : Bool} =
+            PS.sorted_tl(Con{k, Con{k2, u}}, hs)
+          +hbelow : {PS.ge_all(k, Con{k2, u}) == True{} : Bool} =
+            PS.sortedT_ge_hd(Con{k2, u}, k, hs)
+          +hj2 : {Nat.is_lt(jp, PS.len(Con{k2, u})) == True{} : Bool} = hj
+          +ih : {PS.le_all(PS.nth(jp, Con{k2, u}),
+                   PS.tak(jp, Con{k2, u})) == True{} : Bool} =
+            PS.sorted_le_all_tak(jp, Con{k2, u}, htl, hj2)
+          +hh : {PS.le(k, PS.nth(jp, Con{k2, u})) == True{} : Bool} =
+            PS.ge_all_nth(k, Con{k2, u}, jp, hbelow, hj2)
+          Logic.Proof.and_intro(PS.le(k, PS.nth(jp, Con{k2, u})),
+            PS.le_all(PS.nth(jp, Con{k2, u}),
+              PS.tak(jp, Con{k2, u})), hh, ih)
+
+# A bound that holds for every tuple of a list holds for every prefix of it.
+def PS.le_all_mono(c: Nat, xs: +List<PS.Tri>, +y: PS.Tri,
+    +x: PS.Tri,
+    +hxy: {PS.le(y, x) == True{} : Bool},
+    +h: {PS.le_all(y, PS.tak(c, xs)) == True{} : Bool}) ->
+  {PS.le_all(x, PS.tak(c, xs)) == True{} : Bool}:
+  match c:
+    case 0n:
+      {==}
+    case 1n++cp:
+      match xs:
+        case Nil{}:
+          {==}
+        case Con{+k, +t}:
+          Logic.Proof.and_intro(PS.le(k, x),
+            PS.le_all(x, PS.tak(cp, t)),
+            PS.le_trans(k, y, x,
+              Logic.Proof.and_true_l(PS.le(k, y),
+                PS.le_all(y, PS.tak(cp, t)), h), hxy),
+            PS.le_all_mono(cp, t, y, x, hxy,
+              Logic.Proof.and_true_r(PS.le(k, y),
+                PS.le_all(y, PS.tak(cp, t)), h)))
