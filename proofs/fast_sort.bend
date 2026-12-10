@@ -9862,3 +9862,132 @@ def PS.ins_suf(+d: Nat, +j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32,
             Nil{}, PS.drp(Nat.add(1n, j), PS.tris(m, base, 1n+cp)), eA3,
             Equal.sym(+List<PS.Tri>, PS.drp(Nat.add(1n, j),
               PS.tris(m, base, 1n+cp)), Nil{}, eB3))
+
+# ---------------------------------------------------------------------------
+# The turn's suffix, on the array the code hands the insertion
+# ---------------------------------------------------------------------------
+#
+# A turn's insertion runs on the pair the loop's phase-4 read hands it, so the
+# suffix facts of the insertion have to be read off that array rather than off
+# the array a view rebuilds. The two list lemmas below move the suffix of the
+# invariant one position on, and the view's array comes back from `PS.unview_view`
+# on a duplicate of the run's array.
+
+# The tuple after position `j` is the second tuple of the suffix at `j`.
+def PS.nth1_drp(j: Nat, xs: +List<PS.Tri>) ->
+  {PS.nth(Nat.add(1n, j), xs) == PS.nth(1n, PS.drp(j, xs)) : PS.Tri}:
+  match j xs:
+    case 0n _:
+      {==}
+    case 1n+jp Nil{}:
+      {==}
+    case 1n+jp Con{h, t}:
+      PS.nth1_drp(jp, t)
+
+# The suffix one position later is one tuple shorter.
+def PS.drp_succ(j: Nat, xs: +List<PS.Tri>) ->
+  {PS.drp(Nat.add(1n, j), xs) == PS.drp(1n, PS.drp(j, xs)) : +List<PS.Tri>}:
+  match j xs:
+    case 0n _:
+      {==}
+    case 1n+jp Nil{}:
+      {==}
+    case 1n+jp Con{h, t}:
+      PS.drp_succ(jp, t)
+
+# The tuples from `1+j` on are the ones the view had, for the array the code
+# hands the insertion: the run's array is related to the array the view names
+# through a duplicate of it, so the frame of `PS.ins_suf` moves to the code's
+# own result.
+def PS.ins_suf_at(-a: Array<U32>, +v: U32, +base: U32, +klb: U32, +kex: U32,
+    +kg: U32, +k: U32, +j: Nat, +xs: +List<PS.Tri>, +m: EV.EV.Tr,
+    +evm: {EV.EV.view(a) == m : EV.EV.Tr}, +d: Nat, +hd: EV.EV.TDepth(d, m),
+    +count: Nat, +p: Nat,
+    +hc: {Nat.is_le(Nat.add(1n, j), count) == True{} : Bool},
+    +hcntp: {Nat.is_lt(count, FT.FT.pow2(p)) == True{} : Bool},
+    +hbuf: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +hk: {k == U32.from_nat(j) : U32},
+    +hlen: {PS.len(xs) == j : Nat},
+    +hs: {PS.Sorted(xs) == True{} : Bool},
+    +hg: {PS.gt_all(T{klb, kex, kg}, PS.drp(j, xs)) == True{} : Bool},
+    +hcontent: {PS.tris(m, base, 1n+j)
+                == PS.app(PS.tak(j, xs), T{klb, kex, kg} <> PS.drp(j, xs))
+                : +List<PS.Tri>},
+    +hzxs: {PS.zfall(d, xs) == True{} : Bool},
+    +hzkey: {PS.zf3d(d, T{klb, kex, kg}) == True{} : Bool},
+    +hpos: {Nat.is_lt(0n, j) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
+    +hp: {Nat.is_le(Nat.add(p, 2n), 31n) == True{} : Bool},
+    +dec: Bool, +edec: PS.Dec(P0{}, dec, klb, kex, kg, 0, 0, 0, v),
+    +sh: PS.Shift(P0{}, klb, kex, kg, 0, 0, 0),
+    r: Array<U32>,
+    +er: {r == P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb, kex,
+            kg, base, 0, 0, 0, (a, v)) : Array<U32>},
+    dp: &a1: Array<U32> -> &a2: Array<U32> ->
+        {a1 == a : Array<U32>} & {a2 == a1 : Array<U32>}) ->
+  {PS.drp(Nat.add(1n, j), PS.tris(EV.EV.view(r), base, count))
+   == PS.drp(Nat.add(1n, j), PS.tris(m, base, count)) : +List<PS.Tri>}:
+  (a1, q) = dp
+  (a2, pe) = q
+  (+e1, +e2) = pe
+  +ev2 : {EV.EV.view(a2) == m : EV.EV.Tr} =
+    Equal.trans(EV.EV.Tr, EV.EV.view(a2), EV.EV.view(a), m,
+      Equal.cong(Array<U32>, EV.EV.Tr, EV.EV.view, a2, a,
+        Equal.trans(Array<U32>, a2, a1, a, e2, e1)), evm)
+  +eu : {a2 == EV.EV.unview(m) : Array<U32>} =
+    Equal.trans(Array<U32>, a2, EV.EV.unview(EV.EV.view(a2)), EV.EV.unview(m),
+      Equal.sym(Array<U32>, EV.EV.unview(EV.EV.view(a2)), a2, PS.unview_view(a2)),
+      Equal.cong(EV.EV.Tr, Array<U32>, z => EV.EV.unview(z), EV.EV.view(a2), m,
+        ev2))
+  +ea : {a == EV.EV.unview(m) : Array<U32>} =
+    Equal.trans(Array<U32>, a, a2, EV.EV.unview(m),
+      Equal.sym(Array<U32>, a2, a,
+        Equal.trans(Array<U32>, a2, a1, a, e2, e1)), eu)
+  +epair : {(a, v) == (EV.EV.unview(m), v) : Array<U32> & U32} =
+    Equal.cong(Array<U32>, Array<U32> & U32, z => (z, v), a, EV.EV.unview(m), ea)
+  +erun : {P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb, kex, kg,
+             base, 0, 0, 0, (a, v))
+           == P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb, kex,
+             kg, base, 0, 0, 0, (EV.EV.unview(m), v)) : Array<U32>} =
+    Equal.cong(Array<U32> & U32, Array<U32>,
+      z => P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb, kex, kg,
+        base, 0, 0, 0, z), (a, v), (EV.EV.unview(m), v), epair)
+  +evr : {EV.EV.view(r)
+          == EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k,
+               klb, kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))) : EV.EV.Tr} =
+    Equal.trans(EV.EV.Tr, EV.EV.view(r),
+      EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb,
+        kex, kg, base, 0, 0, 0, (a, v))),
+      EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb,
+        kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))),
+      Equal.cong(Array<U32>, EV.EV.Tr, EV.EV.view, r,
+        P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb, kex, kg,
+          base, 0, 0, 0, (a, v)), er),
+      Equal.cong(Array<U32>, EV.EV.Tr, EV.EV.view,
+        P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb, kex, kg,
+          base, 0, 0, 0, (a, v)),
+        P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb, kex, kg,
+          base, 0, 0, 0, (EV.EV.unview(m), v)), erun))
+  +got : {PS.drp(Nat.add(1n, j),
+            PS.tris(EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n),
+                0, k, klb, kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))), base,
+              count))
+          == PS.drp(Nat.add(1n, j), PS.tris(m, base, count)) : +List<PS.Tri>} =
+    PS.ins_suf(d, j, xs, klb, kex, kg, base, v, m, hd, count, p, count, hc,
+      NatProof.Nat.is_le_refl(count), hcntp, hbuf, k, hk, hlen, hs, hg, hcontent,
+      hzxs, hzkey, hpos, hlt, hd30, hzb, hp, dec, edec, sh,
+      Nat.cmp(Nat.add(1n, j), NatProof.NatPrf.pred(count)), {==})
+  Equal.trans(+List<PS.Tri>,
+    PS.drp(Nat.add(1n, j), PS.tris(EV.EV.view(r), base, count)),
+    PS.drp(Nat.add(1n, j),
+      PS.tris(EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0,
+          k, klb, kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))), base, count)),
+    PS.drp(Nat.add(1n, j), PS.tris(m, base, count)),
+    Equal.cong(EV.EV.Tr, +List<PS.Tri>,
+      z => PS.drp(Nat.add(1n, j), PS.tris(z, base, count)), EV.EV.view(r),
+      EV.EV.view(P.ins_go(Nat.add(Nat.mul(U32.to_nat(k), 8n), 32n), 0, k, klb,
+        kex, kg, base, 0, 0, 0, (EV.EV.unview(m), v))), evr),
+    got)
