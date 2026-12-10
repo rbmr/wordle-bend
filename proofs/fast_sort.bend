@@ -5303,3 +5303,80 @@ def PS.InsRes(+j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32, +kg: U32,
   {PS.tris(EV.EV.view(r), base, 1n+j) == PS.ins(T{klb, kex, kg}, xs)
    : +List<PS.Tri>} &
   {EV.EV.vget(EV.EV.view(r), x) == EV.EV.vget(m0, x) : U32}
+
+# ---------------------------------------------------------------------------
+# The three cells of one slot
+# ---------------------------------------------------------------------------
+#
+# A write addresses the three cells of a slot. The facts below turn the bit
+# bound of the slot's first cell into the bounds of all three cells.
+
+# `B < B + 2`.
+def PS.lt_add2(+B: Nat) -> {Nat.is_lt(B, Nat.add(B, 2n)) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_lt(B, Nat.add(B, 2n)),
+    Nat.is_lt(Nat.add(B, 0n), Nat.add(B, 2n)), True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(z, Nat.add(B, 2n)), B, Nat.add(B, 0n),
+      Equal.sym(Nat, Nat.add(B, 0n), B, NatProof.NatPrf.add_zero(B))),
+    FT.FT.nat_lt_add_l(0n, 2n, B, {==}))
+
+# The first cell.
+def PS.slot0_zf(+d: Nat, +i: U32, +B: Nat,
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +ei: {U32.to_nat(i) == B : Nat},
+    +hwb: {Nat.is_lt(Nat.add(B, 2n), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, i) == True{} : Bool}:
+  +hb : {Nat.is_lt(B, FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(B, Nat.add(B, 2n), FT.FT.pow2(d),
+      PS.lt_add2(B), NatProof.Nat.is_le_of_lt(Nat.add(B, 2n), FT.FT.pow2(d), hwb))
+  PS.zf_val(d, i, B, hlt, ei, hb)
+
+# The next cell of the slot.
+def PS.slot1_nat(+d: Nat, +i: U32, +B: Nat,
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hz0: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +ei: {U32.to_nat(i) == B : Nat}) ->
+  {U32.to_nat(U32.inc(i)) == Nat.add(1n, B) : Nat}:
+  PS.slot_inc(d, i, B, hlt, hz0, ei)
+
+def PS.slot1_zf(+d: Nat, +i: U32, +B: Nat,
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hz0: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +ei: {U32.to_nat(i) == B : Nat},
+    +hwb: {Nat.is_lt(Nat.add(B, 2n), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, U32.inc(i)) == True{} : Bool}:
+  +e1 : {U32.to_nat(U32.inc(i)) == Nat.add(1n, B) : Nat} =
+    PS.slot1_nat(d, i, B, hlt, hz0, ei)
+  +hb : {Nat.is_lt(Nat.add(1n, B), FT.FT.pow2(d)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(Nat.add(1n, B), Nat.add(B, 2n), FT.FT.pow2(d),
+      Equal.trans(Bool, Nat.is_lt(Nat.add(1n, B), Nat.add(B, 2n)),
+        Nat.is_lt(Nat.add(B, 1n), Nat.add(B, 2n)), True{},
+        Equal.cong(Nat, Bool, z => Nat.is_lt(z, Nat.add(B, 2n)),
+          Nat.add(1n, B), Nat.add(B, 1n), NatProof.NatPrf.add_comm(1n, B)),
+        FT.FT.nat_lt_add_l(1n, 2n, B, {==})),
+      NatProof.Nat.is_le_of_lt(Nat.add(B, 2n), FT.FT.pow2(d), hwb))
+  PS.zf_val(d, U32.inc(i), Nat.add(1n, B), hlt, e1, hb)
+
+# The third cell of the slot.
+def PS.slot2_nat(+d: Nat, +i: U32, +B: Nat,
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hz0: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +ei: {U32.to_nat(i) == B : Nat}) ->
+  {U32.to_nat(U32.inc(U32.inc(i))) == Nat.add(B, 2n) : Nat}:
+  Equal.trans(Nat, U32.to_nat(U32.inc(U32.inc(i))),
+    U32.to_nat(U32.add(i, 2)), Nat.add(B, 2n),
+    Equal.cong(U32, Nat, z => U32.to_nat(z), U32.inc(U32.inc(i)),
+      U32.add(i, 2), Equal.sym(U32, U32.add(i, 2), U32.inc(U32.inc(i)),
+        PS.add_two(i))),
+    PS.slot_add2(d, i, B, hlt, hd30, hz0, ei))
+
+def PS.slot2_zf(+d: Nat, +i: U32, +B: Nat,
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hz0: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +ei: {U32.to_nat(i) == B : Nat},
+    +hwb: {Nat.is_lt(Nat.add(B, 2n), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, U32.inc(U32.inc(i))) == True{} : Bool}:
+  +e2 : {U32.to_nat(U32.inc(U32.inc(i))) == Nat.add(B, 2n) : Nat} =
+    PS.slot2_nat(d, i, B, hlt, hd30, hz0, ei)
+  PS.zf_val(d, U32.inc(U32.inc(i)), Nat.add(B, 2n), hlt, e2, hwb)
