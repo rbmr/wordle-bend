@@ -9452,3 +9452,50 @@ def KU.nth_lt32_word5(+w: +List<Nat>, +i: Nat,
     +hw: {KU.word5_ok(w) == True{} : Bool}) ->
   {Nat.is_lt(KU.nth(i, w), 32n) == True{} : Bool}:
   KU.nth_lt32_word(w, i, KU.word_lt32_of_word5_ok(w, hw))
+
+# Assemble the per-position bounds of `pfct` and of the five code factors into
+# a bound of the product of `pfct`.
+def KU.pfct_prod_le_p5_assembly(+w: +List<Nat>, +S: +List<+List<Nat>>,
+    +v0: U32, +v1: U32, +v2: U32, +v3: U32, +v4: U32,
+    +h0: {Nat.is_le(KU.pfct_at(w, 0n, S), U32.to_nat(v0)) == True{} : Bool},
+    +h1: {Nat.is_le(KU.pfct_at(w, 1n, S), U32.to_nat(v1)) == True{} : Bool},
+    +h2: {Nat.is_le(KU.pfct_at(w, 2n, S), U32.to_nat(v2)) == True{} : Bool},
+    +h3: {Nat.is_le(KU.pfct_at(w, 3n, S), U32.to_nat(v3)) == True{} : Bool},
+    +h4: {Nat.is_le(KU.pfct_at(w, 4n, S), U32.to_nat(v4)) == True{} : Bool},
+    +z0: {Arr.Arr.u32_zero_from(2n, v0) == True{} : Bool},
+    +z1: {Arr.Arr.u32_zero_from(2n, v1) == True{} : Bool},
+    +z2: {Arr.Arr.u32_zero_from(2n, v2) == True{} : Bool},
+    +z3: {Arr.Arr.u32_zero_from(2n, v3) == True{} : Bool},
+    +z4: {Arr.Arr.u32_zero_from(2n, v4) == True{} : Bool}) ->
+  {Nat.is_le(KU.pfct_prod(w, S),
+     U32.to_nat(U32.mul(U32.mul(U32.mul(U32.mul(v0, v1), v2), v3), v4)))
+   == True{} : Bool}:
+  +t0 = U32.to_nat(v0)
+  +t1 = U32.to_nat(v1)
+  +t2 = U32.to_nat(v2)
+  +t3 = U32.to_nat(v3)
+  +t4 = U32.to_nat(v4)
+  +pf = Nat.mul(Nat.mul(Nat.mul(Nat.mul(
+      KU.pfct_at(w, 0n, S), KU.pfct_at(w, 1n, S)),
+      KU.pfct_at(w, 2n, S)), KU.pfct_at(w, 3n, S)), KU.pfct_at(w, 4n, S))
+  +tf = Nat.mul(Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), t4)
+  +hp : {Nat.is_le(pf, tf) == True{} : Bool} =
+    KU.prod5_le(KU.pfct_at(w, 0n, S), KU.pfct_at(w, 1n, S),
+      KU.pfct_at(w, 2n, S), KU.pfct_at(w, 3n, S), KU.pfct_at(w, 4n, S),
+      t0, t1, t2, t3, t4, h0, h1, h2, h3, h4)
+  +ep : {U32.to_nat(U32.mul(U32.mul(U32.mul(U32.mul(v0, v1), v2), v3), v4))
+         == tf : Nat} =
+    KU.u32_prod5_nat(v0, v1, v2, v3, v4, z0, z1, z2, z3, z4)
+  +eg : {Nat.is_le(pf, U32.to_nat(
+      U32.mul(U32.mul(U32.mul(U32.mul(v0, v1), v2), v3), v4)))
+      == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(pf, tf,
+      U32.to_nat(U32.mul(U32.mul(U32.mul(U32.mul(v0, v1), v2), v3), v4)),
+      Equal.sym(Nat,
+        U32.to_nat(U32.mul(U32.mul(U32.mul(U32.mul(v0, v1), v2), v3), v4)),
+        tf, ep), hp)
+  +epf : {KU.pfct_prod(w, S) == pf : Nat} = {==}
+  NatProof.Nat.is_le_eq_l(
+    U32.to_nat(U32.mul(U32.mul(U32.mul(U32.mul(v0, v1), v2), v3), v4)),
+    pf, KU.pfct_prod(w, S),
+    Equal.sym(Nat, KU.pfct_prod(w, S), pf, epf), eg)
