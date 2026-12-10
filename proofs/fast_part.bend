@@ -9875,3 +9875,2594 @@ def SP.cnt_frame(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +c: U32, +gg: U
     SP.cntv_run_spec(d, m0, g, sb, n, dep, c, gg, idx,
       hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi,
       hids, hfb, hinv, hlim_fuel, hd, hzi, hdj))
+
+# ===========================================================================
+# Part 3: `S.scatter` view mirror, stable bucketing invariant, and frame
+# ===========================================================================
+
+# ---------------------------------------------------------------------------
+# Sub-block 3.1: View mirror of `S.sc_go` / `S.scatter`, fuel, disjointness,
+#                prefix sums, and decidable U32 list equality
+# ---------------------------------------------------------------------------
+
+type SP.ScPh is Data:
+  SP0{}
+  SP1{}
+  SP2{}
+  SP3{}
+
+def SP.sc_ph_u32(+p: SP.ScPh) -> U32:
+  match p:
+    case SP0{}:
+      0
+    case SP1{}:
+      1
+    case SP2{}:
+      2
+    case SP3{}:
+      3
+
+def SP.sc_ph_30(b: Bool) -> SP.ScPh:
+  match b:
+    case True{}:
+      SP3{}
+    case False{}:
+      SP0{}
+
+def SP.sc_ph_30_b(b: Bool) ->
+  {U32.mul(U32.sub(1, FA.FA.b01(b)), 3) == SP.sc_ph_u32(SP.sc_ph_30(Bool.not(b))) : U32}:
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def SP.sc_ph_30_shr(+u: U32) ->
+  {U32.mul(U32.sub(1, U32.shrn(u, 31n)), 3)
+   == SP.sc_ph_u32(SP.sc_ph_30(Bool.not(FA.FA.msb(32n, False{}, Arr.Arr.u32_word(u))))) : U32}:
+  +e1 = SP.shr31_b01(u)
+  +b = FA.FA.msb(32n, False{}, Arr.Arr.u32_word(u))
+  Equal.trans(U32,
+    U32.mul(U32.sub(1, U32.shrn(u, 31n)), 3),
+    U32.mul(U32.sub(1, FA.FA.b01(b)), 3),
+    SP.sc_ph_u32(SP.sc_ph_30(Bool.not(b))),
+    Equal.cong(U32, U32, z => U32.mul(U32.sub(1, z), 3), U32.shrn(u, 31n), FA.FA.b01(b), e1),
+    SP.sc_ph_30_b(b))
+
+def SP.scv(+fuel: Nat, +ph: U32, +i: U32, +n: U32, +sb: U32, +g: U32,
+    +dep: U32, +dst: U32, +c: U32, +gg: U32, +x: U32, +r: U32,
+    +m: EV.EV.Tr, +v: U32) -> EV.EV.Tr:
+  match fuel:
+    case 0n:
+      m
+    case 1n++p2:
+      match ph:
+        case 0:
+          +fi = U32.add(U32.mul(g, c), v)
+          SP.scv(p2, 1, i, n, sb, g, dep, dst, c, gg, v, U32.and(fi, 3),
+            m, EV.EV.vget(m, U32.shrn(fi, 2n)))
+        case 1:
+          +hi = U32.sub(1, U32.shrn(U32.sub(r, 2), 31n))
+          +t1 = U32.add(v, U32.mul(hi, U32.sub(U32.shrn(v, 16n), v)))
+          +t2 = U32.add(t1, U32.mul(U32.and(r, 1), U32.sub(U32.shrn(t1, 8n), t1)))
+          +fb = U32.and(t2, 255)
+          +ub = S.cur_at(dep, c, gg)
+          SP.scv(p2, 2, i, n, sb, g, dep, dst, c, gg, x, fb,
+            m, EV.EV.vget(m, U32.add(ub, fb)))
+        case 2:
+          +ub = S.cur_at(dep, c, gg)
+          +m3 = EV.EV.vset(m, U32.add(ub, r), U32.inc(v))
+          +m4 = EV.EV.vset(m3, v, x)
+          +i2 = U32.inc(i)
+          +last = U32.sub(1, U32.shrn(U32.sub(i2, n), 31n))
+          +idx = U32.mul(U32.sub(1, last), U32.add(sb, i2))
+          SP.scv(p2, U32.mul(last, 3), i2, n, sb, g, dep, dst, c, gg, 0, 0,
+            m4, EV.EV.vget(m4, idx))
+        case _:
+          m
+
+def SP.sc_fuel(+n: U32) -> Nat:
+  Nat.add(Nat.mul(U32.to_nat(n), 8n), 64n)
+
+def SP.scv_run(+g: U32, +sb: U32, +n: U32, +dep: U32, +dst: U32, +c: U32, +gg: U32,
+    +m: EV.EV.Tr) -> EV.EV.Tr:
+  SP.scv(SP.sc_fuel(n), 0, 0, n, sb, g, dep, dst, c, gg, 0, 0, m, EV.EV.vget(m, sb))
+
+def SP.sc_go_view(+fuel: Nat, +ph: SP.ScPh, +i: U32, +n: U32, +sb: U32, +g: U32,
+    +dep: U32, +dst: U32, +c: U32, +gg: U32, +x: U32, +r: U32,
+    p: Array<U32> & U32, +m: EV.EV.Tr, +v: U32,
+    +evm: {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, p)) == m : EV.EV.Tr},
+    +evv: {Arr.Arr.snd(Array<U32>, U32, p) == v : U32}) ->
+  {EV.EV.view(S.sc_go(fuel, SP.sc_ph_u32(ph), i, n, sb, g, dep, dst, c, gg, x, r, p))
+   == SP.scv(fuel, SP.sc_ph_u32(ph), i, n, sb, g, dep, dst, c, gg, x, r, m, v) : EV.EV.Tr}:
+  match fuel:
+    case 0n:
+      (a2, _) = p
+      evm
+    case 1n++p2:
+      match ph:
+        case SP0{}:
+          (a2, +vv) = p
+          %evv :
+            {EV.EV.view(S.sc_go(p2, 1, i, n, sb, g, dep, dst, c, gg, vv,
+               U32.and(U32.add(U32.mul(g, c), vv), 3),
+               Array.get(U32, a2, U32.shrn(U32.add(U32.mul(g, c), vv), 2n))))
+             == SP.scv(p2, 1, i, n, sb, g, dep, dst, c, gg, _,
+                  U32.and(U32.add(U32.mul(g, c), _), 3), m,
+                  EV.EV.vget(m, U32.shrn(U32.add(U32.mul(g, c), _), 2n))) : EV.EV.Tr}
+          +fi = U32.add(U32.mul(g, c), vv)
+          SP.read_use(
+            q => {EV.EV.view(S.sc_go(p2, 1, i, n, sb, g, dep, dst, c, gg, vv, U32.and(fi, 3), q))
+                  == SP.scv(p2, 1, i, n, sb, g, dep, dst, c, gg, vv, U32.and(fi, 3), m,
+                       EV.EV.vget(m, U32.shrn(fi, 2n))) : EV.EV.Tr},
+            a2, U32.shrn(fi, 2n), m, evm,
+            q => eq => ev => eg =>
+              SP.sc_go_view(p2, SP1{}, i, n, sb, g, dep, dst, c, gg, vv, U32.and(fi, 3),
+                q, m, EV.EV.vget(m, U32.shrn(fi, 2n)), ev, eg))
+        case SP1{}:
+          (a2, +w) = p
+          %evv :
+            {EV.EV.view(S.sc_go(p2, 2, i, n, sb, g, dep, dst, c, gg, x,
+               U32.and(U32.add(U32.add(w, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(w, 16n), w))),
+                 U32.mul(U32.and(r, 1), U32.sub(U32.shrn(U32.add(w, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(w, 16n), w))), 8n),
+                   U32.add(w, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(w, 16n), w)))))), 255),
+               Array.get(U32, a2, U32.add(S.cur_at(dep, c, gg),
+                 U32.and(U32.add(U32.add(w, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(w, 16n), w))),
+                   U32.mul(U32.and(r, 1), U32.sub(U32.shrn(U32.add(w, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(w, 16n), w))), 8n),
+                     U32.add(w, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(w, 16n), w)))))), 255)))))
+             == SP.scv(p2, 2, i, n, sb, g, dep, dst, c, gg, x,
+                  U32.and(U32.add(U32.add(_, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(_, 16n), _))),
+                    U32.mul(U32.and(r, 1), U32.sub(U32.shrn(U32.add(_, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(_, 16n), _))), 8n),
+                      U32.add(_, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(_, 16n), _)))))), 255),
+                  m, EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg),
+                    U32.and(U32.add(U32.add(_, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(_, 16n), _))),
+                      U32.mul(U32.and(r, 1), U32.sub(U32.shrn(U32.add(_, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(_, 16n), _))), 8n),
+                        U32.add(_, U32.mul(U32.sub(1, U32.shrn(U32.sub(r, 2), 31n)), U32.sub(U32.shrn(_, 16n), _)))))), 255)))) : EV.EV.Tr}
+          +hi = U32.sub(1, U32.shrn(U32.sub(r, 2), 31n))
+          +t1 = U32.add(w, U32.mul(hi, U32.sub(U32.shrn(w, 16n), w)))
+          +t2 = U32.add(t1, U32.mul(U32.and(r, 1), U32.sub(U32.shrn(t1, 8n), t1)))
+          +fb = U32.and(t2, 255)
+          +ub = S.cur_at(dep, c, gg)
+          SP.read_use(
+            q => {EV.EV.view(S.sc_go(p2, 2, i, n, sb, g, dep, dst, c, gg, x, fb, q))
+                  == SP.scv(p2, 2, i, n, sb, g, dep, dst, c, gg, x, fb, m, EV.EV.vget(m, U32.add(ub, fb))) : EV.EV.Tr},
+            a2, U32.add(ub, fb), m, evm,
+            q => eq => ev => eg =>
+              SP.sc_go_view(p2, SP2{}, i, n, sb, g, dep, dst, c, gg, x, fb,
+                q, m, EV.EV.vget(m, U32.add(ub, fb)), ev, eg))
+        case SP2{}:
+          (a2, +pos) = p
+          +ub = S.cur_at(dep, c, gg)
+          +i2 = U32.inc(i)
+          +last = U32.sub(1, U32.shrn(U32.sub(i2, n), 31n))
+          +idx = U32.mul(U32.sub(1, last), U32.add(sb, i2))
+          %evv :
+            {EV.EV.view(S.sc_go(p2, U32.mul(last, 3), i2, n, sb, g, dep, dst, c, gg, 0, 0,
+               Array.get(U32, Array.set(U32, Array.set(U32, a2, U32.add(ub, r), U32.inc(pos)), pos, x), idx)))
+             == SP.scv(p2, U32.mul(last, 3), i2, n, sb, g, dep, dst, c, gg, 0, 0,
+                  EV.EV.vset(EV.EV.vset(m, U32.add(ub, r), U32.inc(_)), _, x),
+                  EV.EV.vget(EV.EV.vset(EV.EV.vset(m, U32.add(ub, r), U32.inc(_)), _, x), idx)) : EV.EV.Tr}
+          +m3 = EV.EV.vset(m, U32.add(ub, r), U32.inc(pos))
+          +m4 = EV.EV.vset(m3, pos, x)
+          +np = SP.sc_ph_30(Bool.not(FA.FA.msb(32n, False{}, Arr.Arr.u32_word(U32.sub(i2, n)))))
+          +ep = SP.sc_ph_30_shr(U32.sub(i2, n))
+          %Equal.sym(U32, U32.mul(last, 3), SP.sc_ph_u32(np), ep) :
+            {EV.EV.view(S.sc_go(p2, _, i2, n, sb, g, dep, dst, c, gg, 0, 0,
+               Array.get(U32, Array.set(U32, Array.set(U32, a2, U32.add(ub, r), U32.inc(pos)), pos, x), idx)))
+             == SP.scv(p2, _, i2, n, sb, g, dep, dst, c, gg, 0, 0, m4, EV.EV.vget(m4, idx)) : EV.EV.Tr}
+          SP.set_use(
+            b1 => {EV.EV.view(S.sc_go(p2, SP.sc_ph_u32(np), i2, n, sb, g, dep, dst, c, gg, 0, 0,
+                     Array.get(U32, Array.set(U32, b1, pos, x), idx)))
+                   == SP.scv(p2, SP.sc_ph_u32(np), i2, n, sb, g, dep, dst, c, gg, 0, 0,
+                        m4, EV.EV.vget(m4, idx)) : EV.EV.Tr},
+            a2, U32.add(ub, r), U32.inc(pos), m, evm,
+            b1 => eb1 => ev1 =>
+              SP.set_use(
+                b2 => {EV.EV.view(S.sc_go(p2, SP.sc_ph_u32(np), i2, n, sb, g, dep, dst, c, gg, 0, 0,
+                         Array.get(U32, b2, idx)))
+                       == SP.scv(p2, SP.sc_ph_u32(np), i2, n, sb, g, dep, dst, c, gg, 0, 0,
+                            m4, EV.EV.vget(m4, idx)) : EV.EV.Tr},
+                b1, pos, x, m3, ev1,
+                b2 => eb2 => ev2 =>
+                  SP.read_use(
+                    q => {EV.EV.view(S.sc_go(p2, SP.sc_ph_u32(np), i2, n, sb, g, dep, dst, c, gg, 0, 0, q))
+                          == SP.scv(p2, SP.sc_ph_u32(np), i2, n, sb, g, dep, dst, c, gg, 0, 0,
+                               m4, EV.EV.vget(m4, idx)) : EV.EV.Tr},
+                    b2, idx, m4, ev2,
+                    q => eq => ev => eg =>
+                      SP.sc_go_view(p2, np, i2, n, sb, g, dep, dst, c, gg, 0, 0,
+                        q, m4, EV.EV.vget(m4, idx), ev, eg))))
+        case SP3{}:
+          (a2, _) = p
+          evm
+
+def SP.scatter_view(+g: U32, +sb: U32, +n: U32, +dep: U32, +dst: U32, +c: U32, +gg: U32,
+    a: Array<U32>, +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr}) ->
+  {EV.EV.view(S.scatter(g, sb, n, dep, dst, c, gg, a))
+   == SP.scv_run(g, sb, n, dep, dst, c, gg, m) : EV.EV.Tr}:
+  SP.read_use(
+    q => {EV.EV.view(S.sc_go(SP.sc_fuel(n), 0, 0, n, sb, g, dep, dst, c, gg, 0, 0, q))
+          == SP.scv_run(g, sb, n, dep, dst, c, gg, m) : EV.EV.Tr},
+    a, sb, m, evm,
+    q => eq => ev => eg =>
+      SP.sc_go_view(SP.sc_fuel(n), SP0{}, 0, n, sb, g, dep, dst, c, gg, 0, 0,
+        q, m, EV.EV.vget(m, sb), ev, eg))
+
+def SP.scv_depth(+d: Nat, +fuel: Nat, +ph: SP.ScPh, +i: U32, +n: U32, +sb: U32, +g: U32,
+    +dep: U32, +dst: U32, +c: U32, +gg: U32, +x: U32, +r: U32,
+    +m: EV.EV.Tr, +v: U32, +hd: EV.EV.TDepth(d, m)) ->
+  EV.EV.TDepth(d, SP.scv(fuel, SP.sc_ph_u32(ph), i, n, sb, g, dep, dst, c, gg, x, r, m, v)):
+  match fuel:
+    case 0n:
+      hd
+    case 1n++p2:
+      match ph:
+        case SP0{}:
+          +fi = U32.add(U32.mul(g, c), v)
+          SP.scv_depth(d, p2, SP1{}, i, n, sb, g, dep, dst, c, gg, v, U32.and(fi, 3),
+            m, EV.EV.vget(m, U32.shrn(fi, 2n)), hd)
+        case SP1{}:
+          +hi = U32.sub(1, U32.shrn(U32.sub(r, 2), 31n))
+          +t1 = U32.add(v, U32.mul(hi, U32.sub(U32.shrn(v, 16n), v)))
+          +t2 = U32.add(t1, U32.mul(U32.and(r, 1), U32.sub(U32.shrn(t1, 8n), t1)))
+          +fb = U32.and(t2, 255)
+          +ub = S.cur_at(dep, c, gg)
+          SP.scv_depth(d, p2, SP2{}, i, n, sb, g, dep, dst, c, gg, x, fb,
+            m, EV.EV.vget(m, U32.add(ub, fb)), hd)
+        case SP2{}:
+          +ub = S.cur_at(dep, c, gg)
+          +m3 = EV.EV.vset(m, U32.add(ub, r), U32.inc(v))
+          +m4 = EV.EV.vset(m3, v, x)
+          +i2 = U32.inc(i)
+          +last = U32.sub(1, U32.shrn(U32.sub(i2, n), 31n))
+          +idx = U32.mul(U32.sub(1, last), U32.add(sb, i2))
+          +np = SP.sc_ph_30(Bool.not(FA.FA.msb(32n, False{}, Arr.Arr.u32_word(U32.sub(i2, n)))))
+          +ep = SP.sc_ph_30_shr(U32.sub(i2, n))
+          %Equal.sym(U32, U32.mul(last, 3), SP.sc_ph_u32(np), ep) :
+            EV.EV.TDepth(d, SP.scv(p2, _, i2, n, sb, g, dep, dst, c, gg, 0, 0, m4, EV.EV.vget(m4, idx)))
+          SP.scv_depth(d, p2, np, i2, n, sb, g, dep, dst, c, gg, 0, 0, m4, EV.EV.vget(m4, idx),
+            EV.EV.tdepth_vset(d, m3, v, x, EV.EV.tdepth_vset(d, m, U32.add(ub, r), U32.inc(v), hd)))
+        case SP3{}:
+          hd
+
+def SP.scv_run_depth(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +dst: U32,
+    +c: U32, +gg: U32, +m: EV.EV.Tr, +hd: EV.EV.TDepth(d, m)) ->
+  EV.EV.TDepth(d, SP.scv_run(g, sb, n, dep, dst, c, gg, m)):
+  SP.scv_depth(d, SP.sc_fuel(n), SP0{}, 0, n, sb, g, dep, dst, c, gg, 0, 0, m, EV.EV.vget(m, sb), hd)
+
+def SP.sc_fuel_ok(+N: Nat) ->
+  {Nat.is_le(Nat.add(Nat.mul(N, 3n), 1n), Nat.add(Nat.mul(N, 8n), 64n)) == True{} : Bool}:
+  match N:
+    case 0n:
+      {==}
+    case 1n++Np:
+      NatProof.Nat.is_le_trans(
+        Nat.add(Nat.mul(Np, 3n), 1n),
+        Nat.add(Nat.mul(Np, 8n), 64n),
+        5n+Nat.add(Nat.mul(Np, 8n), 64n),
+        SP.sc_fuel_ok(Np),
+        NatProof.Nat.is_le_add_self_l(5n, Nat.add(Nat.mul(Np, 8n), 64n)))
+
+# Frame disjointness predicate for `S.scatter`:
+# outside `[dst, dst+n)` and outside `cur[dep][0..256)`.
+def SP.sc_disj(+dep: U32, +dst: U32, +n: U32, +c: U32, +gg: U32, +idx: U32) -> Bool:
+  Bool.and(
+    SP.out_range(dst, U32.add(dst, n), idx),
+    SP.out_range(S.cur_at(dep, c, gg), U32.add(S.cur_at(dep, c, gg), 256), idx))
+
+def SP.sc_disj_ne_cur(+dep: U32, +dst: U32, +n: U32, +c: U32, +gg: U32,
+    +k: U32, +idx: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdep: {U32.is_lt(dep, G.depths()) == True{} : Bool},
+    +hk: {U32.is_lt(k, 256) == True{} : Bool},
+    +hdj: {SP.sc_disj(dep, dst, n, c, gg, idx) == True{} : Bool}) ->
+  {U32.is_eq(U32.add(S.cur_at(dep, c, gg), k), idx) == False{} : Bool}:
+  +ho = Logic.Proof.and_true_r(
+          SP.out_range(dst, U32.add(dst, n), idx),
+          SP.out_range(S.cur_at(dep, c, gg), U32.add(S.cur_at(dep, c, gg), 256), idx), hdj)
+  +hoff = GL.GL.off_h1_lt(c, gg, hlay)
+  SP.out_range_ne_b(S.cur_at(dep, c, gg), 256, k, idx,
+    U32.is_lt(idx, S.cur_at(dep, c, gg)), {==}, ho,
+    SP.cell256_add_nat(G.off_h1(c, gg), dep, k, hoff, hdep, hk),
+    SP.cell256_add_256_nat(G.off_h1(c, gg), dep, hoff, hdep), hk)
+
+def SP.out_range_ne_pos_b(+lo: U32, +hi: U32, +pos: U32, +idx: U32,
+    b: Bool, +eb: {b == U32.is_lt(idx, lo) : Bool},
+    +ho: {SP.out_range(lo, hi, idx) == True{} : Bool},
+    +hlo: {Nat.is_le(U32.to_nat(lo), U32.to_nat(pos)) == True{} : Bool},
+    +hhi: {Nat.is_lt(U32.to_nat(pos), U32.to_nat(hi)) == True{} : Bool}) ->
+  {U32.is_eq(pos, idx) == False{} : Bool}:
+  match b:
+    case True{}:
+      +hlt : {Nat.is_lt(U32.to_nat(idx), U32.to_nat(pos)) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(U32.to_nat(idx), U32.to_nat(lo), U32.to_nat(pos),
+          SP.nat_lt_of_u32(idx, lo, Equal.sym(Bool, True{}, U32.is_lt(idx, lo), eb)), hlo)
+      GL.GL.ne_idx_sym(pos, idx, hlt)
+    case False{}:
+      +hge : {U32.is_le(hi, idx) == True{} : Bool} =
+        Equal.trans(Bool, U32.is_le(hi, idx),
+          Bool.or(U32.is_lt(idx, lo), U32.is_le(hi, idx)), True{},
+          Equal.cong(Bool, Bool, z => Bool.or(z, U32.is_le(hi, idx)), False{}, U32.is_lt(idx, lo), eb), ho)
+      GL.GL.ne_idx(pos, idx,
+        NatProof.Nat.is_lt_le_trans(U32.to_nat(pos), U32.to_nat(hi), U32.to_nat(idx),
+          hhi, SP.nat_le_of_u32(hi, idx, hge)))
+
+def SP.sc_disj_ne_dst(+dep: U32, +dst: U32, +n: U32, +c: U32, +gg: U32,
+    +pos: U32, +idx: U32,
+    +hlo: {Nat.is_le(U32.to_nat(dst), U32.to_nat(pos)) == True{} : Bool},
+    +hhi: {Nat.is_lt(U32.to_nat(pos), U32.to_nat(U32.add(dst, n))) == True{} : Bool},
+    +hdj: {SP.sc_disj(dep, dst, n, c, gg, idx) == True{} : Bool}) ->
+  {U32.is_eq(pos, idx) == False{} : Bool}:
+  +ho = Logic.Proof.and_true_l(
+          SP.out_range(dst, U32.add(dst, n), idx),
+          SP.out_range(S.cur_at(dep, c, gg), U32.add(S.cur_at(dep, c, gg), 256), idx), hdj)
+  SP.out_range_ne_pos_b(dst, U32.add(dst, n), pos, idx,
+    U32.is_lt(idx, dst), {==}, ho, hlo, hhi)
+
+# Prefix sums of bucket counts over `ne[dep][0..q)` from the full response list `R`.
+def SP.sc_psum(+m0: EV.EV.Tr, +dep: U32, +c: U32, +gg: U32, +R: +List<U32>, q: Nat) -> Nat:
+  match q:
+    case 0n:
+      0n
+    case 1n++qp:
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), qp))
+      Nat.add(SP.sc_psum(m0, dep, c, gg, R, qp), SP.count_u32(rq, R))
+
+def SP.sc_psum_mono_step(+m0: EV.EV.Tr, +dep: U32, +c: U32, +gg: U32, +R: +List<U32>,
+    +p: Nat, +qp: Nat, eq: Bool, +eeq: {eq == Nat.is_eq(p, 1n+qp) : Bool},
+    +hle: {Nat.is_le(p, 1n+qp) == True{} : Bool},
+    ih: {Nat.is_le(p, qp) == True{} : Bool} ->
+        {Nat.is_le(SP.sc_psum(m0, dep, c, gg, R, p), SP.sc_psum(m0, dep, c, gg, R, qp)) == True{} : Bool}) ->
+  {Nat.is_le(SP.sc_psum(m0, dep, c, gg, R, p), SP.sc_psum(m0, dep, c, gg, R, 1n+qp)) == True{} : Bool}:
+  match eq:
+    case True{}:
+      +ep : {p == 1n+qp : Nat} =
+        NatProof.NatPrf.is_eq_true(p, 1n+qp, Equal.sym(Bool, True{}, Nat.is_eq(p, 1n+qp), eeq))
+      %Equal.sym(Nat, p, 1n+qp, ep) :
+        {Nat.is_le(SP.sc_psum(m0, dep, c, gg, R, _), SP.sc_psum(m0, dep, c, gg, R, 1n+qp)) == True{} : Bool}
+      NatProof.Nat.is_le_refl(SP.sc_psum(m0, dep, c, gg, R, 1n+qp))
+    case False{}:
+      +hlt : {Nat.is_lt(p, 1n+qp) == True{} : Bool} =
+        SP.nat_lt_of_le_ne(p, 1n+qp, hle, Equal.sym(Bool, False{}, Nat.is_eq(p, 1n+qp), eeq))
+      +hpqp : {Nat.is_le(p, qp) == True{} : Bool} = NatProof.Nat.is_le_of_lt_succ(p, qp, hlt)
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), qp))
+      NatProof.Nat.is_le_trans(
+        SP.sc_psum(m0, dep, c, gg, R, p),
+        SP.sc_psum(m0, dep, c, gg, R, qp),
+        Nat.add(SP.sc_psum(m0, dep, c, gg, R, qp), SP.count_u32(rq, R)),
+        ih(hpqp), FT.FT.nat_le_add_l(SP.sc_psum(m0, dep, c, gg, R, qp), SP.count_u32(rq, R)))
+
+def SP.sc_psum_mono(+m0: EV.EV.Tr, +dep: U32, +c: U32, +gg: U32, +R: +List<U32>,
+    +p: Nat, q: Nat, +hle: {Nat.is_le(p, q) == True{} : Bool}) ->
+  {Nat.is_le(SP.sc_psum(m0, dep, c, gg, R, p), SP.sc_psum(m0, dep, c, gg, R, q)) == True{} : Bool}:
+  match q:
+    case 0n:
+      +ep0 : {p == 0n : Nat} = NatProof.Nat.eq_zero_of_le_zero(p, hle)
+      %Equal.sym(Nat, p, 0n, ep0) :
+        {Nat.is_le(SP.sc_psum(m0, dep, c, gg, R, _), 0n) == True{} : Bool}
+      {==}
+    case 1n++qp:
+      SP.sc_psum_mono_step(m0, dep, c, gg, R, p, qp, Nat.is_eq(p, 1n+qp), {==}, hle,
+        hp => SP.sc_psum_mono(m0, dep, c, gg, R, p, qp, hp))
+
+# Decidable U32 list equality.
+def SP.list_eq_u32(+xs: +List<U32>, +ys: +List<U32>) -> Bool:
+  match xs ys:
+    case Nil{} Nil{}:
+      True{}
+    case Nil{} Con{_, _}:
+      False{}
+    case Con{_, _} Nil{}:
+      False{}
+    case Con{+x, +xt} Con{+y, +yt}:
+      Bool.and(U32.is_eq(x, y), SP.list_eq_u32(xt, yt))
+
+def SP.list_eq_u32_refl(+xs: +List<U32>) -> {SP.list_eq_u32(xs, xs) == True{} : Bool}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+x, +xt}:
+      Logic.Proof.and_intro(U32.is_eq(x, x), SP.list_eq_u32(xt, xt),
+        Arr.Arr.u32_is_eq_refl(x), SP.list_eq_u32_refl(xt))
+
+def SP.list_eq_u32_true(+xs: +List<U32>, +ys: +List<U32>,
+    +h: {SP.list_eq_u32(xs, ys) == True{} : Bool}) -> {xs == ys : +List<U32>}:
+  match xs ys:
+    case Nil{} Nil{}:
+      {==}
+    case Nil{} Con{+y, +yt}:
+      Empty.absurd({Nil{} == y <> yt : +List<U32>}, Logic.Proof.false_ne_true(h))
+    case Con{+x, +xt} Nil{}:
+      Empty.absurd({x <> xt == Nil{} : +List<U32>}, Logic.Proof.false_ne_true(h))
+    case Con{+x, +xt} Con{+y, +yt}:
+      +h1 = Logic.Proof.and_true_l(U32.is_eq(x, y), SP.list_eq_u32(xt, yt), h)
+      +h2 = Logic.Proof.and_true_r(U32.is_eq(x, y), SP.list_eq_u32(xt, yt), h)
+      +ex = Arr.Arr.u32_is_eq_true(x, y, h1)
+      +et = SP.list_eq_u32_true(xt, yt, h2)
+      Equal.trans(+List<U32>, x <> xt, y <> xt, y <> yt,
+        Equal.cong(U32, +List<U32>, z => z <> xt, x, y, ex),
+        Equal.cong(+List<U32>, +List<U32>, z => y <> z, xt, yt, et))
+
+def SP.nat_lt_of_cmp_gt(+p: Nat, +q: Nat,
+    +h: {Nat.cmp(p, q) == GT{} : Cmp}) -> {Nat.is_lt(q, p) == True{} : Bool}:
+  match p q:
+    case 0n 0n:
+      Empty.absurd({False{} == True{} : Bool},
+        Logic.Proof.false_ne_true(Equal.cong(Cmp, Bool, z => Cmp.is_gt(z), EQ{}, GT{}, h)))
+    case 0n 1n+qp:
+      Empty.absurd({False{} == True{} : Bool},
+        Logic.Proof.false_ne_true(Equal.cong(Cmp, Bool, z => Cmp.is_gt(z), LT{}, GT{}, h)))
+    case 1n+pp 0n:
+      {==}
+    case 1n+pp 1n+qp:
+      SP.nat_lt_of_cmp_gt(pp, qp, h)
+
+# Injectivity of `ne[dep][0..k)` from `SP.ne_nodup`, plus index lookup from `mem_u32`.
+def SP.ne_nodup_inj_cmp(+m0: EV.EV.Tr, +dep: U32, +c: U32, +gg: U32,
+    +k: Nat, +p: Nat, +q: Nat, cmp: Cmp, +ecmp: {cmp == Nat.cmp(p, q) : Cmp},
+    +hnd: {SP.ne_nodup(m0, dep, c, gg, k) == True{} : Bool},
+    +hp: {Nat.is_lt(p, k) == True{} : Bool},
+    +hq: {Nat.is_lt(q, k) == True{} : Bool},
+    +heq: {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p))
+           == EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)) : U32}) ->
+  {p == q : Nat}:
+  match cmp:
+    case LT{}:
+      +hlt : {Nat.is_lt(p, q) == True{} : Bool} =
+        Equal.cong(Cmp, Bool, z => Cmp.is_lt(z), Nat.cmp(p, q), LT{},
+          Equal.sym(Cmp, LT{}, Nat.cmp(p, q), ecmp))
+      +hne = SP.ne_nodup_ne(m0, dep, c, gg, k, p, q, hnd, hlt, hq)
+      +ht : {U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p)),
+                       EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q))) == True{} : Bool} =
+        Equal.trans(Bool,
+          U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p)),
+                    EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q))),
+          U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+                    EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q))), True{},
+          Equal.cong(U32, Bool, z => U32.is_eq(z, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q))),
+            EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p)),
+            EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)), heq),
+          Arr.Arr.u32_is_eq_refl(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q))))
+      Empty.absurd({p == q : Nat},
+        Logic.Proof.true_ne_false(Equal.trans(Bool, True{},
+          U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p)),
+                    EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q))), False{},
+          Equal.sym(Bool, U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p)),
+                                    EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q))), True{}, ht), hne)))
+    case EQ{}:
+      NatProof.NatPrf.is_eq_true(p, q,
+        Equal.cong(Cmp, Bool, z => Cmp.is_eq(z), Nat.cmp(p, q), EQ{},
+          Equal.sym(Cmp, EQ{}, Nat.cmp(p, q), ecmp)))
+    case GT{}:
+      +hgt : {Nat.is_lt(q, p) == True{} : Bool} =
+        SP.nat_lt_of_cmp_gt(p, q, Equal.sym(Cmp, GT{}, Nat.cmp(p, q), ecmp))
+      +hne = SP.ne_nodup_ne(m0, dep, c, gg, k, q, p, hnd, hgt, hp)
+      +ht : {U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+                       EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p))) == True{} : Bool} =
+        Equal.trans(Bool,
+          U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+                    EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p))),
+          U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+                    EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q))), True{},
+          Equal.cong(U32, Bool, z => U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)), z),
+            EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p)),
+            EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)), heq),
+          Arr.Arr.u32_is_eq_refl(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q))))
+      Empty.absurd({p == q : Nat},
+        Logic.Proof.true_ne_false(Equal.trans(Bool, True{},
+          U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+                    EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p))), False{},
+          Equal.sym(Bool, U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+                                    EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p))), True{}, ht), hne)))
+
+def SP.ne_nodup_inj(+m0: EV.EV.Tr, +dep: U32, +c: U32, +gg: U32,
+    +k: Nat, +p: Nat, +q: Nat,
+    +hnd: {SP.ne_nodup(m0, dep, c, gg, k) == True{} : Bool},
+    +hp: {Nat.is_lt(p, k) == True{} : Bool},
+    +hq: {Nat.is_lt(q, k) == True{} : Bool},
+    +heq: {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), p))
+           == EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)) : U32}) ->
+  {p == q : Nat}:
+  SP.ne_nodup_inj_cmp(m0, dep, c, gg, k, p, q, Nat.cmp(p, q), {==}, hnd, hp, hq, heq)
+
+# Find the index `q0 < k` of `r` in `ne[dep][j..j+k)` (pure computable finder + soundness).
+def SP.ne_idx_pick(b: Bool, +j: Nat, +rec: Nat) -> Nat:
+  match b:
+    case True{}:
+      j
+    case False{}:
+      rec
+
+def SP.ne_idx(k: Nat, +m0: EV.EV.Tr, +dep: U32, +c: U32, +gg: U32, +r: U32, +j: Nat) -> Nat:
+  match k:
+    case 0n:
+      j
+    case 1n+kp:
+      SP.ne_idx_pick(U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), j)), r),
+        j, SP.ne_idx(kp, m0, dep, c, gg, r, 1n+j))
+
+def SP.ne_idx_ok_b(+kp: Nat, +m0: EV.EV.Tr, +dep: U32, +c: U32, +gg: U32, +r: U32, +j: Nat,
+    eq: Bool, +eeq: {eq == U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), j)), r) : Bool},
+    +hmem: {Bool.or(U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), j)), r),
+                    SP.mem_u32(r, SP.cells_from(m0, S.ne_at(dep, c, gg), kp, 1n+j))) == True{} : Bool},
+    ih: {SP.mem_u32(r, SP.cells_from(m0, S.ne_at(dep, c, gg), kp, 1n+j)) == True{} : Bool} ->
+        Arr.Arr.DPair<
+          {Nat.is_lt(SP.ne_idx(kp, m0, dep, c, gg, r, 1n+j), Nat.add(1n+j, kp)) == True{} : Bool},
+          {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), SP.ne_idx(kp, m0, dep, c, gg, r, 1n+j))) == r : U32}>) ->
+  Arr.Arr.DPair<
+    {Nat.is_lt(SP.ne_idx(1n+kp, m0, dep, c, gg, r, j), Nat.add(j, 1n+kp)) == True{} : Bool},
+    {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), SP.ne_idx(1n+kp, m0, dep, c, gg, r, j))) == r : U32}>:
+  match eq:
+    case True{}:
+      %eeq :
+        Arr.Arr.DPair<
+          {Nat.is_lt(SP.ne_idx_pick(_, j, SP.ne_idx(kp, m0, dep, c, gg, r, 1n+j)),
+             Nat.add(j, 1n+kp)) == True{} : Bool},
+          {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg),
+             SP.ne_idx_pick(_, j, SP.ne_idx(kp, m0, dep, c, gg, r, 1n+j)))) == r : U32}>
+      Arr.DPair{
+        SP.nat_lt_of_succ_le(j, Nat.add(j, 1n+kp), SP.succ_le_add_succ(j, kp)),
+        Arr.Arr.u32_is_eq_true(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), j)), r,
+          Equal.sym(Bool, True{}, U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), j)), r), eeq))}
+    case False{}:
+      %eeq :
+        Arr.Arr.DPair<
+          {Nat.is_lt(SP.ne_idx_pick(_, j, SP.ne_idx(kp, m0, dep, c, gg, r, 1n+j)),
+             Nat.add(j, 1n+kp)) == True{} : Bool},
+          {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg),
+             SP.ne_idx_pick(_, j, SP.ne_idx(kp, m0, dep, c, gg, r, 1n+j)))) == r : U32}>
+      +ht : {SP.mem_u32(r, SP.cells_from(m0, S.ne_at(dep, c, gg), kp, 1n+j)) == True{} : Bool} =
+        Equal.trans(Bool, SP.mem_u32(r, SP.cells_from(m0, S.ne_at(dep, c, gg), kp, 1n+j)),
+          Bool.or(U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), j)), r),
+                  SP.mem_u32(r, SP.cells_from(m0, S.ne_at(dep, c, gg), kp, 1n+j))), True{},
+          Equal.cong(Bool, Bool, z => Bool.or(z, SP.mem_u32(r, SP.cells_from(m0, S.ne_at(dep, c, gg), kp, 1n+j))),
+            False{}, U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), j)), r), eeq), hmem)
+      +p = ih(ht)
+      +q = SP.ne_idx(kp, m0, dep, c, gg, r, 1n+j)
+      +hlt = SP.dfst(
+               {Nat.is_lt(q, Nat.add(1n+j, kp)) == True{} : Bool},
+               {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)) == r : U32}, p)
+      +heq = SP.dsnd(
+               {Nat.is_lt(q, Nat.add(1n+j, kp)) == True{} : Bool},
+               {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)) == r : U32}, p)
+      Arr.DPair{SP.nat_lt_eq_r(q, Nat.add(1n+j, kp), Nat.add(j, 1n+kp), SP.add_succ_shift(j, kp), hlt), heq}
+
+def SP.ne_idx_ok(k: Nat, +m0: EV.EV.Tr, +dep: U32, +c: U32, +gg: U32, +r: U32, +j: Nat,
+    +hmem: {SP.mem_u32(r, SP.cells_from(m0, S.ne_at(dep, c, gg), k, j)) == True{} : Bool}) ->
+  Arr.Arr.DPair<
+    {Nat.is_lt(SP.ne_idx(k, m0, dep, c, gg, r, j), Nat.add(j, k)) == True{} : Bool},
+    {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), SP.ne_idx(k, m0, dep, c, gg, r, j))) == r : U32}>:
+  match k:
+    case 0n:
+      Empty.absurd(
+        Arr.Arr.DPair<
+          {Nat.is_lt(j, Nat.add(j, 0n)) == True{} : Bool},
+          {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), j)) == r : U32}>,
+        Logic.Proof.false_ne_true(hmem))
+    case 1n++kp:
+      SP.ne_idx_ok_b(kp, m0, dep, c, gg, r, j,
+        U32.is_eq(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), j)), r), {==}, hmem,
+        ht => SP.ne_idx_ok(kp, m0, dep, c, gg, r, 1n+j, ht))
+
+# List count over append & strict bound `count_u32(fb0, R_pref) < count_u32(fb0, R_full)`.
+def SP.count_append_b(b: Bool, +a: Nat, +c: Nat) ->
+  {Nat.add(SP.inc_if(b, a), c) == SP.inc_if(b, Nat.add(a, c)) : Nat}:
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def SP.count_append(+r: U32, +xs: +List<U32>, +ys: +List<U32>) ->
+  {SP.count_u32(r, List.append(&2, U32, xs, ys))
+   == Nat.add(SP.count_u32(r, xs), SP.count_u32(r, ys)) : Nat}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      Equal.trans(Nat,
+        SP.inc_if(U32.is_eq(h, r), SP.count_u32(r, List.append(&2, U32, t, ys))),
+        SP.inc_if(U32.is_eq(h, r), Nat.add(SP.count_u32(r, t), SP.count_u32(r, ys))),
+        Nat.add(SP.inc_if(U32.is_eq(h, r), SP.count_u32(r, t)), SP.count_u32(r, ys)),
+        Equal.cong(Nat, Nat, z => SP.inc_if(U32.is_eq(h, r), z),
+          SP.count_u32(r, List.append(&2, U32, t, ys)),
+          Nat.add(SP.count_u32(r, t), SP.count_u32(r, ys)), SP.count_append(r, t, ys)),
+        Equal.sym(Nat,
+          Nat.add(SP.inc_if(U32.is_eq(h, r), SP.count_u32(r, t)), SP.count_u32(r, ys)),
+          SP.inc_if(U32.is_eq(h, r), Nat.add(SP.count_u32(r, t), SP.count_u32(r, ys))),
+          SP.count_append_b(U32.is_eq(h, r), SP.count_u32(r, t), SP.count_u32(r, ys))))
+
+def SP.count_le_of_prefix(+r: U32, +xs: +List<U32>, +ys: +List<U32>) ->
+  {Nat.is_le(SP.count_u32(r, xs), SP.count_u32(r, List.append(&2, U32, xs, ys))) == True{} : Bool}:
+  NatProof.Nat.is_le_eq_r(SP.count_u32(r, xs),
+    Nat.add(SP.count_u32(r, xs), SP.count_u32(r, ys)),
+    SP.count_u32(r, List.append(&2, U32, xs, ys)),
+    Equal.sym(Nat, SP.count_u32(r, List.append(&2, U32, xs, ys)),
+      Nat.add(SP.count_u32(r, xs), SP.count_u32(r, ys)), SP.count_append(r, xs, ys)),
+    FT.FT.nat_le_add_l(SP.count_u32(r, xs), SP.count_u32(r, ys)))
+
+def SP.count_lt_of_prefix_elem(+r: U32, +xs: +List<U32>, +ys: +List<U32>) ->
+  {Nat.is_lt(SP.count_u32(r, xs), SP.count_u32(r, List.append(&2, U32, xs, r <> ys))) == True{} : Bool}:
+  +e1 : {SP.count_u32(r, r <> ys) == 1n+SP.count_u32(r, ys) : Nat} =
+    Equal.cong(Bool, Nat, z => SP.inc_if(z, SP.count_u32(r, ys)),
+      U32.is_eq(r, r), True{}, Arr.Arr.u32_is_eq_refl(r))
+  +e2 : {SP.count_u32(r, List.append(&2, U32, xs, r <> ys))
+         == Nat.add(SP.count_u32(r, xs), 1n+SP.count_u32(r, ys)) : Nat} =
+    Equal.trans(Nat,
+      SP.count_u32(r, List.append(&2, U32, xs, r <> ys)),
+      Nat.add(SP.count_u32(r, xs), SP.count_u32(r, r <> ys)),
+      Nat.add(SP.count_u32(r, xs), 1n+SP.count_u32(r, ys)),
+      SP.count_append(r, xs, r <> ys),
+      Equal.cong(Nat, Nat, z => Nat.add(SP.count_u32(r, xs), z),
+        SP.count_u32(r, r <> ys), 1n+SP.count_u32(r, ys), e1))
+  SP.nat_lt_eq_r(SP.count_u32(r, xs),
+    Nat.add(SP.count_u32(r, xs), 1n+SP.count_u32(r, ys)),
+    SP.count_u32(r, List.append(&2, U32, xs, r <> ys)),
+    Equal.sym(Nat, SP.count_u32(r, List.append(&2, U32, xs, r <> ys)),
+      Nat.add(SP.count_u32(r, xs), 1n+SP.count_u32(r, ys)), e2),
+    SP.nat_lt_of_succ_le(SP.count_u32(r, xs),
+      Nat.add(SP.count_u32(r, xs), 1n+SP.count_u32(r, ys)),
+      SP.succ_le_add_succ(SP.count_u32(r, xs), SP.count_u32(r, ys))))
+
+def SP.list_subset_append_r(+xs: +List<U32>, +ys: +List<U32>, +ds: +List<U32>,
+    +h: {SP.list_subset(List.append(&2, U32, xs, ys), ds) == True{} : Bool}) ->
+  {SP.list_subset(ys, ds) == True{} : Bool}:
+  match xs:
+    case Nil{}:
+      h
+    case Con{+x, +xt}:
+      SP.list_subset_append_r(xt, ys, ds,
+        Logic.Proof.and_true_r(SP.mem_u32(x, ds), SP.list_subset(List.append(&2, U32, xt, ys), ds), h))
+
+# ---------------------------------------------------------------------------
+# Sub-block 3.2: Scatter invariant, single-step update, loop induction,
+#                and top-level `SP.scatter_ok` / `SP.scatter_frame`
+# ---------------------------------------------------------------------------
+
+def SP.sc_inv(k: Nat, +m0: EV.EV.Tr, +m: EV.EV.Tr, +c: U32, +g: U32,
+    +dep: U32, +dst: U32, +gg: U32, +sb: U32, +I: Nat, +N: Nat) -> Bool:
+  match k:
+    case 0n:
+      True{}
+    case 1n++kp:
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))
+      +S_pref = SP.cells(m0, sb, I)
+      +R_pref = SP.map_fb(m0, c, g, S_pref)
+      +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, N))
+      +wq = SP.count_u32(rq, R_pref)
+      +base_nat = Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, kp))
+      +start_q = U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, R_full, kp)))
+      Bool.and(
+        SP.sc_inv(kp, m0, m, c, g, dep, dst, gg, sb, I, N),
+        Bool.and(
+          Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), rq))),
+                    Nat.add(wq, base_nat)),
+          SP.list_eq_u32(SP.cells(m, start_q, wq), SP.filter_fb(m0, c, g, rq, S_pref))))
+
+def SP.sc_cur_init(k: Nat, +m0: EV.EV.Tr, +dep: U32, +dst: U32, +c: U32, +gg: U32,
+    +R: +List<U32>) -> Bool:
+  match k:
+    case 0n:
+      True{}
+    case 1n++kp:
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))
+      Bool.and(
+        SP.sc_cur_init(kp, m0, dep, dst, c, gg, R),
+        Nat.is_eq(U32.to_nat(EV.EV.vget(m0, U32.add(S.cur_at(dep, c, gg), rq))),
+                  Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R, kp))))
+
+def SP.sc_inv_of_init(k: Nat, +m0: EV.EV.Tr, +c: U32, +g: U32, +dep: U32,
+    +dst: U32, +gg: U32, +sb: U32, +N: Nat,
+    +hinit: {SP.sc_cur_init(k, m0, dep, dst, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, N))) == True{} : Bool}) ->
+  {SP.sc_inv(k, m0, m0, c, g, dep, dst, gg, sb, 0n, N) == True{} : Bool}:
+  match k:
+    case 0n:
+      {==}
+    case 1n++kp:
+      +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, N))
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))
+      +hl = Logic.Proof.and_true_l(
+              SP.sc_cur_init(kp, m0, dep, dst, c, gg, R_full),
+              Nat.is_eq(U32.to_nat(EV.EV.vget(m0, U32.add(S.cur_at(dep, c, gg), rq))),
+                        Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, kp))), hinit)
+      +hr = Logic.Proof.and_true_r(
+              SP.sc_cur_init(kp, m0, dep, dst, c, gg, R_full),
+              Nat.is_eq(U32.to_nat(EV.EV.vget(m0, U32.add(S.cur_at(dep, c, gg), rq))),
+                        Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, kp))), hinit)
+      Logic.Proof.and_intro(
+        SP.sc_inv(kp, m0, m0, c, g, dep, dst, gg, sb, 0n, N),
+        Bool.and(
+          Nat.is_eq(U32.to_nat(EV.EV.vget(m0, U32.add(S.cur_at(dep, c, gg), rq))),
+                    Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, kp))),
+          True{}),
+        SP.sc_inv_of_init(kp, m0, c, g, dep, dst, gg, sb, N, hl),
+        Logic.Proof.and_intro(
+          Nat.is_eq(U32.to_nat(EV.EV.vget(m0, U32.add(S.cur_at(dep, c, gg), rq))),
+                    Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, kp))),
+          True{}, hr, {==}))
+
+# Pointwise extraction from `SP.sc_inv` at any `q < k`.
+def SP.sc_inv_at_step(+kp: Nat, +m0: EV.EV.Tr, +m: EV.EV.Tr, +c: U32, +g: U32,
+    +dep: U32, +dst: U32, +gg: U32, +sb: U32, +I: Nat, +N: Nat, +q: Nat,
+    eq: Bool, +eeq: {eq == Nat.is_eq(q, kp) : Bool},
+    +hcur: {Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg),
+                      EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))))),
+              Nat.add(SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)),
+                        SP.map_fb(m0, c, g, SP.cells(m0, sb, I))),
+                      Nat.add(U32.to_nat(dst),
+                        SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, N)), kp)))) == True{} : Bool},
+    +hbuc: {SP.list_eq_u32(
+              SP.cells(m, U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, N)), kp))),
+                SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)),
+                  SP.map_fb(m0, c, g, SP.cells(m0, sb, I)))),
+              SP.filter_fb(m0, c, g, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)),
+                SP.cells(m0, sb, I))) == True{} : Bool},
+    +hqlt: {Nat.is_lt(q, 1n+kp) == True{} : Bool},
+    ih: {Nat.is_lt(q, kp) == True{} : Bool} ->
+        Arr.Arr.DPair<
+          {U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg),
+             EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)))))
+           == Nat.add(SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+                        SP.map_fb(m0, c, g, SP.cells(m0, sb, I))),
+                      Nat.add(U32.to_nat(dst),
+                        SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, N)), q))) : Nat},
+          {SP.cells(m, U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, N)), q))),
+             SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+               SP.map_fb(m0, c, g, SP.cells(m0, sb, I))))
+           == SP.filter_fb(m0, c, g, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+                SP.cells(m0, sb, I)) : +List<U32>}>) ->
+  Arr.Arr.DPair<
+    {U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg),
+       EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)))))
+     == Nat.add(SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+                  SP.map_fb(m0, c, g, SP.cells(m0, sb, I))),
+                Nat.add(U32.to_nat(dst),
+                  SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, N)), q))) : Nat},
+    {SP.cells(m, U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, N)), q))),
+       SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+         SP.map_fb(m0, c, g, SP.cells(m0, sb, I))))
+     == SP.filter_fb(m0, c, g, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+          SP.cells(m0, sb, I)) : +List<U32>}>:
+  match eq:
+    case True{}:
+      +eq_k : {q == kp : Nat} =
+        NatProof.NatPrf.is_eq_true(q, kp, Equal.sym(Bool, True{}, Nat.is_eq(q, kp), eeq))
+      +R_pref = SP.map_fb(m0, c, g, SP.cells(m0, sb, I))
+      +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, N))
+      %Equal.sym(Nat, q, kp, eq_k) :
+        Arr.Arr.DPair<
+          {U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg),
+             EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), _)))))
+           == Nat.add(SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), _)), R_pref),
+                      Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, _))) : Nat},
+          {SP.cells(m, U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, R_full, _))),
+             SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), _)), R_pref))
+           == SP.filter_fb(m0, c, g, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), _)),
+                SP.cells(m0, sb, I)) : +List<U32>}>
+      +rk = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))
+      Arr.DPair{
+        NatProof.NatPrf.is_eq_true(
+          U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), rk))),
+          Nat.add(SP.count_u32(rk, R_pref), Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, kp))),
+          hcur),
+        SP.list_eq_u32_true(
+          SP.cells(m, U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, R_full, kp))), SP.count_u32(rk, R_pref)),
+          SP.filter_fb(m0, c, g, rk, SP.cells(m0, sb, I)), hbuc)}
+    case False{}:
+      +hlt : {Nat.is_lt(q, kp) == True{} : Bool} =
+        SP.nat_lt_of_le_ne(q, kp, NatProof.Nat.is_le_of_lt_succ(q, kp, hqlt),
+          Equal.sym(Bool, False{}, Nat.is_eq(q, kp), eeq))
+      ih(hlt)
+
+def SP.sc_inv_at(k: Nat, +m0: EV.EV.Tr, +m: EV.EV.Tr, +c: U32, +g: U32,
+    +dep: U32, +dst: U32, +gg: U32, +sb: U32, +I: Nat, +N: Nat, +q: Nat,
+    +hinv: {SP.sc_inv(k, m0, m, c, g, dep, dst, gg, sb, I, N) == True{} : Bool},
+    +hqlt: {Nat.is_lt(q, k) == True{} : Bool}) ->
+  Arr.Arr.DPair<
+    {U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg),
+       EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)))))
+     == Nat.add(SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+                  SP.map_fb(m0, c, g, SP.cells(m0, sb, I))),
+                Nat.add(U32.to_nat(dst),
+                  SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, N)), q))) : Nat},
+    {SP.cells(m, U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, N)), q))),
+       SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+         SP.map_fb(m0, c, g, SP.cells(m0, sb, I))))
+     == SP.filter_fb(m0, c, g, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+          SP.cells(m0, sb, I)) : +List<U32>}>:
+  match k:
+    case 0n:
+      +R_pref = SP.map_fb(m0, c, g, SP.cells(m0, sb, I))
+      +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, N))
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q))
+      Empty.absurd(
+        Arr.Arr.DPair<
+          {U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), rq)))
+           == Nat.add(SP.count_u32(rq, R_pref), Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q))) : Nat},
+          {SP.cells(m, U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, R_full, q))), SP.count_u32(rq, R_pref))
+           == SP.filter_fb(m0, c, g, rq, SP.cells(m0, sb, I)) : +List<U32>}>,
+        NatProof.Nat.not_lt_zero(q, hqlt))
+    case 1n++kp:
+      +S_pref = SP.cells(m0, sb, I)
+      +R_pref = SP.map_fb(m0, c, g, S_pref)
+      +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, N))
+      +rk = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))
+      +wk = SP.count_u32(rk, R_pref)
+      +bkn = Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, kp))
+      +sk = U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, R_full, kp)))
+      +hl = Logic.Proof.and_true_l(
+              SP.sc_inv(kp, m0, m, c, g, dep, dst, gg, sb, I, N),
+              Bool.and(Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), rk))), Nat.add(wk, bkn)),
+                       SP.list_eq_u32(SP.cells(m, sk, wk), SP.filter_fb(m0, c, g, rk, S_pref))), hinv)
+      +hr = Logic.Proof.and_true_r(
+              SP.sc_inv(kp, m0, m, c, g, dep, dst, gg, sb, I, N),
+              Bool.and(Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), rk))), Nat.add(wk, bkn)),
+                       SP.list_eq_u32(SP.cells(m, sk, wk), SP.filter_fb(m0, c, g, rk, S_pref))), hinv)
+      +hcur = Logic.Proof.and_true_l(
+                Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), rk))), Nat.add(wk, bkn)),
+                SP.list_eq_u32(SP.cells(m, sk, wk), SP.filter_fb(m0, c, g, rk, S_pref)), hr)
+      +hbuc = Logic.Proof.and_true_r(
+                Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), rk))), Nat.add(wk, bkn)),
+                SP.list_eq_u32(SP.cells(m, sk, wk), SP.filter_fb(m0, c, g, rk, S_pref)), hr)
+      SP.sc_inv_at_step(kp, m0, m, c, g, dep, dst, gg, sb, I, N, q, Nat.is_eq(q, kp), {==},
+        hcur, hbuc, hqlt,
+        hlt => SP.sc_inv_at(kp, m0, m, c, g, dep, dst, gg, sb, I, N, q, hl, hlt))
+
+# Generic preservation of `SP.cells_from(m, base, len, j)` under any write `widx`
+# outside `[base + j, base + j + len)`, where `base + j + len <= off_cnt` and `j + len < 65536`.
+def SP.ne_of_outside_b(+a: U32, +lo: Nat, +hi: Nat, +widx: U32,
+    b: Bool, +eb: {b == Nat.is_lt(U32.to_nat(widx), lo) : Bool},
+    +hout: {Bool.or(Nat.is_lt(U32.to_nat(widx), lo), Nat.is_le(hi, U32.to_nat(widx))) == True{} : Bool},
+    +hlo: {Nat.is_le(lo, U32.to_nat(a)) == True{} : Bool},
+    +hhi: {Nat.is_lt(U32.to_nat(a), hi) == True{} : Bool}) ->
+  {U32.is_eq(widx, a) == False{} : Bool}:
+  match b:
+    case True{}:
+      +hlt = NatProof.Nat.is_lt_le_trans(U32.to_nat(widx), lo, U32.to_nat(a),
+               Equal.sym(Bool, True{}, Nat.is_lt(U32.to_nat(widx), lo), eb), hlo)
+      GL.GL.ne_idx(widx, a, hlt)
+    case False{}:
+      +hge : {Nat.is_le(hi, U32.to_nat(widx)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(hi, U32.to_nat(widx)),
+          Bool.or(Nat.is_lt(U32.to_nat(widx), lo), Nat.is_le(hi, U32.to_nat(widx))), True{},
+          Equal.cong(Bool, Bool, z => Bool.or(z, Nat.is_le(hi, U32.to_nat(widx))),
+            False{}, Nat.is_lt(U32.to_nat(widx), lo), eb), hout)
+      GL.GL.ne_idx_sym(widx, a, NatProof.Nat.is_lt_le_trans(U32.to_nat(a), hi, U32.to_nat(widx), hhi, hge))
+
+def SP.out_widen_lo_b(+lo1: Nat, +lo2: Nat, +hi1: Nat, +hi2: Nat, +w: Nat,
+    b: Bool, +eb: {b == Nat.is_lt(w, lo1) : Bool},
+    +hout: {Bool.or(Nat.is_lt(w, lo1), Nat.is_le(hi1, w)) == True{} : Bool},
+    +hlo: {Nat.is_le(lo1, lo2) == True{} : Bool},
+    +ehi: {hi2 == hi1 : Nat}) ->
+  {Bool.or(Nat.is_lt(w, lo2), Nat.is_le(hi2, w)) == True{} : Bool}:
+  match b:
+    case True{}:
+      +hlt = NatProof.Nat.is_lt_le_trans(w, lo1, lo2,
+               Equal.sym(Bool, True{}, Nat.is_lt(w, lo1), eb), hlo)
+      Equal.cong(Bool, Bool, z => Bool.or(z, Nat.is_le(hi2, w)), Nat.is_lt(w, lo2), True{}, hlt)
+    case False{}:
+      +hge1 : {Nat.is_le(hi1, w) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(hi1, w),
+          Bool.or(Nat.is_lt(w, lo1), Nat.is_le(hi1, w)), True{},
+          Equal.cong(Bool, Bool, z => Bool.or(z, Nat.is_le(hi1, w)), False{}, Nat.is_lt(w, lo1), eb), hout)
+      +hge2 : {Nat.is_le(hi2, w) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(w, hi1, hi2, Equal.sym(Nat, hi2, hi1, ehi), hge1)
+      Equal.trans(Bool,
+        Bool.or(Nat.is_lt(w, lo2), Nat.is_le(hi2, w)),
+        Bool.or(Nat.is_lt(w, lo2), True{}), True{},
+        Equal.cong(Bool, Bool, z => Bool.or(Nat.is_lt(w, lo2), z), Nat.is_le(hi2, w), True{}, hge2),
+        SP.or_true_r(Nat.is_lt(w, lo2)))
+
+def SP.cells_vset_out(len: Nat, +d: Nat, +m: EV.EV.Tr, +c: U32, +gg: U32,
+    +base: U32, +j: Nat, +widx: U32, +val: U32, +lim: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hbase30: {U32.is_lt(base, 1073741824) == True{} : Bool},
+    +hlim65: {U32.is_lt(lim, 65536) == True{} : Bool},
+    +hjlen: {Nat.is_le(Nat.add(j, len), U32.to_nat(lim)) == True{} : Bool},
+    +hhi_cnt: {Nat.is_le(Nat.add(U32.to_nat(base), Nat.add(j, len)), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool},
+    +hzw: {Arr.Arr.u32_zero_from(d, widx) == True{} : Bool},
+    +hout: {Bool.or(Nat.is_lt(U32.to_nat(widx), Nat.add(U32.to_nat(base), j)),
+                    Nat.is_le(Nat.add(U32.to_nat(base), Nat.add(j, len)), U32.to_nat(widx))) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m)) ->
+  {SP.cells_from(EV.EV.vset(m, widx, val), base, len, j)
+   == SP.cells_from(m, base, len, j) : +List<U32>}:
+  match len:
+    case 0n:
+      {==}
+    case 1n++lp:
+      +hj_lt_jl : {Nat.is_lt(j, Nat.add(j, 1n+lp)) == True{} : Bool} =
+        SP.nat_lt_of_succ_le(j, Nat.add(j, 1n+lp), SP.succ_le_add_succ(j, lp))
+      +hj_lt_lim : {Nat.is_lt(j, U32.to_nat(lim)) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(j, Nat.add(j, 1n+lp), U32.to_nat(lim), hj_lt_jl, hjlen)
+      +hj65 : {Nat.is_lt(j, U32.to_nat(65536)) == True{} : Bool} =
+        SP.nat_lt_trans(j, U32.to_nat(lim), U32.to_nat(65536), hj_lt_lim, SP.nat_lt_of_u32(lim, 65536, hlim65))
+      +efn : {U32.to_nat(U32.from_nat(j)) == j : Nat} =
+        SP.u32_from_nat_to_nat(17n, j, 65536, {==}, hj65, {==})
+      +hfn30 : {U32.is_lt(U32.from_nat(j), 1073741824) == True{} : Bool} =
+        SP.u32_lt_trans(U32.from_nat(j), 65536, 1073741824,
+          SP.from_nat_lt_u32(17n, j, 65536, {==}, hj65, {==}), {==})
+      +ea : {U32.to_nat(EP.EP.at(base, j)) == Nat.add(U32.to_nat(base), j) : Nat} =
+        Equal.trans(Nat, U32.to_nat(U32.add(base, U32.from_nat(j))),
+          Nat.add(U32.to_nat(base), U32.to_nat(U32.from_nat(j))), Nat.add(U32.to_nat(base), j),
+          GL.GL.add_nat(base, U32.from_nat(j), hbase30, hfn30),
+          Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(base), z), U32.to_nat(U32.from_nat(j)), j, efn))
+      +ha_lt_hi : {Nat.is_lt(U32.to_nat(EP.EP.at(base, j)),
+                             Nat.add(U32.to_nat(base), Nat.add(j, 1n+lp))) == True{} : Bool} =
+        SP.nat_lt_eq_l(Nat.add(U32.to_nat(base), j), U32.to_nat(EP.EP.at(base, j)),
+          Nat.add(U32.to_nat(base), Nat.add(j, 1n+lp)),
+          Equal.sym(Nat, U32.to_nat(EP.EP.at(base, j)), Nat.add(U32.to_nat(base), j), ea),
+          FT.FT.nat_lt_add_l(j, Nat.add(j, 1n+lp), U32.to_nat(base), hj_lt_jl))
+      +ha_lt_cnt : {Nat.is_lt(U32.to_nat(EP.EP.at(base, j)), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(U32.to_nat(EP.EP.at(base, j)),
+          Nat.add(U32.to_nat(base), Nat.add(j, 1n+lp)), U32.to_nat(G.off_cnt(c, gg)), ha_lt_hi, hhi_cnt)
+      +hza = SP.zf_of_lt_cnt(d, c, gg, EP.EP.at(base, j), hlay, hdlt, hfit, ha_lt_cnt)
+      +hlo_a : {Nat.is_le(Nat.add(U32.to_nat(base), j), U32.to_nat(EP.EP.at(base, j))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.add(U32.to_nat(base), j),
+          Nat.add(U32.to_nat(base), j), U32.to_nat(EP.EP.at(base, j)),
+          Equal.sym(Nat, U32.to_nat(EP.EP.at(base, j)), Nat.add(U32.to_nat(base), j), ea),
+          NatProof.Nat.is_le_refl(Nat.add(U32.to_nat(base), j)))
+      +hne = SP.ne_of_outside_b(EP.EP.at(base, j),
+               Nat.add(U32.to_nat(base), j), Nat.add(U32.to_nat(base), Nat.add(j, 1n+lp)), widx,
+               Nat.is_lt(U32.to_nat(widx), Nat.add(U32.to_nat(base), j)), {==}, hout, hlo_a, ha_lt_hi)
+      +m1 = EV.EV.vset(m, widx, val)
+      +ev : {EV.EV.vget(m1, EP.EP.at(base, j)) == EV.EV.vget(m, EP.EP.at(base, j)) : U32} =
+        EV.EV.vget_vset_diff(d, m, widx, EP.EP.at(base, j), val, hd, hdlt, hzw, hza, hne)
+      +eshift : {Nat.add(1n+j, lp) == Nat.add(j, 1n+lp) : Nat} = SP.add_succ_shift(j, lp)
+      +hjlen2 : {Nat.is_le(Nat.add(1n+j, lp), U32.to_nat(lim)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(U32.to_nat(lim), Nat.add(j, 1n+lp), Nat.add(1n+j, lp),
+          Equal.sym(Nat, Nat.add(1n+j, lp), Nat.add(j, 1n+lp), eshift), hjlen)
+      +hhi_cnt2 : {Nat.is_le(Nat.add(U32.to_nat(base), Nat.add(1n+j, lp)), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(U32.to_nat(G.off_cnt(c, gg)),
+          Nat.add(U32.to_nat(base), Nat.add(j, 1n+lp)), Nat.add(U32.to_nat(base), Nat.add(1n+j, lp)),
+          Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(base), z),
+            Nat.add(j, 1n+lp), Nat.add(1n+j, lp),
+            Equal.sym(Nat, Nat.add(1n+j, lp), Nat.add(j, 1n+lp), eshift)), hhi_cnt)
+      +hout2 : {Bool.or(Nat.is_lt(U32.to_nat(widx), Nat.add(U32.to_nat(base), 1n+j)),
+                        Nat.is_le(Nat.add(U32.to_nat(base), Nat.add(1n+j, lp)), U32.to_nat(widx))) == True{} : Bool} =
+        SP.out_widen_lo_b(
+          Nat.add(U32.to_nat(base), j), Nat.add(U32.to_nat(base), 1n+j),
+          Nat.add(U32.to_nat(base), Nat.add(j, 1n+lp)), Nat.add(U32.to_nat(base), Nat.add(1n+j, lp)),
+          U32.to_nat(widx), Nat.is_lt(U32.to_nat(widx), Nat.add(U32.to_nat(base), j)), {==}, hout,
+          NatProof.Nat.is_le_eq_r(Nat.add(U32.to_nat(base), j),
+            1n+Nat.add(U32.to_nat(base), j), Nat.add(U32.to_nat(base), 1n+j),
+            Equal.sym(Nat, Nat.add(U32.to_nat(base), 1n+j), 1n+Nat.add(U32.to_nat(base), j),
+              NatProof.NatPrf.add_succ(U32.to_nat(base), j)),
+            NatProof.Nat.is_le_add_self_l(1n, Nat.add(U32.to_nat(base), j))),
+          Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(base), z), Nat.add(1n+j, lp), Nat.add(j, 1n+lp), eshift))
+      +ih = SP.cells_vset_out(lp, d, m, c, gg, base, 1n+j, widx, val, lim,
+              hlay, hdlt, hfit, hbase30, hlim65, hjlen2, hhi_cnt2, hzw, hout2, hd)
+      Equal.trans(+List<U32>,
+        EV.EV.vget(m1, EP.EP.at(base, j)) <> SP.cells_from(m1, base, lp, 1n+j),
+        EV.EV.vget(m, EP.EP.at(base, j)) <> SP.cells_from(m1, base, lp, 1n+j),
+        EV.EV.vget(m, EP.EP.at(base, j)) <> SP.cells_from(m, base, lp, 1n+j),
+        Equal.cong(U32, +List<U32>, z => z <> SP.cells_from(m1, base, lp, 1n+j),
+          EV.EV.vget(m1, EP.EP.at(base, j)), EV.EV.vget(m, EP.EP.at(base, j)), ev),
+        Equal.cong(+List<U32>, +List<U32>, z => EV.EV.vget(m, EP.EP.at(base, j)) <> z,
+          SP.cells_from(m1, base, lp, 1n+j), SP.cells_from(m, base, lp, 1n+j), ih))
+
+# Preserving `agrees_slice` and `agrees_fb_slice` across `m3 -> m4` (writing `pos` in `[dst, dst+n)`).
+def SP.out_range_sd_b(+sb: U32, +dst: U32, +n: U32, +pos: U32,
+    b: Bool, +eb: {b == U32.is_le(U32.add(sb, n), dst) : Bool},
+    +hdisj: {Bool.or(U32.is_le(U32.add(sb, n), dst), U32.is_le(U32.add(dst, n), sb)) == True{} : Bool},
+    +hlo: {Nat.is_le(U32.to_nat(dst), U32.to_nat(pos)) == True{} : Bool},
+    +hhi: {Nat.is_lt(U32.to_nat(pos), U32.to_nat(U32.add(dst, n))) == True{} : Bool}) ->
+  {SP.out_range(sb, U32.add(sb, n), pos) == True{} : Bool}:
+  match b:
+    case True{}:
+      +hle : {U32.is_le(U32.add(sb, n), pos) == True{} : Bool} =
+        SP.u32_le_of_nat(U32.add(sb, n), pos,
+          NatProof.Nat.is_le_trans(U32.to_nat(U32.add(sb, n)), U32.to_nat(dst), U32.to_nat(pos),
+            SP.nat_le_of_u32(U32.add(sb, n), dst, Equal.sym(Bool, True{}, U32.is_le(U32.add(sb, n), dst), eb)), hlo))
+      Equal.trans(Bool,
+        Bool.or(U32.is_lt(pos, sb), U32.is_le(U32.add(sb, n), pos)),
+        Bool.or(U32.is_lt(pos, sb), True{}), True{},
+        Equal.cong(Bool, Bool, z => Bool.or(U32.is_lt(pos, sb), z),
+          U32.is_le(U32.add(sb, n), pos), True{}, hle),
+        SP.or_true_r(U32.is_lt(pos, sb)))
+    case False{}:
+      +hdn : {U32.is_le(U32.add(dst, n), sb) == True{} : Bool} =
+        Equal.trans(Bool, U32.is_le(U32.add(dst, n), sb),
+          Bool.or(U32.is_le(U32.add(sb, n), dst), U32.is_le(U32.add(dst, n), sb)), True{},
+          Equal.cong(Bool, Bool, z => Bool.or(z, U32.is_le(U32.add(dst, n), sb)),
+            False{}, U32.is_le(U32.add(sb, n), dst), eb), hdisj)
+      +hlt : {U32.is_lt(pos, sb) == True{} : Bool} =
+        SP.u32_lt_of_nat(pos, sb,
+          NatProof.Nat.is_lt_le_trans(U32.to_nat(pos), U32.to_nat(U32.add(dst, n)), U32.to_nat(sb),
+            hhi, SP.nat_le_of_u32(U32.add(dst, n), sb, hdn)))
+      Equal.cong(Bool, Bool, z => Bool.or(z, U32.is_le(U32.add(sb, n), pos)),
+        U32.is_lt(pos, sb), True{}, hlt)
+
+def SP.agrees_slice_vset_out(rem: Nat, +d: Nat, +m0: EV.EV.Tr, +m: EV.EV.Tr,
+    +c: U32, +gg: U32, +sb: U32, +n: U32, +j: Nat, +widx: U32, +val: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hnle: {U32.is_le(n, c) == True{} : Bool},
+    +hsb_lo: {U32.is_lt(sb, G.off_cnt(c, gg)) == True{} : Bool},
+    +hsb_hi: {U32.is_le(U32.add(sb, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hjr: {Nat.is_le(Nat.add(j, rem), U32.to_nat(n)) == True{} : Bool},
+    +hzw: {Arr.Arr.u32_zero_from(d, widx) == True{} : Bool},
+    +ho: {SP.out_range(sb, U32.add(sb, n), widx) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m),
+    +ha: {SP.agrees_slice(rem, m0, m, sb, j) == True{} : Bool}) ->
+  {SP.agrees_slice(rem, m0, EV.EV.vset(m, widx, val), sb, j) == True{} : Bool}:
+  match rem:
+    case 0n:
+      {==}
+    case 1n++rp:
+      +a = EP.EP.at(sb, j)
+      +h1 = Logic.Proof.and_true_l(U32.is_eq(EV.EV.vget(m, a), EV.EV.vget(m0, a)),
+              SP.agrees_slice(rp, m0, m, sb, 1n+j), ha)
+      +h2 = Logic.Proof.and_true_r(U32.is_eq(EV.EV.vget(m, a), EV.EV.vget(m0, a)),
+              SP.agrees_slice(rp, m0, m, sb, 1n+j), ha)
+      +hjlt : {Nat.is_lt(j, U32.to_nat(n)) == True{} : Bool} =
+        SP.nat_lt_of_succ_le(j, U32.to_nat(n),
+          NatProof.Nat.is_le_trans(1n+j, Nat.add(j, 1n+rp), U32.to_nat(n), SP.succ_le_add_succ(j, rp), hjr))
+      +hn65 : {U32.is_lt(n, 65536) == True{} : Bool} = SP.u32_le_lt_trans(n, c, 65536, hnle, hc)
+      +hsb30 : {U32.is_lt(sb, 1073741824) == True{} : Bool} =
+        SP.u32_lt_trans(sb, G.off_cnt(c, gg), 1073741824, hsb_lo, GL.GL.off_cnt_lt(c, gg, hlay))
+      +hn30 : {U32.is_lt(n, 1073741824) == True{} : Bool} = SP.u32_lt_trans(n, 65536, 1073741824, hn65, {==})
+      +hj65 : {Nat.is_lt(j, U32.to_nat(65536)) == True{} : Bool} =
+        SP.nat_lt_trans(j, U32.to_nat(n), U32.to_nat(65536), hjlt, SP.nat_lt_of_u32(n, 65536, hn65))
+      +efn = SP.u32_from_nat_to_nat(17n, j, 65536, {==}, hj65, {==})
+      +hfn30 = SP.u32_lt_trans(U32.from_nat(j), 65536, 1073741824,
+                 SP.from_nat_lt_u32(17n, j, 65536, {==}, hj65, {==}), {==})
+      +ea : {U32.to_nat(a) == Nat.add(U32.to_nat(sb), j) : Nat} =
+        Equal.trans(Nat, U32.to_nat(a), Nat.add(U32.to_nat(sb), U32.to_nat(U32.from_nat(j))),
+          Nat.add(U32.to_nat(sb), j), GL.GL.add_nat(sb, U32.from_nat(j), hsb30, hfn30),
+          Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(sb), z), U32.to_nat(U32.from_nat(j)), j, efn))
+      +hlo_a : {Nat.is_le(U32.to_nat(sb), U32.to_nat(a)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(U32.to_nat(sb), Nat.add(U32.to_nat(sb), j), U32.to_nat(a),
+          Equal.sym(Nat, U32.to_nat(a), Nat.add(U32.to_nat(sb), j), ea),
+          FT.FT.nat_le_add_l(U32.to_nat(sb), j))
+      +hhi_a : {Nat.is_lt(U32.to_nat(a), U32.to_nat(U32.add(sb, n))) == True{} : Bool} =
+        SP.nat_lt_eq_r(U32.to_nat(a), Nat.add(U32.to_nat(sb), U32.to_nat(n)), U32.to_nat(U32.add(sb, n)),
+          Equal.sym(Nat, U32.to_nat(U32.add(sb, n)), Nat.add(U32.to_nat(sb), U32.to_nat(n)),
+            GL.GL.add_nat(sb, n, hsb30, hn30)),
+          SP.nat_lt_eq_l(Nat.add(U32.to_nat(sb), j), U32.to_nat(a), Nat.add(U32.to_nat(sb), U32.to_nat(n)),
+            Equal.sym(Nat, U32.to_nat(a), Nat.add(U32.to_nat(sb), j), ea),
+            FT.FT.nat_lt_add_l(j, U32.to_nat(n), U32.to_nat(sb), hjlt)))
+      +hlt_cnt = SP.sb_at_lt_cnt(c, gg, sb, n, j, hlay, hc, hnle, hsb_lo, hsb_hi, hjlt)
+      +hza = SP.zf_of_lt_cnt(d, c, gg, a, hlay, hdlt, hfit, hlt_cnt)
+      +hne : {U32.is_eq(widx, a) == False{} : Bool} =
+        SP.u32_is_eq_sym(a, widx,
+          SP.out_range_ne_pos_b(sb, U32.add(sb, n), a, widx, U32.is_lt(widx, sb), {==}, ho, hlo_a, hhi_a))
+      +m1 = EV.EV.vset(m, widx, val)
+      +ev = EV.EV.vget_vset_diff(d, m, widx, a, val, hd, hdlt, hzw, hza, hne)
+      +h1p = Equal.trans(Bool, U32.is_eq(EV.EV.vget(m1, a), EV.EV.vget(m0, a)),
+               U32.is_eq(EV.EV.vget(m, a), EV.EV.vget(m0, a)), True{},
+               Equal.cong(U32, Bool, z => U32.is_eq(z, EV.EV.vget(m0, a)), EV.EV.vget(m1, a), EV.EV.vget(m, a), ev), h1)
+      +hjr2 : {Nat.is_le(Nat.add(1n+j, rp), U32.to_nat(n)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(U32.to_nat(n), Nat.add(j, 1n+rp), Nat.add(1n+j, rp),
+          Equal.sym(Nat, Nat.add(1n+j, rp), Nat.add(j, 1n+rp), SP.add_succ_shift(j, rp)), hjr)
+      Logic.Proof.and_intro(U32.is_eq(EV.EV.vget(m1, a), EV.EV.vget(m0, a)),
+        SP.agrees_slice(rp, m0, m1, sb, 1n+j), h1p,
+        SP.agrees_slice_vset_out(rp, d, m0, m, c, gg, sb, n, 1n+j, widx, val,
+          hlay, hdlt, hfit, hc, hnle, hsb_lo, hsb_hi, hjr2, hzw, ho, hd, h2))
+
+def SP.off_z1_le_cnt(+c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_z1(c, gg)), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, gg)), U32.to_nat(G.off_sets(c, gg)),
+    U32.to_nat(G.off_cnt(c, gg)), SP.off_z1_le_sets(c, gg, hlay), SP.off_sets_le_cnt(c, gg, hlay))
+
+def SP.agrees_fb_slice_vset_ge_z1(rem: Nat, +d: Nat, +m0: EV.EV.Tr, +m: EV.EV.Tr,
+    +c: U32, +gg: U32, +g: U32, +sb: U32, +j: Nat, +widx: U32, +val: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hgg: {U32.is_lt(gg, 32768) == True{} : Bool},
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hids: {SP.list_all_lt(c, SP.cells_from(m0, sb, rem, j)) == True{} : Bool},
+    +hzw: {Arr.Arr.u32_zero_from(d, widx) == True{} : Bool},
+    +hwge: {Nat.is_le(U32.to_nat(G.off_z1(c, gg)), U32.to_nat(widx)) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m),
+    +ha: {SP.agrees_fb_slice(rem, m0, m, c, g, sb, j) == True{} : Bool}) ->
+  {SP.agrees_fb_slice(rem, m0, EV.EV.vset(m, widx, val), c, g, sb, j) == True{} : Bool}:
+  match rem:
+    case 0n:
+      {==}
+    case 1n++rp:
+      +x = EV.EV.vget(m0, EP.EP.at(sb, j))
+      +wid = U32.shrn(U32.add(U32.mul(g, c), x), 2n)
+      +h1 = Logic.Proof.and_true_l(U32.is_eq(EV.EV.vget(m, wid), EV.EV.vget(m0, wid)),
+              SP.agrees_fb_slice(rp, m0, m, c, g, sb, 1n+j), ha)
+      +h2 = Logic.Proof.and_true_r(U32.is_eq(EV.EV.vget(m, wid), EV.EV.vget(m0, wid)),
+              SP.agrees_fb_slice(rp, m0, m, c, g, sb, 1n+j), ha)
+      +hx = Logic.Proof.and_true_l(U32.is_lt(x, c), SP.list_all_lt(c, SP.cells_from(m0, sb, rp, 1n+j)), hids)
+      +hidst = Logic.Proof.and_true_r(U32.is_lt(x, c), SP.list_all_lt(c, SP.cells_from(m0, sb, rp, 1n+j)), hids)
+      +hlt_z1 = SP.fb_wid_lt_z1(c, gg, g, x, hlay, hc, hgg, hg, hx)
+      +hzwid = SP.zf_of_lt_cnt(d, c, gg, wid, hlay, hdlt, hfit,
+                 NatProof.Nat.is_lt_le_trans(U32.to_nat(wid), U32.to_nat(G.off_z1(c, gg)),
+                   U32.to_nat(G.off_cnt(c, gg)), hlt_z1, SP.off_z1_le_cnt(c, gg, hlay)))
+      +hne = SP.ne_of_le_gt(widx, U32.to_nat(G.off_z1(c, gg)), wid, hlt_z1, hwge)
+      +m1 = EV.EV.vset(m, widx, val)
+      +ev = EV.EV.vget_vset_diff(d, m, widx, wid, val, hd, hdlt, hzw, hzwid, hne)
+      +h1p = Equal.trans(Bool, U32.is_eq(EV.EV.vget(m1, wid), EV.EV.vget(m0, wid)),
+               U32.is_eq(EV.EV.vget(m, wid), EV.EV.vget(m0, wid)), True{},
+               Equal.cong(U32, Bool, z => U32.is_eq(z, EV.EV.vget(m0, wid)), EV.EV.vget(m1, wid), EV.EV.vget(m, wid), ev), h1)
+      Logic.Proof.and_intro(U32.is_eq(EV.EV.vget(m1, wid), EV.EV.vget(m0, wid)),
+        SP.agrees_fb_slice(rp, m0, m1, c, g, sb, 1n+j), h1p,
+        SP.agrees_fb_slice_vset_ge_z1(rp, d, m0, m, c, gg, g, sb, 1n+j, widx, val,
+          hlay, hdlt, hfit, hc, hgg, hg, hidst, hzw, hwge, hd, h2))
+
+# Helper: `off_cnt <= cur[dep][r]`.
+def SP.cnt_le_cur(+dep: U32, +c: U32, +gg: U32, +r: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdep: {U32.is_lt(dep, G.depths()) == True{} : Bool},
+    +hr: {U32.is_lt(r, 256) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_cnt(c, gg)), U32.to_nat(U32.add(S.cur_at(dep, c, gg), r))) == True{} : Bool}:
+  +m1 = GL.GL.le_next(G.off_cnt(c, gg), U32.mul(G.depths(), 256), G.off_off(c, gg), GL.GL.off_cnt_nat(c, gg, hlay))
+  +m2 = GL.GL.le_next(G.off_off(c, gg), U32.mul(G.depths(), 256), G.off_h1(c, gg), GL.GL.off_off_nat(c, gg, hlay))
+  +hc_lo = SP.dfst(
+             {Nat.is_le(U32.to_nat(G.off_h1(c, gg)), U32.to_nat(U32.add(S.cur_at(dep, c, gg), r))) == True{} : Bool},
+             {Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), r)), U32.to_nat(G.off_h2(c, gg))) == True{} : Bool},
+             SP.cur_bounds(dep, c, gg, r, hlay, hdep, hr))
+  NatProof.Nat.is_le_trans(U32.to_nat(G.off_cnt(c, gg)), U32.to_nat(G.off_h1(c, gg)),
+    U32.to_nat(U32.add(S.cur_at(dep, c, gg), r)),
+    NatProof.Nat.is_le_trans(U32.to_nat(G.off_cnt(c, gg)), U32.to_nat(G.off_off(c, gg)),
+      U32.to_nat(G.off_h1(c, gg)), m1, m2), hc_lo)
+
+# Updating one bucket `kp` of `SP.sc_inv` across the scatter write pair:
+#   `m3 = vset(m, cur[dep][fb0], inc(pos))` and `m4 = vset(m3, pos, x0)`.
+def SP.sc_inv_step_diff_cmp(+d: Nat, +m0: EV.EV.Tr, +m: EV.EV.Tr, +c: U32, +g: U32,
+    +dep: U32, +dst: U32, +gg: U32, +sb: U32, +n: U32, +I: Nat, +T: Nat,
+    +kp: Nat, +q0: Nat, +x0: U32, +fb0: U32, +pos: U32,
+    cmp: Cmp, +ecmp: {cmp == Nat.cmp(kp, q0) : Cmp},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hdep: {U32.is_lt(dep, G.depths()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hnle: {U32.is_le(n, c) == True{} : Bool},
+    +hdst_hi: {U32.is_le(U32.add(dst, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hI_le_N: {Nat.is_le(I, U32.to_nat(n)) == True{} : Bool},
+    +hkp_lt_T: {Nat.is_lt(kp, T) == True{} : Bool},
+    +hq0_lt_T: {Nat.is_lt(q0, T) == True{} : Bool},
+    +hsum_N: {SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), T) == U32.to_nat(n) : Nat},
+    +eq0: {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)) == fb0 : U32},
+    +hne_fb: {U32.is_eq(fb0, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))) == False{} : Bool},
+    +hpos_lo: {Nat.is_le(Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), q0)),
+                         U32.to_nat(pos)) == True{} : Bool},
+    +hpos_hi: {Nat.is_lt(U32.to_nat(pos),
+                         Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), 1n+q0))) == True{} : Bool},
+    +hpos_cnt: {Nat.is_lt(U32.to_nat(pos), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool},
+    +hfb0_256: {U32.is_lt(fb0, 256) == True{} : Bool},
+    +hw_le_full: {Nat.is_le(SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)), SP.map_fb(m0, c, g, SP.cells(m0, sb, I))),
+                            SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)), SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))))) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m)) ->
+  {SP.cells(EV.EV.vset(EV.EV.vset(m, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos)), pos, x0),
+     U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), kp))),
+     SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)), SP.map_fb(m0, c, g, SP.cells(m0, sb, I))))
+   == SP.cells(m,
+     U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), kp))),
+     SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)), SP.map_fb(m0, c, g, SP.cells(m0, sb, I)))) : +List<U32>}:
+  match cmp:
+    case EQ{}:
+      +ekq : {kp == q0 : Nat} =
+        NatProof.NatPrf.is_eq_true(kp, q0,
+          Equal.cong(Cmp, Bool, z => Cmp.is_eq(z), Nat.cmp(kp, q0), EQ{},
+            Equal.sym(Cmp, EQ{}, Nat.cmp(kp, q0), ecmp)))
+      +efbeq : {U32.is_eq(fb0, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))) == True{} : Bool} =
+        Equal.trans(Bool,
+          U32.is_eq(fb0, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))),
+          U32.is_eq(fb0, fb0), True{},
+          Equal.cong(U32, Bool, z => U32.is_eq(fb0, z),
+            EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)), fb0,
+            Equal.trans(U32, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)),
+              EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)), fb0,
+              Equal.cong(Nat, U32, z => EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), z)), kp, q0, ekq), eq0)),
+          Arr.Arr.u32_is_eq_refl(fb0))
+      +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))
+      +wq = SP.count_u32(rq, SP.map_fb(m0, c, g, SP.cells(m0, sb, I)))
+      +sk = U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, R_full, kp)))
+      Empty.absurd(
+        {SP.cells(EV.EV.vset(EV.EV.vset(m, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos)), pos, x0), sk, wq)
+         == SP.cells(m, sk, wq) : +List<U32>},
+        Logic.Proof.true_ne_false(
+          Equal.trans(Bool, True{}, U32.is_eq(fb0, rq), False{},
+            Equal.sym(Bool, U32.is_eq(fb0, rq), True{}, efbeq), hne_fb)))
+    case LT{}:
+      +N = U32.to_nat(n)
+      +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, N))
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))
+      +wq = SP.count_u32(rq, SP.map_fb(m0, c, g, SP.cells(m0, sb, I)))
+      +ps = SP.sc_psum(m0, dep, c, gg, R_full, kp)
+      +sk = U32.add(dst, U32.from_nat(ps))
+      +hn65 = SP.u32_le_lt_trans(n, c, 65536, hnle, hc)
+      +hdst_lt_cnt : {Nat.is_lt(U32.to_nat(dst), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(U32.to_nat(dst), U32.to_nat(pos), U32.to_nat(G.off_cnt(c, gg)),
+          NatProof.Nat.is_le_trans(U32.to_nat(dst),
+            Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0)), U32.to_nat(pos),
+            FT.FT.nat_le_add_l(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0)), hpos_lo), hpos_cnt)
+      +hdst30 : {U32.is_lt(dst, 1073741824) == True{} : Bool} =
+        SP.u32_lt_trans(dst, G.off_cnt(c, gg), 1073741824,
+          SP.u32_lt_of_nat(dst, G.off_cnt(c, gg), hdst_lt_cnt), GL.GL.off_cnt_lt(c, gg, hlay))
+      +hn30 = SP.u32_lt_trans(n, 65536, 1073741824, hn65, {==})
+      +hps_le_N : {Nat.is_le(ps, N) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(ps, SP.sc_psum(m0, dep, c, gg, R_full, T), N, hsum_N,
+          SP.sc_psum_mono(m0, dep, c, gg, R_full, kp, T, NatProof.Nat.is_le_of_lt(kp, T, hkp_lt_T)))
+      +hps65 : {Nat.is_lt(ps, U32.to_nat(65536)) == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(ps, N, U32.to_nat(65536), hps_le_N, SP.nat_lt_of_u32(n, 65536, hn65))
+      +efn_ps = SP.u32_from_nat_to_nat(17n, ps, 65536, {==}, hps65, {==})
+      +hfn_ps30 = SP.u32_lt_trans(U32.from_nat(ps), 65536, 1073741824,
+                    SP.from_nat_lt_u32(17n, ps, 65536, {==}, hps65, {==}), {==})
+      +esk_nat : {U32.to_nat(sk) == Nat.add(U32.to_nat(dst), ps) : Nat} =
+        Equal.trans(Nat, U32.to_nat(sk), Nat.add(U32.to_nat(dst), U32.to_nat(U32.from_nat(ps))),
+          Nat.add(U32.to_nat(dst), ps), GL.GL.add_nat(dst, U32.from_nat(ps), hdst30, hfn_ps30),
+          Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(dst), z), U32.to_nat(U32.from_nat(ps)), ps, efn_ps))
+      +hkp_lt_q0 : {Nat.is_lt(kp, q0) == True{} : Bool} =
+        Equal.cong(Cmp, Bool, z => Cmp.is_lt(z), Nat.cmp(kp, q0), LT{},
+          Equal.sym(Cmp, LT{}, Nat.cmp(kp, q0), ecmp))
+      +hps1_le_q0 = SP.sc_psum_mono(m0, dep, c, gg, R_full, 1n+kp, q0, SP.nat_succ_le_of_lt(kp, q0, hkp_lt_q0))
+      +hsk_wq_le_pos : {Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos)) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(sk), wq),
+          Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0)), U32.to_nat(pos),
+          NatProof.Nat.is_le_eq_l(Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0)),
+            Nat.add(U32.to_nat(dst), Nat.add(ps, wq)), Nat.add(U32.to_nat(sk), wq),
+            Equal.sym(Nat, Nat.add(U32.to_nat(sk), wq), Nat.add(U32.to_nat(dst), Nat.add(ps, wq)),
+              Equal.trans(Nat, Nat.add(U32.to_nat(sk), wq), Nat.add(Nat.add(U32.to_nat(dst), ps), wq),
+                Nat.add(U32.to_nat(dst), Nat.add(ps, wq)),
+                Equal.cong(Nat, Nat, z => Nat.add(z, wq), U32.to_nat(sk), Nat.add(U32.to_nat(dst), ps), esk_nat),
+                NatProof.NatPrf.add_assoc(U32.to_nat(dst), ps, wq))),
+            NatProof.Nat.is_le_add_l(Nat.add(ps, wq), SP.sc_psum(m0, dep, c, gg, R_full, q0), U32.to_nat(dst),
+              NatProof.Nat.is_le_trans(Nat.add(ps, wq), SP.sc_psum(m0, dep, c, gg, R_full, 1n+kp),
+                SP.sc_psum(m0, dep, c, gg, R_full, q0),
+                NatProof.Nat.is_le_add_l(wq, SP.count_u32(rq, R_full), ps, hw_le_full), hps1_le_q0))),
+          hpos_lo)
+      +hsk_wq_le_cnt : {Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt(Nat.add(U32.to_nat(sk), wq), U32.to_nat(G.off_cnt(c, gg)),
+          NatProof.Nat.is_le_lt_trans(Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos), U32.to_nat(G.off_cnt(c, gg)),
+            hsk_wq_le_pos, hpos_cnt))
+      +hsk30 : {U32.is_lt(sk, 1073741824) == True{} : Bool} =
+        SP.u32_le_lt_trans(sk, G.off_cnt(c, gg), 1073741824,
+          SP.u32_le_of_nat(sk, G.off_cnt(c, gg),
+            NatProof.Nat.is_le_trans(U32.to_nat(sk), Nat.add(U32.to_nat(sk), wq), U32.to_nat(G.off_cnt(c, gg)),
+              FT.FT.nat_le_add_l(U32.to_nat(sk), wq), hsk_wq_le_cnt)), GL.GL.off_cnt_lt(c, gg, hlay))
+      +hwq_le_N : {Nat.is_le(wq, N) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(wq, I, N,
+          NatProof.Nat.is_le_eq_r(wq, List.length(&2, U32, SP.map_fb(m0, c, g, SP.cells(m0, sb, I))), I,
+            Equal.trans(Nat, List.length(&2, U32, SP.map_fb(m0, c, g, SP.cells(m0, sb, I))),
+              List.length(&2, U32, SP.cells(m0, sb, I)), I,
+              SP.len_map_fb(m0, c, g, SP.cells(m0, sb, I)), SP.len_cells_from(I, m0, sb, 0n)),
+            SP.count_le_len(rq, SP.map_fb(m0, c, g, SP.cells(m0, sb, I)))), hI_le_N)
+      +m3 = EV.EV.vset(m, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos))
+      +hd3 = EV.EV.tdepth_vset(d, m, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos), hd)
+      +hcur_ge = NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(sk), wq), U32.to_nat(G.off_cnt(c, gg)),
+                   U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), hsk_wq_le_cnt,
+                   SP.cnt_le_cur(dep, c, gg, fb0, hlay, hdep, hfb0_256))
+      +hout_pos : {Bool.or(Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n)),
+                           Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos))) == True{} : Bool} =
+        Equal.trans(Bool,
+          Bool.or(Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n)),
+                  Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos))),
+          Bool.or(Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n)), True{}), True{},
+          Equal.cong(Bool, Bool, z => Bool.or(Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n)), z),
+            Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos)), True{}, hsk_wq_le_pos),
+          SP.or_true_r(Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n))))
+      +hout_cur : {Bool.or(Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), Nat.add(U32.to_nat(sk), 0n)),
+                           Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)))) == True{} : Bool} =
+        Equal.trans(Bool,
+          Bool.or(Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), Nat.add(U32.to_nat(sk), 0n)),
+                  Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)))),
+          Bool.or(Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), Nat.add(U32.to_nat(sk), 0n)), True{}), True{},
+          Equal.cong(Bool, Bool,
+            z => Bool.or(Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), Nat.add(U32.to_nat(sk), 0n)), z),
+            Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0))), True{}, hcur_ge),
+          SP.or_true_r(Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), Nat.add(U32.to_nat(sk), 0n))))
+      Equal.trans(+List<U32>,
+        SP.cells(EV.EV.vset(m3, pos, x0), sk, wq), SP.cells(m3, sk, wq), SP.cells(m, sk, wq),
+        SP.cells_vset_out(wq, d, m3, c, gg, sk, 0n, pos, x0, n, hlay, hdlt, hfit, hsk30, hn65, hwq_le_N, hsk_wq_le_cnt,
+          SP.zf_of_lt_cnt(d, c, gg, pos, hlay, hdlt, hfit, hpos_cnt), hout_pos, hd3),
+        SP.cells_vset_out(wq, d, m, c, gg, sk, 0n, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos), n,
+          hlay, hdlt, hfit, hsk30, hn65, hwq_le_N, hsk_wq_le_cnt,
+          SP.cur_zf(d, dep, c, gg, fb0, hlay, hdlt, hfit, hdep, hfb0_256), hout_cur, hd))
+    case GT{}:
+      +N = U32.to_nat(n)
+      +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, N))
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))
+      +wq = SP.count_u32(rq, SP.map_fb(m0, c, g, SP.cells(m0, sb, I)))
+      +ps = SP.sc_psum(m0, dep, c, gg, R_full, kp)
+      +sk = U32.add(dst, U32.from_nat(ps))
+      +hn65 = SP.u32_le_lt_trans(n, c, 65536, hnle, hc)
+      +hdst_lt_cnt : {Nat.is_lt(U32.to_nat(dst), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(U32.to_nat(dst), U32.to_nat(pos), U32.to_nat(G.off_cnt(c, gg)),
+          NatProof.Nat.is_le_trans(U32.to_nat(dst),
+            Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0)), U32.to_nat(pos),
+            FT.FT.nat_le_add_l(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0)), hpos_lo), hpos_cnt)
+      +hdst30 : {U32.is_lt(dst, 1073741824) == True{} : Bool} =
+        SP.u32_lt_trans(dst, G.off_cnt(c, gg), 1073741824,
+          SP.u32_lt_of_nat(dst, G.off_cnt(c, gg), hdst_lt_cnt), GL.GL.off_cnt_lt(c, gg, hlay))
+      +hn30 = SP.u32_lt_trans(n, 65536, 1073741824, hn65, {==})
+      +hps_le_N : {Nat.is_le(ps, N) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(ps, SP.sc_psum(m0, dep, c, gg, R_full, T), N, hsum_N,
+          SP.sc_psum_mono(m0, dep, c, gg, R_full, kp, T, NatProof.Nat.is_le_of_lt(kp, T, hkp_lt_T)))
+      +hps65 : {Nat.is_lt(ps, U32.to_nat(65536)) == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(ps, N, U32.to_nat(65536), hps_le_N, SP.nat_lt_of_u32(n, 65536, hn65))
+      +efn_ps = SP.u32_from_nat_to_nat(17n, ps, 65536, {==}, hps65, {==})
+      +hfn_ps30 = SP.u32_lt_trans(U32.from_nat(ps), 65536, 1073741824,
+                    SP.from_nat_lt_u32(17n, ps, 65536, {==}, hps65, {==}), {==})
+      +esk_nat : {U32.to_nat(sk) == Nat.add(U32.to_nat(dst), ps) : Nat} =
+        Equal.trans(Nat, U32.to_nat(sk), Nat.add(U32.to_nat(dst), U32.to_nat(U32.from_nat(ps))),
+          Nat.add(U32.to_nat(dst), ps), GL.GL.add_nat(dst, U32.from_nat(ps), hdst30, hfn_ps30),
+          Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(dst), z), U32.to_nat(U32.from_nat(ps)), ps, efn_ps))
+      +hq0_lt_kp : {Nat.is_lt(q0, kp) == True{} : Bool} =
+        SP.nat_lt_of_cmp_gt(kp, q0, Equal.sym(Cmp, GT{}, Nat.cmp(kp, q0), ecmp))
+      +hq01_le_kp = SP.sc_psum_mono(m0, dep, c, gg, R_full, 1n+q0, kp, SP.nat_succ_le_of_lt(q0, kp, hq0_lt_kp))
+      +hpos_lt_sk : {Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n)) == True{} : Bool} =
+        SP.nat_lt_eq_r(U32.to_nat(pos), U32.to_nat(sk), Nat.add(U32.to_nat(sk), 0n),
+          Equal.sym(Nat, Nat.add(U32.to_nat(sk), 0n), U32.to_nat(sk), NatProof.NatPrf.add_zero(U32.to_nat(sk))),
+          SP.nat_lt_eq_r(U32.to_nat(pos), Nat.add(U32.to_nat(dst), ps), U32.to_nat(sk),
+            Equal.sym(Nat, U32.to_nat(sk), Nat.add(U32.to_nat(dst), ps), esk_nat),
+            NatProof.Nat.is_lt_le_trans(U32.to_nat(pos),
+              Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, 1n+q0)),
+              Nat.add(U32.to_nat(dst), ps), hpos_hi,
+              NatProof.Nat.is_le_add_l(
+                SP.sc_psum(m0, dep, c, gg, R_full, 1n+q0), ps, U32.to_nat(dst), hq01_le_kp))))
+      +hps1_le_N : {Nat.is_le(SP.sc_psum(m0, dep, c, gg, R_full, 1n+kp), N) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(SP.sc_psum(m0, dep, c, gg, R_full, 1n+kp),
+          SP.sc_psum(m0, dep, c, gg, R_full, T), N, hsum_N,
+          SP.sc_psum_mono(m0, dep, c, gg, R_full, 1n+kp, T, SP.nat_succ_le_of_lt(kp, T, hkp_lt_T)))
+      +hsk_wq_le_dn : {Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(U32.add(dst, n))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.add(U32.to_nat(sk), wq),
+          Nat.add(U32.to_nat(dst), N), U32.to_nat(U32.add(dst, n)),
+          Equal.sym(Nat, U32.to_nat(U32.add(dst, n)), Nat.add(U32.to_nat(dst), N), GL.GL.add_nat(dst, n, hdst30, hn30)),
+          NatProof.Nat.is_le_eq_l(Nat.add(U32.to_nat(dst), N),
+            Nat.add(U32.to_nat(dst), Nat.add(ps, wq)), Nat.add(U32.to_nat(sk), wq),
+            Equal.sym(Nat, Nat.add(U32.to_nat(sk), wq), Nat.add(U32.to_nat(dst), Nat.add(ps, wq)),
+              Equal.trans(Nat, Nat.add(U32.to_nat(sk), wq), Nat.add(Nat.add(U32.to_nat(dst), ps), wq),
+                Nat.add(U32.to_nat(dst), Nat.add(ps, wq)),
+                Equal.cong(Nat, Nat, z => Nat.add(z, wq), U32.to_nat(sk), Nat.add(U32.to_nat(dst), ps), esk_nat),
+                NatProof.NatPrf.add_assoc(U32.to_nat(dst), ps, wq))),
+            NatProof.Nat.is_le_add_l(Nat.add(ps, wq), N, U32.to_nat(dst),
+              NatProof.Nat.is_le_trans(Nat.add(ps, wq), SP.sc_psum(m0, dep, c, gg, R_full, 1n+kp), N,
+                NatProof.Nat.is_le_add_l(wq, SP.count_u32(rq, R_full), ps, hw_le_full), hps1_le_N))))
+      +hsk_wq_le_cnt = NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(sk), wq), U32.to_nat(U32.add(dst, n)),
+                         U32.to_nat(G.off_cnt(c, gg)), hsk_wq_le_dn,
+                         SP.nat_le_of_u32(U32.add(dst, n), G.off_cnt(c, gg), hdst_hi))
+      +hsk30 : {U32.is_lt(sk, 1073741824) == True{} : Bool} =
+        SP.u32_le_lt_trans(sk, G.off_cnt(c, gg), 1073741824,
+          SP.u32_le_of_nat(sk, G.off_cnt(c, gg),
+            NatProof.Nat.is_le_trans(U32.to_nat(sk), Nat.add(U32.to_nat(sk), wq), U32.to_nat(G.off_cnt(c, gg)),
+              FT.FT.nat_le_add_l(U32.to_nat(sk), wq), hsk_wq_le_cnt)), GL.GL.off_cnt_lt(c, gg, hlay))
+      +hwq_le_N : {Nat.is_le(wq, N) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(wq, I, N,
+          NatProof.Nat.is_le_eq_r(wq, List.length(&2, U32, SP.map_fb(m0, c, g, SP.cells(m0, sb, I))), I,
+            Equal.trans(Nat, List.length(&2, U32, SP.map_fb(m0, c, g, SP.cells(m0, sb, I))),
+              List.length(&2, U32, SP.cells(m0, sb, I)), I,
+              SP.len_map_fb(m0, c, g, SP.cells(m0, sb, I)), SP.len_cells_from(I, m0, sb, 0n)),
+            SP.count_le_len(rq, SP.map_fb(m0, c, g, SP.cells(m0, sb, I)))), hI_le_N)
+      +m3 = EV.EV.vset(m, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos))
+      +hd3 = EV.EV.tdepth_vset(d, m, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos), hd)
+      +hcur_ge = NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(sk), wq), U32.to_nat(G.off_cnt(c, gg)),
+                   U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), hsk_wq_le_cnt,
+                   SP.cnt_le_cur(dep, c, gg, fb0, hlay, hdep, hfb0_256))
+      +hout_pos : {Bool.or(Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n)),
+                           Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos))) == True{} : Bool} =
+        Equal.cong(Bool, Bool, z => Bool.or(z, Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos))),
+          Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n)), True{}, hpos_lt_sk)
+      +hout_cur : {Bool.or(Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), Nat.add(U32.to_nat(sk), 0n)),
+                           Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)))) == True{} : Bool} =
+        Equal.trans(Bool,
+          Bool.or(Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), Nat.add(U32.to_nat(sk), 0n)),
+                  Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)))),
+          Bool.or(Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), Nat.add(U32.to_nat(sk), 0n)), True{}), True{},
+          Equal.cong(Bool, Bool,
+            z => Bool.or(Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), Nat.add(U32.to_nat(sk), 0n)), z),
+            Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0))), True{}, hcur_ge),
+          SP.or_true_r(Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), fb0)), Nat.add(U32.to_nat(sk), 0n))))
+      Equal.trans(+List<U32>,
+        SP.cells(EV.EV.vset(m3, pos, x0), sk, wq), SP.cells(m3, sk, wq), SP.cells(m, sk, wq),
+        SP.cells_vset_out(wq, d, m3, c, gg, sk, 0n, pos, x0, n, hlay, hdlt, hfit, hsk30, hn65, hwq_le_N, hsk_wq_le_cnt,
+          SP.zf_of_lt_cnt(d, c, gg, pos, hlay, hdlt, hfit, hpos_cnt), hout_pos, hd3),
+        SP.cells_vset_out(wq, d, m, c, gg, sk, 0n, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos), n,
+          hlay, hdlt, hfit, hsk30, hn65, hwq_le_N, hsk_wq_le_cnt,
+          SP.cur_zf(d, dep, c, gg, fb0, hlay, hdlt, hfit, hdep, hfb0_256), hout_cur, hd))
+
+def SP.sc_inv_step_cell(+d: Nat, +m0: EV.EV.Tr, +m: EV.EV.Tr, +c: U32, +g: U32,
+    +dep: U32, +dst: U32, +gg: U32, +sb: U32, +n: U32, +I: Nat, +rp: Nat, +T: Nat,
+    +kp: Nat, +q0: Nat, +x0: U32, +fb0: U32, +pos: U32,
+    eq: Bool, +eeq: {eq == U32.is_eq(fb0, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))) : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hdep: {U32.is_lt(dep, G.depths()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hnle: {U32.is_le(n, c) == True{} : Bool},
+    +hdst_hi: {U32.is_le(U32.add(dst, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hIrem: {Nat.add(I, 1n+rp) == U32.to_nat(n) : Nat},
+    +hkp_lt_T: {Nat.is_lt(kp, T) == True{} : Bool},
+    +hq0_lt_T: {Nat.is_lt(q0, T) == True{} : Bool},
+    +hlt255: {SP.ne_lt_255(m0, dep, c, gg, T) == True{} : Bool},
+    +hnd: {SP.ne_nodup(m0, dep, c, gg, T) == True{} : Bool},
+    +hsum_N: {SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), T) == U32.to_nat(n) : Nat},
+    +ex0: {x0 == EV.EV.vget(m0, EP.EP.at(sb, I)) : U32},
+    +efb0: {fb0 == SP.fb_at(m0, c, g, x0) : U32},
+    +eq0: {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)) == fb0 : U32},
+    +epos_eq: {pos == EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), fb0)) : U32},
+    +hpos_lo: {Nat.is_le(Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), q0)),
+                         U32.to_nat(pos)) == True{} : Bool},
+    +hpos_hi: {Nat.is_lt(U32.to_nat(pos),
+                         Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), 1n+q0))) == True{} : Bool},
+    +hpos_cnt: {Nat.is_lt(U32.to_nat(pos), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m),
+    +hcur: {Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg),
+                      EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))))),
+              Nat.add(SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)),
+                        SP.map_fb(m0, c, g, SP.cells(m0, sb, I))),
+                      Nat.add(U32.to_nat(dst),
+                        SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), kp)))) == True{} : Bool},
+    +hbuc: {SP.list_eq_u32(
+              SP.cells(m, U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), kp))),
+                SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)),
+                  SP.map_fb(m0, c, g, SP.cells(m0, sb, I)))),
+              SP.filter_fb(m0, c, g, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)),
+                SP.cells(m0, sb, I))) == True{} : Bool}) ->
+  {Bool.and(
+     Nat.is_eq(U32.to_nat(EV.EV.vget(
+       EV.EV.vset(EV.EV.vset(m, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos)), pos, x0),
+       U32.add(S.cur_at(dep, c, gg), EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))))),
+       Nat.add(SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)),
+                 SP.map_fb(m0, c, g, SP.cells(m0, sb, 1n+I))),
+               Nat.add(U32.to_nat(dst),
+                 SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), kp)))),
+     SP.list_eq_u32(
+       SP.cells(EV.EV.vset(EV.EV.vset(m, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos)), pos, x0),
+         U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), kp))),
+         SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)),
+           SP.map_fb(m0, c, g, SP.cells(m0, sb, 1n+I)))),
+       SP.filter_fb(m0, c, g, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp)),
+         SP.cells(m0, sb, 1n+I)))) == True{} : Bool}:
+  match eq:
+    case True{}:
+      +N = U32.to_nat(n)
+      +ub = S.cur_at(dep, c, gg)
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))
+      +S1 = SP.cells(m0, sb, I)
+      +S2 = SP.cells(m0, sb, 1n+I)
+      +R1 = SP.map_fb(m0, c, g, S1)
+      +R2 = SP.map_fb(m0, c, g, S2)
+      +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, N))
+      +wq = SP.count_u32(rq, R1)
+      +wq2 = SP.count_u32(rq, R2)
+      +ps = SP.sc_psum(m0, dep, c, gg, R_full, kp)
+      +bn = Nat.add(U32.to_nat(dst), ps)
+      +sk = U32.add(dst, U32.from_nat(ps))
+      +m3 = EV.EV.vset(m, U32.add(ub, fb0), U32.inc(pos))
+      +m4 = EV.EV.vset(m3, pos, x0)
+      +hd3 = EV.EV.tdepth_vset(d, m, U32.add(ub, fb0), U32.inc(pos), hd)
+      +efbeq : {fb0 == rq : U32} =
+        Arr.Arr.u32_is_eq_true(fb0, rq, Equal.sym(Bool, True{}, U32.is_eq(fb0, rq), eeq))
+      +hrq256 : {U32.is_lt(rq, 256) == True{} : Bool} =
+        SP.u32_lt_trans(rq, 255, 256, SP.ne_lt_255_at(m0, dep, c, gg, T, kp, hlt255, hkp_lt_T), {==})
+      +hfb0_256 : {U32.is_lt(fb0, 256) == True{} : Bool} =
+        Equal.trans(Bool, U32.is_lt(fb0, 256), U32.is_lt(rq, 256), True{},
+          Equal.cong(U32, Bool, z => U32.is_lt(z, 256), fb0, rq, efbeq), hrq256)
+      +eS2 : {S2 == SP.snoc_u32(S1, x0) : +List<U32>} =
+        Equal.trans(+List<U32>, S2, SP.snoc_u32(S1, EV.EV.vget(m0, EP.EP.at(sb, I))), SP.snoc_u32(S1, x0),
+          SP.cells_snoc(m0, sb, I),
+          Equal.cong(U32, +List<U32>, z => SP.snoc_u32(S1, z), EV.EV.vget(m0, EP.EP.at(sb, I)), x0,
+            Equal.sym(U32, x0, EV.EV.vget(m0, EP.EP.at(sb, I)), ex0)))
+      +eR2 : {R2 == SP.snoc_u32(R1, fb0) : +List<U32>} =
+        Equal.trans(+List<U32>, R2, SP.map_fb(m0, c, g, SP.snoc_u32(S1, x0)), SP.snoc_u32(R1, fb0),
+          Equal.cong(+List<U32>, +List<U32>, z => SP.map_fb(m0, c, g, z), S2, SP.snoc_u32(S1, x0), eS2),
+          Equal.trans(+List<U32>, SP.map_fb(m0, c, g, SP.snoc_u32(S1, x0)),
+            SP.snoc_u32(R1, SP.fb_at(m0, c, g, x0)), SP.snoc_u32(R1, fb0),
+            SP.map_fb_snoc(m0, c, g, S1, x0),
+            Equal.cong(U32, +List<U32>, z => SP.snoc_u32(R1, z), SP.fb_at(m0, c, g, x0), fb0,
+              Equal.sym(U32, fb0, SP.fb_at(m0, c, g, x0), efb0))))
+      +ewq2 : {wq2 == 1n+wq : Nat} =
+        Equal.trans(Nat, wq2, SP.count_u32(rq, SP.snoc_u32(R1, fb0)), 1n+wq,
+          Equal.cong(+List<U32>, Nat, z => SP.count_u32(rq, z), R2, SP.snoc_u32(R1, fb0), eR2),
+          Equal.trans(Nat, SP.count_u32(rq, SP.snoc_u32(R1, fb0)),
+            SP.inc_if(U32.is_eq(fb0, rq), wq), 1n+wq,
+            SP.count_snoc(rq, R1, fb0),
+            Equal.cong(Bool, Nat, z => SP.inc_if(z, wq), U32.is_eq(fb0, rq), True{},
+              Equal.sym(Bool, True{}, U32.is_eq(fb0, rq), eeq))))
+      +hcur_ge = SP.cnt_le_cur(dep, c, gg, rq, hlay, hdep, hrq256)
+      +hpos_ne_cur : {U32.is_eq(pos, U32.add(ub, rq)) == False{} : Bool} =
+        GL.GL.ne_idx(pos, U32.add(ub, rq),
+          NatProof.Nat.is_lt_le_trans(U32.to_nat(pos), U32.to_nat(G.off_cnt(c, gg)),
+            U32.to_nat(U32.add(ub, rq)), hpos_cnt, hcur_ge))
+      +ev4_cur : {EV.EV.vget(m4, U32.add(ub, rq)) == U32.inc(pos) : U32} =
+        Equal.trans(U32, EV.EV.vget(m4, U32.add(ub, rq)), EV.EV.vget(m3, U32.add(ub, rq)), U32.inc(pos),
+          EV.EV.vget_vset_diff(d, m3, pos, U32.add(ub, rq), x0, hd3, hdlt,
+            SP.zf_of_lt_cnt(d, c, gg, pos, hlay, hdlt, hfit, hpos_cnt),
+            SP.cur_zf(d, dep, c, gg, rq, hlay, hdlt, hfit, hdep, hrq256), hpos_ne_cur),
+          Equal.trans(U32, EV.EV.vget(m3, U32.add(ub, rq)), EV.EV.vget(m3, U32.add(ub, fb0)), U32.inc(pos),
+            Equal.cong(U32, U32, z => EV.EV.vget(m3, U32.add(ub, z)), rq, fb0, Equal.sym(U32, fb0, rq, efbeq)),
+            EV.EV.vget_vset_same(d, m, U32.add(ub, fb0), U32.inc(pos), hd)))
+      +hpos30 : {U32.is_lt(pos, 1073741824) == True{} : Bool} =
+        SP.u32_lt_trans(pos, G.off_cnt(c, gg), 1073741824,
+          SP.u32_lt_of_nat(pos, G.off_cnt(c, gg), hpos_cnt), GL.GL.off_cnt_lt(c, gg, hlay))
+      +epos_nat : {U32.to_nat(pos) == Nat.add(wq, bn) : Nat} =
+        Equal.trans(Nat, U32.to_nat(pos), U32.to_nat(EV.EV.vget(m, U32.add(ub, rq))), Nat.add(wq, bn),
+          Equal.cong(U32, Nat, z => U32.to_nat(z), pos, EV.EV.vget(m, U32.add(ub, rq)),
+            Equal.trans(U32, pos, EV.EV.vget(m, U32.add(ub, fb0)), EV.EV.vget(m, U32.add(ub, rq)),
+              epos_eq, Equal.cong(U32, U32, z => EV.EV.vget(m, U32.add(ub, z)), fb0, rq, efbeq))),
+          NatProof.NatPrf.is_eq_true(U32.to_nat(EV.EV.vget(m, U32.add(ub, rq))), Nat.add(wq, bn), hcur))
+      +ecur4 : {U32.to_nat(EV.EV.vget(m4, U32.add(ub, rq))) == Nat.add(wq2, bn) : Nat} =
+        Equal.trans(Nat, U32.to_nat(EV.EV.vget(m4, U32.add(ub, rq))), 1n+Nat.add(wq, bn), Nat.add(wq2, bn),
+          Equal.trans(Nat, U32.to_nat(EV.EV.vget(m4, U32.add(ub, rq))), U32.to_nat(U32.inc(pos)), 1n+Nat.add(wq, bn),
+            Equal.cong(U32, Nat, z => U32.to_nat(z), EV.EV.vget(m4, U32.add(ub, rq)), U32.inc(pos), ev4_cur),
+            Equal.trans(Nat, U32.to_nat(U32.inc(pos)), 1n+U32.to_nat(pos), 1n+Nat.add(wq, bn),
+              SP.u32_inc_nat_of_lt30(pos, hpos30),
+              Equal.cong(Nat, Nat, z => 1n+z, U32.to_nat(pos), Nat.add(wq, bn), epos_nat))),
+          Equal.cong(Nat, Nat, z => Nat.add(z, bn), 1n+wq, wq2, Equal.sym(Nat, wq2, 1n+wq, ewq2)))
+      +g1 : {Nat.is_eq(U32.to_nat(EV.EV.vget(m4, U32.add(ub, rq))), Nat.add(wq2, bn)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(U32.to_nat(EV.EV.vget(m4, U32.add(ub, rq))), Nat.add(wq2, bn)),
+          Nat.is_eq(Nat.add(wq2, bn), Nat.add(wq2, bn)), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_eq(z, Nat.add(wq2, bn)),
+            U32.to_nat(EV.EV.vget(m4, U32.add(ub, rq))), Nat.add(wq2, bn), ecur4),
+          NatProof.NatPrf.is_eq_refl(Nat.add(wq2, bn)))
+      # Bucket contents: `cells(m4, sk, wq2) == snoc(cells(m, sk, wq), x0) == filter_fb(..., S2)`.
+      +hn65 = SP.u32_le_lt_trans(n, c, 65536, hnle, hc)
+      +hdst_lt_cnt : {Nat.is_lt(U32.to_nat(dst), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(U32.to_nat(dst), U32.to_nat(pos), U32.to_nat(G.off_cnt(c, gg)),
+          NatProof.Nat.is_le_trans(U32.to_nat(dst),
+            Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0)), U32.to_nat(pos),
+            FT.FT.nat_le_add_l(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0)), hpos_lo), hpos_cnt)
+      +hdst30 : {U32.is_lt(dst, 1073741824) == True{} : Bool} =
+        SP.u32_lt_trans(dst, G.off_cnt(c, gg), 1073741824,
+          SP.u32_lt_of_nat(dst, G.off_cnt(c, gg), hdst_lt_cnt), GL.GL.off_cnt_lt(c, gg, hlay))
+      +hps_le_N : {Nat.is_le(ps, N) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(ps, SP.sc_psum(m0, dep, c, gg, R_full, T), N, hsum_N,
+          SP.sc_psum_mono(m0, dep, c, gg, R_full, kp, T, NatProof.Nat.is_le_of_lt(kp, T, hkp_lt_T)))
+      +hps65 = NatProof.Nat.is_le_lt_trans(ps, N, U32.to_nat(65536), hps_le_N, SP.nat_lt_of_u32(n, 65536, hn65))
+      +efn_ps = SP.u32_from_nat_to_nat(17n, ps, 65536, {==}, hps65, {==})
+      +hfn_ps30 = SP.u32_lt_trans(U32.from_nat(ps), 65536, 1073741824,
+                    SP.from_nat_lt_u32(17n, ps, 65536, {==}, hps65, {==}), {==})
+      +esk_nat : {U32.to_nat(sk) == bn : Nat} =
+        Equal.trans(Nat, U32.to_nat(sk), Nat.add(U32.to_nat(dst), U32.to_nat(U32.from_nat(ps))), bn,
+          GL.GL.add_nat(dst, U32.from_nat(ps), hdst30, hfn_ps30),
+          Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(dst), z), U32.to_nat(U32.from_nat(ps)), ps, efn_ps))
+      +esk_wq : {Nat.add(U32.to_nat(sk), wq) == U32.to_nat(pos) : Nat} =
+        Equal.trans(Nat, Nat.add(U32.to_nat(sk), wq), Nat.add(bn, wq), U32.to_nat(pos),
+          Equal.cong(Nat, Nat, z => Nat.add(z, wq), U32.to_nat(sk), bn, esk_nat),
+          Equal.trans(Nat, Nat.add(bn, wq), Nat.add(wq, bn), U32.to_nat(pos),
+            NatProof.NatPrf.add_comm(bn, wq), Equal.sym(Nat, U32.to_nat(pos), Nat.add(wq, bn), epos_nat)))
+      +hsk_wq_cnt : {Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt(Nat.add(U32.to_nat(sk), wq), U32.to_nat(G.off_cnt(c, gg)),
+          SP.nat_lt_eq_l(U32.to_nat(pos), Nat.add(U32.to_nat(sk), wq), U32.to_nat(G.off_cnt(c, gg)),
+            Equal.sym(Nat, Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos), esk_wq), hpos_cnt))
+      +hsk30 : {U32.is_lt(sk, 1073741824) == True{} : Bool} =
+        SP.u32_le_lt_trans(sk, G.off_cnt(c, gg), 1073741824,
+          SP.u32_le_of_nat(sk, G.off_cnt(c, gg),
+            NatProof.Nat.is_le_trans(U32.to_nat(sk), Nat.add(U32.to_nat(sk), wq), U32.to_nat(G.off_cnt(c, gg)),
+              FT.FT.nat_le_add_l(U32.to_nat(sk), wq), hsk_wq_cnt)), GL.GL.off_cnt_lt(c, gg, hlay))
+      +hI_le_N : {Nat.is_le(I, N) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(I, Nat.add(I, 1n+rp), N, hIrem, FT.FT.nat_le_add_l(I, 1n+rp))
+      +hwq_le_N : {Nat.is_le(wq, N) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(wq, I, N,
+          NatProof.Nat.is_le_eq_r(wq, List.length(&2, U32, R1), I,
+            Equal.trans(Nat, List.length(&2, U32, R1), List.length(&2, U32, S1), I,
+              SP.len_map_fb(m0, c, g, S1), SP.len_cells_from(I, m0, sb, 0n)),
+            SP.count_le_len(rq, R1)), hI_le_N)
+      +hwq65 : {Nat.is_lt(wq, U32.to_nat(65536)) == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(wq, N, U32.to_nat(65536), hwq_le_N, SP.nat_lt_of_u32(n, 65536, hn65))
+      +hcur_fb0_ge = SP.cnt_le_cur(dep, c, gg, fb0, hlay, hdep, hfb0_256)
+      +hsk_wq_le_pos : {Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(U32.to_nat(pos), U32.to_nat(pos), Nat.add(U32.to_nat(sk), wq),
+          Equal.sym(Nat, Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos), esk_wq), NatProof.Nat.is_le_refl(U32.to_nat(pos)))
+      +hout_pos : {Bool.or(Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n)),
+                           Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos))) == True{} : Bool} =
+        Equal.trans(Bool,
+          Bool.or(Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n)),
+                  Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos))),
+          Bool.or(Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n)), True{}), True{},
+          Equal.cong(Bool, Bool, z => Bool.or(Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n)), z),
+            Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos)), True{}, hsk_wq_le_pos),
+          SP.or_true_r(Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(sk), 0n))))
+      +hout_cur : {Bool.or(Nat.is_lt(U32.to_nat(U32.add(ub, fb0)), Nat.add(U32.to_nat(sk), 0n)),
+                           Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(U32.add(ub, fb0)))) == True{} : Bool} =
+        Equal.trans(Bool,
+          Bool.or(Nat.is_lt(U32.to_nat(U32.add(ub, fb0)), Nat.add(U32.to_nat(sk), 0n)),
+                  Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(U32.add(ub, fb0)))),
+          Bool.or(Nat.is_lt(U32.to_nat(U32.add(ub, fb0)), Nat.add(U32.to_nat(sk), 0n)), True{}), True{},
+          Equal.cong(Bool, Bool, z => Bool.or(Nat.is_lt(U32.to_nat(U32.add(ub, fb0)), Nat.add(U32.to_nat(sk), 0n)), z),
+            Nat.is_le(Nat.add(U32.to_nat(sk), wq), U32.to_nat(U32.add(ub, fb0))), True{},
+            NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(sk), wq), U32.to_nat(G.off_cnt(c, gg)),
+              U32.to_nat(U32.add(ub, fb0)), hsk_wq_cnt, hcur_fb0_ge)),
+          SP.or_true_r(Nat.is_lt(U32.to_nat(U32.add(ub, fb0)), Nat.add(U32.to_nat(sk), 0n))))
+      +ecells_pref : {SP.cells(m4, sk, wq) == SP.filter_fb(m0, c, g, rq, S1) : +List<U32>} =
+        Equal.trans(+List<U32>, SP.cells(m4, sk, wq), SP.cells(m, sk, wq), SP.filter_fb(m0, c, g, rq, S1),
+          Equal.trans(+List<U32>, SP.cells(m4, sk, wq), SP.cells(m3, sk, wq), SP.cells(m, sk, wq),
+            SP.cells_vset_out(wq, d, m3, c, gg, sk, 0n, pos, x0, n, hlay, hdlt, hfit, hsk30, hn65, hwq_le_N, hsk_wq_cnt,
+              SP.zf_of_lt_cnt(d, c, gg, pos, hlay, hdlt, hfit, hpos_cnt), hout_pos, hd3),
+            SP.cells_vset_out(wq, d, m, c, gg, sk, 0n, U32.add(ub, fb0), U32.inc(pos), n,
+              hlay, hdlt, hfit, hsk30, hn65, hwq_le_N, hsk_wq_cnt,
+              SP.cur_zf(d, dep, c, gg, fb0, hlay, hdlt, hfit, hdep, hfb0_256), hout_cur, hd)),
+          SP.list_eq_u32_true(SP.cells(m, sk, wq), SP.filter_fb(m0, c, g, rq, S1), hbuc))
+      +eat_pos : {EP.EP.at(sk, wq) == pos : U32} =
+        SP.u32_eq_of_to_nat_eq(EP.EP.at(sk, wq), pos,
+          Equal.trans(Nat, U32.to_nat(EP.EP.at(sk, wq)), Nat.add(U32.to_nat(sk), wq), U32.to_nat(pos),
+            Equal.trans(Nat, U32.to_nat(EP.EP.at(sk, wq)),
+              Nat.add(U32.to_nat(sk), U32.to_nat(U32.from_nat(wq))), Nat.add(U32.to_nat(sk), wq),
+              GL.GL.add_nat(sk, U32.from_nat(wq), hsk30,
+                SP.u32_lt_trans(U32.from_nat(wq), 65536, 1073741824,
+                  SP.from_nat_lt_u32(17n, wq, 65536, {==}, hwq65, {==}), {==})),
+              Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(sk), z), U32.to_nat(U32.from_nat(wq)), wq,
+                SP.u32_from_nat_to_nat(17n, wq, 65536, {==}, hwq65, {==}))), esk_wq))
+      +ev4_pos : {EV.EV.vget(m4, EP.EP.at(sk, wq)) == x0 : U32} =
+        Equal.trans(U32, EV.EV.vget(m4, EP.EP.at(sk, wq)), EV.EV.vget(m4, pos), x0,
+          Equal.cong(U32, U32, z => EV.EV.vget(m4, z), EP.EP.at(sk, wq), pos, eat_pos),
+          EV.EV.vget_vset_same(d, m3, pos, x0, hd3))
+      +efilt2 : {SP.filter_fb(m0, c, g, rq, S2) == SP.snoc_u32(SP.filter_fb(m0, c, g, rq, S1), x0) : +List<U32>} =
+        Equal.trans(+List<U32>, SP.filter_fb(m0, c, g, rq, S2),
+          SP.filter_fb(m0, c, g, rq, SP.snoc_u32(S1, x0)),
+          SP.snoc_u32(SP.filter_fb(m0, c, g, rq, S1), x0),
+          Equal.cong(+List<U32>, +List<U32>, z => SP.filter_fb(m0, c, g, rq, z), S2, SP.snoc_u32(S1, x0), eS2),
+          Equal.trans(+List<U32>, SP.filter_fb(m0, c, g, rq, SP.snoc_u32(S1, x0)),
+            SP.snoc_if_new(SP.filter_fb(m0, c, g, rq, S1), x0, Bool.not(U32.is_eq(SP.fb_at(m0, c, g, x0), rq))),
+            SP.snoc_u32(SP.filter_fb(m0, c, g, rq, S1), x0),
+            SP.filter_fb_snoc(m0, c, g, rq, S1, x0),
+            Equal.cong(Bool, +List<U32>, z => SP.snoc_if_new(SP.filter_fb(m0, c, g, rq, S1), x0, Bool.not(z)),
+              U32.is_eq(SP.fb_at(m0, c, g, x0), rq), True{},
+              Equal.trans(Bool, U32.is_eq(SP.fb_at(m0, c, g, x0), rq), U32.is_eq(fb0, rq), True{},
+                Equal.cong(U32, Bool, z => U32.is_eq(z, rq), SP.fb_at(m0, c, g, x0), fb0,
+                  Equal.sym(U32, fb0, SP.fb_at(m0, c, g, x0), efb0)),
+                Equal.sym(Bool, True{}, U32.is_eq(fb0, rq), eeq)))))
+      +ecells4 : {SP.cells(m4, sk, wq2) == SP.filter_fb(m0, c, g, rq, S2) : +List<U32>} =
+        Equal.trans(+List<U32>, SP.cells(m4, sk, wq2),
+          SP.snoc_u32(SP.filter_fb(m0, c, g, rq, S1), x0), SP.filter_fb(m0, c, g, rq, S2),
+          Equal.trans(+List<U32>, SP.cells(m4, sk, wq2), SP.cells(m4, sk, 1n+wq),
+            SP.snoc_u32(SP.filter_fb(m0, c, g, rq, S1), x0),
+            Equal.cong(Nat, +List<U32>, z => SP.cells(m4, sk, z), wq2, 1n+wq, ewq2),
+            Equal.trans(+List<U32>, SP.cells(m4, sk, 1n+wq),
+              SP.snoc_u32(SP.cells(m4, sk, wq), EV.EV.vget(m4, EP.EP.at(sk, wq))),
+              SP.snoc_u32(SP.filter_fb(m0, c, g, rq, S1), x0),
+              SP.cells_snoc(m4, sk, wq),
+              Equal.trans(+List<U32>,
+                SP.snoc_u32(SP.cells(m4, sk, wq), EV.EV.vget(m4, EP.EP.at(sk, wq))),
+                SP.snoc_u32(SP.filter_fb(m0, c, g, rq, S1), EV.EV.vget(m4, EP.EP.at(sk, wq))),
+                SP.snoc_u32(SP.filter_fb(m0, c, g, rq, S1), x0),
+                Equal.cong(+List<U32>, +List<U32>, z => SP.snoc_u32(z, EV.EV.vget(m4, EP.EP.at(sk, wq))),
+                  SP.cells(m4, sk, wq), SP.filter_fb(m0, c, g, rq, S1), ecells_pref),
+                Equal.cong(U32, +List<U32>, z => SP.snoc_u32(SP.filter_fb(m0, c, g, rq, S1), z),
+                  EV.EV.vget(m4, EP.EP.at(sk, wq)), x0, ev4_pos)))),
+          Equal.sym(+List<U32>, SP.filter_fb(m0, c, g, rq, S2),
+            SP.snoc_u32(SP.filter_fb(m0, c, g, rq, S1), x0), efilt2))
+      +g2 : {SP.list_eq_u32(SP.cells(m4, sk, wq2), SP.filter_fb(m0, c, g, rq, S2)) == True{} : Bool} =
+        Equal.trans(Bool, SP.list_eq_u32(SP.cells(m4, sk, wq2), SP.filter_fb(m0, c, g, rq, S2)),
+          SP.list_eq_u32(SP.filter_fb(m0, c, g, rq, S2), SP.filter_fb(m0, c, g, rq, S2)), True{},
+          Equal.cong(+List<U32>, Bool, z => SP.list_eq_u32(z, SP.filter_fb(m0, c, g, rq, S2)),
+            SP.cells(m4, sk, wq2), SP.filter_fb(m0, c, g, rq, S2), ecells4),
+          SP.list_eq_u32_refl(SP.filter_fb(m0, c, g, rq, S2)))
+      Logic.Proof.and_intro(
+        Nat.is_eq(U32.to_nat(EV.EV.vget(m4, U32.add(ub, rq))), Nat.add(wq2, bn)),
+        SP.list_eq_u32(SP.cells(m4, sk, wq2), SP.filter_fb(m0, c, g, rq, S2)), g1, g2)
+    case False{}:
+      +N = U32.to_nat(n)
+      +ub = S.cur_at(dep, c, gg)
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))
+      +S1 = SP.cells(m0, sb, I)
+      +S2 = SP.cells(m0, sb, 1n+I)
+      +R1 = SP.map_fb(m0, c, g, S1)
+      +R2 = SP.map_fb(m0, c, g, S2)
+      +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, N))
+      +wq = SP.count_u32(rq, R1)
+      +wq2 = SP.count_u32(rq, R2)
+      +ps = SP.sc_psum(m0, dep, c, gg, R_full, kp)
+      +bn = Nat.add(U32.to_nat(dst), ps)
+      +sk = U32.add(dst, U32.from_nat(ps))
+      +m3 = EV.EV.vset(m, U32.add(ub, fb0), U32.inc(pos))
+      +m4 = EV.EV.vset(m3, pos, x0)
+      +hd3 = EV.EV.tdepth_vset(d, m, U32.add(ub, fb0), U32.inc(pos), hd)
+      +hne_fb : {U32.is_eq(fb0, rq) == False{} : Bool} = Equal.sym(Bool, False{}, U32.is_eq(fb0, rq), eeq)
+      +hrq256 : {U32.is_lt(rq, 256) == True{} : Bool} =
+        SP.u32_lt_trans(rq, 255, 256, SP.ne_lt_255_at(m0, dep, c, gg, T, kp, hlt255, hkp_lt_T), {==})
+      +hfb0_256 : {U32.is_lt(fb0, 256) == True{} : Bool} =
+        SP.u32_lt_trans(fb0, 255, 256,
+          Equal.trans(Bool, U32.is_lt(fb0, 255),
+            U32.is_lt(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)), 255), True{},
+            Equal.cong(U32, Bool, z => U32.is_lt(z, 255), fb0,
+              EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)),
+              Equal.sym(U32, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)), fb0, eq0)),
+            SP.ne_lt_255_at(m0, dep, c, gg, T, q0, hlt255, hq0_lt_T)), {==})
+      +eS2 : {S2 == SP.snoc_u32(S1, x0) : +List<U32>} =
+        Equal.trans(+List<U32>, S2, SP.snoc_u32(S1, EV.EV.vget(m0, EP.EP.at(sb, I))), SP.snoc_u32(S1, x0),
+          SP.cells_snoc(m0, sb, I),
+          Equal.cong(U32, +List<U32>, z => SP.snoc_u32(S1, z), EV.EV.vget(m0, EP.EP.at(sb, I)), x0,
+            Equal.sym(U32, x0, EV.EV.vget(m0, EP.EP.at(sb, I)), ex0)))
+      +eR2 : {R2 == SP.snoc_u32(R1, fb0) : +List<U32>} =
+        Equal.trans(+List<U32>, R2, SP.map_fb(m0, c, g, SP.snoc_u32(S1, x0)), SP.snoc_u32(R1, fb0),
+          Equal.cong(+List<U32>, +List<U32>, z => SP.map_fb(m0, c, g, z), S2, SP.snoc_u32(S1, x0), eS2),
+          Equal.trans(+List<U32>, SP.map_fb(m0, c, g, SP.snoc_u32(S1, x0)),
+            SP.snoc_u32(R1, SP.fb_at(m0, c, g, x0)), SP.snoc_u32(R1, fb0),
+            SP.map_fb_snoc(m0, c, g, S1, x0),
+            Equal.cong(U32, +List<U32>, z => SP.snoc_u32(R1, z), SP.fb_at(m0, c, g, x0), fb0,
+              Equal.sym(U32, fb0, SP.fb_at(m0, c, g, x0), efb0))))
+      +ewq2 : {wq2 == wq : Nat} =
+        Equal.trans(Nat, wq2, SP.count_u32(rq, SP.snoc_u32(R1, fb0)), wq,
+          Equal.cong(+List<U32>, Nat, z => SP.count_u32(rq, z), R2, SP.snoc_u32(R1, fb0), eR2),
+          Equal.trans(Nat, SP.count_u32(rq, SP.snoc_u32(R1, fb0)), SP.inc_if(U32.is_eq(fb0, rq), wq), wq,
+            SP.count_snoc(rq, R1, fb0),
+            Equal.cong(Bool, Nat, z => SP.inc_if(z, wq), U32.is_eq(fb0, rq), False{}, hne_fb)))
+      +hcur_ge = SP.cnt_le_cur(dep, c, gg, rq, hlay, hdep, hrq256)
+      +hpos_ne_cur : {U32.is_eq(pos, U32.add(ub, rq)) == False{} : Bool} =
+        GL.GL.ne_idx(pos, U32.add(ub, rq),
+          NatProof.Nat.is_lt_le_trans(U32.to_nat(pos), U32.to_nat(G.off_cnt(c, gg)),
+            U32.to_nat(U32.add(ub, rq)), hpos_cnt, hcur_ge))
+      +ev4_cur : {EV.EV.vget(m4, U32.add(ub, rq)) == EV.EV.vget(m, U32.add(ub, rq)) : U32} =
+        Equal.trans(U32, EV.EV.vget(m4, U32.add(ub, rq)), EV.EV.vget(m3, U32.add(ub, rq)),
+          EV.EV.vget(m, U32.add(ub, rq)),
+          EV.EV.vget_vset_diff(d, m3, pos, U32.add(ub, rq), x0, hd3, hdlt,
+            SP.zf_of_lt_cnt(d, c, gg, pos, hlay, hdlt, hfit, hpos_cnt),
+            SP.cur_zf(d, dep, c, gg, rq, hlay, hdlt, hfit, hdep, hrq256), hpos_ne_cur),
+          EV.EV.vget_vset_diff(d, m, U32.add(ub, fb0), U32.add(ub, rq), U32.inc(pos), hd, hdlt,
+            SP.cur_zf(d, dep, c, gg, fb0, hlay, hdlt, hfit, hdep, hfb0_256),
+            SP.cur_zf(d, dep, c, gg, rq, hlay, hdlt, hfit, hdep, hrq256),
+            SP.cell256_ne_of_ne(G.off_h1(c, gg), dep, fb0, rq, GL.GL.off_h1_lt(c, gg, hlay), hdep, hfb0_256, hrq256, hne_fb)))
+      +g1 : {Nat.is_eq(U32.to_nat(EV.EV.vget(m4, U32.add(ub, rq))), Nat.add(wq2, bn)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(U32.to_nat(EV.EV.vget(m4, U32.add(ub, rq))), Nat.add(wq2, bn)),
+          Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(ub, rq))), Nat.add(wq, bn)), True{},
+          Equal.trans(Bool, Nat.is_eq(U32.to_nat(EV.EV.vget(m4, U32.add(ub, rq))), Nat.add(wq2, bn)),
+            Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(ub, rq))), Nat.add(wq2, bn)),
+            Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(ub, rq))), Nat.add(wq, bn)),
+            Equal.cong(U32, Bool, z => Nat.is_eq(U32.to_nat(z), Nat.add(wq2, bn)),
+              EV.EV.vget(m4, U32.add(ub, rq)), EV.EV.vget(m, U32.add(ub, rq)), ev4_cur),
+            Equal.cong(Nat, Bool, z => Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(ub, rq))), Nat.add(z, bn)),
+              wq2, wq, ewq2)), hcur)
+      +hI_le_N : {Nat.is_le(I, N) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(I, Nat.add(I, 1n+rp), N, hIrem, FT.FT.nat_le_add_l(I, 1n+rp))
+      +eR_split : {R_full == List.append(&2, U32, R1, SP.map_fb(m0, c, g, SP.cells_from(m0, sb, 1n+rp, I))) : +List<U32>} =
+        Equal.trans(+List<U32>, R_full,
+          SP.map_fb(m0, c, g, List.append(&2, U32, S1, SP.cells_from(m0, sb, 1n+rp, I))),
+          List.append(&2, U32, R1, SP.map_fb(m0, c, g, SP.cells_from(m0, sb, 1n+rp, I))),
+          Equal.cong(+List<U32>, +List<U32>, z => SP.map_fb(m0, c, g, z),
+            SP.cells(m0, sb, N), List.append(&2, U32, S1, SP.cells_from(m0, sb, 1n+rp, I)),
+            Equal.trans(+List<U32>, SP.cells(m0, sb, N), SP.cells(m0, sb, Nat.add(I, 1n+rp)),
+              List.append(&2, U32, S1, SP.cells_from(m0, sb, 1n+rp, I)),
+              Equal.cong(Nat, +List<U32>, z => SP.cells(m0, sb, z), N, Nat.add(I, 1n+rp),
+                Equal.sym(Nat, Nat.add(I, 1n+rp), N, hIrem)),
+              SP.cells_from_append(I, 1n+rp, m0, sb, 0n))),
+          SP.map_fb_append(m0, c, g, S1, SP.cells_from(m0, sb, 1n+rp, I)))
+      +hw_le_full : {Nat.is_le(wq, SP.count_u32(rq, R_full)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(wq,
+          SP.count_u32(rq, List.append(&2, U32, R1, SP.map_fb(m0, c, g, SP.cells_from(m0, sb, 1n+rp, I)))),
+          SP.count_u32(rq, R_full),
+          Equal.cong(+List<U32>, Nat, z => SP.count_u32(rq, z),
+            List.append(&2, U32, R1, SP.map_fb(m0, c, g, SP.cells_from(m0, sb, 1n+rp, I))), R_full,
+            Equal.sym(+List<U32>, R_full, List.append(&2, U32, R1, SP.map_fb(m0, c, g, SP.cells_from(m0, sb, 1n+rp, I))), eR_split)),
+          SP.count_le_of_prefix(rq, R1, SP.map_fb(m0, c, g, SP.cells_from(m0, sb, 1n+rp, I))))
+      +ecells4_eq : {SP.cells(m4, sk, wq) == SP.cells(m, sk, wq) : +List<U32>} =
+        SP.sc_inv_step_diff_cmp(d, m0, m, c, g, dep, dst, gg, sb, n, I, T, kp, q0, x0, fb0, pos,
+          Nat.cmp(kp, q0), {==}, hlay, hdlt, hfit, hdep, hc, hnle, hdst_hi, hI_le_N,
+          hkp_lt_T, hq0_lt_T, hsum_N, eq0, hne_fb, hpos_lo, hpos_hi, hpos_cnt, hfb0_256, hw_le_full, hd)
+      +efilt2 : {SP.filter_fb(m0, c, g, rq, S2) == SP.filter_fb(m0, c, g, rq, S1) : +List<U32>} =
+        Equal.trans(+List<U32>, SP.filter_fb(m0, c, g, rq, S2),
+          SP.filter_fb(m0, c, g, rq, SP.snoc_u32(S1, x0)), SP.filter_fb(m0, c, g, rq, S1),
+          Equal.cong(+List<U32>, +List<U32>, z => SP.filter_fb(m0, c, g, rq, z), S2, SP.snoc_u32(S1, x0), eS2),
+          Equal.trans(+List<U32>, SP.filter_fb(m0, c, g, rq, SP.snoc_u32(S1, x0)),
+            SP.snoc_if_new(SP.filter_fb(m0, c, g, rq, S1), x0, Bool.not(U32.is_eq(SP.fb_at(m0, c, g, x0), rq))),
+            SP.filter_fb(m0, c, g, rq, S1),
+            SP.filter_fb_snoc(m0, c, g, rq, S1, x0),
+            Equal.cong(Bool, +List<U32>, z => SP.snoc_if_new(SP.filter_fb(m0, c, g, rq, S1), x0, Bool.not(z)),
+              U32.is_eq(SP.fb_at(m0, c, g, x0), rq), False{},
+              Equal.trans(Bool, U32.is_eq(SP.fb_at(m0, c, g, x0), rq), U32.is_eq(fb0, rq), False{},
+                Equal.cong(U32, Bool, z => U32.is_eq(z, rq), SP.fb_at(m0, c, g, x0), fb0,
+                  Equal.sym(U32, fb0, SP.fb_at(m0, c, g, x0), efb0)), hne_fb))))
+      +g2 : {SP.list_eq_u32(SP.cells(m4, sk, wq2), SP.filter_fb(m0, c, g, rq, S2)) == True{} : Bool} =
+        Equal.trans(Bool, SP.list_eq_u32(SP.cells(m4, sk, wq2), SP.filter_fb(m0, c, g, rq, S2)),
+          SP.list_eq_u32(SP.cells(m, sk, wq), SP.filter_fb(m0, c, g, rq, S1)), True{},
+          Equal.trans(Bool,
+            SP.list_eq_u32(SP.cells(m4, sk, wq2), SP.filter_fb(m0, c, g, rq, S2)),
+            SP.list_eq_u32(SP.cells(m, sk, wq), SP.filter_fb(m0, c, g, rq, S2)),
+            SP.list_eq_u32(SP.cells(m, sk, wq), SP.filter_fb(m0, c, g, rq, S1)),
+            Equal.cong(+List<U32>, Bool, z => SP.list_eq_u32(z, SP.filter_fb(m0, c, g, rq, S2)),
+              SP.cells(m4, sk, wq2), SP.cells(m, sk, wq),
+              Equal.trans(+List<U32>, SP.cells(m4, sk, wq2), SP.cells(m4, sk, wq), SP.cells(m, sk, wq),
+                Equal.cong(Nat, +List<U32>, z => SP.cells(m4, sk, z), wq2, wq, ewq2), ecells4_eq)),
+            Equal.cong(+List<U32>, Bool, z => SP.list_eq_u32(SP.cells(m, sk, wq), z),
+              SP.filter_fb(m0, c, g, rq, S2), SP.filter_fb(m0, c, g, rq, S1), efilt2)), hbuc)
+      Logic.Proof.and_intro(
+        Nat.is_eq(U32.to_nat(EV.EV.vget(m4, U32.add(ub, rq))), Nat.add(wq2, bn)),
+        SP.list_eq_u32(SP.cells(m4, sk, wq2), SP.filter_fb(m0, c, g, rq, S2)), g1, g2)
+
+def SP.sc_inv_step(k: Nat, +d: Nat, +m0: EV.EV.Tr, +m: EV.EV.Tr, +c: U32, +g: U32,
+    +dep: U32, +dst: U32, +gg: U32, +sb: U32, +n: U32, +I: Nat, +rp: Nat, +T: Nat,
+    +q0: Nat, +x0: U32, +fb0: U32, +pos: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hdep: {U32.is_lt(dep, G.depths()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hnle: {U32.is_le(n, c) == True{} : Bool},
+    +hdst_hi: {U32.is_le(U32.add(dst, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hIrem: {Nat.add(I, 1n+rp) == U32.to_nat(n) : Nat},
+    +hk_le_T: {Nat.is_le(k, T) == True{} : Bool},
+    +hq0_lt_T: {Nat.is_lt(q0, T) == True{} : Bool},
+    +hlt255: {SP.ne_lt_255(m0, dep, c, gg, T) == True{} : Bool},
+    +hnd: {SP.ne_nodup(m0, dep, c, gg, T) == True{} : Bool},
+    +hsum_N: {SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), T) == U32.to_nat(n) : Nat},
+    +ex0: {x0 == EV.EV.vget(m0, EP.EP.at(sb, I)) : U32},
+    +efb0: {fb0 == SP.fb_at(m0, c, g, x0) : U32},
+    +eq0: {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)) == fb0 : U32},
+    +epos_eq: {pos == EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), fb0)) : U32},
+    +hpos_lo: {Nat.is_le(Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), q0)),
+                         U32.to_nat(pos)) == True{} : Bool},
+    +hpos_hi: {Nat.is_lt(U32.to_nat(pos),
+                         Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), 1n+q0))) == True{} : Bool},
+    +hpos_cnt: {Nat.is_lt(U32.to_nat(pos), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m),
+    +hinv: {SP.sc_inv(k, m0, m, c, g, dep, dst, gg, sb, I, U32.to_nat(n)) == True{} : Bool}) ->
+  {SP.sc_inv(k, m0, EV.EV.vset(EV.EV.vset(m, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos)), pos, x0),
+     c, g, dep, dst, gg, sb, 1n+I, U32.to_nat(n)) == True{} : Bool}:
+  match k:
+    case 0n:
+      {==}
+    case 1n++kp:
+      +N = U32.to_nat(n)
+      +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), kp))
+      +S1 = SP.cells(m0, sb, I)
+      +R1 = SP.map_fb(m0, c, g, S1)
+      +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, N))
+      +wq = SP.count_u32(rq, R1)
+      +bn = Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, kp))
+      +sk = U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, R_full, kp)))
+      +hl = Logic.Proof.and_true_l(
+              SP.sc_inv(kp, m0, m, c, g, dep, dst, gg, sb, I, N),
+              Bool.and(Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), rq))), Nat.add(wq, bn)),
+                       SP.list_eq_u32(SP.cells(m, sk, wq), SP.filter_fb(m0, c, g, rq, S1))), hinv)
+      +hr = Logic.Proof.and_true_r(
+              SP.sc_inv(kp, m0, m, c, g, dep, dst, gg, sb, I, N),
+              Bool.and(Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), rq))), Nat.add(wq, bn)),
+                       SP.list_eq_u32(SP.cells(m, sk, wq), SP.filter_fb(m0, c, g, rq, S1))), hinv)
+      +hcur = Logic.Proof.and_true_l(
+                Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), rq))), Nat.add(wq, bn)),
+                SP.list_eq_u32(SP.cells(m, sk, wq), SP.filter_fb(m0, c, g, rq, S1)), hr)
+      +hbuc = Logic.Proof.and_true_r(
+                Nat.is_eq(U32.to_nat(EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), rq))), Nat.add(wq, bn)),
+                SP.list_eq_u32(SP.cells(m, sk, wq), SP.filter_fb(m0, c, g, rq, S1)), hr)
+      +hkp_lt_T = SP.nat_lt_of_succ_le(kp, T, hk_le_T)
+      +hkp_le_T = NatProof.Nat.is_le_of_lt(kp, T, hkp_lt_T)
+      +m4 = EV.EV.vset(EV.EV.vset(m, U32.add(S.cur_at(dep, c, gg), fb0), U32.inc(pos)), pos, x0)
+      +wq2 = SP.count_u32(rq, SP.map_fb(m0, c, g, SP.cells(m0, sb, 1n+I)))
+      Logic.Proof.and_intro(
+        SP.sc_inv(kp, m0, m4, c, g, dep, dst, gg, sb, 1n+I, N),
+        Bool.and(Nat.is_eq(U32.to_nat(EV.EV.vget(m4, U32.add(S.cur_at(dep, c, gg), rq))), Nat.add(wq2, bn)),
+                 SP.list_eq_u32(SP.cells(m4, sk, wq2), SP.filter_fb(m0, c, g, rq, SP.cells(m0, sb, 1n+I)))),
+        SP.sc_inv_step(kp, d, m0, m, c, g, dep, dst, gg, sb, n, I, rp, T, q0, x0, fb0, pos,
+          hlay, hdlt, hfit, hdep, hc, hnle, hdst_hi, hIrem, hkp_le_T, hq0_lt_T, hlt255, hnd,
+          hsum_N, ex0, efb0, eq0, epos_eq, hpos_lo, hpos_hi, hpos_cnt, hd, hl),
+        SP.sc_inv_step_cell(d, m0, m, c, g, dep, dst, gg, sb, n, I, rp, T, kp, q0, x0, fb0, pos,
+          U32.is_eq(fb0, rq), {==}, hlay, hdlt, hfit, hdep, hc, hnle, hdst_hi, hIrem,
+          hkp_lt_T, hq0_lt_T, hlt255, hnd, hsum_N, ex0, efb0, eq0, epos_eq, hpos_lo, hpos_hi, hpos_cnt,
+          hd, hcur, hbuc))
+
+# One 3-phase iteration (Phases 0 -> 1 -> 2) of `SP.scv`.
+def SP.sc_p012_step(+m: EV.EV.Tr, +dep: U32, +c: U32, +gg: U32, +x: U32, +fb: U32, +pos: U32) -> EV.EV.Tr:
+  +m3 = EV.EV.vset(m, U32.add(S.cur_at(dep, c, gg), fb), U32.inc(pos))
+  EV.EV.vset(m3, pos, x)
+
+def SP.sc_step_inv_res(+m0: EV.EV.Tr, +m: EV.EV.Tr, +m4: EV.EV.Tr,
+    +c: U32, +g: U32, +dep: U32, +dst: U32, +gg: U32, +sb: U32,
+    +I: Nat, +rp: Nat, +N: Nat, +T: Nat, +d: Nat, +idx: U32) -> Data:
+  Arr.Arr.DPair<
+    EV.EV.TDepth(d, m4),
+    Arr.Arr.DPair<
+      {SP.agrees_slice(rp, m0, m4, sb, 1n+I) == True{} : Bool},
+      Arr.Arr.DPair<
+        {SP.agrees_fb_slice(rp, m0, m4, c, g, sb, 1n+I) == True{} : Bool},
+        Arr.Arr.DPair<
+          {SP.sc_inv(T, m0, m4, c, g, dep, dst, gg, sb, 1n+I, N) == True{} : Bool},
+          {EV.EV.vget(m4, idx) == EV.EV.vget(m, idx) : U32}>>>>
+
+def SP.scsir_depth(+m0: EV.EV.Tr, +m: EV.EV.Tr, +m4: EV.EV.Tr,
+    +c: U32, +g: U32, +dep: U32, +dst: U32, +gg: U32, +sb: U32,
+    +I: Nat, +rp: Nat, +N: Nat, +T: Nat, +d: Nat, +idx: U32,
+    +p: SP.sc_step_inv_res(m0, m, m4, c, g, dep, dst, gg, sb, I, rp, N, T, d, idx)) ->
+  EV.EV.TDepth(d, m4):
+  match p:
+    case Arr.DPair{+a, _}:
+      a
+
+def SP.scsir_as(+m0: EV.EV.Tr, +m: EV.EV.Tr, +m4: EV.EV.Tr,
+    +c: U32, +g: U32, +dep: U32, +dst: U32, +gg: U32, +sb: U32,
+    +I: Nat, +rp: Nat, +N: Nat, +T: Nat, +d: Nat, +idx: U32,
+    +p: SP.sc_step_inv_res(m0, m, m4, c, g, dep, dst, gg, sb, I, rp, N, T, d, idx)) ->
+  {SP.agrees_slice(rp, m0, m4, sb, 1n+I) == True{} : Bool}:
+  match p:
+    case Arr.DPair{_, Arr.DPair{+a, _}}:
+      a
+
+def SP.scsir_afb(+m0: EV.EV.Tr, +m: EV.EV.Tr, +m4: EV.EV.Tr,
+    +c: U32, +g: U32, +dep: U32, +dst: U32, +gg: U32, +sb: U32,
+    +I: Nat, +rp: Nat, +N: Nat, +T: Nat, +d: Nat, +idx: U32,
+    +p: SP.sc_step_inv_res(m0, m, m4, c, g, dep, dst, gg, sb, I, rp, N, T, d, idx)) ->
+  {SP.agrees_fb_slice(rp, m0, m4, c, g, sb, 1n+I) == True{} : Bool}:
+  match p:
+    case Arr.DPair{_, Arr.DPair{_, Arr.DPair{+a, _}}}:
+      a
+
+def SP.scsir_inv(+m0: EV.EV.Tr, +m: EV.EV.Tr, +m4: EV.EV.Tr,
+    +c: U32, +g: U32, +dep: U32, +dst: U32, +gg: U32, +sb: U32,
+    +I: Nat, +rp: Nat, +N: Nat, +T: Nat, +d: Nat, +idx: U32,
+    +p: SP.sc_step_inv_res(m0, m, m4, c, g, dep, dst, gg, sb, I, rp, N, T, d, idx)) ->
+  {SP.sc_inv(T, m0, m4, c, g, dep, dst, gg, sb, 1n+I, N) == True{} : Bool}:
+  match p:
+    case Arr.DPair{_, Arr.DPair{_, Arr.DPair{_, Arr.DPair{+a, _}}}}:
+      a
+
+def SP.scsir_fr(+m0: EV.EV.Tr, +m: EV.EV.Tr, +m4: EV.EV.Tr,
+    +c: U32, +g: U32, +dep: U32, +dst: U32, +gg: U32, +sb: U32,
+    +I: Nat, +rp: Nat, +N: Nat, +T: Nat, +d: Nat, +idx: U32,
+    +p: SP.sc_step_inv_res(m0, m, m4, c, g, dep, dst, gg, sb, I, rp, N, T, d, idx)) ->
+  {EV.EV.vget(m4, idx) == EV.EV.vget(m, idx) : U32}:
+  match p:
+    case Arr.DPair{_, Arr.DPair{_, Arr.DPair{_, Arr.DPair{_, +a}}}}:
+      a
+
+def SP.sc_step_call(+d: Nat, +m0: EV.EV.Tr, +m: EV.EV.Tr,
+    +g: U32, +sb: U32, +n: U32, +dep: U32, +dst: U32, +c: U32, +gg: U32,
+    +I: Nat, +rp: Nat, +T: Nat, +val: U32, +idx: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hdep: {U32.is_lt(dep, G.depths()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hgg: {U32.is_lt(gg, 32768) == True{} : Bool},
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hnle: {U32.is_le(n, c) == True{} : Bool},
+    +hsb_lo: {U32.is_lt(sb, G.off_cnt(c, gg)) == True{} : Bool},
+    +hsb_hi: {U32.is_le(U32.add(sb, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hdst_lo: {U32.is_le(G.off_z1(c, gg), dst) == True{} : Bool},
+    +hdst_lt: {U32.is_lt(dst, G.off_cnt(c, gg)) == True{} : Bool},
+    +hdst_hi: {U32.is_le(U32.add(dst, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hdisj_sd: {Bool.or(U32.is_le(U32.add(sb, n), dst), U32.is_le(U32.add(dst, n), sb)) == True{} : Bool},
+    +hIrem: {Nat.add(I, 1n+rp) == U32.to_nat(n) : Nat},
+    +hval: {val == EV.EV.vget(m0, EP.EP.at(sb, I)) : U32},
+    +hids: {SP.list_all_lt(c, SP.cells_from(m0, sb, 1n+rp, I)) == True{} : Bool},
+    +hlt255: {SP.ne_lt_255(m0, dep, c, gg, T) == True{} : Bool},
+    +hnd: {SP.ne_nodup(m0, dep, c, gg, T) == True{} : Bool},
+    +hsub: {SP.list_subset(SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))),
+                           SP.cells(m0, S.ne_at(dep, c, gg), T)) == True{} : Bool},
+    +hsum_N: {SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), T) == U32.to_nat(n) : Nat},
+    +has: {SP.agrees_slice(1n+rp, m0, m, sb, I) == True{} : Bool},
+    +hafb: {SP.agrees_fb_slice(1n+rp, m0, m, c, g, sb, I) == True{} : Bool},
+    +hinv: {SP.sc_inv(T, m0, m, c, g, dep, dst, gg, sb, I, U32.to_nat(n)) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m),
+    +hzi: {Arr.Arr.u32_zero_from(d, idx) == True{} : Bool},
+    +hdj: {SP.sc_disj(dep, dst, n, c, gg, idx) == True{} : Bool}) ->
+  SP.sc_step_inv_res(m0, m,
+    SP.sc_p012_step(m, dep, c, gg, val, SP.fb_at(m, c, g, val),
+      EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), SP.fb_at(m, c, g, val)))),
+    c, g, dep, dst, gg, sb, I, rp, U32.to_nat(n), T, d, idx):
+  +N = U32.to_nat(n)
+  +ub = S.cur_at(dep, c, gg)
+  +x0 = EV.EV.vget(m0, EP.EP.at(sb, I))
+  +fb0 = SP.fb_at(m0, c, g, x0)
+  +fb = SP.fb_at(m, c, g, val)
+  +pos = EV.EV.vget(m, U32.add(ub, fb))
+  +wid0 = U32.shrn(U32.add(U32.mul(g, c), x0), 2n)
+  +hids_r = Logic.Proof.and_true_r(U32.is_lt(x0, c), SP.list_all_lt(c, SP.cells_from(m0, sb, rp, 1n+I)), hids)
+  +has_r = Logic.Proof.and_true_r(U32.is_eq(EV.EV.vget(m, EP.EP.at(sb, I)), x0),
+             SP.agrees_slice(rp, m0, m, sb, 1n+I), has)
+  +hafb_h = Logic.Proof.and_true_l(U32.is_eq(EV.EV.vget(m, wid0), EV.EV.vget(m0, wid0)),
+              SP.agrees_fb_slice(rp, m0, m, c, g, sb, 1n+I), hafb)
+  +hafb_r = Logic.Proof.and_true_r(U32.is_eq(EV.EV.vget(m, wid0), EV.EV.vget(m0, wid0)),
+              SP.agrees_fb_slice(rp, m0, m, c, g, sb, 1n+I), hafb)
+  +ew = Arr.Arr.u32_is_eq_true(EV.EV.vget(m, wid0), EV.EV.vget(m0, wid0), hafb_h)
+  +efb : {fb == fb0 : U32} =
+    Equal.trans(U32, fb, SP.fb_at(m, c, g, x0), fb0,
+      Equal.cong(U32, U32, z => SP.fb_at(m, c, g, z), val, x0, hval),
+      SP.fb_at_eq_of_word_eq(m0, m, c, g, x0, ew))
+  +S1 = SP.cells(m0, sb, I)
+  +R1 = SP.map_fb(m0, c, g, S1)
+  +R_full = SP.map_fb(m0, c, g, SP.cells(m0, sb, N))
+  +R_rem = SP.map_fb(m0, c, g, SP.cells_from(m0, sb, rp, 1n+I))
+  +eR_split : {R_full == List.append(&2, U32, R1, fb0 <> R_rem) : +List<U32>} =
+    Equal.trans(+List<U32>, R_full,
+      SP.map_fb(m0, c, g, List.append(&2, U32, S1, SP.cells_from(m0, sb, 1n+rp, I))),
+      List.append(&2, U32, R1, fb0 <> R_rem),
+      Equal.cong(+List<U32>, +List<U32>, z => SP.map_fb(m0, c, g, z),
+        SP.cells(m0, sb, N), List.append(&2, U32, S1, SP.cells_from(m0, sb, 1n+rp, I)),
+        Equal.trans(+List<U32>, SP.cells(m0, sb, N), SP.cells(m0, sb, Nat.add(I, 1n+rp)),
+          List.append(&2, U32, S1, SP.cells_from(m0, sb, 1n+rp, I)),
+          Equal.cong(Nat, +List<U32>, z => SP.cells(m0, sb, z), N, Nat.add(I, 1n+rp),
+            Equal.sym(Nat, Nat.add(I, 1n+rp), N, hIrem)),
+          SP.cells_from_append(I, 1n+rp, m0, sb, 0n))),
+      SP.map_fb_append(m0, c, g, S1, SP.cells_from(m0, sb, 1n+rp, I)))
+  +hsub_rem : {SP.list_subset(fb0 <> R_rem, SP.cells(m0, S.ne_at(dep, c, gg), T)) == True{} : Bool} =
+    SP.list_subset_append_r(R1, fb0 <> R_rem, SP.cells(m0, S.ne_at(dep, c, gg), T),
+      Equal.trans(Bool, SP.list_subset(List.append(&2, U32, R1, fb0 <> R_rem), SP.cells(m0, S.ne_at(dep, c, gg), T)),
+        SP.list_subset(R_full, SP.cells(m0, S.ne_at(dep, c, gg), T)), True{},
+        Equal.cong(+List<U32>, Bool, z => SP.list_subset(z, SP.cells(m0, S.ne_at(dep, c, gg), T)),
+          List.append(&2, U32, R1, fb0 <> R_rem), R_full,
+          Equal.sym(+List<U32>, R_full, List.append(&2, U32, R1, fb0 <> R_rem), eR_split)), hsub))
+  +hfb0_mem : {SP.mem_u32(fb0, SP.cells(m0, S.ne_at(dep, c, gg), T)) == True{} : Bool} =
+    Logic.Proof.and_true_l(SP.mem_u32(fb0, SP.cells(m0, S.ne_at(dep, c, gg), T)),
+      SP.list_subset(R_rem, SP.cells(m0, S.ne_at(dep, c, gg), T)), hsub_rem)
+  +q0 = SP.ne_idx(T, m0, dep, c, gg, fb0, 0n)
+  +q0_ok = SP.ne_idx_ok(T, m0, dep, c, gg, fb0, 0n, hfb0_mem)
+  +hq0_lt = SP.dfst({Nat.is_lt(q0, T) == True{} : Bool},
+              {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)) == fb0 : U32}, q0_ok)
+  +eq0 = SP.dsnd({Nat.is_lt(q0, T) == True{} : Bool},
+           {EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)) == fb0 : U32}, q0_ok)
+  +hfb0_255 : {U32.is_lt(fb0, 255) == True{} : Bool} =
+    Equal.trans(Bool, U32.is_lt(fb0, 255), U32.is_lt(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)), 255), True{},
+      Equal.cong(U32, Bool, z => U32.is_lt(z, 255), fb0, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)),
+        Equal.sym(U32, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0)), fb0, eq0)),
+      SP.ne_lt_255_at(m0, dep, c, gg, T, q0, hlt255, hq0_lt))
+  +hfb0_256 = SP.u32_lt_trans(fb0, 255, 256, hfb0_255, {==})
+  +epos_fb0 : {pos == EV.EV.vget(m, U32.add(ub, fb0)) : U32} =
+    Equal.cong(U32, U32, z => EV.EV.vget(m, U32.add(ub, z)), fb, fb0, efb)
+  +sc_q0 = SP.sc_inv_at(T, m0, m, c, g, dep, dst, gg, sb, I, N, q0, hinv, hq0_lt)
+  +rq0 = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q0))
+  +epos_q0_nat : {U32.to_nat(pos) == Nat.add(SP.count_u32(fb0, R1), Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0))) : Nat} =
+    Equal.trans(Nat, U32.to_nat(pos),
+      Nat.add(SP.count_u32(rq0, R1), Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0))),
+      Nat.add(SP.count_u32(fb0, R1), Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0))),
+      Equal.trans(Nat, U32.to_nat(pos), U32.to_nat(EV.EV.vget(m, U32.add(ub, rq0))),
+        Nat.add(SP.count_u32(rq0, R1), Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0))),
+        Equal.cong(U32, Nat, z => U32.to_nat(z), pos, EV.EV.vget(m, U32.add(ub, rq0)),
+          Equal.trans(U32, pos, EV.EV.vget(m, U32.add(ub, fb0)), EV.EV.vget(m, U32.add(ub, rq0)),
+            epos_fb0, Equal.cong(U32, U32, z => EV.EV.vget(m, U32.add(ub, z)), fb0, rq0, Equal.sym(U32, rq0, fb0, eq0)))),
+        SP.dfst(
+          {U32.to_nat(EV.EV.vget(m, U32.add(ub, rq0)))
+           == Nat.add(SP.count_u32(rq0, R1), Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0))) : Nat},
+          {SP.cells(m, U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, R_full, q0))), SP.count_u32(rq0, R1))
+           == SP.filter_fb(m0, c, g, rq0, S1) : +List<U32>}, sc_q0)),
+      Equal.cong(U32, Nat, z => Nat.add(SP.count_u32(z, R1), Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, q0))),
+        rq0, fb0, eq0))
+  +hc_lt_full : {Nat.is_lt(SP.count_u32(fb0, R1), SP.count_u32(rq0, R_full)) == True{} : Bool} =
+    SP.nat_lt_eq_r(SP.count_u32(fb0, R1), SP.count_u32(fb0, R_full), SP.count_u32(rq0, R_full),
+      Equal.cong(U32, Nat, z => SP.count_u32(z, R_full), fb0, rq0, Equal.sym(U32, rq0, fb0, eq0)),
+      SP.nat_lt_eq_r(SP.count_u32(fb0, R1), SP.count_u32(fb0, List.append(&2, U32, R1, fb0 <> R_rem)),
+        SP.count_u32(fb0, R_full),
+        Equal.cong(+List<U32>, Nat, z => SP.count_u32(fb0, z),
+          List.append(&2, U32, R1, fb0 <> R_rem), R_full,
+          Equal.sym(+List<U32>, R_full, List.append(&2, U32, R1, fb0 <> R_rem), eR_split)),
+        SP.count_lt_of_prefix_elem(fb0, R1, R_rem)))
+  +ps_q0 = SP.sc_psum(m0, dep, c, gg, R_full, q0)
+  +hpos_lo_q0 : {Nat.is_le(Nat.add(U32.to_nat(dst), ps_q0), U32.to_nat(pos)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(Nat.add(U32.to_nat(dst), ps_q0),
+      Nat.add(SP.count_u32(fb0, R1), Nat.add(U32.to_nat(dst), ps_q0)), U32.to_nat(pos),
+      Equal.sym(Nat, U32.to_nat(pos), Nat.add(SP.count_u32(fb0, R1), Nat.add(U32.to_nat(dst), ps_q0)), epos_q0_nat),
+      NatProof.Nat.is_le_add_self_l(SP.count_u32(fb0, R1), Nat.add(U32.to_nat(dst), ps_q0)))
+  +hpos_hi_q0 : {Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, 1n+q0))) == True{} : Bool} =
+    SP.nat_lt_eq_l(Nat.add(Nat.add(U32.to_nat(dst), ps_q0), SP.count_u32(fb0, R1)), U32.to_nat(pos),
+      Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, 1n+q0)),
+      Equal.trans(Nat, Nat.add(Nat.add(U32.to_nat(dst), ps_q0), SP.count_u32(fb0, R1)),
+        Nat.add(SP.count_u32(fb0, R1), Nat.add(U32.to_nat(dst), ps_q0)), U32.to_nat(pos),
+        NatProof.NatPrf.add_comm(Nat.add(U32.to_nat(dst), ps_q0), SP.count_u32(fb0, R1)),
+        Equal.sym(Nat, U32.to_nat(pos), Nat.add(SP.count_u32(fb0, R1), Nat.add(U32.to_nat(dst), ps_q0)), epos_q0_nat)),
+      SP.nat_lt_eq_r(Nat.add(Nat.add(U32.to_nat(dst), ps_q0), SP.count_u32(fb0, R1)),
+        Nat.add(Nat.add(U32.to_nat(dst), ps_q0), SP.count_u32(rq0, R_full)),
+        Nat.add(U32.to_nat(dst), Nat.add(ps_q0, SP.count_u32(rq0, R_full))),
+        NatProof.NatPrf.add_assoc(U32.to_nat(dst), ps_q0, SP.count_u32(rq0, R_full)),
+        FT.FT.nat_lt_add_l(SP.count_u32(fb0, R1), SP.count_u32(rq0, R_full),
+          Nat.add(U32.to_nat(dst), ps_q0), hc_lt_full)))
+  +hpos_lo_dst : {Nat.is_le(U32.to_nat(dst), U32.to_nat(pos)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(U32.to_nat(dst), Nat.add(U32.to_nat(dst), ps_q0), U32.to_nat(pos),
+      FT.FT.nat_le_add_l(U32.to_nat(dst), ps_q0), hpos_lo_q0)
+  +hpos_lt_dn_nat : {Nat.is_lt(U32.to_nat(pos), Nat.add(U32.to_nat(dst), N)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(pos),
+      Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R_full, 1n+q0)),
+      Nat.add(U32.to_nat(dst), N), hpos_hi_q0,
+      NatProof.Nat.is_le_add_l(SP.sc_psum(m0, dep, c, gg, R_full, 1n+q0), N, U32.to_nat(dst),
+        NatProof.Nat.is_le_eq_r(SP.sc_psum(m0, dep, c, gg, R_full, 1n+q0),
+          SP.sc_psum(m0, dep, c, gg, R_full, T), N, hsum_N,
+          SP.sc_psum_mono(m0, dep, c, gg, R_full, 1n+q0, T, SP.nat_succ_le_of_lt(q0, T, hq0_lt)))))
+  +hn65 = SP.u32_le_lt_trans(n, c, 65536, hnle, hc)
+  +hn30 = SP.u32_lt_trans(n, 65536, 1073741824, hn65, {==})
+  +m3_0 = EV.EV.vset(m, U32.add(ub, fb0), U32.inc(pos))
+  +m4_0 = EV.EV.vset(m3_0, pos, x0)
+  +em4 : {SP.sc_p012_step(m, dep, c, gg, val, fb, pos) == m4_0 : EV.EV.Tr} =
+    Equal.trans(EV.EV.Tr,
+      EV.EV.vset(EV.EV.vset(m, U32.add(ub, fb), U32.inc(pos)), pos, val),
+      EV.EV.vset(m3_0, pos, val), m4_0,
+      Equal.cong(U32, EV.EV.Tr, z => EV.EV.vset(EV.EV.vset(m, U32.add(ub, z), U32.inc(pos)), pos, val), fb, fb0, efb),
+      Equal.cong(U32, EV.EV.Tr, z => EV.EV.vset(m3_0, pos, z), val, x0, hval))
+  %Equal.sym(EV.EV.Tr, SP.sc_p012_step(m, dep, c, gg, val, fb, pos), m4_0, em4) :
+    SP.sc_step_inv_res(m0, m, _, c, g, dep, dst, gg, sb, I, rp, N, T, d, idx)
+  +hdst30 = SP.u32_lt_trans(dst, G.off_cnt(c, gg), 1073741824, hdst_lt, GL.GL.off_cnt_lt(c, gg, hlay))
+  +hpos_lt_dn : {Nat.is_lt(U32.to_nat(pos), U32.to_nat(U32.add(dst, n))) == True{} : Bool} =
+    SP.nat_lt_eq_r(U32.to_nat(pos), Nat.add(U32.to_nat(dst), N), U32.to_nat(U32.add(dst, n)),
+      Equal.sym(Nat, U32.to_nat(U32.add(dst, n)), Nat.add(U32.to_nat(dst), N), GL.GL.add_nat(dst, n, hdst30, hn30)),
+      hpos_lt_dn_nat)
+  +hpos_cnt : {Nat.is_lt(U32.to_nat(pos), U32.to_nat(G.off_cnt(c, gg))) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(pos), U32.to_nat(U32.add(dst, n)), U32.to_nat(G.off_cnt(c, gg)),
+      hpos_lt_dn, SP.nat_le_of_u32(U32.add(dst, n), G.off_cnt(c, gg), hdst_hi))
+  +hd3 = EV.EV.tdepth_vset(d, m, U32.add(ub, fb0), U32.inc(pos), hd)
+  +hd4 = EV.EV.tdepth_vset(d, m3_0, pos, x0, hd3)
+  +hI1rp : {Nat.is_le(Nat.add(1n+I, rp), N) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(N, N, Nat.add(1n+I, rp),
+      Equal.sym(Nat, Nat.add(1n+I, rp), N, Equal.trans(Nat, Nat.add(1n+I, rp), Nat.add(I, 1n+rp), N,
+        SP.add_succ_shift(I, rp), hIrem)), NatProof.Nat.is_le_refl(N))
+  +hz_cur = SP.cur_zf(d, dep, c, gg, fb0, hlay, hdlt, hfit, hdep, hfb0_256)
+  +hz_pos = SP.zf_of_lt_cnt(d, c, gg, pos, hlay, hdlt, hfit, hpos_cnt)
+  +hcur_ge = SP.cnt_le_cur(dep, c, gg, fb0, hlay, hdep, hfb0_256)
+  +has3 = SP.agrees_slice_vset_ge_cnt(rp, d, m0, m, c, gg, sb, n, 1n+I, U32.add(ub, fb0), U32.inc(pos),
+            hlay, hdlt, hfit, hc, hnle, hsb_lo, hsb_hi, hI1rp, hz_cur, hcur_ge, hd, has_r)
+  +ho_sd = SP.out_range_sd_b(sb, dst, n, pos, U32.is_le(U32.add(sb, n), dst), {==},
+             hdisj_sd, hpos_lo_dst, hpos_lt_dn)
+  +has4 = SP.agrees_slice_vset_out(rp, d, m0, m3_0, c, gg, sb, n, 1n+I, pos, x0,
+            hlay, hdlt, hfit, hc, hnle, hsb_lo, hsb_hi, hI1rp, hz_pos, ho_sd, hd3, has3)
+  +hafb3 = SP.agrees_fb_slice_vset_ge_cnt(rp, d, m0, m, c, gg, g, sb, 1n+I, U32.add(ub, fb0), U32.inc(pos),
+             hlay, hdlt, hfit, hc, hgg, hg, hids_r, hz_cur, hcur_ge, hd, hafb_r)
+  +hpos_ge_z1 : {Nat.is_le(U32.to_nat(G.off_z1(c, gg)), U32.to_nat(pos)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(U32.to_nat(G.off_z1(c, gg)), U32.to_nat(dst), U32.to_nat(pos),
+      SP.nat_le_of_u32(G.off_z1(c, gg), dst, hdst_lo), hpos_lo_dst)
+  +hafb4 = SP.agrees_fb_slice_vset_ge_z1(rp, d, m0, m3_0, c, gg, g, sb, 1n+I, pos, x0,
+             hlay, hdlt, hfit, hc, hgg, hg, hids_r, hz_pos, hpos_ge_z1, hd3, hafb3)
+  +ginv = SP.sc_inv_step(T, d, m0, m, c, g, dep, dst, gg, sb, n, I, rp, T, q0, x0, fb0, pos,
+            hlay, hdlt, hfit, hdep, hc, hnle, hdst_hi, hIrem, NatProof.Nat.is_le_refl(T),
+            hq0_lt, hlt255, hnd, hsum_N, {==}, {==}, eq0, epos_fb0, hpos_lo_q0, hpos_hi_q0, hpos_cnt, hd, hinv)
+  +gfr : {EV.EV.vget(m4_0, idx) == EV.EV.vget(m, idx) : U32} =
+    Equal.trans(U32, EV.EV.vget(m4_0, idx), EV.EV.vget(m3_0, idx), EV.EV.vget(m, idx),
+      EV.EV.vget_vset_diff(d, m3_0, pos, idx, x0, hd3, hdlt, hz_pos, hzi,
+        SP.sc_disj_ne_dst(dep, dst, n, c, gg, pos, idx, hpos_lo_dst, hpos_lt_dn, hdj)),
+      EV.EV.vget_vset_diff(d, m, U32.add(ub, fb0), idx, U32.inc(pos), hd, hdlt, hz_cur, hzi,
+        SP.sc_disj_ne_cur(dep, dst, n, c, gg, fb0, idx, hlay, hdep, hfb0_256, hdj)))
+  Arr.DPair{hd4, Arr.DPair{has4, Arr.DPair{hafb4, Arr.DPair{ginv, gfr}}}}
+
+# Main Phase 0..3 loop induction for `S.scatter`: proves both `SP.sc_inv(..., N, N)` and frame at `idx`.
+def SP.scv_p0_run(rem: Nat, fuel: Nat, +d: Nat, +m0: EV.EV.Tr, +m: EV.EV.Tr,
+    +g: U32, +sb: U32, +n: U32, +dep: U32, +dst: U32, +c: U32, +gg: U32,
+    +i: U32, +I: Nat, +T: Nat, +x: U32, +r: U32, +val: U32, +idx: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hdep: {U32.is_lt(dep, G.depths()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hgg: {U32.is_lt(gg, 32768) == True{} : Bool},
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hnle: {U32.is_le(n, c) == True{} : Bool},
+    +hsb_lo: {U32.is_lt(sb, G.off_cnt(c, gg)) == True{} : Bool},
+    +hsb_hi: {U32.is_le(U32.add(sb, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hdst_lo: {U32.is_le(G.off_z1(c, gg), dst) == True{} : Bool},
+    +hdst_lt: {U32.is_lt(dst, G.off_cnt(c, gg)) == True{} : Bool},
+    +hdst_hi: {U32.is_le(U32.add(dst, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hdisj_sd: {Bool.or(U32.is_le(U32.add(sb, n), dst), U32.is_le(U32.add(dst, n), sb)) == True{} : Bool},
+    +hpos: {Nat.is_lt(0n, rem) == True{} : Bool},
+    +hfuel: {Nat.is_le(Nat.add(Nat.mul(rem, 3n), 1n), fuel) == True{} : Bool},
+    +hIrem: {Nat.add(I, rem) == U32.to_nat(n) : Nat},
+    +hi_nat: {U32.to_nat(i) == I : Nat},
+    +hval: {val == EV.EV.vget(m0, EP.EP.at(sb, I)) : U32},
+    +hids: {SP.list_all_lt(c, SP.cells_from(m0, sb, rem, I)) == True{} : Bool},
+    +hlt255: {SP.ne_lt_255(m0, dep, c, gg, T) == True{} : Bool},
+    +hnd: {SP.ne_nodup(m0, dep, c, gg, T) == True{} : Bool},
+    +hsub: {SP.list_subset(SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))),
+                           SP.cells(m0, S.ne_at(dep, c, gg), T)) == True{} : Bool},
+    +hsum_N: {SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), T) == U32.to_nat(n) : Nat},
+    +has: {SP.agrees_slice(rem, m0, m, sb, I) == True{} : Bool},
+    +hafb: {SP.agrees_fb_slice(rem, m0, m, c, g, sb, I) == True{} : Bool},
+    +hinv: {SP.sc_inv(T, m0, m, c, g, dep, dst, gg, sb, I, U32.to_nat(n)) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m),
+    +hzi: {Arr.Arr.u32_zero_from(d, idx) == True{} : Bool},
+    +hdj: {SP.sc_disj(dep, dst, n, c, gg, idx) == True{} : Bool}) ->
+  Arr.Arr.DPair<
+    {SP.sc_inv(T, m0,
+       SP.scv(fuel, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val),
+       c, g, dep, dst, gg, sb, U32.to_nat(n), U32.to_nat(n)) == True{} : Bool},
+    {EV.EV.vget(
+       SP.scv(fuel, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val), idx) == EV.EV.vget(m, idx) : U32}>:
+  match rem fuel:
+    case 0n _:
+      Empty.absurd(
+        Arr.Arr.DPair<
+          {SP.sc_inv(T, m0, SP.scv(fuel, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val),
+             c, g, dep, dst, gg, sb, U32.to_nat(n), U32.to_nat(n)) == True{} : Bool},
+          {EV.EV.vget(SP.scv(fuel, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val), idx) == EV.EV.vget(m, idx) : U32}>,
+        Logic.Proof.false_ne_true(hpos))
+    case 1n 0n:
+      Empty.absurd(
+        Arr.Arr.DPair<
+          {SP.sc_inv(T, m0, SP.scv(0n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val),
+             c, g, dep, dst, gg, sb, U32.to_nat(n), U32.to_nat(n)) == True{} : Bool},
+          {EV.EV.vget(SP.scv(0n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val), idx) == EV.EV.vget(m, idx) : U32}>,
+        Logic.Proof.false_ne_true(hfuel))
+    case 1n 1n:
+      Empty.absurd(
+        Arr.Arr.DPair<
+          {SP.sc_inv(T, m0, SP.scv(1n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val),
+             c, g, dep, dst, gg, sb, U32.to_nat(n), U32.to_nat(n)) == True{} : Bool},
+          {EV.EV.vget(SP.scv(1n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val), idx) == EV.EV.vget(m, idx) : U32}>,
+        Logic.Proof.false_ne_true(hfuel))
+    case 1n 2n:
+      Empty.absurd(
+        Arr.Arr.DPair<
+          {SP.sc_inv(T, m0, SP.scv(2n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val),
+             c, g, dep, dst, gg, sb, U32.to_nat(n), U32.to_nat(n)) == True{} : Bool},
+          {EV.EV.vget(SP.scv(2n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val), idx) == EV.EV.vget(m, idx) : U32}>,
+        Logic.Proof.false_ne_true(hfuel))
+    case 1n 3n:
+      Empty.absurd(
+        Arr.Arr.DPair<
+          {SP.sc_inv(T, m0, SP.scv(3n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val),
+             c, g, dep, dst, gg, sb, U32.to_nat(n), U32.to_nat(n)) == True{} : Bool},
+          {EV.EV.vget(SP.scv(3n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val), idx) == EV.EV.vget(m, idx) : U32}>,
+        Logic.Proof.false_ne_true(hfuel))
+    case 1n 4n++f4:
+      +N = U32.to_nat(n)
+      +hn65 = SP.u32_le_lt_trans(n, c, 65536, hnle, hc)
+      +hI_lt_n : {Nat.is_lt(I, N) == True{} : Bool} =
+        SP.nat_lt_of_succ_le(I, N,
+          NatProof.Nat.is_le_eq_r(1n+I, Nat.add(I, 1n), N, hIrem, SP.succ_le_add_succ(I, 0n)))
+      +hi65 : {U32.is_lt(i, 65536) == True{} : Bool} =
+        SP.u32_lt_of_nat(i, 65536,
+          SP.nat_lt_trans(U32.to_nat(i), N, U32.to_nat(65536),
+            SP.nat_lt_eq_l(I, U32.to_nat(i), N, Equal.sym(Nat, U32.to_nat(i), I, hi_nat), hI_lt_n),
+            SP.nat_lt_of_u32(n, 65536, hn65)))
+      +hi30 = SP.u32_lt_trans(i, 65536, 1073741824, hi65, {==})
+      +i2 = U32.inc(i)
+      +e1I : {1n+I == N : Nat} =
+        Equal.trans(Nat, 1n+I, Nat.add(I, 1n), N,
+          Equal.trans(Nat, 1n+I, 1n+Nat.add(I, 0n), Nat.add(I, 1n),
+            Equal.cong(Nat, Nat, z => 1n+z, I, Nat.add(I, 0n),
+              Equal.sym(Nat, Nat.add(I, 0n), I, NatProof.NatPrf.add_zero(I))),
+            Equal.sym(Nat, Nat.add(I, 1n), 1n+Nat.add(I, 0n), NatProof.NatPrf.add_succ(I, 0n))), hIrem)
+      +ei2_n : {i2 == n : U32} =
+        SP.u32_eq_of_to_nat_eq(i2, n,
+          Equal.trans(Nat, U32.to_nat(i2), 1n+U32.to_nat(i), N, SP.u32_inc_nat_of_lt30(i, hi30),
+            Equal.trans(Nat, 1n+U32.to_nat(i), 1n+I, N, Equal.cong(Nat, Nat, z => 1n+z, U32.to_nat(i), I, hi_nat), e1I)))
+      +hn31 = SP.u32_lt_trans(n, 65536, 2147483648, hn65, {==})
+      +hi2_31 : {U32.is_lt(i2, 2147483648) == True{} : Bool} =
+        Equal.trans(Bool, U32.is_lt(i2, 2147483648), U32.is_lt(n, 2147483648), True{},
+          Equal.cong(U32, Bool, z => U32.is_lt(z, 2147483648), i2, n, ei2_n), hn31)
+      +ege : {U32.is_ge(i2, n) == True{} : Bool} =
+        Equal.trans(Bool, U32.is_ge(i2, n), U32.is_ge(n, n), True{},
+          Equal.cong(U32, Bool, z => U32.is_ge(z, n), i2, n, ei2_n), SP.u32_ge_refl(n))
+      +elast : {U32.sub(1, U32.shrn(U32.sub(i2, n), 31n)) == 1 : U32} =
+        Equal.trans(U32, A.ge01(i2, n), FA.FA.b01(U32.is_ge(i2, n)), 1,
+          FA.FA.ge01_eq(i2, n, hi2_31, hn31),
+          Equal.cong(Bool, U32, z => FA.FA.b01(z), U32.is_ge(i2, n), True{}, ege))
+      +eph3 : {U32.mul(U32.sub(1, U32.shrn(U32.sub(i2, n), 31n)), 3) == 3 : U32} =
+        Equal.cong(U32, U32, z => U32.mul(z, 3), U32.sub(1, U32.shrn(U32.sub(i2, n), 31n)), 1, elast)
+      +fb = SP.fb_at(m, c, g, val)
+      +pos = EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), fb))
+      +m4 = SP.sc_p012_step(m, dep, c, gg, val, fb, pos)
+      +eend : {SP.scv(4n+f4, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val) == m4 : EV.EV.Tr} =
+        Equal.cong(U32, EV.EV.Tr,
+          z => SP.scv(1n+f4, z, i2, n, sb, g, dep, dst, c, gg, 0, 0, m4,
+                 EV.EV.vget(m4, U32.mul(U32.sub(1, U32.sub(1, U32.shrn(U32.sub(i2, n), 31n))), U32.add(sb, i2)))),
+          U32.mul(U32.sub(1, U32.shrn(U32.sub(i2, n), 31n)), 3), 3, eph3)
+      +sres = SP.sc_step_call(d, m0, m, g, sb, n, dep, dst, c, gg, I, 0n, T, val, idx,
+                hlay, hdlt, hfit, hdep, hc, hgg, hg, hnle, hsb_lo, hsb_hi, hdst_lo, hdst_lt, hdst_hi,
+                hdisj_sd, hIrem, hval, hids, hlt255, hnd, hsub, hsum_N, has, hafb, hinv, hd, hzi, hdj)
+      +ginv1 = SP.scsir_inv(m0, m, m4, c, g, dep, dst, gg, sb, I, 0n, N, T, d, idx, sres)
+      +gfr4 = SP.scsir_fr(m0, m, m4, c, g, dep, dst, gg, sb, I, 0n, N, T, d, idx, sres)
+      +ginvN : {SP.sc_inv(T, m0, m4, c, g, dep, dst, gg, sb, N, N) == True{} : Bool} =
+        Equal.trans(Bool, SP.sc_inv(T, m0, m4, c, g, dep, dst, gg, sb, N, N),
+          SP.sc_inv(T, m0, m4, c, g, dep, dst, gg, sb, 1n+I, N), True{},
+          Equal.cong(Nat, Bool, z => SP.sc_inv(T, m0, m4, c, g, dep, dst, gg, sb, z, N),
+            N, 1n+I, Equal.sym(Nat, 1n+I, N, e1I)), ginv1)
+      %Equal.sym(EV.EV.Tr, SP.scv(4n+f4, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val), m4, eend) :
+        Arr.Arr.DPair<
+          {SP.sc_inv(T, m0, _, c, g, dep, dst, gg, sb, N, N) == True{} : Bool},
+          {EV.EV.vget(_, idx) == EV.EV.vget(m, idx) : U32}>
+      Arr.DPair{ginvN, gfr4}
+    case 2n++rpp 0n:
+      Empty.absurd(
+        Arr.Arr.DPair<
+          {SP.sc_inv(T, m0, SP.scv(0n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val),
+             c, g, dep, dst, gg, sb, U32.to_nat(n), U32.to_nat(n)) == True{} : Bool},
+          {EV.EV.vget(SP.scv(0n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val), idx) == EV.EV.vget(m, idx) : U32}>,
+        Logic.Proof.false_ne_true(hfuel))
+    case 2n++rpp 1n:
+      Empty.absurd(
+        Arr.Arr.DPair<
+          {SP.sc_inv(T, m0, SP.scv(1n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val),
+             c, g, dep, dst, gg, sb, U32.to_nat(n), U32.to_nat(n)) == True{} : Bool},
+          {EV.EV.vget(SP.scv(1n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val), idx) == EV.EV.vget(m, idx) : U32}>,
+        Logic.Proof.false_ne_true(hfuel))
+    case 2n++rpp 2n:
+      Empty.absurd(
+        Arr.Arr.DPair<
+          {SP.sc_inv(T, m0, SP.scv(2n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val),
+             c, g, dep, dst, gg, sb, U32.to_nat(n), U32.to_nat(n)) == True{} : Bool},
+          {EV.EV.vget(SP.scv(2n, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val), idx) == EV.EV.vget(m, idx) : U32}>,
+        Logic.Proof.false_ne_true(hfuel))
+    case 2n++rpp 3n++f3:
+      +N = U32.to_nat(n)
+      +hn65 = SP.u32_le_lt_trans(n, c, 65536, hnle, hc)
+      +hI_lt_n : {Nat.is_lt(I, N) == True{} : Bool} =
+        SP.nat_lt_of_succ_le(I, N,
+          NatProof.Nat.is_le_eq_r(1n+I, Nat.add(I, 2n+rpp), N, hIrem, SP.succ_le_add_succ(I, 1n+rpp)))
+      +hi65 : {U32.is_lt(i, 65536) == True{} : Bool} =
+        SP.u32_lt_of_nat(i, 65536,
+          SP.nat_lt_trans(U32.to_nat(i), N, U32.to_nat(65536),
+            SP.nat_lt_eq_l(I, U32.to_nat(i), N, Equal.sym(Nat, U32.to_nat(i), I, hi_nat), hI_lt_n),
+            SP.nat_lt_of_u32(n, 65536, hn65)))
+      +hi30 = SP.u32_lt_trans(i, 65536, 1073741824, hi65, {==})
+      +i2 = U32.inc(i)
+      +hi2_nat : {U32.to_nat(i2) == 1n+I : Nat} =
+        Equal.trans(Nat, U32.to_nat(i2), 1n+U32.to_nat(i), 1n+I,
+          SP.u32_inc_nat_of_lt30(i, hi30), Equal.cong(Nat, Nat, z => 1n+z, U32.to_nat(i), I, hi_nat))
+      +hIrem2 : {Nat.add(1n+I, 1n+rpp) == N : Nat} =
+        Equal.trans(Nat, Nat.add(1n+I, 1n+rpp), Nat.add(I, 2n+rpp), N, SP.add_succ_shift(I, 1n+rpp), hIrem)
+      +hI2_lt_n : {Nat.is_lt(1n+I, N) == True{} : Bool} =
+        SP.nat_lt_of_succ_le(1n+I, N,
+          NatProof.Nat.is_le_eq_r(2n+I, Nat.add(1n+I, 1n+rpp), N, hIrem2, SP.succ_le_add_succ(1n+I, rpp)))
+      +hi2_lt_n : {U32.is_lt(i2, n) == True{} : Bool} =
+        SP.u32_lt_of_nat(i2, n,
+          SP.nat_lt_eq_l(1n+I, U32.to_nat(i2), N, Equal.sym(Nat, U32.to_nat(i2), 1n+I, hi2_nat), hI2_lt_n))
+      +hn31 = SP.u32_lt_trans(n, 65536, 2147483648, hn65, {==})
+      +hi2_31 = SP.u32_lt_trans(i2, n, 2147483648, hi2_lt_n, hn31)
+      +ege = SP.u32_ge_false_of_lt(i2, n, hi2_lt_n)
+      +elast : {U32.sub(1, U32.shrn(U32.sub(i2, n), 31n)) == 0 : U32} =
+        Equal.trans(U32, A.ge01(i2, n), FA.FA.b01(U32.is_ge(i2, n)), 0,
+          FA.FA.ge01_eq(i2, n, hi2_31, hn31),
+          Equal.cong(Bool, U32, z => FA.FA.b01(z), U32.is_ge(i2, n), False{}, ege))
+      +eph0 : {U32.mul(U32.sub(1, U32.shrn(U32.sub(i2, n), 31n)), 3) == 0 : U32} =
+        Equal.cong(U32, U32, z => U32.mul(z, 3), U32.sub(1, U32.shrn(U32.sub(i2, n), 31n)), 0, elast)
+      +eidx2 : {U32.mul(U32.sub(1, U32.sub(1, U32.shrn(U32.sub(i2, n), 31n))), U32.add(sb, i2))
+                == U32.add(sb, i2) : U32} =
+        Equal.trans(U32,
+          U32.mul(U32.sub(1, U32.sub(1, U32.shrn(U32.sub(i2, n), 31n))), U32.add(sb, i2)),
+          U32.mul(1, U32.add(sb, i2)), U32.add(sb, i2),
+          Equal.cong(U32, U32, z => U32.mul(U32.sub(1, z), U32.add(sb, i2)),
+            U32.sub(1, U32.shrn(U32.sub(i2, n), 31n)), 0, elast),
+          SP.u32_mul_one_l(U32.add(sb, i2)))
+      +fb = SP.fb_at(m, c, g, val)
+      +pos = EV.EV.vget(m, U32.add(S.cur_at(dep, c, gg), fb))
+      +m4 = SP.sc_p012_step(m, dep, c, gg, val, fb, pos)
+      +m_rec = SP.scv(f3, 0, i2, n, sb, g, dep, dst, c, gg, 0, 0, m4, EV.EV.vget(m4, U32.add(sb, i2)))
+      +enext : {SP.scv(3n+f3, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val) == m_rec : EV.EV.Tr} =
+        Equal.trans(EV.EV.Tr,
+          SP.scv(3n+f3, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val),
+          SP.scv(f3, 0, i2, n, sb, g, dep, dst, c, gg, 0, 0, m4,
+            EV.EV.vget(m4, U32.mul(U32.sub(1, U32.sub(1, U32.shrn(U32.sub(i2, n), 31n))), U32.add(sb, i2)))),
+          m_rec,
+          Equal.cong(U32, EV.EV.Tr,
+            z => SP.scv(f3, z, i2, n, sb, g, dep, dst, c, gg, 0, 0, m4,
+                   EV.EV.vget(m4, U32.mul(U32.sub(1, U32.sub(1, U32.shrn(U32.sub(i2, n), 31n))), U32.add(sb, i2)))),
+            U32.mul(U32.sub(1, U32.shrn(U32.sub(i2, n), 31n)), 3), 0, eph0),
+          Equal.cong(U32, EV.EV.Tr,
+            z => SP.scv(f3, 0, i2, n, sb, g, dep, dst, c, gg, 0, 0, m4, EV.EV.vget(m4, z)),
+            U32.mul(U32.sub(1, U32.sub(1, U32.shrn(U32.sub(i2, n), 31n))), U32.add(sb, i2)),
+            U32.add(sb, i2), eidx2))
+      +sres = SP.sc_step_call(d, m0, m, g, sb, n, dep, dst, c, gg, I, 1n+rpp, T, val, idx,
+                hlay, hdlt, hfit, hdep, hc, hgg, hg, hnle, hsb_lo, hsb_hi, hdst_lo, hdst_lt, hdst_hi,
+                hdisj_sd, hIrem, hval, hids, hlt255, hnd, hsub, hsum_N, has, hafb, hinv, hd, hzi, hdj)
+      +hd4 = SP.scsir_depth(m0, m, m4, c, g, dep, dst, gg, sb, I, 1n+rpp, N, T, d, idx, sres)
+      +has4 = SP.scsir_as(m0, m, m4, c, g, dep, dst, gg, sb, I, 1n+rpp, N, T, d, idx, sres)
+      +hafb4 = SP.scsir_afb(m0, m, m4, c, g, dep, dst, gg, sb, I, 1n+rpp, N, T, d, idx, sres)
+      +ginv1 = SP.scsir_inv(m0, m, m4, c, g, dep, dst, gg, sb, I, 1n+rpp, N, T, d, idx, sres)
+      +gfr4 = SP.scsir_fr(m0, m, m4, c, g, dep, dst, gg, sb, I, 1n+rpp, N, T, d, idx, sres)
+      +hI2_65 = SP.nat_lt_trans(1n+I, N, U32.to_nat(65536), hI2_lt_n, SP.nat_lt_of_u32(n, 65536, hn65))
+      +ei2_fn : {i2 == U32.from_nat(1n+I) : U32} =
+        SP.u32_eq_of_to_nat_eq(i2, U32.from_nat(1n+I),
+          Equal.trans(Nat, U32.to_nat(i2), 1n+I, U32.to_nat(U32.from_nat(1n+I)), hi2_nat,
+            Equal.sym(Nat, U32.to_nat(U32.from_nat(1n+I)), 1n+I,
+              SP.u32_from_nat_to_nat(17n, 1n+I, 65536, {==}, hI2_65, {==}))))
+      +hval2 : {EV.EV.vget(m4, U32.add(sb, i2)) == EV.EV.vget(m0, EP.EP.at(sb, 1n+I)) : U32} =
+        Equal.trans(U32, EV.EV.vget(m4, U32.add(sb, i2)),
+          EV.EV.vget(m4, EP.EP.at(sb, 1n+I)), EV.EV.vget(m0, EP.EP.at(sb, 1n+I)),
+          Equal.cong(U32, U32, z => EV.EV.vget(m4, U32.add(sb, z)), i2, U32.from_nat(1n+I), ei2_fn),
+          Arr.Arr.u32_is_eq_true(EV.EV.vget(m4, EP.EP.at(sb, 1n+I)), EV.EV.vget(m0, EP.EP.at(sb, 1n+I)),
+            Logic.Proof.and_true_l(
+              U32.is_eq(EV.EV.vget(m4, EP.EP.at(sb, 1n+I)), EV.EV.vget(m0, EP.EP.at(sb, 1n+I))),
+              SP.agrees_slice(rpp, m0, m4, sb, 2n+I), has4)))
+      +hids2 = Logic.Proof.and_true_r(U32.is_lt(EV.EV.vget(m0, EP.EP.at(sb, I)), c),
+                 SP.list_all_lt(c, SP.cells_from(m0, sb, 1n+rpp, 1n+I)), hids)
+      +rec = SP.scv_p0_run(1n+rpp, f3, d, m0, m4, g, sb, n, dep, dst, c, gg,
+               i2, 1n+I, T, 0, 0, EV.EV.vget(m4, U32.add(sb, i2)), idx,
+               hlay, hdlt, hfit, hdep, hc, hgg, hg, hnle, hsb_lo, hsb_hi, hdst_lo, hdst_lt, hdst_hi,
+               hdisj_sd, {==}, hfuel, hIrem2, hi2_nat, hval2, hids2, hlt255, hnd, hsub, hsum_N,
+               has4, hafb4, ginv1, hd4, hzi, hdj)
+      +hrec_inv = SP.dfst({SP.sc_inv(T, m0, m_rec, c, g, dep, dst, gg, sb, N, N) == True{} : Bool},
+                    {EV.EV.vget(m_rec, idx) == EV.EV.vget(m4, idx) : U32}, rec)
+      +hrec_fr = SP.dsnd({SP.sc_inv(T, m0, m_rec, c, g, dep, dst, gg, sb, N, N) == True{} : Bool},
+                   {EV.EV.vget(m_rec, idx) == EV.EV.vget(m4, idx) : U32}, rec)
+      +gfr_end = Equal.trans(U32, EV.EV.vget(m_rec, idx), EV.EV.vget(m4, idx), EV.EV.vget(m, idx), hrec_fr, gfr4)
+      %Equal.sym(EV.EV.Tr, SP.scv(3n+f3, 0, i, n, sb, g, dep, dst, c, gg, x, r, m, val), m_rec, enext) :
+        Arr.Arr.DPair<
+          {SP.sc_inv(T, m0, _, c, g, dep, dst, gg, sb, N, N) == True{} : Bool},
+          {EV.EV.vget(_, idx) == EV.EV.vget(m, idx) : U32}>
+      Arr.DPair{hrec_inv, gfr_end}
+
+# Helper: `S.dirty(dep, c, gg)` satisfies `SP.sc_disj` (used as witness index in `scatter_ok`).
+def SP.sc_disj_dirty(+dep: U32, +dst: U32, +n: U32, +c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdep: {U32.is_lt(dep, G.depths()) == True{} : Bool},
+    +hdst_hi: {U32.is_le(U32.add(dst, n), G.off_cnt(c, gg)) == True{} : Bool}) ->
+  {SP.sc_disj(dep, dst, n, c, gg, S.dirty(dep, c, gg)) == True{} : Bool}:
+  +dt = S.dirty(dep, c, gg)
+  +hdt_lo = SP.dfst(
+              {Nat.is_le(U32.to_nat(G.off_cnt(c, gg)), U32.to_nat(dt)) == True{} : Bool},
+              {Nat.is_lt(U32.to_nat(dt), U32.to_nat(G.off_off(c, gg))) == True{} : Bool},
+              SP.cnt_bounds(dep, c, gg, 255, hlay, hdep, {==}))
+  +hdt_hi = SP.dsnd(
+              {Nat.is_le(U32.to_nat(G.off_cnt(c, gg)), U32.to_nat(dt)) == True{} : Bool},
+              {Nat.is_lt(U32.to_nat(dt), U32.to_nat(G.off_off(c, gg))) == True{} : Bool},
+              SP.cnt_bounds(dep, c, gg, 255, hlay, hdep, {==}))
+  +hle = SP.u32_le_of_nat(U32.add(dst, n), dt,
+           NatProof.Nat.is_le_trans(U32.to_nat(U32.add(dst, n)), U32.to_nat(G.off_cnt(c, gg)), U32.to_nat(dt),
+             SP.nat_le_of_u32(U32.add(dst, n), G.off_cnt(c, gg), hdst_hi), hdt_lo))
+  +ho1 : {SP.out_range(dst, U32.add(dst, n), dt) == True{} : Bool} =
+    Equal.trans(Bool, Bool.or(U32.is_lt(dt, dst), U32.is_le(U32.add(dst, n), dt)),
+      Bool.or(U32.is_lt(dt, dst), True{}), True{},
+      Equal.cong(Bool, Bool, z => Bool.or(U32.is_lt(dt, dst), z), U32.is_le(U32.add(dst, n), dt), True{}, hle),
+      SP.or_true_r(U32.is_lt(dt, dst)))
+  +hcur_lo = SP.dfst(
+               {Nat.is_le(U32.to_nat(G.off_h1(c, gg)), U32.to_nat(U32.add(S.cur_at(dep, c, gg), 0))) == True{} : Bool},
+               {Nat.is_lt(U32.to_nat(U32.add(S.cur_at(dep, c, gg), 0)), U32.to_nat(G.off_h2(c, gg))) == True{} : Bool},
+               SP.cur_bounds(dep, c, gg, 0, hlay, hdep, {==}))
+  +ho2 : {SP.out_range(S.cur_at(dep, c, gg), U32.add(S.cur_at(dep, c, gg), 256), dt) == True{} : Bool} =
+    SP.out_range_of_lt(S.cur_at(dep, c, gg), U32.add(S.cur_at(dep, c, gg), 256), dt,
+      SP.u32_lt_of_nat(dt, S.cur_at(dep, c, gg),
+        NatProof.Nat.is_lt_le_trans(U32.to_nat(dt), U32.to_nat(G.off_h1(c, gg)), U32.to_nat(S.cur_at(dep, c, gg)),
+          NatProof.Nat.is_lt_le_trans(U32.to_nat(dt), U32.to_nat(G.off_off(c, gg)), U32.to_nat(G.off_h1(c, gg)),
+            hdt_hi, GL.GL.le_next(G.off_off(c, gg), U32.mul(G.depths(), 256), G.off_h1(c, gg), GL.GL.off_off_nat(c, gg, hlay))),
+          NatProof.Nat.is_le_eq_r(U32.to_nat(G.off_h1(c, gg)), U32.to_nat(U32.add(S.cur_at(dep, c, gg), 0)),
+            U32.to_nat(S.cur_at(dep, c, gg)),
+            Equal.cong(U32, Nat, z => U32.to_nat(z), U32.add(S.cur_at(dep, c, gg), 0),
+              S.cur_at(dep, c, gg), SP.u32_add_zero_r(S.cur_at(dep, c, gg))), hcur_lo))))
+  Logic.Proof.and_intro(
+    SP.out_range(dst, U32.add(dst, n), dt),
+    SP.out_range(S.cur_at(dep, c, gg), U32.add(S.cur_at(dep, c, gg), 256), dt), ho1, ho2)
+
+# Full pure-view specification + frame for `SP.scv_run`.
+def SP.scv_run_spec(+d: Nat, +m0: EV.EV.Tr, +g: U32, +sb: U32, +n: U32,
+    +dep: U32, +dst: U32, +c: U32, +gg: U32, +T: Nat, +idx: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hdep: {U32.is_lt(dep, G.depths()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hgg: {U32.is_lt(gg, 32768) == True{} : Bool},
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hnpos: {U32.is_lt(0, n) == True{} : Bool},
+    +hnle: {U32.is_le(n, c) == True{} : Bool},
+    +hsb_lo: {U32.is_lt(sb, G.off_cnt(c, gg)) == True{} : Bool},
+    +hsb_hi: {U32.is_le(U32.add(sb, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hdst_lo: {U32.is_le(G.off_z1(c, gg), dst) == True{} : Bool},
+    +hdst_lt: {U32.is_lt(dst, G.off_cnt(c, gg)) == True{} : Bool},
+    +hdst_hi: {U32.is_le(U32.add(dst, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hdisj_sd: {Bool.or(U32.is_le(U32.add(sb, n), dst), U32.is_le(U32.add(dst, n), sb)) == True{} : Bool},
+    +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
+    +hlt255: {SP.ne_lt_255(m0, dep, c, gg, T) == True{} : Bool},
+    +hnd: {SP.ne_nodup(m0, dep, c, gg, T) == True{} : Bool},
+    +hsub: {SP.list_subset(SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))),
+                           SP.cells(m0, S.ne_at(dep, c, gg), T)) == True{} : Bool},
+    +hsum_N: {SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), T) == U32.to_nat(n) : Nat},
+    +hcur_init: {SP.sc_cur_init(T, m0, dep, dst, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m0),
+    +hzi: {Arr.Arr.u32_zero_from(d, idx) == True{} : Bool},
+    +hdj: {SP.sc_disj(dep, dst, n, c, gg, idx) == True{} : Bool}) ->
+  Arr.Arr.DPair<
+    {SP.sc_inv(T, m0, SP.scv_run(g, sb, n, dep, dst, c, gg, m0),
+       c, g, dep, dst, gg, sb, U32.to_nat(n), U32.to_nat(n)) == True{} : Bool},
+    {EV.EV.vget(SP.scv_run(g, sb, n, dep, dst, c, gg, m0), idx) == EV.EV.vget(m0, idx) : U32}>:
+  +N = U32.to_nat(n)
+  +hval0 : {EV.EV.vget(m0, sb) == EV.EV.vget(m0, EP.EP.at(sb, 0n)) : U32} =
+    Equal.cong(U32, U32, z => EV.EV.vget(m0, z), sb, U32.add(sb, 0),
+      Equal.sym(U32, U32.add(sb, 0), sb, SP.u32_add_zero_r(sb)))
+  SP.scv_p0_run(N, SP.sc_fuel(n), d, m0, m0, g, sb, n, dep, dst, c, gg,
+    0, 0n, T, 0, 0, EV.EV.vget(m0, sb), idx,
+    hlay, hdlt, hfit, hdep, hc, hgg, hg, hnle, hsb_lo, hsb_hi, hdst_lo, hdst_lt, hdst_hi,
+    hdisj_sd, SP.nat_lt_of_u32(0, n, hnpos), SP.sc_fuel_ok(N), {==}, {==}, hval0,
+    hids, hlt255, hnd, hsub, hsum_N,
+    SP.agrees_slice_refl(N, m0, sb, 0n),
+    SP.agrees_fb_slice_refl(N, m0, c, g, sb, 0n),
+    SP.sc_inv_of_init(T, m0, c, g, dep, dst, gg, sb, N, hcur_init), hd, hzi, hdj)
+
+# ---------------------------------------------------------------------------
+# Public Part 3 theorems for `S.scatter` (on `EV.view`)
+# ---------------------------------------------------------------------------
+
+# 3a. Stable bucketing postcondition: for every `q < T` with `r = ne[dep][q]`,
+#     `k = count_u32(r, R)`, and `start_q = dst + sc_psum(q)`:
+#       `cells(m_end, start_q, k) == SP.filter_fb(m0, c, g, r, S)`
+#     and `cur[dep][r] == dst + sc_psum(q) + k`.
+def SP.scatter_ok(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +dst: U32,
+    +c: U32, +gg: U32, +T: Nat, +q: Nat, a: Array<U32>, +m0: EV.EV.Tr,
+    +evm: {EV.EV.view(a) == m0 : EV.EV.Tr},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hdep: {U32.is_lt(dep, G.depths()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hgg: {U32.is_lt(gg, 32768) == True{} : Bool},
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hnpos: {U32.is_lt(0, n) == True{} : Bool},
+    +hnle: {U32.is_le(n, c) == True{} : Bool},
+    +hsb_lo: {U32.is_lt(sb, G.off_cnt(c, gg)) == True{} : Bool},
+    +hsb_hi: {U32.is_le(U32.add(sb, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hdst_lo: {U32.is_le(G.off_z1(c, gg), dst) == True{} : Bool},
+    +hdst_lt: {U32.is_lt(dst, G.off_cnt(c, gg)) == True{} : Bool},
+    +hdst_hi: {U32.is_le(U32.add(dst, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hdisj_sd: {Bool.or(U32.is_le(U32.add(sb, n), dst), U32.is_le(U32.add(dst, n), sb)) == True{} : Bool},
+    +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
+    +hlt255: {SP.ne_lt_255(m0, dep, c, gg, T) == True{} : Bool},
+    +hnd: {SP.ne_nodup(m0, dep, c, gg, T) == True{} : Bool},
+    +hsub: {SP.list_subset(SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))),
+                           SP.cells(m0, S.ne_at(dep, c, gg), T)) == True{} : Bool},
+    +hsum_N: {SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), T) == U32.to_nat(n) : Nat},
+    +hcur_init: {SP.sc_cur_init(T, m0, dep, dst, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m0),
+    +hq: {Nat.is_lt(q, T) == True{} : Bool}) ->
+  Arr.Arr.DPair<
+    {SP.cells(EV.EV.view(S.scatter(g, sb, n, dep, dst, c, gg, a)),
+       U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), q))),
+       SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+         SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))))
+     == SP.filter_fb(m0, c, g, EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+          SP.cells(m0, sb, U32.to_nat(n))) : +List<U32>},
+    {U32.to_nat(EV.EV.vget(EV.EV.view(S.scatter(g, sb, n, dep, dst, c, gg, a)),
+       U32.add(S.cur_at(dep, c, gg), EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)))))
+     == Nat.add(SP.count_u32(EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q)),
+                  SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))),
+                Nat.add(U32.to_nat(dst),
+                  SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), q))) : Nat}>:
+  +ev = SP.scatter_view(g, sb, n, dep, dst, c, gg, a, m0, evm)
+  +N = U32.to_nat(n)
+  +S = SP.cells(m0, sb, N)
+  +R = SP.map_fb(m0, c, g, S)
+  +rq = EV.EV.vget(m0, EP.EP.at(S.ne_at(dep, c, gg), q))
+  +sq = U32.add(dst, U32.from_nat(SP.sc_psum(m0, dep, c, gg, R, q)))
+  +kq = SP.count_u32(rq, R)
+  %Equal.sym(EV.EV.Tr, EV.EV.view(S.scatter(g, sb, n, dep, dst, c, gg, a)),
+     SP.scv_run(g, sb, n, dep, dst, c, gg, m0), ev) :
+    Arr.Arr.DPair<
+      {SP.cells(_, sq, kq) == SP.filter_fb(m0, c, g, rq, S) : +List<U32>},
+      {U32.to_nat(EV.EV.vget(_, U32.add(S.cur_at(dep, c, gg), rq)))
+       == Nat.add(kq, Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R, q))) : Nat}>
+  +m_end = SP.scv_run(g, sb, n, dep, dst, c, gg, m0)
+  +spec = SP.scv_run_spec(d, m0, g, sb, n, dep, dst, c, gg, T, S.dirty(dep, c, gg),
+            hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi, hdst_lo, hdst_lt, hdst_hi,
+            hdisj_sd, hids, hlt255, hnd, hsub, hsum_N, hcur_init, hd,
+            SP.cnt_zf(d, dep, c, gg, 255, hlay, hdlt, hfit, hdep, {==}),
+            SP.sc_disj_dirty(dep, dst, n, c, gg, hlay, hdep, hdst_hi))
+  +hinv_end = SP.dfst({SP.sc_inv(T, m0, m_end, c, g, dep, dst, gg, sb, N, N) == True{} : Bool},
+                {EV.EV.vget(m_end, S.dirty(dep, c, gg)) == EV.EV.vget(m0, S.dirty(dep, c, gg)) : U32}, spec)
+  +atq = SP.sc_inv_at(T, m0, m_end, c, g, dep, dst, gg, sb, N, N, q, hinv_end, hq)
+  +ecur = SP.dfst(
+            {U32.to_nat(EV.EV.vget(m_end, U32.add(S.cur_at(dep, c, gg), rq)))
+             == Nat.add(kq, Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R, q))) : Nat},
+            {SP.cells(m_end, sq, kq) == SP.filter_fb(m0, c, g, rq, S) : +List<U32>}, atq)
+  +ebuc = SP.dsnd(
+            {U32.to_nat(EV.EV.vget(m_end, U32.add(S.cur_at(dep, c, gg), rq)))
+             == Nat.add(kq, Nat.add(U32.to_nat(dst), SP.sc_psum(m0, dep, c, gg, R, q))) : Nat},
+            {SP.cells(m_end, sq, kq) == SP.filter_fb(m0, c, g, rq, S) : +List<U32>}, atq)
+  Arr.DPair{ebuc, ecur}
+
+# 3b. Sharp frame of `S.scatter`: any in-range cell `idx` outside `[dst, dst+n)` and `cur[dep][0..256)`
+#     keeps its value.
+def SP.scatter_frame(+d: Nat, +g: U32, +sb: U32, +n: U32, +dep: U32, +dst: U32,
+    +c: U32, +gg: U32, +T: Nat, +idx: U32, a: Array<U32>, +m0: EV.EV.Tr,
+    +evm: {EV.EV.view(a) == m0 : EV.EV.Tr},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hdlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hdep: {U32.is_lt(dep, G.depths()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hgg: {U32.is_lt(gg, 32768) == True{} : Bool},
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hnpos: {U32.is_lt(0, n) == True{} : Bool},
+    +hnle: {U32.is_le(n, c) == True{} : Bool},
+    +hsb_lo: {U32.is_lt(sb, G.off_cnt(c, gg)) == True{} : Bool},
+    +hsb_hi: {U32.is_le(U32.add(sb, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hdst_lo: {U32.is_le(G.off_z1(c, gg), dst) == True{} : Bool},
+    +hdst_lt: {U32.is_lt(dst, G.off_cnt(c, gg)) == True{} : Bool},
+    +hdst_hi: {U32.is_le(U32.add(dst, n), G.off_cnt(c, gg)) == True{} : Bool},
+    +hdisj_sd: {Bool.or(U32.is_le(U32.add(sb, n), dst), U32.is_le(U32.add(dst, n), sb)) == True{} : Bool},
+    +hids: {SP.list_all_lt(c, SP.cells(m0, sb, U32.to_nat(n))) == True{} : Bool},
+    +hlt255: {SP.ne_lt_255(m0, dep, c, gg, T) == True{} : Bool},
+    +hnd: {SP.ne_nodup(m0, dep, c, gg, T) == True{} : Bool},
+    +hsub: {SP.list_subset(SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))),
+                           SP.cells(m0, S.ne_at(dep, c, gg), T)) == True{} : Bool},
+    +hsum_N: {SP.sc_psum(m0, dep, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n))), T) == U32.to_nat(n) : Nat},
+    +hcur_init: {SP.sc_cur_init(T, m0, dep, dst, c, gg, SP.map_fb(m0, c, g, SP.cells(m0, sb, U32.to_nat(n)))) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, m0),
+    +hzi: {Arr.Arr.u32_zero_from(d, idx) == True{} : Bool},
+    +hdj: {SP.sc_disj(dep, dst, n, c, gg, idx) == True{} : Bool}) ->
+  {EV.EV.vget(EV.EV.view(S.scatter(g, sb, n, dep, dst, c, gg, a)), idx) == EV.EV.vget(m0, idx) : U32}:
+  +ev = SP.scatter_view(g, sb, n, dep, dst, c, gg, a, m0, evm)
+  %Equal.sym(EV.EV.Tr, EV.EV.view(S.scatter(g, sb, n, dep, dst, c, gg, a)),
+     SP.scv_run(g, sb, n, dep, dst, c, gg, m0), ev) :
+    {EV.EV.vget(_, idx) == EV.EV.vget(m0, idx) : U32}
+  SP.dsnd(
+    {SP.sc_inv(T, m0, SP.scv_run(g, sb, n, dep, dst, c, gg, m0),
+       c, g, dep, dst, gg, sb, U32.to_nat(n), U32.to_nat(n)) == True{} : Bool},
+    {EV.EV.vget(SP.scv_run(g, sb, n, dep, dst, c, gg, m0), idx) == EV.EV.vget(m0, idx) : U32},
+    SP.scv_run_spec(d, m0, g, sb, n, dep, dst, c, gg, T, idx,
+      hlay, hdlt, hfit, hdep, hc, hgg, hg, hnpos, hnle, hsb_lo, hsb_hi, hdst_lo, hdst_lt, hdst_hi,
+      hdisj_sd, hids, hlt255, hnd, hsub, hsum_N, hcur_init, hd, hzi, hdj))
