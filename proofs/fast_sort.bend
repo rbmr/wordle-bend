@@ -9168,3 +9168,35 @@ def PS.ins_cell_frame(+d: Nat, +j: Nat, +xs: +List<PS.Tri>, +klb: U32,
       hk, hlen, hknj, hs, hg, hcontent, hlt, hd30, hzb, p, hp, hcnt, h3d, hbd,
       h3n, hbn, hknp, hk3, hkb, hknx, hout, hzxs, hzkey, hzx, hpos, dec, edec,
       sh, hb, inv))
+
+# A cell at or past the region's start is outside the region.
+def PS.outside_of(+base: U32, +cnt: Nat, +x: U32, +xx: Nat,
+    +ex: {U32.to_nat(x) == xx : Nat},
+    +h: {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(cnt, 3n)), xx) == True{}
+        : Bool}) ->
+  {PS.outside(x, base, cnt) == True{} : Bool}:
+  +h2 : {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(cnt, 3n)), U32.to_nat(x))
+         == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(Nat.add(U32.to_nat(base), Nat.mul(cnt, 3n)), xx,
+      U32.to_nat(x), Equal.sym(Nat, U32.to_nat(x), xx, ex), h)
+  PS.bool_or_r(Nat.is_lt(U32.to_nat(x), U32.to_nat(base)),
+    Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(cnt, 3n)), U32.to_nat(x)), h2)
+
+# A view rebuilds its own array: the proof side can take as many fresh arrays
+# as it needs out of a `Data` view.
+def PS.unview_view(a: Array<U32>) -> {EV.EV.unview(EV.EV.view(a)) == a : Array<U32>}:
+  match a:
+    case ALeaf{+x}:
+      {==}
+    case ANode{xs, ys}:
+      Equal.trans(Array<U32>, EV.EV.unview(EV.EV.view(ANode{xs, ys})),
+        ANode{EV.EV.unview(EV.EV.view(xs)), EV.EV.unview(EV.EV.view(ys))},
+        ANode{xs, ys}, {==},
+        Equal.trans(Array<U32>,
+          ANode{EV.EV.unview(EV.EV.view(xs)), EV.EV.unview(EV.EV.view(ys))},
+          ANode{xs, EV.EV.unview(EV.EV.view(ys))}, ANode{xs, ys},
+          Equal.cong(Array<U32>, Array<U32>,
+            z => ANode{z, EV.EV.unview(EV.EV.view(ys))},
+            EV.EV.unview(EV.EV.view(xs)), xs, PS.unview_view(xs)),
+          Equal.cong(Array<U32>, Array<U32>, z => ANode{xs, z},
+            EV.EV.unview(EV.EV.view(ys)), ys, PS.unview_view(ys))))
