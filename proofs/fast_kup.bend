@@ -8308,3 +8308,124 @@ def KU.ubit_prof_d(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
                            Bool.not(Nat.is_eq(KU.nth(i, s), l)))),
           eor, ec),
         esw)
+
+# Intersection of the candidate letter masks (all ones on the empty list).
+def KU.prof_ci(+S: +List<+List<Nat>>) -> U32:
+  match S:
+    case Nil{}:
+      K.maxu()
+    case Con{+s, +t}:
+      U32.and(KU.prof_ci(t), KU.mask_of(s))
+
+# Complement of the intersection: letters absent from some candidate.
+def KU.prof_bu(+S: +List<+List<Nat>>) -> U32:
+  U32.xor(KU.prof_ci(S), K.maxu())
+
+def KU.ubit_prof_ci(+l: Nat, +S: +List<+List<Nat>>,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool}) ->
+  {KU.ubit(l, KU.prof_ci(S)) == Bool.not(KU.has_absent(l, S)) : Bool}:
+  match S:
+    case Nil{}:
+      Equal.trans(Bool, KU.ubit(l, K.maxu()), True{},
+        Bool.not(KU.has_absent(l, Nil{})), KU.ubit_maxu(l, hl), {==})
+    case Con{+s, +t}:
+      +ih = KU.ubit_prof_ci(l, t, hl)
+      +um = KU.ubit_mask_of(s, l, hl)
+      +ua = KU.ubit_and(l, KU.prof_ci(t), KU.mask_of(s))
+      +ec : {Bool.and(KU.ubit(l, KU.prof_ci(t)), KU.ubit(l, KU.mask_of(s)))
+             == Bool.and(Bool.not(KU.has_absent(l, t)),
+                         Nat.is_le(1n, KU.cnt(l, s))) : Bool} =
+        Equal.trans(Bool,
+          Bool.and(KU.ubit(l, KU.prof_ci(t)), KU.ubit(l, KU.mask_of(s))),
+          Bool.and(Bool.not(KU.has_absent(l, t)), KU.ubit(l, KU.mask_of(s))),
+          Bool.and(Bool.not(KU.has_absent(l, t)),
+                    Nat.is_le(1n, KU.cnt(l, s))),
+          Equal.cong(Bool, Bool, z => Bool.and(z, KU.ubit(l, KU.mask_of(s))),
+            KU.ubit(l, KU.prof_ci(t)), Bool.not(KU.has_absent(l, t)), ih),
+          Equal.cong(Bool, Bool, z => Bool.and(Bool.not(KU.has_absent(l, t)), z),
+            KU.ubit(l, KU.mask_of(s)), Nat.is_le(1n, KU.cnt(l, s)), um))
+      +ena : {Bool.not(Nat.is_eq(KU.cnt(l, s), 0n))
+              == Nat.is_le(1n, KU.cnt(l, s)) : Bool} =
+        KU.not_eq_zero(KU.cnt(l, s))
+      +et : {Bool.and(Bool.not(KU.has_absent(l, t)),
+                      Nat.is_le(1n, KU.cnt(l, s)))
+             == Bool.not(KU.has_absent(l, s <> t)) : Bool} =
+        Equal.trans(Bool,
+          Bool.and(Bool.not(KU.has_absent(l, t)),
+                   Nat.is_le(1n, KU.cnt(l, s))),
+          Bool.and(Bool.not(KU.has_absent(l, t)),
+                   Bool.not(Nat.is_eq(KU.cnt(l, s), 0n))),
+          Bool.not(KU.has_absent(l, s <> t)),
+          Equal.cong(Bool, Bool,
+            z => Bool.and(Bool.not(KU.has_absent(l, t)), z),
+            Nat.is_le(1n, KU.cnt(l, s)),
+            Bool.not(Nat.is_eq(KU.cnt(l, s), 0n)), Equal.sym(Bool,
+              Bool.not(Nat.is_eq(KU.cnt(l, s), 0n)),
+              Nat.is_le(1n, KU.cnt(l, s)), ena)),
+          Equal.sym(Bool, Bool.not(KU.has_absent(l, s <> t)),
+            Bool.and(Bool.not(KU.has_absent(l, t)),
+                     Bool.not(Nat.is_eq(KU.cnt(l, s), 0n))),
+            KU.not_or_and(Nat.is_eq(KU.cnt(l, s), 0n), KU.has_absent(l, t))))
+      Equal.trans(Bool, KU.ubit(l, KU.prof_ci(s <> t)),
+        Bool.and(Bool.not(KU.has_absent(l, t)),
+                 Nat.is_le(1n, KU.cnt(l, s))),
+        Bool.not(KU.has_absent(l, s <> t)),
+        Equal.trans(Bool, KU.ubit(l, KU.prof_ci(s <> t)),
+          Bool.and(KU.ubit(l, KU.prof_ci(t)), KU.ubit(l, KU.mask_of(s))),
+          Bool.and(Bool.not(KU.has_absent(l, t)),
+                   Nat.is_le(1n, KU.cnt(l, s))),
+          ua, ec),
+        et)
+
+def KU.ubit_prof_bu(+l: Nat, +S: +List<+List<Nat>>,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool}) ->
+  {KU.ubit(l, KU.prof_bu(S)) == KU.has_absent(l, S) : Bool}:
+  Equal.trans(Bool, KU.ubit(l, U32.xor(KU.prof_ci(S), K.maxu())),
+    Bool.not(KU.ubit(l, KU.prof_ci(S))), KU.has_absent(l, S),
+    KU.ubit_not(l, KU.prof_ci(S), hl),
+    Equal.trans(Bool, Bool.not(KU.ubit(l, KU.prof_ci(S))),
+      Bool.not(Bool.not(KU.has_absent(l, S))), KU.has_absent(l, S),
+      Equal.cong(Bool, Bool, Bool.not, KU.ubit(l, KU.prof_ci(S)),
+        Bool.not(KU.has_absent(l, S)), KU.ubit_prof_ci(l, S, hl)),
+      KU.not_not(KU.has_absent(l, S))))
+
+# Union of the candidate duplicate masks.
+def KU.prof_cd(+S: +List<+List<Nat>>) -> U32:
+  match S:
+    case Nil{}:
+      0
+    case Con{+s, +t}:
+      U32.or(KU.prof_cd(t), KU.dup_of(s))
+
+def KU.ubit_prof_cd(+l: Nat, +S: +List<+List<Nat>>,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool}) ->
+  {KU.ubit(l, KU.prof_cd(S)) == KU.has_dup(l, S) : Bool}:
+  match S:
+    case Nil{}:
+      Equal.trans(Bool, KU.ubit(l, 0), False{}, KU.has_dup(l, Nil{}),
+        KU.ubit_zero(l), {==})
+    case Con{+s, +t}:
+      +ih = KU.ubit_prof_cd(l, t, hl)
+      +ud = KU.ubit_dup_of(s, l, hl)
+      +eor = KU.ubit_or(l, KU.prof_cd(t), KU.dup_of(s))
+      +ec : {Bool.or(KU.ubit(l, KU.prof_cd(t)), KU.ubit(l, KU.dup_of(s)))
+             == Bool.or(KU.has_dup(l, t), Nat.is_le(2n, KU.cnt(l, s))) : Bool} =
+        Equal.trans(Bool,
+          Bool.or(KU.ubit(l, KU.prof_cd(t)), KU.ubit(l, KU.dup_of(s))),
+          Bool.or(KU.has_dup(l, t), KU.ubit(l, KU.dup_of(s))),
+          Bool.or(KU.has_dup(l, t), Nat.is_le(2n, KU.cnt(l, s))),
+          Equal.cong(Bool, Bool, z => Bool.or(z, KU.ubit(l, KU.dup_of(s))),
+            KU.ubit(l, KU.prof_cd(t)), KU.has_dup(l, t), ih),
+          Equal.cong(Bool, Bool, z => Bool.or(KU.has_dup(l, t), z),
+            KU.ubit(l, KU.dup_of(s)), Nat.is_le(2n, KU.cnt(l, s)), ud))
+      +esw : {Bool.or(KU.has_dup(l, t), Nat.is_le(2n, KU.cnt(l, s)))
+              == KU.has_dup(l, s <> t) : Bool} =
+        KU.or_comm(KU.has_dup(l, t), Nat.is_le(2n, KU.cnt(l, s)))
+      Equal.trans(Bool, KU.ubit(l, KU.prof_cd(s <> t)),
+        Bool.or(KU.has_dup(l, t), Nat.is_le(2n, KU.cnt(l, s))),
+        KU.has_dup(l, s <> t),
+        Equal.trans(Bool, KU.ubit(l, KU.prof_cd(s <> t)),
+          Bool.or(KU.ubit(l, KU.prof_cd(t)), KU.ubit(l, KU.dup_of(s))),
+          Bool.or(KU.has_dup(l, t), Nat.is_le(2n, KU.cnt(l, s))),
+          eor, ec),
+        esw)
