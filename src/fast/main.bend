@@ -169,6 +169,29 @@ def guard_reason(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>) -> U32:
               Nat.is_le(len_words(G), 65535n),
               Check.has_dup_f(C), Check.all_in_f(C, G))
 
+def valid_text_go(s: String, +k: U32, ok: Bool) -> Bool:
+  match s ok:
+    case SNil{} True{}:
+      Bool.or(U32.is_eq(k, 0), U32.is_eq(k, 5))
+    case SNil{} False{}:
+      False{}
+    case SCon{Chr{+x}, t} True{}:
+      +isnl = U32.is_eq(x, 10)
+      +step_ok = Bool.pick(Bool, isnl, U32.is_eq(k, 5),
+        Bool.and(U32.is_lt(k, 5),
+          Bool.and(U32.is_ge(x, 65), U32.is_le(x, 90))))
+      +k2 = Bool.pick(U32, isnl, 0, U32.add(k, 1))
+      valid_text_go(t, k2, step_ok)
+    case SCon{_, _} False{}:
+      False{}
+
+def valid_text(s: String) -> Bool:
+  match s:
+    case SNil{}:
+      False{}
+    case SCon{h, t}:
+      valid_text_go(SCon{h, t}, 0, True{})
+
 # ----------------------------------------------------------------- options ---
 
 type Opts is Type:
@@ -367,6 +390,8 @@ def reason_text(r: U32) -> String:
       "candidate not in guess list"
     case 5:
       "array layout too large"
+    case 6:
+      "input lines must be five letters A-Z"
     case _:
       "unknown"
 
@@ -401,12 +426,21 @@ def guard_layout(r: U32, lok: Bool) -> U32:
     case _:
       r
 
-def dispatch(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, gtext: String,
-             ctext: String, +c: U32, +gg: U32, opts: Opts) -> IO(Unit):
+def guard_all(tok: Bool, +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+              +c: U32, +gg: U32) -> U32:
+  match tok:
+    case True{}:
+      guard_layout(guard_reason(G, C), G.layout_ok(c, gg))
+    case False{}:
+      6
+
+def dispatch(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +gtext: String,
+             +ctext: String, +c: U32, +gg: U32, opts: Opts) -> IO(Unit):
   match opts:
     case Opts{mode, tree}:
-      dispatch_guard(guard_layout(guard_reason(G, C), G.layout_ok(c, gg)),
-                     G, C, gtext, ctext, c, gg, mode, tree)
+      dispatch_guard(
+        guard_all(Bool.and(valid_text(gtext), valid_text(ctext)), G, C, c, gg),
+        G, C, gtext, ctext, c, gg, mode, tree)
 
 def solve_files(+gtext: String, +ctext: String, opts: Opts) -> IO(Unit):
   do IO<Unit>:

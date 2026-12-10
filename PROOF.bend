@@ -67,6 +67,7 @@ import ./proofs/fast_tab.bend as FastTab
 import ./proofs/fast_ins.bend as FastIns
 import ./proofs/fast_look.bend as FastLook
 import ./proofs/fast_part.bend as FastPart
+import ./proofs/fast_load.bend as FastLoad
 
 def Bool.disc(b: Bool) -> Type:
   match b:
