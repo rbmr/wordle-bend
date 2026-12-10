@@ -5769,3 +5769,13 @@ def PS.hb_rec(+kp: Nat, +fuel: Nat,
           NatProof.Nat.is_lt_succ_self(kp))))
   NatProof.Nat.is_le_trans(Nat.add(Nat.mul(kp, 8n), 20n),
     Nat.add(Nat.mul(1n+kp, 8n), 20n), fuel, hle, h)
+
+# ---------------------------------------------------------------------------
+# The insertion loop, by induction on the hole
+# ---------------------------------------------------------------------------
+#
+# From phase 1 with `kn = 1+kp` the code reads the three cells of the tuple
+# before the hole, compares it with the key and either shifts it right and
+# recurses at `kp` or stops and writes the key. Fuel is passed as the amount
+# left *after* the four phases, so the recursive call keeps the same fuel.
+
