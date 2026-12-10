@@ -9499,3 +9499,40 @@ def KU.pfct_prod_le_p5_assembly(+w: +List<Nat>, +S: +List<+List<Nat>>,
     U32.to_nat(U32.mul(U32.mul(U32.mul(U32.mul(v0, v1), v2), v3), v4)),
     pf, KU.pfct_prod(w, S),
     Equal.sym(Nat, KU.pfct_prod(w, S), pf, epf), eg)
+
+# The per-position reference factors multiply to at most the product of the
+# five code factors.
+def KU.pfct_prod_le_p5(+w: +List<Nat>, +S: +List<+List<Nat>>,
+    +hw: {KU.word5_ok(w) == True{} : Bool},
+    +hS: {KU.all_lt32(S) == True{} : Bool}) ->
+  {Nat.is_le(KU.pfct_prod(w, S),
+     U32.to_nat(
+       U32.mul(U32.mul(U32.mul(U32.mul(
+         KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),KU.prof_bu(S),KU.prof_cd(S)),
+         KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),KU.prof_bu(S),KU.prof_cd(S))),
+         KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),KU.prof_bu(S),KU.prof_cd(S))),
+         KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),KU.prof_bu(S),KU.prof_cd(S))),
+         KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),KU.prof_bu(S),KU.prof_cd(S)))))
+     == True{} : Bool}:
+  +hl0 = KU.nth_lt32_word5(w, 0n, hw)
+  +hl1 = KU.nth_lt32_word5(w, 1n, hw)
+  +hl2 = KU.nth_lt32_word5(w, 2n, hw)
+  +hl3 = KU.nth_lt32_word5(w, 3n, hw)
+  +hl4 = KU.nth_lt32_word5(w, 4n, hw)
+  +hf0 = KU.pfct_le_fct(0n, KU.nth(0n, w), KU.cls_of(w, 0n), S, hl0, hS)
+  +hf1 = KU.pfct_le_fct(1n, KU.nth(1n, w), KU.cls_of(w, 1n), S, hl1, hS)
+  +hf2 = KU.pfct_le_fct(2n, KU.nth(2n, w), KU.cls_of(w, 2n), S, hl2, hS)
+  +hf3 = KU.pfct_le_fct(3n, KU.nth(3n, w), KU.cls_of(w, 3n), S, hl3, hS)
+  +hf4 = KU.pfct_le_fct(4n, KU.nth(4n, w), KU.cls_of(w, 4n), S, hl4, hS)
+  +z0 = KU.fctm_zf2(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),KU.prof_bu(S),KU.prof_cd(S))
+  +z1 = KU.fctm_zf2(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),KU.prof_bu(S),KU.prof_cd(S))
+  +z2 = KU.fctm_zf2(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),KU.prof_bu(S),KU.prof_cd(S))
+  +z3 = KU.fctm_zf2(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),KU.prof_bu(S),KU.prof_cd(S))
+  +z4 = KU.fctm_zf2(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),KU.prof_bu(S),KU.prof_cd(S))
+  KU.pfct_prod_le_p5_assembly(w, S,
+    KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),KU.prof_bu(S),KU.prof_cd(S)),
+    KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),KU.prof_bu(S),KU.prof_cd(S)),
+    KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),KU.prof_bu(S),KU.prof_cd(S)),
+    KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),KU.prof_bu(S),KU.prof_cd(S)),
+    KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),KU.prof_bu(S),KU.prof_cd(S)),
+    hf0, hf1, hf2, hf3, hf4, z0, z1, z2, z3, z4)
