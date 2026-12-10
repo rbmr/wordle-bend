@@ -8040,7 +8040,7 @@ def WL.guard_c_le_split(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +b: Bool,
     case False{} eb2:
       +e2 : {M.guard_reason(G, C) == 2 : U32} =
         Equal.cong(Bool, U32,
-          q => M.guard_cards(q, Nat.is_le(M.len_words(G), 65535n),
+          q => M.guard_cards(q, Nat.is_le(M.len_words(G), 32767n),
                  Check.has_dup_f(C), Check.all_in_f(C, G)),
           Nat.is_le(M.len_words(C), 4096n), False{},
           Equal.sym(Bool, False{}, Nat.is_le(M.len_words(C), 4096n), eb2))
@@ -8063,39 +8063,39 @@ def WL.guard_c_le(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
 def WL.guard_g_le_split(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +hc: {Nat.is_le(M.len_words(C), 4096n) == True{} : Bool},
     +b: Bool,
-    +eb: {b == Nat.is_le(M.len_words(G), 65535n) : Bool},
+    +eb: {b == Nat.is_le(M.len_words(G), 32767n) : Bool},
     +hg: {M.guard_reason(G, C) == 0 : U32}) ->
-  {Nat.is_le(M.len_words(G), 65535n) == True{} : Bool}:
+  {Nat.is_le(M.len_words(G), 32767n) == True{} : Bool}:
   match b eb:
     case True{} eb2:
-      Equal.sym(Bool, True{}, Nat.is_le(M.len_words(G), 65535n), eb2)
+      Equal.sym(Bool, True{}, Nat.is_le(M.len_words(G), 32767n), eb2)
     case False{} eb2:
       +e1 : {M.guard_reason(G, C) == M.guard_g(False{}, Check.has_dup_f(C), Check.all_in_f(C, G)) : U32} =
         Equal.trans(U32,
           M.guard_reason(G, C),
-          M.guard_cards(True{}, Nat.is_le(M.len_words(G), 65535n), Check.has_dup_f(C), Check.all_in_f(C, G)),
+          M.guard_cards(True{}, Nat.is_le(M.len_words(G), 32767n), Check.has_dup_f(C), Check.all_in_f(C, G)),
           M.guard_g(False{}, Check.has_dup_f(C), Check.all_in_f(C, G)),
           Equal.cong(Bool, U32,
-            q => M.guard_cards(q, Nat.is_le(M.len_words(G), 65535n),
+            q => M.guard_cards(q, Nat.is_le(M.len_words(G), 32767n),
                    Check.has_dup_f(C), Check.all_in_f(C, G)),
             Nat.is_le(M.len_words(C), 4096n), True{}, hc),
           Equal.cong(Bool, U32,
             q => M.guard_g(q, Check.has_dup_f(C), Check.all_in_f(C, G)),
-            Nat.is_le(M.len_words(G), 65535n), False{},
-            Equal.sym(Bool, False{}, Nat.is_le(M.len_words(G), 65535n), eb2)))
+            Nat.is_le(M.len_words(G), 32767n), False{},
+            Equal.sym(Bool, False{}, Nat.is_le(M.len_words(G), 32767n), eb2)))
       +ef : {U32.is_eq(M.guard_reason(G, C), 0) == False{} : Bool} =
         Equal.cong(U32, Bool, q => U32.is_eq(q, 0), M.guard_reason(G, C), 3, e1)
       +et : {U32.is_eq(M.guard_reason(G, C), 0) == True{} : Bool} =
         Equal.cong(U32, Bool, q => U32.is_eq(q, 0), M.guard_reason(G, C), 0, hg)
-      Empty.absurd({Nat.is_le(M.len_words(G), 65535n) == True{} : Bool},
+      Empty.absurd({Nat.is_le(M.len_words(G), 32767n) == True{} : Bool},
         Logic.Proof.false_ne_true(Equal.trans(Bool, False{},
           U32.is_eq(M.guard_reason(G, C), 0), True{},
           Equal.sym(Bool, U32.is_eq(M.guard_reason(G, C), 0), False{}, ef), et)))
 
 def WL.guard_g_le(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
     +hg: {M.guard_reason(G, C) == 0 : U32}) ->
-  {Nat.is_le(List.length(&2, +List<Nat>, G), 65535n) == True{} : Bool}:
+  {Nat.is_le(List.length(&2, +List<Nat>, G), 32767n) == True{} : Bool}:
   +hc = WL.guard_c_le_split(G, C, Nat.is_le(M.len_words(C), 4096n), {==}, hg)
-  +h = WL.guard_g_le_split(G, C, hc, Nat.is_le(M.len_words(G), 65535n), {==}, hg)
-  %WL.len_words_eq(G) : {Nat.is_le(_, 65535n) == True{} : Bool}
+  +h = WL.guard_g_le_split(G, C, hc, Nat.is_le(M.len_words(G), 32767n), {==}, hg)
+  %WL.len_words_eq(G) : {Nat.is_le(_, 32767n) == True{} : Bool}
   h

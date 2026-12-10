@@ -166,7 +166,7 @@ def guard_cards(cok: Bool, gok: Bool, dups: Bool, member: Bool) -> U32:
 
 def guard_reason(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>) -> U32:
   guard_cards(Nat.is_le(len_words(C), 4096n),
-              Nat.is_le(len_words(G), 65535n),
+              Nat.is_le(len_words(G), 32767n),
               Check.has_dup_f(C), Check.all_in_f(C, G))
 
 def valid_text_go(s: String, +k: U32, ok: Bool) -> Bool:
@@ -414,7 +414,7 @@ def dispatch_guard(r: U32, +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
       decline(G, C, tree, reason_text(r))
 
 # The layout check (geo.bend) comes after the input guards: with at most 4096
-# candidates and 65535 guesses every product in it fits in a U32.
+# candidates and 32767 guesses every product in it fits in a U32.
 def guard_layout(r: U32, lok: Bool) -> U32:
   match r:
     case 0:
