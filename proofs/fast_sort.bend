@@ -2899,3 +2899,83 @@ def PS.cpt_pos(+j: Nat, +i: U32, +m: U32, +src: U32, +dst: U32, +n: Nat,
                   PS.cpt_pos(jp, U32.inc(i), m, src, dst, 1n+n, d, m0, hdm, hlt,
                     hd30, hzd, hzs, hdpow, hspow, hdisj, hnk2, h1n_pow, a4, w,
                     U32.is_ge(U32.inc(U32.inc(i)), m), {==}, inv2)))
+
+# The loop from a state `K` steps before the end. `K` is a parameter so the
+# checker can split it: the fuel of `cpt` is `U32.to_nat(m)`, which is opaque,
+# so the top-level lemma carries it and this one matches it.
+def PS.cpt_go_all(+K: Nat, +i: U32, +m: U32, +src: U32, +dst: U32, +n: Nat,
+    +d: Nat, +m0: EV.EV.Tr, +hdm: EV.EV.TDepth(d, m0),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hzd: {Arr.Arr.u32_zero_from(d, dst) == True{} : Bool},
+    +hzs: {Arr.Arr.u32_zero_from(d, src) == True{} : Bool},
+    +hdpow: {Nat.is_lt(Nat.add(U32.to_nat(dst), U32.to_nat(m)), FT.FT.pow2(d))
+             == True{} : Bool},
+    +hspow: {Nat.is_lt(Nat.add(U32.to_nat(src), U32.to_nat(m)), FT.FT.pow2(d))
+             == True{} : Bool},
+    +hdisj: {Nat.is_le(Nat.add(U32.to_nat(dst), U32.to_nat(m)), U32.to_nat(src))
+             == True{} : Bool},
+    +hnk: {Nat.add(n, K) == U32.to_nat(m) : Nat},
+    +hnpow: {Nat.is_lt(n, FT.FT.pow2(d)) == True{} : Bool},
+    a2: Array<U32>, +v: U32, b: Bool,
+    +eb: {b == U32.is_ge(U32.inc(i), m) : Bool},
+    inv: PS.cpt_inv(i, src, dst, n, m0, a2, v)) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    {EV.EV.view(r) == PS.cpy(m0, m0, src, dst, U32.to_nat(m)) : EV.EV.Tr}>:
+  match K:
+    case 0n:
+      Arr.DPair{+evn, +r1} = inv
+      Arr.DPair{+ei, +r2} = r1
+      +enm : {n == U32.to_nat(m) : Nat} =
+        Equal.trans(Nat, n, Nat.add(n, 0n), U32.to_nat(m),
+          Equal.sym(Nat, Nat.add(n, 0n), n, NatProof.NatPrf.add_zero(n)), hnk)
+      +ecp : {PS.cpy(m0, m0, src, dst, n)
+              == PS.cpy(m0, m0, src, dst, U32.to_nat(m)) : EV.EV.Tr} =
+        Equal.cong(Nat, EV.EV.Tr, z => PS.cpy(m0, m0, src, dst, z), n,
+          U32.to_nat(m), enm)
+      (a2, Equal.trans(EV.EV.Tr, EV.EV.view(a2), PS.cpy(m0, m0, src, dst, n),
+        PS.cpy(m0, m0, src, dst, U32.to_nat(m)), evn, ecp))
+    case 1n+j:
+      PS.cpt_pos(j, i, m, src, dst, n, d, m0, hdm, hlt, hd30, hzd, hzs, hdpow,
+        hspow, hdisj, hnk, hnpow, a2, v, b, eb, inv)
+
+# `cpt` itself: the first cell is read before the loop, then the loop copies the
+# rest. The result's view is the whole range.
+def PS.cpt_ok(a: Array<U32>, +src: U32, +dst: U32, +m: U32, +d: Nat,
+    +m0: EV.EV.Tr, +hdm: EV.EV.TDepth(d, m0),
+    +hev: {EV.EV.view(a) == m0 : EV.EV.Tr},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hzd: {Arr.Arr.u32_zero_from(d, dst) == True{} : Bool},
+    +hzs: {Arr.Arr.u32_zero_from(d, src) == True{} : Bool},
+    +hdpow: {Nat.is_lt(Nat.add(U32.to_nat(dst), U32.to_nat(m)), FT.FT.pow2(d))
+             == True{} : Bool},
+    +hspow: {Nat.is_lt(Nat.add(U32.to_nat(src), U32.to_nat(m)), FT.FT.pow2(d))
+             == True{} : Bool},
+    +hdisj: {Nat.is_le(Nat.add(U32.to_nat(dst), U32.to_nat(m)), U32.to_nat(src))
+             == True{} : Bool}) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    {EV.EV.view(r) == PS.cpy(m0, m0, src, dst, U32.to_nat(m)) : EV.EV.Tr}>:
+  TW.TW.read_use(
+    q => Sigma<&1, &1, Array<U32>, r =>
+      {EV.EV.view(r) == PS.cpy(m0, m0, src, dst, U32.to_nat(m)) : EV.EV.Tr}>,
+    a, src, m0, hev,
+    a2 => w => e0 => evw => ew =>
+      +ev0 : {EV.EV.view(a2) == PS.cpy(m0, m0, src, dst, 0n) : EV.EV.Tr} =
+        Equal.trans(EV.EV.Tr, EV.EV.view(a2), m0, PS.cpy(m0, m0, src, dst, 0n),
+          evw, {==})
+      +ev1 : {w == EV.EV.vget(m0, U32.add(src, U32.from_nat(0n))) : U32} =
+        Equal.trans(U32, w, EV.EV.vget(m0, src),
+          EV.EV.vget(m0, U32.add(src, U32.from_nat(0n))), ew,
+          Equal.cong(U32, U32, z => EV.EV.vget(m0, z), src,
+            U32.add(src, U32.from_nat(0n)),
+            Equal.sym(U32, U32.add(src, U32.from_nat(0n)), src,
+              PS.add_zero_r(src))))
+      +inv0 : PS.cpt_inv(0, src, dst, 0n, m0, a2, w) =
+        Arr.DPair{ev0, Arr.DPair{{==}, Arr.DPair{ev1, Arr.DPair{{==}, {==}}}}}
+      +hnk0 : {Nat.add(0n, U32.to_nat(m)) == U32.to_nat(m) : Nat} = {==}
+      +hnpow0 : {Nat.is_lt(0n, FT.FT.pow2(d)) == True{} : Bool} =
+        PS.nlt_zero_of_pos(FT.FT.pow2(d), FT.FT.pow2_pos(d))
+      PS.cpt_go_all(U32.to_nat(m), 0, m, src, dst, 0n, d, m0, hdm, hlt, hd30,
+        hzd, hzs, hdpow, hspow, hdisj, hnk0, hnpow0, a2, w,
+        U32.is_ge(U32.inc(0), m), {==}, inv0))
