@@ -13128,3 +13128,106 @@ def KU.tbl_pos(+t: EV.EV.Tr, +p1: U32, +p2: U32, +c: U32, +gg: U32,
   %h : KU.TblOk(t, _, c, gg, R)
   e
 
+def KU.step_f9(+t: EV.EV.Tr, +S: +List<+List<Nat>>, +c: U32, +gg: U32,
+    +kn: U32, +f: Nat, +j: U32, +o: U32, s: KU.St,
+    rp: Array<U32> & U32, +m: EV.EV.Tr,
+    +eW: {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, rp)) == m : EV.EV.Tr},
+    next: @q: Array<U32> & U32 ->
+      {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, q))
+       == KU.rowSet(EV.EV.vset(m, K.kcell(c, gg),
+            KU.resPr(KU.prj(s), kn)), c, gg, 0, KU.prj(s))
+       : EV.EV.Tr} ->
+      KU.G(t, S, c, gg, kn, f, 17, j, o, s, q)) ->
+  KU.G(t, S, c, gg, kn, 1n+f, 9, j, o, s, rp):
+  match s:
+    case St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      (a2p, vv) = rp
+      +s0 : KU.St = St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+        e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}
+      +pr : KU.Pr = KU.prj(s0)
+      +ev : {EV.EV.view(a2p) == m : EV.EV.Tr} = eW
+      TW.TW.set_use(
+        b => KU.G(t, S, c, gg, kn, f, 17, j, o, s0,
+          Array.get(U32, KU.rowArr(b, c, gg, 0, pr), 0)),
+        a2p, K.kcell(c, gg), KU.resPr(pr, kn), m, eW,
+        a3 => e3 => ev3 =>
+          KU.row_read_use(t, S, c, gg, kn, f, 17, j, o, s0, a3, 0,
+            pr, EV.EV.vset(m, K.kcell(c, gg), KU.resPr(pr, kn)), ev3,
+            a10 => +v10 => ev10 => next((a10, v10), ev10)))
+
+def KU.step_f17(+t: EV.EV.Tr, +S: +List<+List<Nat>>, +c: U32, +gg: U32,
+    +kn: U32, +f: Nat, +j: U32, +o: U32, s: KU.St,
+    rp: Array<U32> & U32, +m: EV.EV.Tr,
+    +eW: {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, rp)) == m : EV.EV.Tr},
+    next: @q: Array<U32> & U32 ->
+      {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, q))
+       == KU.rowSet(m, c, gg, 1, KU.prj(s)) : EV.EV.Tr} ->
+      KU.G(t, S, c, gg, kn, f, 18, j, o, s, q)) ->
+  KU.G(t, S, c, gg, kn, 1n+f, 17, j, o, s, rp):
+  match s:
+    case St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      (a2p, vv) = rp
+      +s0 : KU.St = St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+        e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}
+      KU.row_read_use(t, S, c, gg, kn, f, 18, j, o, s0, a2p, 1,
+        KU.prj(s0), m, eW,
+        a10 => +v10 => ev10 => next((a10, v10), ev10))
+
+def KU.step_f18(+t: EV.EV.Tr, +S: +List<+List<Nat>>, +c: U32, +gg: U32,
+    +kn: U32, +f: Nat, +j: U32, +o: U32, s: KU.St,
+    rp: Array<U32> & U32, +m: EV.EV.Tr,
+    +eW: {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, rp)) == m : EV.EV.Tr},
+    next: @q: Array<U32> & U32 ->
+      {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, q))
+       == KU.rowSet(m, c, gg, 2, KU.prj(s)) : EV.EV.Tr} ->
+      KU.G(t, S, c, gg, kn, f, 19, j, o, s, q)) ->
+  KU.G(t, S, c, gg, kn, 1n+f, 18, j, o, s, rp):
+  match s:
+    case St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      (a2p, vv) = rp
+      +s0 : KU.St = St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+        e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}
+      KU.row_read_use(t, S, c, gg, kn, f, 19, j, o, s0, a2p, 2,
+        KU.prj(s0), m, eW,
+        a10 => +v10 => ev10 => next((a10, v10), ev10))
+
+def KU.step_f19(+t: EV.EV.Tr, +S: +List<+List<Nat>>, +c: U32, +gg: U32,
+    +kn: U32, +f: Nat, +j: U32, +o: U32, s: KU.St,
+    rp: Array<U32> & U32, +m: EV.EV.Tr,
+    +eW: {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, rp)) == m : EV.EV.Tr},
+    next: @q: Array<U32> & U32 ->
+      {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, q))
+       == KU.rowSet(m, c, gg, 3, KU.prj(s)) : EV.EV.Tr} ->
+      KU.G(t, S, c, gg, kn, f, 20, j, o, s, q)) ->
+  KU.G(t, S, c, gg, kn, 1n+f, 19, j, o, s, rp):
+  match s:
+    case St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      (a2p, vv) = rp
+      +s0 : KU.St = St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+        e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}
+      KU.row_read_use(t, S, c, gg, kn, f, 20, j, o, s0, a2p, 3,
+        KU.prj(s0), m, eW,
+        a10 => +v10 => ev10 => next((a10, v10), ev10))
+
+def KU.step_f20(+t: EV.EV.Tr, +S: +List<+List<Nat>>, +c: U32, +gg: U32,
+    +kn: U32, +f: Nat, +j: U32, +o: U32, s: KU.St,
+    rp: Array<U32> & U32, +m: EV.EV.Tr,
+    +eW: {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, rp)) == m : EV.EV.Tr},
+    next: @q: Array<U32> & U32 ->
+      {EV.EV.view(Arr.Arr.fst(Array<U32>, U32, q))
+       == KU.rowSet(m, c, gg, 4, KU.prj(s)) : EV.EV.Tr} ->
+      KU.G(t, S, c, gg, kn, f, 11, j, o, s, q)) ->
+  KU.G(t, S, c, gg, kn, 1n+f, 20, j, o, s, rp):
+  match s:
+    case St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      (a2p, vv) = rp
+      +s0 : KU.St = St{cand, m0, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+        e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}
+      KU.row_read_use(t, S, c, gg, kn, f, 11, j, o, s0, a2p, 4,
+        KU.prj(s0), m, eW,
+        a10 => +v10 => ev10 => next((a10, v10), ev10))
