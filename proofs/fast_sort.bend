@@ -8361,3 +8361,197 @@ def PS.tak_app1(xs: +List<PS.Tri>, ys: +List<PS.Tri>) ->
       Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => hd <> z,
         PS.tak(1n+PS.len(tl), PS.app(tl, ys)), PS.app(tl, PS.tak(1n, ys)),
         PS.tak_app1(tl, ys))
+
+# ---------------------------------------------------------------------------
+# The sort loop's turns: list and bound helpers
+# ---------------------------------------------------------------------------
+#
+# A turn moves the loop from slot jn to jn+1, and the fuel drops by a turn.
+# The helpers below are the list arithmetic of the prefix at that move: taking
+# at least the whole list is the list, a list of at most one tuple is its own
+# sort, and the bit bound of the buffer's tuples survives both the sort of a
+# prefix and the insertion of one tuple.
+
+def PS.band_comm(a: Bool, b: Bool) ->
+  {Bool.and(a, b) == Bool.and(b, a) : Bool}:
+  match a b:
+    case True{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case False{} True{}:
+      {==}
+    case False{} False{}:
+      {==}
+
+def PS.band_assoc(a: Bool, b: Bool, c: Bool) ->
+  {Bool.and(a, Bool.and(b, c)) == Bool.and(Bool.and(a, b), c) : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+# A true second disjunct makes the disjunction true.
+def PS.bool_or_r(+a: Bool, +b: Bool,
+    +hb: {b == True{} : Bool}) ->
+  {Bool.or(a, b) == True{} : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      hb
+
+# Taking at least the whole list is the list.
+def PS.tak_all(+c: Nat, +xs: +List<PS.Tri>,
+    +h: {Nat.is_le(PS.len(xs), c) == True{} : Bool}) ->
+  {PS.tak(c, xs) == xs : +List<PS.Tri>}:
+  match c xs:
+    case 0n Nil{}:
+      {==}
+    case 0n Con{+hd, +tl}:
+      Empty.absurd({PS.tak(0n, Con{hd, tl}) == Con{hd, tl} : +List<PS.Tri>},
+        Logic.Proof.false_ne_true(h))
+    case 1n++cp Nil{}:
+      {==}
+    case 1n++cp Con{+hd, +tl}:
+      Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => hd <> z,
+        PS.tak(cp, tl), tl,
+        PS.tak_all(cp, tl, NatProof.Nat.is_le_succ_inv(PS.len(tl), cp, h)))
+
+# The sort of the first tuple of a non-empty list is that tuple.
+def PS.isort_one(+xs: +List<PS.Tri>,
+    +h: {Nat.is_le(1n, PS.len(xs)) == True{} : Bool}) ->
+  {PS.isort(PS.tak(1n, xs)) == PS.nth(0n, xs) <> Nil{} : +List<PS.Tri>}:
+  match xs:
+    case Nil{}:
+      Empty.absurd(
+        {PS.isort(PS.tak(1n, Nil{})) == PS.nth(0n, Nil{}) <> Nil{}
+         : +List<PS.Tri>}, Logic.Proof.false_ne_true(h))
+    case Con{+hd, +tl}:
+      {==}
+
+# A list of length zero is empty.
+def PS.len_nil(xs: +List<PS.Tri>,
+    +h: {Nat.is_le(PS.len(xs), 0n) == True{} : Bool}) ->
+  {xs == Nil{} : +List<PS.Tri>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+hd, +tl}:
+      Empty.absurd({Con{hd, tl} == Nil{} : +List<PS.Tri>},
+        Logic.Proof.false_ne_true(h))
+
+# A list of at most one tuple is its own sort.
+def PS.isort_le1(+xs: +List<PS.Tri>,
+    +h: {Nat.is_le(PS.len(xs), 1n) == True{} : Bool}) ->
+  {PS.isort(xs) == xs : +List<PS.Tri>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+hd, +tl}:
+      +hn : {tl == Nil{} : +List<PS.Tri>} =
+        PS.len_nil(tl, NatProof.Nat.is_le_succ_inv(PS.len(tl), 0n, h))
+      Equal.trans(+List<PS.Tri>, PS.isort(Con{hd, tl}),
+        PS.fold(Nil{}, hd <> Nil{}), Con{hd, tl},
+        Equal.trans(+List<PS.Tri>, PS.isort(Con{hd, tl}),
+          PS.fold(tl, hd <> Nil{}), PS.fold(Nil{}, hd <> Nil{}),
+          {==},
+          Equal.cong(+List<PS.Tri>, +List<PS.Tri>,
+            z => PS.fold(z, hd <> Nil{}), tl, Nil{}, hn)),
+        Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => hd <> z, Nil{}, tl,
+          Equal.sym(+List<PS.Tri>, tl, Nil{}, hn)))
+
+# Every tuple of a list inside the bit bound keeps the bound at the insertion.
+def PS.zfall_ins(+xs: +List<PS.Tri>, +x: PS.Tri, b: Bool,
+    +eb: {PS.gt_hd(xs, x) == b : Bool}, +d: Nat,
+    +hz: {PS.zfall(d, xs) == True{} : Bool},
+    +hx: {PS.zf3d(d, x) == True{} : Bool}) ->
+  {PS.zfall(d, PS.ins(x, xs)) == True{} : Bool}:
+  match xs b:
+    case Nil{} _:
+      Equal.trans(Bool, PS.zfall(d, x <> Nil{}), PS.zf3d(d, x), True{},
+        Arr.Arr.bool_and_true_r(PS.zf3d(d, x)), hx)
+    case Con{+k, +u} True{}:
+      +e0 : {PS.ins(x, Con{k, u})
+             == PS.ifl(x <> (k <> u), True{}, k <> PS.ins(x, u))
+             : +List<PS.Tri>} =
+        PS.ins_step(x, k, u, True{}, eb)
+      Equal.trans(Bool, PS.zfall(d, PS.ins(x, Con{k, u})),
+        PS.zfall(d, x <> (k <> u)), True{},
+        Equal.cong(+List<PS.Tri>, Bool, y => PS.zfall(d, y),
+          PS.ins(x, Con{k, u}),
+          PS.ifl(x <> (k <> u), True{}, k <> PS.ins(x, u)), e0),
+        Logic.Proof.and_intro(PS.zf3d(d, x), PS.zfall(d, Con{k, u}), hx, hz))
+    case Con{+k, +u} False{}:
+      +e0 : {PS.ins(x, Con{k, u})
+             == PS.ifl(x <> (k <> u), False{}, k <> PS.ins(x, u))
+             : +List<PS.Tri>} =
+        PS.ins_step(x, k, u, False{}, eb)
+      Equal.trans(Bool, PS.zfall(d, PS.ins(x, Con{k, u})),
+        PS.zfall(d, k <> PS.ins(x, u)), True{},
+        Equal.cong(+List<PS.Tri>, Bool, y => PS.zfall(d, y),
+          PS.ins(x, Con{k, u}),
+          PS.ifl(x <> (k <> u), False{}, k <> PS.ins(x, u)), e0),
+        Logic.Proof.and_intro(PS.zf3d(d, k), PS.zfall(d, PS.ins(x, u)),
+          Logic.Proof.and_true_l(PS.zf3d(d, k), PS.zfall(d, u), hz),
+          PS.zfall_ins(u, x, PS.gt_hd(u, x), {==}, d,
+            Logic.Proof.and_true_r(PS.zf3d(d, k), PS.zfall(d, u), hz), hx)))
+
+# The fold of the insertion keeps the bound.
+def PS.zfall_fold(+xs: +List<PS.Tri>, +acc: +List<PS.Tri>, +d: Nat,
+    +ha: {PS.zfall(d, acc) == True{} : Bool},
+    +hx: {PS.zfall(d, xs) == True{} : Bool}) ->
+  {PS.zfall(d, PS.fold(xs, acc)) == True{} : Bool}:
+  match xs:
+    case Nil{}:
+      ha
+    case Con{+hd, +tl}:
+      PS.zfall_fold(tl, PS.ins(hd, acc), d,
+        PS.zfall_ins(acc, hd, PS.gt_hd(acc, hd), {==}, d, ha,
+          Logic.Proof.and_true_l(PS.zf3d(d, hd), PS.zfall(d, tl), hx)),
+        Logic.Proof.and_true_r(PS.zf3d(d, hd), PS.zfall(d, tl), hx))
+
+# The pure sort keeps the bound.
+def PS.zfall_isort(+xs: +List<PS.Tri>, +d: Nat,
+    +hx: {PS.zfall(d, xs) == True{} : Bool}) ->
+  {PS.zfall(d, PS.isort(xs)) == True{} : Bool}:
+  PS.zfall_fold(xs, Nil{}, d, {==}, hx)
+
+# A prefix keeps the bound.
+def PS.zfall_tak(c: Nat, +xs: +List<PS.Tri>, +d: Nat,
+    +hx: {PS.zfall(d, xs) == True{} : Bool}) ->
+  {PS.zfall(d, PS.tak(c, xs)) == True{} : Bool}:
+  match c xs:
+    case 0n _:
+      {==}
+    case 1n++cp Nil{}:
+      {==}
+    case 1n++cp Con{+hd, +tl}:
+      Logic.Proof.and_intro(PS.zf3d(d, hd), PS.zfall(d, PS.tak(cp, tl)),
+        Logic.Proof.and_true_l(PS.zf3d(d, hd), PS.zfall(d, tl), hx),
+        PS.zfall_tak(cp, tl, d,
+          Logic.Proof.and_true_r(PS.zf3d(d, hd), PS.zfall(d, tl), hx)))
+
+# A cell outside a region is outside every smaller region at the same start.
+def PS.outside_shrink(+x: U32, +base: U32, +c1: Nat, +c2: Nat,
+    +hc: {Nat.is_le(c2, c1) == True{} : Bool},
+    +ho: {PS.outside(x, base, c1) == True{} : Bool}) ->
+  {PS.outside(x, base, c2) == True{} : Bool}:
+  +hml : {Nat.is_le(Nat.mul(c2, 3n), Nat.mul(c1, 3n)) == True{} : Bool} =
+    CB.CB.is_le_mul_l(c2, c1, 3n, hc)
+  +had : {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(c2, 3n)),
+                  Nat.add(U32.to_nat(base), Nat.mul(c1, 3n)))
+          == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(Nat.mul(c2, 3n), Nat.mul(c1, 3n),
+      U32.to_nat(base), hml)
+  PS.or_elim({PS.outside(x, base, c2) == True{} : Bool},
+    Nat.is_lt(U32.to_nat(x), U32.to_nat(base)),
+    Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(c1, 3n)), U32.to_nat(x)),
+    ho,
+    hl => PS.bool_or_l(Nat.is_lt(U32.to_nat(x), U32.to_nat(base)),
+      Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(c2, 3n)), U32.to_nat(x)), hl),
+    hr => PS.bool_or_r(Nat.is_lt(U32.to_nat(x), U32.to_nat(base)),
+      Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(c2, 3n)), U32.to_nat(x)),
+      NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(base), Nat.mul(c2, 3n)),
+        Nat.add(U32.to_nat(base), Nat.mul(c1, 3n)), U32.to_nat(x), had, hr)))
