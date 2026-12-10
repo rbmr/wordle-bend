@@ -6014,6 +6014,23 @@ def PS.ins_halt(+p: PS.Ph, +k: U32, +klb: U32, +kex: U32, +kg: U32,
     PS.GenS(0n, p, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0),
     Logic.Proof.false_ne_true(hz))
 
+# The frame of a tuple write, with the three apartness facts in the shape
+# `PS.out_ne` returns them.
+def PS.frame3(+d: Nat, +m: EV.EV.Tr, +i: U32, +y: PS.Tri, +x: U32,
+    +hd: EV.EV.TDepth(d, m),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hz0: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +hz1: {Arr.Arr.u32_zero_from(d, U32.inc(i)) == True{} : Bool},
+    +hz2: {Arr.Arr.u32_zero_from(d, U32.inc(U32.inc(i))) == True{} : Bool},
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    hne: {U32.is_eq(i, x) == False{} : Bool} &
+         ({U32.is_eq(U32.inc(i), x) == False{} : Bool} &
+          {U32.is_eq(U32.inc(U32.inc(i)), x) == False{} : Bool})) ->
+  {EV.EV.vget(PS.vset3(m, i, y), x) == EV.EV.vget(m, x) : U32}:
+  (n0, r12) = hne
+  (n1, n2) = r12
+  PS.vset3_frame(d, m, i, y, x, hd, hlt, hz0, hz1, hz2, hzx, n0, n1, n2)
+
 # ---------------------------------------------------------------------------
 # Phase 5: the key's slot
 # ---------------------------------------------------------------------------
@@ -6050,10 +6067,7 @@ def PS.p5_code(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
     +hkb: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(kn, 3n)), 2n),
             FT.FT.pow2(d)) == True{} : Bool},
     +hknx: {Nat.is_lt(kn, 1n+j) == True{} : Bool},
-    +n0: {U32.is_eq(U32.add(base, U32.mul(k, 3)), x) == False{} : Bool},
-    +n1: {U32.is_eq(U32.inc(U32.add(base, U32.mul(k, 3))), x) == False{} : Bool},
-    +n2: {U32.is_eq(U32.inc(U32.inc(U32.add(base, U32.mul(k, 3)))), x)
-          == False{} : Bool},
+    +hout: {PS.outside(x, base, 1n+j) == True{} : Bool},
     +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool}) ->
   PS.GenS(1n+f, P5{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x,
     m0):
@@ -6074,6 +6088,11 @@ def PS.p5_code(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
     PS.slot1_zf(d, dst, B, hlt, hz0, ei, hkb)
   +hz2 : {Arr.Arr.u32_zero_from(d, U32.inc(U32.inc(dst))) == True{} : Bool} =
     PS.slot2_zf(d, dst, B, hlt, hd30, hz0, ei, hkb)
+  hne : {U32.is_eq(dst, x) == False{} : Bool} &
+      ({U32.is_eq(U32.inc(dst), x) == False{} : Bool} &
+       {U32.is_eq(U32.inc(U32.inc(dst)), x) == False{} : Bool}) =
+    PS.out_ne(d, base, 1n+j, kn, dst, B, U32.to_nat(base), x, hlt, hd30, hz0, ei,
+      {==}, hknx, {==}, hout)
   TW.TW.set_use(
     q => PS.GenS(1n+f, P5{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j,
       xs, x, m0),
@@ -6113,8 +6132,7 @@ def PS.p5_code(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
                     PS.vset3(m, dst, key), evk), el)
               +nf : {EV.EV.vget(PS.vset3(m, dst, key), x) == EV.EV.vget(m, x)
                      : U32} =
-                PS.vset3_frame(d, m, dst, key, x, hd, hlt, hz0, hz1, hz2, hzx,
-                  n0, n1, n2)
+                PS.frame3(d, m, dst, key, x, hd, hlt, hz0, hz1, hz2, hzx, hne)
               +ef : {EV.EV.vget(EV.EV.view(b3), x) == EV.EV.vget(m0, x) : U32} =
                 Equal.trans(U32, EV.EV.vget(EV.EV.view(b3), x),
                   EV.EV.vget(PS.vset3(m, dst, key), x), EV.EV.vget(m0, x),
@@ -6712,3 +6730,42 @@ def PS.p2_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                 Array.get(U32, a, i2), (a1, w), e01)),
             c3(a1, w, inv3, PS.tgt_b(T{plb, v, w}, T{klb, kex, kg}),
               {==})))
+
+# The fuel of the last shift: phase 4 with one slot to go hands the loop to
+# phase 5 with none.
+def PS.need_last() ->
+  {Nat.is_lt(Nat.add(Nat.mul(0n, 8n), 27n),
+             Nat.add(Nat.mul(1n+0n, 8n), 28n)) == True{} : Bool}:
+  Equal.trans(Bool,
+    Nat.is_lt(Nat.add(Nat.mul(0n, 8n), 27n),
+      Nat.add(Nat.mul(1n+0n, 8n), 28n)),
+    Nat.is_lt(27n, 36n), True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(27n, z),
+      Nat.add(Nat.add(8n, 0n), 28n), Nat.add(8n, 28n),
+      Equal.cong(Nat, Nat, z => Nat.add(z, 28n), Nat.add(8n, 0n), 8n,
+        NatProof.NatPrf.add_zero(8n))),
+    {==})
+
+# A cell below `2^d` is above zero.
+def PS.pow2_pos(+d: Nat) -> {Nat.is_lt(0n, FT.FT.pow2(d)) == True{} : Bool}:
+  NatProof.Nat.is_lt_le_trans(0n, 1n, FT.FT.pow2(d), {==}, FT.FT.pow2_pos(d))
+
+# The slot bound at slot 0 follows from the bound at any slot.
+def PS.hkb_zero(+kn: Nat, +base: U32, +d: Nat,
+    +h: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(kn, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(0n, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool}:
+  +h1 : {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(0n, 3n)),
+      Nat.add(U32.to_nat(base), Nat.mul(kn, 3n))) == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(Nat.mul(0n, 3n), Nat.mul(kn, 3n), U32.to_nat(base),
+      NatProof.Nat.is_le_zero_l(Nat.mul(kn, 3n)))
+  +h2 : {Nat.is_le(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(0n, 3n)), 2n),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(kn, 3n)), 2n))
+          == True{} : Bool} =
+    NatProof.Nat.is_le_add_r(Nat.add(U32.to_nat(base), Nat.mul(0n, 3n)),
+      Nat.add(U32.to_nat(base), Nat.mul(kn, 3n)), 2n, h1)
+  NatProof.Nat.is_le_lt_trans(
+    Nat.add(Nat.add(U32.to_nat(base), Nat.mul(0n, 3n)), 2n),
+    Nat.add(Nat.add(U32.to_nat(base), Nat.mul(kn, 3n)), 2n), FT.FT.pow2(d), h2,
+    h)
