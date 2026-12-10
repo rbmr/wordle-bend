@@ -5572,3 +5572,126 @@ def PS.out_ne(+d: Nat, +base: U32, +cnt: Nat, +kn: Nat, +i: U32, +B: Nat,
       hB2, hB1, e1, e2),
     hhi => PS.out_ne_hi(d, base, i, B, bn, cnt, kn, x, hlt, hd30, hz0, ei, ebn,
       hhi, hsep, hB2, hB1, e1, e2))
+
+# ---------------------------------------------------------------------------
+# The insertion's last write
+# ---------------------------------------------------------------------------
+#
+# Phase 5 writes the key into the slot the loop stopped at. The lemma below is
+# the whole phase: three writes of the tuple's cells, the tuple list result of
+# `PS.ins_write5` and the frame at one outside cell.
+
+# The result type of the insertion, as a named type family over the array.
+def PS.InsSigma(+j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32,
+    +kg: U32, +base: U32, +x: U32, +m0: EV.EV.Tr) -> Type:
+  Sigma<&1, &1, Array<U32>, r =>
+    PS.InsRes(j, xs, klb, kex, kg, base, x, m0, r)>
+
+# Write a whole tuple with three writes, handing back the view equality.
+def PS.set3_use(-ResT: Type, a: Array<U32>, +i: U32, +y: PS.Tri,
+    +m: EV.EV.Tr, +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @b: Array<U32> ->
+       {EV.EV.view(b) == PS.vset3(m, i, y) : EV.EV.Tr} -> ResT) -> ResT:
+  TW.TW.set_use(
+    q => ResT,
+    a, i, PS.lb(y), m, evm,
+    b1 => e1 => ev1 =>
+      TW.TW.set_use(
+        q => ResT,
+        b1, U32.inc(i), PS.xp(y), EV.EV.vset(m, i, PS.lb(y)), ev1,
+        b2 => e2 => ev2 =>
+          TW.TW.set_use(
+            q => ResT,
+            b2, U32.inc(U32.inc(i)), PS.gi(y),
+            EV.EV.vset(EV.EV.vset(m, i, PS.lb(y)), U32.inc(i), PS.xp(y)), ev2,
+            b3 => e3 => ev3 =>
+              k(b3, Equal.trans(EV.EV.Tr, EV.EV.view(b3),
+                EV.EV.vset(EV.EV.vset(EV.EV.vset(m, i, PS.lb(y)),
+                  U32.inc(i), PS.xp(y)), U32.inc(U32.inc(i)), PS.gi(y)),
+                PS.vset3(m, i, y), ev3, {==})))))
+
+def PS.mkInsRes(+j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32,
+    +kg: U32, +base: U32, +x: U32, +m0: EV.EV.Tr, r: Array<U32>,
+    el: {PS.tris(EV.EV.view(r), base, 1n+j) == PS.ins(T{klb, kex, kg}, xs)
+         : +List<PS.Tri>},
+    ef: {EV.EV.vget(EV.EV.view(r), x) == EV.EV.vget(m0, x) : U32}) ->
+  Sigma<&1, &1, Array<U32>, q =>
+    PS.InsRes(j, xs, klb, kex, kg, base, x, m0, q)>:
+  (r, (el, ef))
+
+def PS.ins_p5(+d: Nat, +m: EV.EV.Tr, +hd: EV.EV.TDepth(d, m),
+    a: Array<U32>, +ev: {EV.EV.view(a) == m : EV.EV.Tr}, +v: U32,
+    +base: U32, +klb: U32, +kex: U32, +kg: U32,
+    +x: U32, +m0: EV.EV.Tr, +fr: {EV.EV.vget(m, x) == EV.EV.vget(m0, x) : U32},
+    +j: Nat, +xs: +List<PS.Tri>, +ht: PS.Tri, +kn: Nat,
+    +hlen: {PS.len(xs) == j : Nat},
+    +hknj: {Nat.is_le(kn, j) == True{} : Bool},
+    +hcontent: {PS.tris(m, base, 1n+j)
+                == PS.app(PS.tak(kn, xs), ht <> PS.drp(kn, xs))
+                : +List<PS.Tri>},
+    +hg: {PS.gt_all(T{klb, kex, kg}, PS.drp(kn, xs)) == True{} : Bool},
+    +hl: {PS.le_all(T{klb, kex, kg}, PS.tak(kn, xs)) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
+    +p: Nat, +hp: {Nat.is_le(Nat.add(p, 2n), 31n) == True{} : Bool},
+    +hcnt: {Nat.is_lt(1n+j, FT.FT.pow2(p)) == True{} : Bool},
+    +h3d: {Nat.is_le(Nat.mul(1n+j, 3n), FT.FT.pow2(d)) == True{} : Bool},
+    +hbd: {Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(1n+j, 3n)),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +hknp: {Nat.is_lt(kn, FT.FT.pow2(p)) == True{} : Bool},
+    +hk3: {Nat.is_lt(Nat.mul(kn, 3n), FT.FT.pow2(d)) == True{} : Bool},
+    +hkb: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(kn, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +hknx: {Nat.is_lt(kn, 1n+j) == True{} : Bool},
+    +n0: {U32.is_eq(U32.add(base, U32.mul(U32.from_nat(kn), 3)), x) == False{}
+         : Bool},
+    +n1: {U32.is_eq(U32.inc(U32.add(base, U32.mul(U32.from_nat(kn), 3))), x)
+          == False{} : Bool},
+    +n2: {U32.is_eq(U32.inc(U32.inc(U32.add(base, U32.mul(U32.from_nat(kn), 3)))),
+          x) == False{} : Bool},
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool}) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    PS.InsRes(j, xs, klb, kex, kg, base, x, m0, r)>:
+  +key : PS.Tri = T{klb, kex, kg}
+  +dst : U32 = U32.add(base, U32.mul(U32.from_nat(kn), 3))
+  +B : Nat = Nat.add(U32.to_nat(base), Nat.mul(kn, 3n))
+  +ei : {U32.to_nat(dst) == B : Nat} =
+    PS.dst_nat(d, base, kn, p, hlt, hd30, hzb, hp, hknp, hk3)
+  +hz0 : {Arr.Arr.u32_zero_from(d, dst) == True{} : Bool} =
+    PS.slot0_zf(d, dst, B, hlt, ei, hkb)
+  +hz1 : {Arr.Arr.u32_zero_from(d, U32.inc(dst)) == True{} : Bool} =
+    PS.slot1_zf(d, dst, B, hlt, hz0, ei, hkb)
+  +hz2 : {Arr.Arr.u32_zero_from(d, U32.inc(U32.inc(dst))) == True{} : Bool} =
+    PS.slot2_zf(d, dst, B, hlt, hd30, hz0, ei, hkb)
+  +hknlt : {Nat.is_lt(kn, 1n+j) == True{} : Bool} =
+    hknx
+  PS.set3_use(PS.InsSigma(j, xs, klb, kex, kg, base, x, m0),
+    a, dst, key, m, ev,
+    b3 => evk =>
+      +ekk : {EV.EV.view(b3) == PS.vset3(m, dst, key) : EV.EV.Tr} = evk
+      +el : {PS.tris(PS.vset3(m, dst, key), base, 1n+j)
+             == PS.ins(key, xs) : +List<PS.Tri>} =
+        PS.ins_write5(d, m, base, j, kn, ht, key, xs, hd, hlt, hd30,
+          hzb, p, hp, hcnt, h3d, hbd, hknlt, hknp, hk3, hkb, hcontent,
+          hg, hl, hlen)
+      +el2 : {PS.tris(EV.EV.view(b3), base, 1n+j)
+              == PS.ins(key, xs) : +List<PS.Tri>} =
+        Equal.trans(+List<PS.Tri>,
+          PS.tris(EV.EV.view(b3), base, 1n+j),
+          PS.tris(PS.vset3(m, dst, key), base, 1n+j), PS.ins(key, xs),
+          Equal.cong(EV.EV.Tr, +List<PS.Tri>,
+            z => PS.tris(z, base, 1n+j), EV.EV.view(b3),
+            PS.vset3(m, dst, key), ekk), el)
+      +nf : {EV.EV.vget(PS.vset3(m, dst, key), x) == EV.EV.vget(m, x) : U32} =
+        PS.vset3_frame(d, m, dst, key, x, hd, hlt, hz0, hz1, hz2, hzx,
+          n0, n1, n2)
+      +ef : {EV.EV.vget(EV.EV.view(b3), x) == EV.EV.vget(m0, x) : U32} =
+        Equal.trans(U32, EV.EV.vget(EV.EV.view(b3), x),
+          EV.EV.vget(PS.vset3(m, dst, key), x), EV.EV.vget(m0, x),
+          Equal.cong(EV.EV.Tr, U32, z => EV.EV.vget(z, x),
+            EV.EV.view(b3), PS.vset3(m, dst, key), ekk),
+          Equal.trans(U32, EV.EV.vget(PS.vset3(m, dst, key), x),
+            EV.EV.vget(m, x), EV.EV.vget(m0, x), nf, fr))
+      res = PS.mkInsRes(j, xs, klb, kex, kg, base, x, m0, b3, el2, ef)
+      res)
