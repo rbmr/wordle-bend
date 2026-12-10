@@ -2979,3 +2979,164 @@ def PS.cpt_ok(a: Array<U32>, +src: U32, +dst: U32, +m: U32, +d: Nat,
       PS.cpt_go_all(U32.to_nat(m), 0, m, src, dst, 0n, d, m0, hdm, hlt, hd30,
         hzd, hzs, hdpow, hspow, hdisj, hnk0, hnpow0, a2, w,
         U32.is_ge(U32.inc(0), m), {==}, inv0))
+
+# ---------------------------------------------------------------------------
+# Writing one tuple back into the buffer
+# ---------------------------------------------------------------------------
+#
+# A shift and the final write put the three keys of a tuple into the three
+# cells of a slot, in the code's order: `lb` first, then `exp`, then `g`. The
+# facts below read them back.
+
+# Write the three cells of a tuple at `i`.
+def PS.vset3(+m: EV.EV.Tr, +i: U32, +y: PS.Tri) -> EV.EV.Tr:
+  EV.EV.vset(EV.EV.vset(EV.EV.vset(m, i, PS.lb(y)), U32.inc(i), PS.xp(y)),
+    U32.inc(U32.inc(i)), PS.gi(y))
+
+# The first two of the three writes.
+def PS.vset2(+m: EV.EV.Tr, +i: U32, +y: PS.Tri) -> EV.EV.Tr:
+  EV.EV.vset(EV.EV.vset(m, i, PS.lb(y)), U32.inc(i), PS.xp(y))
+
+def PS.vset2_depth(+d: Nat, +m: EV.EV.Tr, +i: U32, +y: PS.Tri,
+    +hd: EV.EV.TDepth(d, m)) -> EV.EV.TDepth(d, PS.vset2(m, i, y)):
+  EV.EV.tdepth_vset(d, EV.EV.vset(m, i, PS.lb(y)), U32.inc(i), PS.xp(y),
+    EV.EV.tdepth_vset(d, m, i, PS.lb(y), hd))
+
+def PS.vset3_depth(+d: Nat, +m: EV.EV.Tr, +i: U32, +y: PS.Tri,
+    +hd: EV.EV.TDepth(d, m)) -> EV.EV.TDepth(d, PS.vset3(m, i, y)):
+  EV.EV.tdepth_vset(d, PS.vset2(m, i, y), U32.inc(U32.inc(i)), PS.gi(y),
+    PS.vset2_depth(d, m, i, y, hd))
+
+# A counter below `2^31` is below its own successor.
+def PS.ne_lt_inc(+x: U32,
+    +hz: {Arr.Arr.u32_zero_from(31n, x) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.inc(x))) == True{} : Bool}:
+  +e : {U32.to_nat(U32.inc(x)) == Nat.add(1n, U32.to_nat(x)) : Nat} =
+    FT.FT.u32_inc_to_nat(31n, x, {==}, hz)
+  Equal.trans(Bool, Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.inc(x))),
+    Nat.is_lt(U32.to_nat(x), Nat.add(1n, U32.to_nat(x))), True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(x), z),
+      U32.to_nat(U32.inc(x)), Nat.add(1n, U32.to_nat(x)), e),
+    NatProof.Nat.is_lt_succ_self(U32.to_nat(x)))
+
+# The next cell of a counter is a different cell.
+def PS.ne_inc(+x: U32,
+    +hz: {Arr.Arr.u32_zero_from(31n, x) == True{} : Bool}) ->
+  {U32.is_eq(x, U32.inc(x)) == False{} : Bool}:
+  PS.u32_ne_of_lt(x, U32.inc(x), PS.ne_lt_inc(x, hz))
+
+# The cell after the next one is above the counter.
+def PS.lt_inc2(+x: U32,
+    +hz: {Arr.Arr.u32_zero_from(31n, x) == True{} : Bool},
+    +hz1: {Arr.Arr.u32_zero_from(31n, U32.inc(x)) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.inc(U32.inc(x)))) == True{}
+   : Bool}:
+  +e1 : {U32.to_nat(U32.inc(U32.inc(x))) == Nat.add(1n, U32.to_nat(U32.inc(x)))
+         : Nat} =
+    FT.FT.u32_inc_to_nat(31n, U32.inc(x), {==}, hz1)
+  Equal.trans(Bool,
+    Nat.is_lt(U32.to_nat(x), U32.to_nat(U32.inc(U32.inc(x)))),
+    Nat.is_lt(U32.to_nat(x), Nat.add(1n, U32.to_nat(U32.inc(x)))), True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(x), z),
+      U32.to_nat(U32.inc(U32.inc(x))), Nat.add(1n, U32.to_nat(U32.inc(x))), e1),
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(x), U32.to_nat(U32.inc(x)),
+      Nat.add(1n, U32.to_nat(U32.inc(x))), PS.ne_lt_inc(x, hz),
+      NatProof.Nat.is_le_add_self_l(1n, U32.to_nat(U32.inc(x)))))
+
+# The last of the three writes holds the tuple's guess index.
+def PS.vset3_gi(+d: Nat, +m: EV.EV.Tr, +i: U32, +y: PS.Tri,
+    +hd: EV.EV.TDepth(d, m)) ->
+  {EV.EV.vget(PS.vset3(m, i, y), U32.inc(U32.inc(i))) == PS.gi(y) : U32}:
+  EV.EV.vget_vset_same(d, PS.vset2(m, i, y), U32.inc(U32.inc(i)), PS.gi(y),
+    PS.vset2_depth(d, m, i, y, hd))
+
+# The second write holds the tuple's expected value.
+def PS.vset3_xp(+d: Nat, +m: EV.EV.Tr, +i: U32, +y: PS.Tri,
+    +hd: EV.EV.TDepth(d, m),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hzi1: {Arr.Arr.u32_zero_from(31n, U32.inc(i)) == True{} : Bool},
+    +hzd1: {Arr.Arr.u32_zero_from(d, U32.inc(i)) == True{} : Bool},
+    +hzd2: {Arr.Arr.u32_zero_from(d, U32.inc(U32.inc(i))) == True{} : Bool}) ->
+  {EV.EV.vget(PS.vset3(m, i, y), U32.inc(i)) == PS.xp(y) : U32}:
+  Equal.trans(U32, EV.EV.vget(PS.vset3(m, i, y), U32.inc(i)),
+    EV.EV.vget(PS.vset2(m, i, y), U32.inc(i)), PS.xp(y),
+    EV.EV.vget_vset_diff(d, PS.vset2(m, i, y), U32.inc(U32.inc(i)), U32.inc(i),
+      PS.gi(y), PS.vset2_depth(d, m, i, y, hd), hlt, hzd2, hzd1,
+      PS.u32_ne_of_gt(U32.inc(U32.inc(i)), U32.inc(i),
+        PS.ne_lt_inc(U32.inc(i), hzi1))),
+    EV.EV.vget_vset_same(d, EV.EV.vset(m, i, PS.lb(y)), U32.inc(i), PS.xp(y),
+      EV.EV.tdepth_vset(d, m, i, PS.lb(y), hd)))
+
+# The first write holds the tuple's lower bound.
+def PS.vset3_lb(+d: Nat, +m: EV.EV.Tr, +i: U32, +y: PS.Tri,
+    +hd: EV.EV.TDepth(d, m),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hzi: {Arr.Arr.u32_zero_from(31n, i) == True{} : Bool},
+    +hzi1: {Arr.Arr.u32_zero_from(31n, U32.inc(i)) == True{} : Bool},
+    +hzd0: {Arr.Arr.u32_zero_from(d, i) == True{} : Bool},
+    +hzd1: {Arr.Arr.u32_zero_from(d, U32.inc(i)) == True{} : Bool},
+    +hzd2: {Arr.Arr.u32_zero_from(d, U32.inc(U32.inc(i))) == True{} : Bool}) ->
+  {EV.EV.vget(PS.vset3(m, i, y), i) == PS.lb(y) : U32}:
+  Equal.trans(U32, EV.EV.vget(PS.vset3(m, i, y), i),
+    EV.EV.vget(PS.vset2(m, i, y), i), PS.lb(y),
+    EV.EV.vget_vset_diff(d, PS.vset2(m, i, y), U32.inc(U32.inc(i)), i, PS.gi(y),
+      PS.vset2_depth(d, m, i, y, hd), hlt, hzd2, hzd0,
+        PS.u32_ne_of_gt(U32.inc(U32.inc(i)), i, PS.lt_inc2(i, hzi, hzi1))),
+    Equal.trans(U32, EV.EV.vget(PS.vset2(m, i, y), i),
+      EV.EV.vget(EV.EV.vset(m, i, PS.lb(y)), i), PS.lb(y),
+      EV.EV.vget_vset_diff(d, EV.EV.vset(m, i, PS.lb(y)), U32.inc(i), i,
+        PS.xp(y), EV.EV.tdepth_vset(d, m, i, PS.lb(y), hd), hlt, hzd1, hzd0,
+        PS.u32_ne_of_gt(U32.inc(i), i, PS.ne_lt_inc(i, hzi))),
+      EV.EV.vget_vset_same(d, m, i, PS.lb(y), hd)))
+
+# ---------------------------------------------------------------------------
+# The tuple list of a buffer: replacing one slot
+# ---------------------------------------------------------------------------
+#
+# The loops write the three cells of one slot, so the tuple list changes at that
+# slot only. The two facts below are the list side of that write.
+
+# Replacing a position below the length of an append.
+def PS.upd_snoc_lt(xs: +List<PS.Tri>, x: PS.Tri, k: Nat, +y: PS.Tri,
+    +hk: {Nat.is_lt(k, PS.len(xs)) == True{} : Bool}) ->
+  {PS.upd(k, y, PS.snoc(xs, x)) == PS.snoc(PS.upd(k, y, xs), x)
+   : +List<PS.Tri>}:
+  match xs k:
+    case Nil{} _:
+      Empty.absurd({PS.upd(k, y, PS.snoc(Nil{}, x))
+                    == PS.snoc(PS.upd(k, y, Nil{}), x) : +List<PS.Tri>},
+        PS.lt_zero(k, hk))
+    case Con{+h, +t} 0n:
+      {==}
+    case Con{+h, +t} 1n++kp:
+      Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => h <> z,
+        PS.upd(kp, y, PS.snoc(t, x)), PS.snoc(PS.upd(kp, y, t), x),
+        PS.upd_snoc_lt(t, x, kp, y, PS.lt_succ(kp, PS.len(t), hk)))
+
+# Replacing the last position of an append.
+def PS.upd_snoc_end(xs: +List<PS.Tri>, x: PS.Tri, +y: PS.Tri) ->
+  {PS.upd(PS.len(xs), y, PS.snoc(xs, x)) == PS.snoc(xs, y) : +List<PS.Tri>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => h <> z,
+        PS.upd(PS.len(t), y, PS.snoc(t, x)), PS.snoc(t, y),
+        PS.upd_snoc_end(t, x, y))
+
+# The tuple list of a buffer holds as many tuples as the slot count.
+def PS.upd_len(k: Nat, +y: PS.Tri, xs: +List<PS.Tri>,
+    +hk: {Nat.is_lt(k, PS.len(xs)) == True{} : Bool}) ->
+  {PS.len(PS.upd(k, y, xs)) == PS.len(xs) : Nat}:
+  match k xs:
+    case 0n Nil{}:
+      Empty.absurd({PS.len(PS.upd(0n, y, Nil{})) == PS.len(Nil{}) : Nat},
+        PS.lt_zero(0n, hk))
+    case 0n Con{+h, +t}:
+      {==}
+    case 1n++kp Nil{}:
+      Empty.absurd({PS.len(PS.upd(1n+kp, y, Nil{})) == PS.len(Nil{}) : Nat},
+        PS.lt_zero(1n+kp, hk))
+    case 1n++kp Con{+h, +t}:
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z), PS.len(PS.upd(kp, y, t)),
+        PS.len(t), PS.upd_len(kp, y, t, PS.lt_succ(kp, PS.len(t), hk)))
