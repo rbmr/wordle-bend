@@ -13,6 +13,8 @@ import ./array.bend as Arr
 import ./fast_u32.bend as FU
 import ./fast_arith.bend as FA
 import ./fast_tbl.bend as FT
+import ./fast_mul.bend as FM
+import ./classbound_nat.bend as CB
 import ./fast_geo.bend as GL
 import ./fast_view.bend as EV
 import ./fast_ttw.bend as TW
@@ -3363,3 +3365,113 @@ def PS.tri_at_vset3_same(+d: Nat, +m: EV.EV.Tr, +i: U32, +base: U32, +j: U32,
       EV.EV.vget(PS.vset3(m, i, y), U32.add(U32.add(base, U32.mul(j, 3)), 1)),
       EV.EV.vget(PS.vset3(m, i, y), U32.add(U32.add(base, U32.mul(j, 3)), 2)),
       PS.lb(y), PS.xp(y), PS.gi(y), ea, eb, eg), PS.tri_eta(y))
+
+# ---------------------------------------------------------------------------
+# Slot indexes and the tuple list
+# ---------------------------------------------------------------------------
+#
+# The loops address a slot as `base + 3j`. The list facts below compare slots
+# on the Nat side, where the three cells of one slot and the three cells of
+# another either are the same slot or are two apart, and they read a written
+# slot back. `PS.off u A` is the value of the `u`-th cell of a slot whose first
+# cell has value `A`.
+
+def PS.off(u: Nat, +A: Nat) -> Nat:
+  match u:
+    case 0n:
+      A
+    case 1n+up:
+      Nat.add(1n, PS.off(up, A))
+
+# A cell of a slot is at most its first cell plus the offset.
+def PS.off_le(+A: Nat, u: Nat) ->
+  {Nat.is_le(PS.off(u, A), Nat.add(A, u)) == True{} : Bool}:
+  match u:
+    case 0n:
+      Equal.trans(Bool, Nat.is_le(PS.off(0n, A), Nat.add(A, 0n)),
+        Nat.is_le(A, A), True{},
+        Equal.cong(Nat, Bool, z => Nat.is_le(A, z), Nat.add(A, 0n), A,
+          NatProof.NatPrf.add_zero(A)),
+        NatProof.Nat.is_le_refl(A))
+    case 1n++up:
+      Equal.trans(Bool,
+        Nat.is_le(PS.off(1n+up, A), Nat.add(A, 1n+up)),
+        Nat.is_le(Nat.add(1n, PS.off(up, A)), Nat.add(1n, Nat.add(A, up))),
+        True{},
+        Equal.cong(Nat, Bool,
+          z => Nat.is_le(Nat.add(1n, PS.off(up, A)), z),
+          Nat.add(A, 1n+up), Nat.add(1n, Nat.add(A, up)),
+          NatProof.NatPrf.add_succ(A, up)),
+        NatProof.Nat.is_le_add_l(PS.off(up, A), Nat.add(A, up), 1n,
+          PS.off_le(A, up)))
+
+# A slot's cells from its first cell on are at or above it.
+def PS.off_ge(+A: Nat, u: Nat) ->
+  {Nat.is_le(A, PS.off(u, A)) == True{} : Bool}:
+  match u:
+    case 0n:
+      NatProof.Nat.is_le_refl(A)
+    case 1n++up:
+      +h1 : {Nat.is_le(PS.off(up, A), Nat.add(PS.off(up, A), 1n))
+             == True{} : Bool} =
+        CB.CB.is_le_add_self_r(PS.off(up, A), 1n)
+      Equal.trans(Bool, Nat.is_le(A, Nat.add(1n, PS.off(up, A))),
+        Nat.is_le(A, Nat.add(PS.off(up, A), 1n)), True{},
+        Equal.cong(Nat, Bool, z => Nat.is_le(A, z), Nat.add(1n, PS.off(up, A)),
+          Nat.add(PS.off(up, A), 1n),
+          NatProof.NatPrf.add_comm(1n, PS.off(up, A))),
+        NatProof.Nat.is_le_trans(A, PS.off(up, A),
+          Nat.add(PS.off(up, A), 1n), PS.off_ge(A, up), h1))
+
+# The offset of one of the three cells of a slot is at most two.
+def PS.off_le2(+A: Nat, +u: Nat,
+    +hu: {Nat.is_le(u, 2n) == True{} : Bool}) ->
+  {Nat.is_le(PS.off(u, A), Nat.add(A, 2n)) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(PS.off(u, A), Nat.add(A, u), Nat.add(A, 2n),
+    PS.off_le(A, u), NatProof.Nat.is_le_add_l(u, 2n, A, hu))
+
+# `p` is below 32 when `p + 2 <= 31`.
+def PS.p_lt32(+p: Nat, +h: {Nat.is_le(Nat.add(p, 2n), 31n) == True{} : Bool}) ->
+  {Nat.is_lt(p, 32n) == True{} : Bool}:
+  PS.lt_of_le(p, Nat.add(p, 2n), 32n, CB.CB.is_le_add_self_r(p, 2n),
+    NatProof.Nat.is_le_lt_trans(Nat.add(p, 2n), 31n, 32n, h, {==}))
+
+# The literal three needs two bits.
+def PS.zf3() -> {Arr.Arr.u32_zero_from(2n, 3) == True{} : Bool}:
+  {==}
+
+# A value that fits in `d` bits with `d <= 30` is below `2^30`.
+def PS.lt30_zf(+d: Nat, +z: U32,
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hz: {Arr.Arr.u32_zero_from(d, z) == True{} : Bool}) ->
+  {U32.is_lt(z, 1073741824) == True{} : Bool}:
+  PS.u32_lt30_of_nat(d, z, hd30, hd, FT.FT.u32_to_nat_zero_from(d, z, hz))
+
+# Two slots two apart leave the three cells of the lower one below the start of
+# the higher one: from `k < j` the value `3k + 2` is below `3j`.
+def PS.mul3_gap(+k: Nat, +j: Nat,
+    +h: {Nat.is_lt(k, j) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(Nat.mul(k, 3n), 2n), Nat.mul(j, 3n)) == True{} : Bool}:
+  +hle : {Nat.is_le(1n+k, j) == True{} : Bool} = TW.TW.succ_le_of_lt(k, j, h)
+  +hml : {Nat.is_le(Nat.mul(1n+k, 3n), Nat.mul(j, 3n)) == True{} : Bool} =
+    CB.CB.is_le_mul_l(1n+k, j, 3n, hle)
+  +e3 : {Nat.mul(1n+k, 3n) == Nat.add(3n, Nat.mul(k, 3n)) : Nat} =
+    CB.CB.mul_add_l(1n, k, 3n)
+  +e3b : {Nat.mul(1n+k, 3n) == Nat.add(Nat.mul(k, 3n), 3n) : Nat} =
+    Equal.trans(Nat, Nat.mul(1n+k, 3n), Nat.add(3n, Nat.mul(k, 3n)),
+      Nat.add(Nat.mul(k, 3n), 3n), e3,
+      NatProof.NatPrf.add_comm(3n, Nat.mul(k, 3n)))
+  +hml2 : {Nat.is_le(Nat.add(Nat.mul(k, 3n), 3n), Nat.mul(j, 3n))
+           == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_le(Nat.add(Nat.mul(k, 3n), 3n), Nat.mul(j, 3n)),
+      Nat.is_le(Nat.mul(1n+k, 3n), Nat.mul(j, 3n)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_le(z, Nat.mul(j, 3n)),
+        Nat.add(Nat.mul(k, 3n), 3n), Nat.mul(1n+k, 3n),
+        Equal.sym(Nat, Nat.mul(1n+k, 3n), Nat.add(Nat.mul(k, 3n), 3n), e3b)),
+      hml)
+  +hlt23 : {Nat.is_lt(Nat.add(Nat.mul(k, 3n), 2n),
+      Nat.add(Nat.mul(k, 3n), 3n)) == True{} : Bool} =
+    FT.FT.nat_lt_add_l(2n, 3n, Nat.mul(k, 3n), {==})
+  NatProof.Nat.is_lt_le_trans(Nat.add(Nat.mul(k, 3n), 2n),
+    Nat.add(Nat.mul(k, 3n), 3n), Nat.mul(j, 3n), hlt23, hml2)
