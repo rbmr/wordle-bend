@@ -12,6 +12,7 @@ import ./nat.bend as NatProof
 import ./array.bend as Arr
 import ./fast_u32.bend as FU
 import ./fast_arith.bend as FA
+import ./fast_tbl.bend as FT
 import ./fast_geo.bend as GL
 import ./fast_view.bend as EV
 import ../src/fast/p12.bend as P
@@ -1847,3 +1848,144 @@ def PS.le_all_mono(c: Nat, xs: +List<PS.Tri>, +y: PS.Tri,
             PS.le_all_mono(cp, t, y, x, hxy,
               Logic.Proof.and_true_r(PS.le(k, y),
                 PS.le_all(y, PS.tak(cp, t)), h)))
+
+# ---------------------------------------------------------------------------
+# Cell indexes on the Nat side
+# ---------------------------------------------------------------------------
+#
+# The code walks the tuple buffer with `base + 3j`, so every read and write of
+# a slot is an index built with `U32.add` and `U32.from_nat`. The facts below
+# turn such an index into its Nat value, which is how the slot bounds and the
+# cell distinctness of the writes are stated.
+
+# Addition of a 32-bit word is commutative.
+def PS.add_comm_u32(+a: U32, +b: U32) ->
+  {U32.add(a, b) == U32.add(b, a) : U32}:
+  match a b:
+    case U32{+wa} U32{+wb}:
+      Equal.cong(Word(32n), U32, x => U32{x},
+        Word.adc(32n, wa, wb, False{}, False{}),
+        Word.adc(32n, wb, wa, False{}, False{}),
+        Word.add_comm(32n, wa, wb))
+
+# Adding zero on the right.
+def PS.add_zero_r(+a: U32) -> {U32.add(a, 0) == a : U32}:
+  match a:
+    case U32{+wa}:
+      Equal.cong(Word(32n), U32, x => U32{x},
+        Word.adc(32n, wa, Word.zero(32n), False{}, False{}), wa,
+        FA.FA.add_zero_r(32n, wa))
+
+# Adding an incremented value is the increment of the sum, on the left.
+def PS.add_inc_l(+a: U32, +b: U32) ->
+  {U32.add(U32.inc(a), b) == U32.inc(U32.add(a, b)) : U32}:
+  match a b:
+    case U32{+wa} U32{+wb}:
+      Equal.cong(Word(32n), U32, x => U32{x},
+        Word.adc(32n, Word.inc(32n, wa), wb, False{}, False{}),
+        Word.inc(32n, Word.adc(32n, wa, wb, False{}, False{})),
+        Equal.trans(Word(32n),
+          Word.adc(32n, Word.inc(32n, wa), wb, False{}, False{}),
+          Word.adc(32n, wa, wb, False{}, True{}),
+          Word.inc(32n, Word.adc(32n, wa, wb, False{}, False{})),
+          FT.FT.word_adc_inc_l(32n, wa, wb),
+          FT.FT.word_adc_carry_eq_inc(32n, wa, wb)))
+
+# Adding one on the right is the increment.
+def PS.add_inc_r(+a: U32, +b: U32) ->
+  {U32.add(a, U32.inc(b)) == U32.inc(U32.add(a, b)) : U32}:
+  Equal.trans(U32, U32.add(a, U32.inc(b)), U32.add(U32.inc(b), a),
+    U32.inc(U32.add(a, b)),
+    PS.add_comm_u32(a, U32.inc(b)),
+    Equal.trans(U32, U32.add(U32.inc(b), a), U32.inc(U32.add(b, a)),
+      U32.inc(U32.add(a, b)),
+      PS.add_inc_l(b, a),
+      Equal.cong(U32, U32, x => U32.inc(x), U32.add(b, a), U32.add(a, b),
+        PS.add_comm_u32(b, a))))
+
+# A smaller number stays below a bound.
+def PS.lt_succ_r(+j: Nat, +P: Nat,
+    +h: {Nat.is_lt(1n+j, P) == True{} : Bool}) ->
+  {Nat.is_lt(j, P) == True{} : Bool}:
+  NatProof.Nat.is_lt_le_trans(j, 1n+j, P,
+    NatProof.Nat.is_lt_succ_self(j), NatProof.Nat.is_le_of_lt(1n+j, P, h))
+
+# A number at most a number below a bound is below the bound.
+def PS.lt_of_le(+a: Nat, +b: Nat, +P: Nat,
+    +hab: {Nat.is_le(a, b) == True{} : Bool},
+    +hb: {Nat.is_lt(b, P) == True{} : Bool}) ->
+  {Nat.is_lt(a, P) == True{} : Bool}:
+  NatProof.Nat.is_le_lt_trans(a, b, P, hab, hb)
+
+# An index `a + k` in Nat terms, from the two cells staying below `2^d`.
+def PS.idx_nat(+d: Nat, +a: U32, k: Nat,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hza: {Arr.Arr.u32_zero_from(d, a) == True{} : Bool},
+    +hk: {Nat.is_lt(k, FT.FT.pow2(d)) == True{} : Bool},
+    +hb: {Nat.is_lt(Nat.add(U32.to_nat(a), k), FT.FT.pow2(d)) == True{}
+         : Bool}) ->
+  {U32.to_nat(U32.add(a, U32.from_nat(k))) == Nat.add(U32.to_nat(a), k) : Nat}:
+  match k:
+    case 0n:
+      Equal.trans(Nat, U32.to_nat(U32.add(a, U32.from_nat(0n))), U32.to_nat(a),
+        Nat.add(U32.to_nat(a), 0n),
+        Equal.cong(U32, Nat, x => U32.to_nat(x), U32.add(a, 0), a,
+          PS.add_zero_r(a)),
+        Equal.sym(Nat, Nat.add(U32.to_nat(a), 0n), U32.to_nat(a),
+          NatProof.NatPrf.add_zero(U32.to_nat(a))))
+    case 1n++j:
+      +hj : {Nat.is_lt(j, FT.FT.pow2(d)) == True{} : Bool} =
+        PS.lt_succ_r(j, FT.FT.pow2(d), hk)
+      +haj : {Nat.is_lt(Nat.add(U32.to_nat(a), j), FT.FT.pow2(d))
+              == True{} : Bool} =
+        NatProof.Nat.is_le_lt_trans(Nat.add(U32.to_nat(a), j),
+          Nat.add(U32.to_nat(a), 1n+j), FT.FT.pow2(d),
+          NatProof.Nat.is_le_add_l(j, 1n+j, U32.to_nat(a),
+            NatProof.Nat.is_le_of_lt(j, 1n+j, NatProof.Nat.is_lt_succ_self(j))),
+          hb)
+      +ih : {U32.to_nat(U32.add(a, U32.from_nat(j)))
+             == Nat.add(U32.to_nat(a), j) : Nat} =
+        PS.idx_nat(d, a, j, hd, hza, hj, haj)
+      +hzj : {Arr.Arr.u32_zero_from(d, U32.from_nat(j)) == True{} : Bool} =
+        FT.FT.u32_zero_from_from_nat(d, j, hd, hj)
+      +hzsum : {Arr.Arr.u32_zero_from(d, U32.add(a, U32.from_nat(j)))
+                == True{} : Bool} =
+        FT.FT.u32_zero_from_of_to_nat_lt(d, U32.add(a, U32.from_nat(j)),
+          Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.add(a, U32.from_nat(j))),
+              FT.FT.pow2(d)),
+            Nat.is_lt(Nat.add(U32.to_nat(a), j), FT.FT.pow2(d)), True{},
+            Equal.cong(Nat, Bool, z => Nat.is_lt(z, FT.FT.pow2(d)),
+              U32.to_nat(U32.add(a, U32.from_nat(j))),
+              Nat.add(U32.to_nat(a), j), ih),
+            haj))
+      +einc : {U32.to_nat(U32.inc(U32.add(a, U32.from_nat(j))))
+               == Nat.add(1n, Nat.add(U32.to_nat(a), j)) : Nat} =
+        Equal.trans(Nat, U32.to_nat(U32.inc(U32.add(a, U32.from_nat(j)))),
+          Nat.add(1n, U32.to_nat(U32.add(a, U32.from_nat(j)))),
+          Nat.add(1n, Nat.add(U32.to_nat(a), j)),
+          FT.FT.u32_inc_to_nat(d, U32.add(a, U32.from_nat(j)), hd, hzsum),
+          Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+            U32.to_nat(U32.add(a, U32.from_nat(j))), Nat.add(U32.to_nat(a), j),
+            ih))
+      Equal.trans(Nat,
+        U32.to_nat(U32.add(a, U32.from_nat(1n+j))),
+        U32.to_nat(U32.inc(U32.add(a, U32.from_nat(j)))),
+        Nat.add(U32.to_nat(a), 1n+j),
+        Equal.cong(U32, Nat, x => U32.to_nat(x),
+          U32.add(a, U32.from_nat(1n+j)),
+          U32.inc(U32.add(a, U32.from_nat(j))), PS.add_inc_r(a, U32.from_nat(j))),
+        Equal.trans(Nat,
+          U32.to_nat(U32.inc(U32.add(a, U32.from_nat(j)))),
+          Nat.add(1n, Nat.add(U32.to_nat(a), j)), Nat.add(U32.to_nat(a), 1n+j),
+          einc,
+          Equal.trans(Nat, Nat.add(1n, Nat.add(U32.to_nat(a), j)),
+            Nat.add(Nat.add(1n, U32.to_nat(a)), j), Nat.add(U32.to_nat(a), 1n+j),
+            Equal.sym(Nat, Nat.add(Nat.add(1n, U32.to_nat(a)), j),
+              Nat.add(1n, Nat.add(U32.to_nat(a), j)),
+              NatProof.NatPrf.add_assoc(1n, U32.to_nat(a), j)),
+          Equal.trans(Nat, Nat.add(Nat.add(1n, U32.to_nat(a)), j),
+            Nat.add(Nat.add(U32.to_nat(a), 1n), j), Nat.add(U32.to_nat(a), 1n+j),
+            Equal.cong(Nat, Nat, z => Nat.add(z, j), Nat.add(1n, U32.to_nat(a)),
+              Nat.add(U32.to_nat(a), 1n),
+              NatProof.NatPrf.add_comm(1n, U32.to_nat(a))),
+            NatProof.NatPrf.add_assoc(U32.to_nat(a), 1n, j)))))
