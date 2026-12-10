@@ -5121,3 +5121,81 @@ def PS.nth_prev_content(+c: Nat, +xs: +List<PS.Tri>, +y: PS.Tri,
     PS.nth(c, PS.tak(1n+c, xs)), PS.nth(c, xs),
     PS.nth_app_lt(PS.tak(1n+c, xs), y <> PS.drp(1n+c, xs), c, hlt),
     PS.nth_tak(1n+c, c, xs, NatProof.Nat.is_lt_succ_self(c)))
+
+# Appending one tuple and then appending a list.
+def PS.app_snoc(xs: +List<PS.Tri>, +x: PS.Tri, ys: +List<PS.Tri>) ->
+  {PS.app(PS.snoc(xs, x), ys) == PS.app(xs, x <> ys) : +List<PS.Tri>}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      Equal.cong(+List<PS.Tri>, +List<PS.Tri>, z => h <> z,
+        PS.app(PS.snoc(t, x), ys), PS.app(t, x <> ys), PS.app_snoc(t, x, ys))
+
+# A shift to the left: replacing the hole at the key's slot by the tuple before
+# it duplicates that tuple one position to the left, which is exactly the split
+# form the loop moves to.
+def PS.upd_shift(+c: Nat, +xs: +List<PS.Tri>, +y: PS.Tri, +prev: PS.Tri,
+    +hp: {prev == PS.nth(c, xs) : PS.Tri},
+    +hle: {Nat.is_le(1n+c, PS.len(xs)) == True{} : Bool}) ->
+  {PS.upd(1n+c, prev, PS.app(PS.tak(1n+c, xs), y <> PS.drp(1n+c, xs)))
+   == PS.app(PS.tak(c, xs), prev <> PS.drp(c, xs)) : +List<PS.Tri>}:
+  +hc : {Nat.is_lt(c, PS.len(xs)) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(c, 1n+c, PS.len(xs),
+      NatProof.Nat.is_lt_succ_self(c), hle)
+  +eupd : {PS.upd(1n+c, prev, PS.app(PS.tak(1n+c, xs), y <> PS.drp(1n+c, xs)))
+           == PS.app(PS.tak(1n+c, xs), prev <> PS.drp(1n+c, xs))
+           : +List<PS.Tri>} =
+    PS.upd_at(1n+c, xs, y, prev, hle)
+  +eapp : {PS.tak(1n+c, xs) == PS.snoc(PS.tak(c, xs), PS.nth(c, xs))
+           : +List<PS.Tri>} =
+    Equal.trans(+List<PS.Tri>, PS.tak(1n+c, xs),
+      PS.app(PS.tak(c, xs), PS.nth(c, xs) <> Nil{}),
+      PS.snoc(PS.tak(c, xs), PS.nth(c, xs)),
+      PS.tak_snoc(c, xs, hc), PS.app_one(PS.tak(c, xs), PS.nth(c, xs)))
+  +eA : {PS.tak(1n+c, xs) == PS.snoc(PS.tak(c, xs), prev)
+         : +List<PS.Tri>} =
+    Equal.trans(+List<PS.Tri>, PS.tak(1n+c, xs),
+      PS.snoc(PS.tak(c, xs), PS.nth(c, xs)),
+      PS.snoc(PS.tak(c, xs), prev), eapp,
+      Equal.cong(PS.Tri, +List<PS.Tri>,
+        z => PS.snoc(PS.tak(c, xs), z), PS.nth(c, xs), prev,
+        Equal.sym(PS.Tri, prev, PS.nth(c, xs), hp)))
+  +edrp : {PS.drp(c, xs) == PS.nth(c, xs) <> PS.drp(1n+c, xs)
+           : +List<PS.Tri>} =
+    PS.drp_cons(c, xs, hc)
+  +eB : {PS.drp(c, xs) == prev <> PS.drp(1n+c, xs) : +List<PS.Tri>} =
+    Equal.trans(+List<PS.Tri>, PS.drp(c, xs),
+      PS.nth(c, xs) <> PS.drp(1n+c, xs), prev <> PS.drp(1n+c, xs), edrp,
+      Equal.cong(PS.Tri, +List<PS.Tri>, z => z <> PS.drp(1n+c, xs),
+        PS.nth(c, xs), prev, Equal.sym(PS.Tri, prev, PS.nth(c, xs), hp)))
+  +eL : {PS.upd(1n+c, prev,
+        PS.app(PS.tak(1n+c, xs), y <> PS.drp(1n+c, xs)))
+         == PS.app(PS.tak(c, xs),
+              prev <> (prev <> PS.drp(1n+c, xs))) : +List<PS.Tri>} =
+    Equal.trans(+List<PS.Tri>,
+      PS.upd(1n+c, prev, PS.app(PS.tak(1n+c, xs), y <> PS.drp(1n+c, xs))),
+      PS.app(PS.tak(1n+c, xs), prev <> PS.drp(1n+c, xs)),
+      PS.app(PS.tak(c, xs), prev <> (prev <> PS.drp(1n+c, xs))),
+      eupd,
+      Equal.trans(+List<PS.Tri>,
+        PS.app(PS.tak(1n+c, xs), prev <> PS.drp(1n+c, xs)),
+        PS.app(PS.snoc(PS.tak(c, xs), prev), prev <> PS.drp(1n+c, xs)),
+        PS.app(PS.tak(c, xs), prev <> (prev <> PS.drp(1n+c, xs))),
+        Equal.cong(+List<PS.Tri>, +List<PS.Tri>,
+          z => PS.app(z, prev <> PS.drp(1n+c, xs)),
+          PS.tak(1n+c, xs), PS.snoc(PS.tak(c, xs), prev), eA),
+        PS.app_snoc(PS.tak(c, xs), prev, prev <> PS.drp(1n+c, xs))))
+  +eR : {PS.app(PS.tak(c, xs), prev <> PS.drp(c, xs))
+         == PS.app(PS.tak(c, xs), prev <> (prev <> PS.drp(1n+c, xs)))
+         : +List<PS.Tri>} =
+    Equal.cong(+List<PS.Tri>, +List<PS.Tri>,
+      z => PS.app(PS.tak(c, xs), prev <> z), PS.drp(c, xs),
+      prev <> PS.drp(1n+c, xs), eB)
+  Equal.trans(+List<PS.Tri>,
+    PS.upd(1n+c, prev, PS.app(PS.tak(1n+c, xs), y <> PS.drp(1n+c, xs))),
+    PS.app(PS.tak(c, xs), prev <> (prev <> PS.drp(1n+c, xs))),
+    PS.app(PS.tak(c, xs), prev <> PS.drp(c, xs)),
+    eL, Equal.sym(+List<PS.Tri>,
+      PS.app(PS.tak(c, xs), prev <> PS.drp(c, xs)),
+      PS.app(PS.tak(c, xs), prev <> (prev <> PS.drp(1n+c, xs))), eR))
