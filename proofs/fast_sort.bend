@@ -2187,3 +2187,229 @@ def PS.cpy_frame(+d: Nat, +t: EV.EV.Tr, +s: EV.EV.Tr, +src: U32, +dst: U32,
             hout))
       Equal.trans(U32, EV.EV.vget(PS.cpy(t, s, src, dst, 1n+j), x),
         EV.EV.vget(PS.cpy(t, s, src, dst, j), x), EV.EV.vget(t, x), ecellw, ih)
+
+# ---------------------------------------------------------------------------
+# Cell bounds and powers of two
+# ---------------------------------------------------------------------------
+#
+# The loops decide their branch with `A.ge01` on 32-bit cells, but the bounds
+# they carry are Nat bounds on those cells. The facts below are the bridge: a
+# Nat bound below `2^d` is the 32-bit comparison against `pow2_u32(d)`, and for
+# `d <= 30` that is a comparison against the literal `2^30` the layout uses.
+
+# A Bool that is both true and false.
+def PS.contra(b: Bool, +h: {b == True{} : Bool},
+    +hf: {b == False{} : Bool}) -> Empty:
+  Logic.Proof.false_ne_true(Equal.trans(Bool, False{}, b, True{},
+    Equal.sym(Bool, b, False{}, hf), h))
+
+# `to_nat` of `2^k` is `FT.pow2(k)`, for a position inside the word.
+def PS.to_nat_pow2_word(+k: Nat, +m: Nat,
+    +hk: {Nat.is_lt(k, m) == True{} : Bool}) ->
+  {Word.to_nat(m, Arr.Arr.pow2_word(k, m)) == FT.FT.pow2(k) : Nat}:
+  match k m:
+    case _ 0n:
+      Empty.absurd(
+        {Word.to_nat(0n, Arr.Arr.pow2_word(k, 0n)) == FT.FT.pow2(k) : Nat},
+        PS.contra(Nat.is_lt(k, 0n), hk, FT.FT.nat_lt_zero_false(k)))
+    case 0n 1n++mp:
+      Equal.trans(Nat,
+        Word.to_nat(1n+mp, Arr.Arr.pow2_word(0n, 1n+mp)),
+        Nat.add(1n, Nat.double(Word.to_nat(mp, Word.zero(mp)))),
+        1n,
+        {==},
+        Equal.trans(Nat,
+          Nat.add(1n, Nat.double(Word.to_nat(mp, Word.zero(mp)))),
+          Nat.add(1n, Nat.double(0n)),
+          1n,
+          Equal.cong(Nat, Nat, z => Nat.add(1n, Nat.double(z)),
+            Word.to_nat(mp, Word.zero(mp)), 0n, FT.FT.word_to_nat_zero(mp)),
+          {==}))
+    case 1n++kp 1n++mp:
+      +ih : {Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)) == FT.FT.pow2(kp)
+             : Nat} =
+        PS.to_nat_pow2_word(kp, mp, hk)
+      +ed : {Nat.double(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)))
+             == Nat.add(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)),
+                 Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))) : Nat} =
+        FT.FT.double_eq_add(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)))
+      Equal.trans(Nat,
+        Word.to_nat(1n+mp, Arr.Arr.pow2_word(1n+kp, 1n+mp)),
+        Nat.double(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))),
+        FT.FT.pow2(1n+kp),
+        {==},
+        Equal.trans(Nat,
+          Nat.double(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))),
+          Nat.add(Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)),
+            Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp))),
+          FT.FT.pow2(1n+kp),
+          ed,
+          Equal.cong(Nat, Nat, z => Nat.add(z, z),
+            Word.to_nat(mp, Arr.Arr.pow2_word(kp, mp)), FT.FT.pow2(kp), ih)))
+
+def PS.to_nat_pow2_u32(+k: Nat, +hk: {Nat.is_lt(k, 32n) == True{} : Bool}) ->
+  {U32.to_nat(Arr.Arr.pow2_u32(k)) == FT.FT.pow2(k) : Nat}:
+  PS.to_nat_pow2_word(k, 32n, hk)
+
+# `2^k <= 2^j` grows with the exponent.
+def PS.pow2_le(+k: Nat, +j: Nat,
+    +h: {Nat.is_le(k, j) == True{} : Bool}) ->
+  {Nat.is_le(FT.FT.pow2(k), FT.FT.pow2(j)) == True{} : Bool}:
+  match k j:
+    case 0n 0n:
+      NatProof.Nat.is_le_refl(1n)
+    case 0n 1n+jp:
+      NatProof.Nat.is_le_trans(1n, FT.FT.pow2(jp),
+        Nat.add(FT.FT.pow2(jp), FT.FT.pow2(jp)), FT.FT.pow2_pos(jp),
+        FT.FT.nat_le_add_l(FT.FT.pow2(jp), FT.FT.pow2(jp)))
+    case 1n+kp 0n:
+      Empty.absurd({Nat.is_le(FT.FT.pow2(1n+kp), 1n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+kp 1n+jp:
+      +hi : {Nat.is_le(FT.FT.pow2(kp), FT.FT.pow2(jp)) == True{} : Bool} =
+        PS.pow2_le(kp, jp, NatProof.Nat.is_le_succ_inv(kp, jp, h))
+      FT.FT.nat_add_le_add(FT.FT.pow2(kp), FT.FT.pow2(jp),
+        FT.FT.pow2(kp), FT.FT.pow2(jp), hi, hi)
+
+# `2^30` in the 32-bit form is the literal the layout bounds use.
+def PS.pow2_u32_30() -> {Arr.Arr.pow2_u32(30n) == 1073741824 : U32}:
+  {==}
+
+# A comparison below `2^30` written with the power of two is below the literal.
+def PS.lt30_f(+u: U32,
+    +h: {U32.is_lt(u, Arr.Arr.pow2_u32(30n)) == True{} : Bool}) ->
+  {U32.is_lt(u, 1073741824) == True{} : Bool}:
+  Equal.trans(Bool, U32.is_lt(u, 1073741824),
+    U32.is_lt(u, Arr.Arr.pow2_u32(30n)), True{},
+    Equal.cong(U32, Bool, z => U32.is_lt(u, z), Arr.Arr.pow2_u32(30n),
+      1073741824, PS.pow2_u32_30()),
+    h)
+
+# A Nat bound below `2^d` and a U32 word naming `2^d` give the U32 comparison.
+def PS.lt_pow2_u32(+d: Nat, +u: U32, +p: U32,
+    +ep: {U32.to_nat(p) == FT.FT.pow2(d) : Nat},
+    +h: {Nat.is_lt(U32.to_nat(u), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {U32.is_lt(u, p) == True{} : Bool}:
+  Equal.trans(Bool, U32.is_lt(u, p), Nat.is_lt(U32.to_nat(u), U32.to_nat(p)),
+    True{},
+    FU.FU.u32_is_lt_nat(u, p),
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(u), U32.to_nat(p)),
+      Nat.is_lt(U32.to_nat(u), FT.FT.pow2(d)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(U32.to_nat(u), z),
+        U32.to_nat(p), FT.FT.pow2(d), ep),
+      h))
+
+# The 32-bit `2^d` for `d <= 30` is at most `2^30`.
+def PS.pow2_u32_le30(+d: Nat,
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool}) ->
+  {U32.is_le(Arr.Arr.pow2_u32(d), 1073741824) == True{} : Bool}:
+  +hle : {Nat.is_le(FT.FT.pow2(d), FT.FT.pow2(30n)) == True{} : Bool} =
+    PS.pow2_le(d, 30n, hd30)
+  +e2 : {U32.to_nat(Arr.Arr.pow2_u32(30n)) == FT.FT.pow2(30n) : Nat} =
+    PS.to_nat_pow2_u32(30n, {==})
+  +r1 : {Nat.is_le(U32.to_nat(Arr.Arr.pow2_u32(d)),
+                   U32.to_nat(Arr.Arr.pow2_u32(30n)))
+         == Nat.is_le(FT.FT.pow2(d), U32.to_nat(Arr.Arr.pow2_u32(30n)))
+         : Bool} =
+    Equal.cong(Nat, Bool,
+      z => Nat.is_le(z, U32.to_nat(Arr.Arr.pow2_u32(30n))),
+      U32.to_nat(Arr.Arr.pow2_u32(d)), FT.FT.pow2(d),
+      PS.to_nat_pow2_u32(d, hd))
+  +r2 : {Nat.is_le(FT.FT.pow2(d), U32.to_nat(Arr.Arr.pow2_u32(30n)))
+         == Nat.is_le(FT.FT.pow2(d), FT.FT.pow2(30n)) : Bool} =
+    Equal.cong(Nat, Bool, z => Nat.is_le(FT.FT.pow2(d), z),
+      U32.to_nat(Arr.Arr.pow2_u32(30n)), FT.FT.pow2(30n), e2)
+  +hn : {Nat.is_le(U32.to_nat(Arr.Arr.pow2_u32(d)),
+                   U32.to_nat(Arr.Arr.pow2_u32(30n))) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_le(U32.to_nat(Arr.Arr.pow2_u32(d)),
+        U32.to_nat(Arr.Arr.pow2_u32(30n))),
+      Nat.is_le(FT.FT.pow2(d), U32.to_nat(Arr.Arr.pow2_u32(30n))),
+      True{}, r1,
+      Equal.trans(Bool,
+        Nat.is_le(FT.FT.pow2(d), U32.to_nat(Arr.Arr.pow2_u32(30n))),
+        Nat.is_le(FT.FT.pow2(d), FT.FT.pow2(30n)), True{}, r2, hle))
+  Equal.trans(Bool,
+    U32.is_le(Arr.Arr.pow2_u32(d), 1073741824),
+    U32.is_le(Arr.Arr.pow2_u32(d), Arr.Arr.pow2_u32(30n)), True{},
+    Equal.cong(U32, Bool, z => U32.is_le(Arr.Arr.pow2_u32(d), z),
+      Arr.Arr.pow2_u32(30n), 1073741824, PS.pow2_u32_30()),
+    Equal.trans(Bool,
+      U32.is_le(Arr.Arr.pow2_u32(d), Arr.Arr.pow2_u32(30n)),
+      Nat.is_le(U32.to_nat(Arr.Arr.pow2_u32(d)),
+        U32.to_nat(Arr.Arr.pow2_u32(30n))), True{},
+      FU.FU.u32_is_le_nat(Arr.Arr.pow2_u32(d), Arr.Arr.pow2_u32(30n)), hn))
+
+# A cell below `2^d` is below `2^30` in the 32-bit comparison.
+def PS.u32_lt30_of_nat(+d: Nat, +u: U32,
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +h: {Nat.is_lt(U32.to_nat(u), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {U32.is_lt(u, 1073741824) == True{} : Bool}:
+  +hpu : {U32.is_lt(u, Arr.Arr.pow2_u32(d)) == True{} : Bool} =
+    PS.lt_pow2_u32(d, u, Arr.Arr.pow2_u32(d), PS.to_nat_pow2_u32(d, hd), h)
+  GL.GL.lt_le_trans(u, Arr.Arr.pow2_u32(d), 1073741824, hpu,
+    PS.pow2_u32_le30(d, hd30, hd))
+
+# A Nat inequality gives a Nat apartness, decided by matching the `is_eq`.
+def PS.nat_ne_of_lt(+a: Nat, +b: Nat,
+    +hlt: {Nat.is_lt(a, b) == True{} : Bool},
+    eq: Bool, +eeq: {eq == Nat.is_eq(a, b) : Bool}) ->
+  {Nat.is_eq(a, b) == False{} : Bool}:
+  match eq:
+    case False{}:
+      Equal.sym(Bool, False{}, Nat.is_eq(a, b), eeq)
+    case True{}:
+      +eab : {a == b : Nat} =
+        NatProof.NatPrf.is_eq_true(a, b,
+          Equal.sym(Bool, True{}, Nat.is_eq(a, b), eeq))
+      +hself : {Nat.is_lt(b, b) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(b, b), Nat.is_lt(a, b), True{},
+          Equal.cong(Nat, Bool, x => Nat.is_lt(x, b), b, a,
+            Equal.sym(Nat, a, b, eab)), hlt)
+      Empty.absurd({Nat.is_eq(a, b) == False{} : Bool},
+        NatProof.Nat.not_lt_self(b, hself))
+
+# The same apartness from an order in the other direction.
+def PS.nat_ne_of_gt(+a: Nat, +b: Nat,
+    +hlt: {Nat.is_lt(b, a) == True{} : Bool},
+    eq: Bool, +eeq: {eq == Nat.is_eq(a, b) : Bool}) ->
+  {Nat.is_eq(a, b) == False{} : Bool}:
+  match eq:
+    case False{}:
+      Equal.sym(Bool, False{}, Nat.is_eq(a, b), eeq)
+    case True{}:
+      +eab : {a == b : Nat} =
+        NatProof.NatPrf.is_eq_true(a, b,
+          Equal.sym(Bool, True{}, Nat.is_eq(a, b), eeq))
+      +hself : {Nat.is_lt(b, b) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(b, b), Nat.is_lt(b, a), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(b, z), b, a,
+            Equal.sym(Nat, a, b, eab)), hlt)
+      Empty.absurd({Nat.is_eq(a, b) == False{} : Bool},
+        NatProof.Nat.not_lt_self(b, hself))
+
+# Two 32-bit cells are apart when their Nat indexes are apart.
+def PS.u32_ne_of_nat_ne(+x: U32, +y: U32,
+    +h: {Nat.is_eq(U32.to_nat(x), U32.to_nat(y)) == False{} : Bool}) ->
+  {U32.is_eq(x, y) == False{} : Bool}:
+  Equal.trans(Bool, U32.is_eq(x, y),
+    Nat.is_eq(U32.to_nat(x), U32.to_nat(y)), False{}, FU.FU.u32_is_eq_nat(x, y),
+    h)
+
+# Cells in increasing Nat order are different cells.
+def PS.u32_ne_of_lt(+x: U32, +y: U32,
+    +h: {Nat.is_lt(U32.to_nat(x), U32.to_nat(y)) == True{} : Bool}) ->
+  {U32.is_eq(x, y) == False{} : Bool}:
+  PS.u32_ne_of_nat_ne(x, y,
+    PS.nat_ne_of_lt(U32.to_nat(x), U32.to_nat(y), h, Nat.is_eq(U32.to_nat(x),
+      U32.to_nat(y)), {==}))
+
+# The same for the order the other way.
+def PS.u32_ne_of_gt(+x: U32, +y: U32,
+    +h: {Nat.is_lt(U32.to_nat(y), U32.to_nat(x)) == True{} : Bool}) ->
+  {U32.is_eq(x, y) == False{} : Bool}:
+  PS.u32_ne_of_nat_ne(x, y,
+    PS.nat_ne_of_gt(U32.to_nat(x), U32.to_nat(y), h, Nat.is_eq(U32.to_nat(x),
+      U32.to_nat(y)), {==}))
