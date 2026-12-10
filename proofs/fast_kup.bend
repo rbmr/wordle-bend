@@ -8851,3 +8851,284 @@ def KU.fct_later(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32, +l: Nat,
       KU.fctm_ge1(a, e, du, bu, cd)
     case False{} False{} False{}:
       KU.fctm_ge1(a, e, du, bu, cd)
+
+# ---------------------------------------------------------------------------
+# Section 3d: a concrete witness for `has_not_at`, and `brmask` at that bit
+# ---------------------------------------------------------------------------
+
+def KU.word_lt32(+s: +List<Nat>) -> Bool:
+  match s:
+    case Nil{}:
+      True{}
+    case Con{+h, +t}:
+      Bool.and(Nat.is_lt(h, 32n), KU.word_lt32(t))
+
+def KU.all_lt32(+S: +List<+List<Nat>>) -> Bool:
+  match S:
+    case Nil{}:
+      True{}
+    case Con{+s, +t}:
+      Bool.and(KU.word_lt32(s), KU.all_lt32(t))
+
+def KU.nth_nil(+i: Nat) -> {KU.nth(i, Nil{}) == 0n : Nat}:
+  match i:
+    case 0n:
+      {==}
+    case 1n+p:
+      {==}
+
+def KU.nth_lt32_word(+s: +List<Nat>, +i: Nat,
+    +h: {KU.word_lt32(s) == True{} : Bool}) ->
+  {Nat.is_lt(KU.nth(i, s), 32n) == True{} : Bool}:
+  match s i:
+    case Nil{} _:
+      Equal.trans(Bool, Nat.is_lt(KU.nth(i, Nil{}), 32n),
+        Nat.is_lt(0n, 32n), True{},
+        Equal.cong(Nat, Bool, z => Nat.is_lt(z, 32n), KU.nth(i, Nil{}), 0n,
+          KU.nth_nil(i)), {==})
+    case Con{+h0, +t0} 0n:
+      Logic.Proof.and_true_l(Nat.is_lt(h0, 32n), KU.word_lt32(t0), h)
+    case Con{+h0, +t0} 1n+p:
+      KU.nth_lt32_word(t0, p,
+        Logic.Proof.and_true_r(Nat.is_lt(h0, 32n), KU.word_lt32(t0), h))
+
+def KU.nth_lt32_of_mem(+i: Nat, +s: +List<Nat>, +S: +List<+List<Nat>>,
+    +hm: {KU.mem_word(s, S) == True{} : Bool},
+    +hS: {KU.all_lt32(S) == True{} : Bool}) ->
+  {Nat.is_lt(KU.nth(i, s), 32n) == True{} : Bool}:
+  match S:
+    case Nil{}:
+      Empty.absurd({Nat.is_lt(KU.nth(i, s), 32n) == True{} : Bool},
+        Logic.Proof.false_ne_true(hm))
+    case Con{+h, +t}:
+      +hh = Logic.Proof.and_true_l(KU.word_lt32(h), KU.all_lt32(t), hS)
+      +ht = Logic.Proof.and_true_r(KU.word_lt32(h), KU.all_lt32(t), hS)
+      KU.or_elim(
+        {Nat.is_lt(KU.nth(i, s), 32n) == True{} : Bool},
+        Feedback.word_eq(s, h), KU.mem_word(s, t), hm,
+        hsh =>
+          +esh = CoverList.Cover.word_eq_true(s, h, hsh)
+          +eqn : {KU.nth(i, s) == KU.nth(i, h) : Nat} =
+            Equal.cong(+List<Nat>, Nat, z => KU.nth(i, z), s, h, esh)
+          Equal.trans(Bool, Nat.is_lt(KU.nth(i, s), 32n),
+            Nat.is_lt(KU.nth(i, h), 32n), True{},
+            Equal.cong(Nat, Bool, z => Nat.is_lt(z, 32n),
+              KU.nth(i, s), KU.nth(i, h), eqn),
+            KU.nth_lt32_word(h, i, hh)),
+        htt => KU.nth_lt32_of_mem(i, s, t, htt, ht))
+
+def KU.mem_word_tail(+s: +List<Nat>, +h: +List<Nat>, +t: +List<+List<Nat>>,
+    +hm: {KU.mem_word(s, t) == True{} : Bool}) ->
+  {KU.mem_word(s, h <> t) == True{} : Bool}:
+  KU.or_r(Feedback.word_eq(s, h), KU.mem_word(s, t), hm)
+
+def KU.mem_word_head(+h: +List<Nat>, +t: +List<+List<Nat>>) ->
+  {KU.mem_word(h, h <> t) == True{} : Bool}:
+  KU.or_l(Feedback.word_eq(h, h), KU.mem_word(h, t), KU.word_eq_refl(h))
+
+def KU.head_letter(+i: Nat, +l: Nat, +S: +List<+List<Nat>>) -> Nat:
+  match S:
+    case Nil{}:
+      l
+    case Con{+s, +t}:
+      KU.nth(i, s)
+
+def KU.first_diff(+i: Nat, +l: Nat, +S: +List<+List<Nat>>) -> Nat:
+  match S:
+    case Nil{}:
+      l
+    case Con{+s, +t}:
+      Feedback.Bool.case(Nat, Nat.is_eq(KU.nth(i, s), l),
+        KU.first_diff(i, l, t), KU.nth(i, s))
+
+def KU.has_not_at_tail(+i: Nat, +l: Nat, +s: +List<Nat>,
+    +t: +List<+List<Nat>>, q: Bool,
+    +eq: {q == Nat.is_eq(KU.nth(i, s), l) : Bool},
+    +hq: {q == True{} : Bool},
+    +h: {Bool.or(Bool.not(Nat.is_eq(KU.nth(i, s), l)),
+                 KU.has_not_at(i, l, t)) == True{} : Bool}) ->
+  {KU.has_not_at(i, l, t) == True{} : Bool}:
+  match q:
+    case True{}:
+      +he : {Nat.is_eq(KU.nth(i, s), l) == True{} : Bool} =
+        Equal.sym(Bool, True{}, Nat.is_eq(KU.nth(i, s), l), eq)
+      +hnf : {Bool.not(Nat.is_eq(KU.nth(i, s), l)) == False{} : Bool} =
+        Equal.cong(Bool, Bool, Bool.not, Nat.is_eq(KU.nth(i, s), l), True{}, he)
+      Equal.trans(Bool, KU.has_not_at(i, l, t),
+        Bool.or(False{}, KU.has_not_at(i, l, t)),
+        True{}, Equal.sym(Bool, Bool.or(False{}, KU.has_not_at(i, l, t)),
+          KU.has_not_at(i, l, t), {==}),
+        Equal.trans(Bool,
+          Bool.or(False{}, KU.has_not_at(i, l, t)),
+          Bool.or(Bool.not(Nat.is_eq(KU.nth(i, s), l)), KU.has_not_at(i, l, t)),
+          True{}, Equal.sym(Bool,
+            Bool.or(Bool.not(Nat.is_eq(KU.nth(i, s), l)), KU.has_not_at(i, l, t)),
+            Bool.or(False{}, KU.has_not_at(i, l, t)),
+            Equal.cong(Bool, Bool,
+              z => Bool.or(z, KU.has_not_at(i, l, t)),
+              Bool.not(Nat.is_eq(KU.nth(i, s), l)), False{}, hnf)), h))
+    case False{}:
+      Empty.absurd({KU.has_not_at(i, l, t) == True{} : Bool},
+        Logic.Proof.false_ne_true(hq))
+
+def KU.first_diff_step_true(+i: Nat, +l: Nat, +s: +List<Nat>,
+    +t: +List<+List<Nat>>,
+    +he: {Nat.is_eq(KU.nth(i, s), l) == True{} : Bool}) ->
+  {KU.first_diff(i, l, s <> t) == KU.first_diff(i, l, t) : Nat}:
+  Equal.cong(Bool, Nat,
+    z => Feedback.Bool.case(Nat, z, KU.first_diff(i, l, t), KU.nth(i, s)),
+    Nat.is_eq(KU.nth(i, s), l), True{}, he)
+
+def KU.first_diff_step_false(+i: Nat, +l: Nat, +s: +List<Nat>,
+    +t: +List<+List<Nat>>,
+    +he: {Nat.is_eq(KU.nth(i, s), l) == False{} : Bool}) ->
+  {KU.first_diff(i, l, s <> t) == KU.nth(i, s) : Nat}:
+  Equal.cong(Bool, Nat,
+    z => Feedback.Bool.case(Nat, z, KU.first_diff(i, l, t), KU.nth(i, s)),
+    Nat.is_eq(KU.nth(i, s), l), False{}, he)
+
+def KU.first_diff_ne_q(+i: Nat, +l: Nat, +S: +List<+List<Nat>>, q: Bool,
+    +eq: {q == Nat.is_eq(KU.head_letter(i, l, S), l) : Bool},
+    +h: {KU.has_not_at(i, l, S) == True{} : Bool}) ->
+  {Nat.is_eq(KU.first_diff(i, l, S), l) == False{} : Bool}:
+  match S:
+    case Nil{}:
+      Empty.absurd({Nat.is_eq(KU.first_diff(i, l, Nil{}), l) == False{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case Con{+s, +t}:
+      match q:
+        case True{}:
+          +he : {Nat.is_eq(KU.nth(i, s), l) == True{} : Bool} =
+            Equal.sym(Bool, True{}, Nat.is_eq(KU.nth(i, s), l), eq)
+          +efd = KU.first_diff_step_true(i, l, s, t, he)
+          Equal.trans(Bool, Nat.is_eq(KU.first_diff(i, l, s <> t), l),
+            Nat.is_eq(KU.first_diff(i, l, t), l), False{},
+            Equal.cong(Nat, Bool, z => Nat.is_eq(z, l),
+              KU.first_diff(i, l, s <> t), KU.first_diff(i, l, t), efd),
+            KU.first_diff_ne_q(i, l, t,
+              Nat.is_eq(KU.head_letter(i, l, t), l), {==},
+              KU.has_not_at_tail(i, l, s, t, True{}, eq, {==}, h)))
+        case False{}:
+          +he : {Nat.is_eq(KU.nth(i, s), l) == False{} : Bool} =
+            Equal.sym(Bool, False{}, Nat.is_eq(KU.nth(i, s), l), eq)
+          +efd = KU.first_diff_step_false(i, l, s, t, he)
+          Equal.trans(Bool, Nat.is_eq(KU.first_diff(i, l, s <> t), l),
+            Nat.is_eq(KU.nth(i, s), l), False{},
+            Equal.cong(Nat, Bool, z => Nat.is_eq(z, l),
+              KU.first_diff(i, l, s <> t), KU.nth(i, s), efd), he)
+
+def KU.first_diff_ne(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
+    +h: {KU.has_not_at(i, l, S) == True{} : Bool}) ->
+  {Nat.is_eq(KU.first_diff(i, l, S), l) == False{} : Bool}:
+  KU.first_diff_ne_q(i, l, S, Nat.is_eq(KU.head_letter(i, l, S), l), {==}, h)
+
+def KU.first_diff_lt32_q(+i: Nat, +l: Nat, +S: +List<+List<Nat>>, q: Bool,
+    +eq: {q == Nat.is_eq(KU.head_letter(i, l, S), l) : Bool},
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool},
+    +hS: {KU.all_lt32(S) == True{} : Bool}) ->
+  {Nat.is_lt(KU.first_diff(i, l, S), 32n) == True{} : Bool}:
+  match S:
+    case Nil{}:
+      hl
+    case Con{+s, +t}:
+      match q:
+        case True{}:
+          +ht = Logic.Proof.and_true_r(KU.word_lt32(s), KU.all_lt32(t), hS)
+          +he : {Nat.is_eq(KU.nth(i, s), l) == True{} : Bool} =
+            Equal.sym(Bool, True{}, Nat.is_eq(KU.nth(i, s), l), eq)
+          +efd = KU.first_diff_step_true(i, l, s, t, he)
+          Equal.trans(Bool, Nat.is_lt(KU.first_diff(i, l, s <> t), 32n),
+            Nat.is_lt(KU.first_diff(i, l, t), 32n), True{},
+            Equal.cong(Nat, Bool, z => Nat.is_lt(z, 32n),
+              KU.first_diff(i, l, s <> t), KU.first_diff(i, l, t), efd),
+            KU.first_diff_lt32_q(i, l, t,
+              Nat.is_eq(KU.head_letter(i, l, t), l), {==}, hl, ht))
+        case False{}:
+          +hst = Logic.Proof.and_true_l(KU.word_lt32(s), KU.all_lt32(t), hS)
+          +he : {Nat.is_eq(KU.nth(i, s), l) == False{} : Bool} =
+            Equal.sym(Bool, False{}, Nat.is_eq(KU.nth(i, s), l), eq)
+          +efd = KU.first_diff_step_false(i, l, s, t, he)
+          Equal.trans(Bool, Nat.is_lt(KU.first_diff(i, l, s <> t), 32n),
+            Nat.is_lt(KU.nth(i, s), 32n), True{},
+            Equal.cong(Nat, Bool, z => Nat.is_lt(z, 32n),
+              KU.first_diff(i, l, s <> t), KU.nth(i, s), efd),
+            KU.nth_lt32_word(s, i, hst))
+
+def KU.first_diff_lt32(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool},
+    +hS: {KU.all_lt32(S) == True{} : Bool}) ->
+  {Nat.is_lt(KU.first_diff(i, l, S), 32n) == True{} : Bool}:
+  KU.first_diff_lt32_q(i, l, S, Nat.is_eq(KU.head_letter(i, l, S), l), {==},
+    hl, hS)
+
+def KU.first_diff_has_at_q(+i: Nat, +l: Nat, +S: +List<+List<Nat>>, q: Bool,
+    +eq: {q == Nat.is_eq(KU.head_letter(i, l, S), l) : Bool},
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool},
+    +hS: {KU.all_lt32(S) == True{} : Bool},
+    +h: {KU.has_not_at(i, l, S) == True{} : Bool}) ->
+  {KU.has_at(i, KU.first_diff(i, l, S), S) == True{} : Bool}:
+  match S:
+    case Nil{}:
+      Empty.absurd({KU.has_at(i, KU.first_diff(i, l, Nil{}), Nil{}) == True{}
+                    : Bool}, Logic.Proof.false_ne_true(h))
+    case Con{+s, +t}:
+      match q:
+        case True{}:
+          +ht = Logic.Proof.and_true_r(KU.word_lt32(s), KU.all_lt32(t), hS)
+          +he : {Nat.is_eq(KU.nth(i, s), l) == True{} : Bool} =
+            Equal.sym(Bool, True{}, Nat.is_eq(KU.nth(i, s), l), eq)
+          +efd = KU.first_diff_step_true(i, l, s, t, he)
+          +hi = KU.first_diff_has_at_q(i, l, t,
+            Nat.is_eq(KU.head_letter(i, l, t), l), {==}, hl, ht,
+            KU.has_not_at_tail(i, l, s, t, True{}, eq, {==}, h))
+          Equal.trans(Bool, KU.has_at(i, KU.first_diff(i, l, s <> t), s <> t),
+            KU.has_at(i, KU.first_diff(i, l, t), s <> t), True{},
+            Equal.cong(Nat, Bool, z => KU.has_at(i, z, s <> t),
+              KU.first_diff(i, l, s <> t), KU.first_diff(i, l, t), efd),
+            KU.or_r(Nat.is_eq(KU.nth(i, s), KU.first_diff(i, l, t)),
+              KU.has_at(i, KU.first_diff(i, l, t), t), hi))
+        case False{}:
+          +he : {Nat.is_eq(KU.nth(i, s), l) == False{} : Bool} =
+            Equal.sym(Bool, False{}, Nat.is_eq(KU.nth(i, s), l), eq)
+          +efd = KU.first_diff_step_false(i, l, s, t, he)
+          Equal.trans(Bool, KU.has_at(i, KU.first_diff(i, l, s <> t), s <> t),
+            KU.has_at(i, KU.nth(i, s), s <> t), True{},
+            Equal.cong(Nat, Bool, z => KU.has_at(i, z, s <> t),
+              KU.first_diff(i, l, s <> t), KU.nth(i, s), efd),
+            KU.or_l(Nat.is_eq(KU.nth(i, s), KU.nth(i, s)),
+              KU.has_at(i, KU.nth(i, s), t),
+              NatProof.NatPrf.is_eq_refl(KU.nth(i, s))))
+
+def KU.first_diff_has_at(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool},
+    +hS: {KU.all_lt32(S) == True{} : Bool},
+    +h: {KU.has_not_at(i, l, S) == True{} : Bool}) ->
+  {KU.has_at(i, KU.first_diff(i, l, S), S) == True{} : Bool}:
+  KU.first_diff_has_at_q(i, l, S, Nat.is_eq(KU.head_letter(i, l, S), l), {==},
+    hl, hS, h)
+
+def KU.first_diff_bit(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool},
+    +hS: {KU.all_lt32(S) == True{} : Bool},
+    +h: {KU.has_not_at(i, l, S) == True{} : Bool}) ->
+  {KU.ubit(KU.first_diff(i, l, S), KU.prof_a(i, S)) == True{} : Bool}:
+  +hm = KU.first_diff_lt32(i, l, S, hl, hS)
+  +ha = KU.first_diff_has_at(i, l, S, hl, hS, h)
+  Equal.trans(Bool, KU.ubit(KU.first_diff(i, l, S), KU.prof_a(i, S)),
+    KU.has_at(i, KU.first_diff(i, l, S), S), True{},
+    KU.ubit_prof_a(i, KU.first_diff(i, l, S), S, hm), ha)
+
+def KU.brmask_of_not_at(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool},
+    +hS: {KU.all_lt32(S) == True{} : Bool},
+    +h: {KU.has_not_at(i, l, S) == True{} : Bool}) ->
+  {KU.ubit(l, K.brmask(KU.prof_a(i, S))) == True{} : Bool}:
+  +hm : {Nat.is_eq(KU.first_diff(i, l, S), l) == False{} : Bool} =
+    KU.first_diff_ne(i, l, S, h)
+  +hne : {Nat.is_eq(l, KU.first_diff(i, l, S)) == False{} : Bool} =
+    Equal.trans(Bool, Nat.is_eq(l, KU.first_diff(i, l, S)),
+      Nat.is_eq(KU.first_diff(i, l, S), l), False{},
+      KU.nat_eq_sym(l, KU.first_diff(i, l, S)), hm)
+  +hbit = KU.first_diff_bit(i, l, S, hl, hS, h)
+  KU.ubit_brmask_of_other(KU.prof_a(i, S), l, KU.first_diff(i, l, S),
+    hl, hne, hbit)
