@@ -9261,3 +9261,23 @@ def KU.mul_le81(+a: Nat, +b: Nat,
   +h2 = CB.CB.is_le_mul_r(b, 3n, 27n, hb)
   NatProof.Nat.is_le_eq_r(Nat.mul(a, b), Nat.mul(27n, 3n), 81n, {==},
     NatProof.Nat.is_le_trans(Nat.mul(a, b), Nat.mul(27n, b), Nat.mul(27n, 3n), h1, h2))
+
+# Convert a two-bit bound into the Nat bound `<= 3`.
+def KU.zf2_to_le3(+u: U32,
+    +hz: {Arr.Arr.u32_zero_from(2n, u) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(u), 3n) == True{} : Bool}:
+  +hlt : {Nat.is_lt(U32.to_nat(u), FT.FT.pow2(2n)) == True{} : Bool} =
+    FT.FT.u32_to_nat_zero_from(2n, u, hz)
+  NatProof.Nat.is_le_of_lt_succ(U32.to_nat(u), 3n, hlt)
+
+# Transport a Nat value below a threshold to the wrapped value.
+def KU.to_nat_lt_pow2(+u: U32, +b: Nat, +c: Nat, +k: Nat,
+    +he: {U32.to_nat(u) == b : Nat},
+    +hbc: {Nat.is_le(b, c) == True{} : Bool},
+    +hck: {Nat.is_lt(c, FT.FT.pow2(k)) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(u), FT.FT.pow2(k)) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_lt(U32.to_nat(u), FT.FT.pow2(k)),
+    Nat.is_lt(b, FT.FT.pow2(k)), True{},
+    Equal.cong(Nat, Bool, z => Nat.is_lt(z, FT.FT.pow2(k)),
+      U32.to_nat(u), b, he),
+    NatProof.Nat.is_le_lt_trans(b, c, FT.FT.pow2(k), hbc, hck))
