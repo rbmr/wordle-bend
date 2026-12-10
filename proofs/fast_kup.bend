@@ -9224,3 +9224,12 @@ def KU.fctm_zf2(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32) ->
   Equal.trans(Bool, Arr.Arr.u32_zero_from(2n, KU.fctm(a, e, du, bu, cd)),
     Arr.Arr.u32_zero_from(2n, FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1))),
     True{}, ec, KU.pick321_zf2(q3, q2))
+
+# `fctm` is at most 3.
+def KU.fctm_le3(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32) ->
+  {Nat.is_le(U32.to_nat(KU.fctm(a, e, du, bu, cd)), 3n) == True{} : Bool}:
+  +hz = KU.fctm_zf2(a, e, du, bu, cd)
+  +hlt : {Nat.is_lt(U32.to_nat(KU.fctm(a, e, du, bu, cd)), FT.FT.pow2(2n))
+          == True{} : Bool} =
+    FT.FT.u32_to_nat_zero_from(2n, KU.fctm(a, e, du, bu, cd), hz)
+  NatProof.Nat.is_le_of_lt_succ(U32.to_nat(KU.fctm(a, e, du, bu, cd)), 3n, hlt)
