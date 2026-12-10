@@ -11610,3 +11610,21 @@ def KU.classes_le_of_res(+w: +List<Nat>, +S: +List<+List<Nat>>, +k: U32,
           KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),
             KU.prof_bu(S),KU.prof_cd(S))),
         k), 243)), etn), hcode)
+
+# The shape of the final soundness statement, reduced to the result-cell
+# equation the scan loop has to establish.
+def KU.k_upper_sound_of_result(+w: +List<Nat>, +S: +List<+List<Nat>>, +k: U32,
+    a: Array<U32>, +o: U32, +c: U32, +gg: U32,
+    +hw: {KU.word5_ok(w) == True{} : Bool},
+    +hSa: {KU.all_lt32(S) == True{} : Bool},
+    +hSl: {KU.all_len5(S) == True{} : Bool},
+    +hk: {Nat.is_le(List.length(&2, +List<Nat>, S), U32.to_nat(k)) == True{}
+         : Bool},
+    +hres: {EV.EV.vget(EV.EV.view(K.k_upper(a, o, k, c, gg)),
+                      K.kcell(c, gg)) == KU.resPrOf(S, k) : U32}) ->
+  {Nat.is_le(KU.classes(w, S),
+     U32.to_nat(EV.EV.vget(EV.EV.view(K.k_upper(a, o, k, c, gg)),
+       K.kcell(c, gg)))) == True{} : Bool}:
+  +res : U32 = EV.EV.vget(EV.EV.view(K.k_upper(a, o, k, c, gg)),
+    K.kcell(c, gg))
+  KU.classes_le_of_res(w, S, k, res, hw, hSa, hSl, hk, hres)
