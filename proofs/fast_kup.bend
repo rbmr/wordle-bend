@@ -9536,3 +9536,21 @@ def KU.pfct_prod_le_p5(+w: +List<Nat>, +S: +List<+List<Nat>>,
     KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),KU.prof_bu(S),KU.prof_cd(S)),
     KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),KU.prof_bu(S),KU.prof_cd(S)),
     hf0, hf1, hf2, hf3, hf4, z0, z1, z2, z3, z4)
+
+# `c` below both arguments is below their minimum.
+def KU.le_min(+c: Nat, +a: Nat, +b: Nat,
+    +hca: {Nat.is_le(c, a) == True{} : Bool},
+    +hcb: {Nat.is_le(c, b) == True{} : Bool}) ->
+  {Nat.is_le(c, Nat.min(a, b)) == True{} : Bool}:
+  match c a b:
+    case 0n +a +b:
+      NatProof.Nat.is_le_zero_l(Nat.min(a, b))
+    case 1n+cp 0n +b:
+      Empty.absurd({Nat.is_le(1n+cp, Nat.min(0n, b)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hca))
+    case 1n+cp 1n+ap 0n:
+      Empty.absurd({Nat.is_le(1n+cp, Nat.min(1n+ap, 0n)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hcb))
+    case 1n+cp 1n+ap 1n+bp:
+      NatProof.Nat.is_le_succ(cp, Nat.min(ap, bp),
+        KU.le_min(cp, ap, bp, hca, hcb))
