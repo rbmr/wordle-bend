@@ -14902,3 +14902,320 @@ def KU.res_read(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
   Equal.trans(U32, EV.EV.vget(KU.va4(t, pr, c, gg, kn), K.kcell(c, gg)),
     EV.EV.vget(KU.va3(t, pr, c, gg, kn), K.kcell(c, gg)), KU.resPr(pr, kn),
     KU.res4(d, t, pr, c, gg, kn, d3, hlt, hlay, hfit), e3)
+
+# ---------------------------------------------------------------------------
+# Section 21: the entry point of the loop and the final soundness statement
+# ---------------------------------------------------------------------------
+#
+# `k_upper` starts `kup` at phase 0 with zeroed registers, the intersection
+# cell at all ones, and the read pair `Array.get(a, o)`. One table segment at
+# `o` gives the nine table facts of the head entry, its word check and the
+# table check of the tail, so `KU.kup_go` applies at `K0` with
+# `need(K0, R0) = 15 + 9 * elent(R0)`.
+
+# Nine per candidate is nine times the number of remaining candidates.
+def KU.need9_mul(+e: Nat) -> {KU.need9(e) == Nat.mul(e, 9n) : Nat}:
+  match e:
+    case 0n:
+      {==}
+    case 1n+p:
+      +ih : {KU.need9(p) == Nat.mul(p, 9n) : Nat} = KU.need9_mul(p)
+      Equal.cong(Nat, Nat, z => Nat.add(9n, z), KU.need9(p),
+        Nat.mul(p, 9n), ih)
+
+# The fuel of the entry state: `15 + 9e` steps fit in `12 * (1 + e) + 64`.
+def KU.need_entry_le(+e: Nat) ->
+  {Nat.is_le(Nat.add(15n, KU.need9(e)),
+             Nat.add(Nat.mul(1n+e, 12n), 64n)) == True{} : Bool}:
+  match e:
+    case 0n:
+      {==}
+    case 1n+p:
+      +ih : {Nat.is_le(Nat.add(15n, KU.need9(p)),
+                       Nat.add(Nat.mul(1n+p, 12n), 64n)) == True{} : Bool} =
+        KU.need_entry_le(p)
+      +s1 : {Nat.is_le(Nat.add(9n, Nat.add(15n, KU.need9(p))),
+                       Nat.add(9n, Nat.add(Nat.mul(1n+p, 12n), 64n)))
+             == True{} : Bool} =
+        NatProof.Nat.is_le_add_l(Nat.add(15n, KU.need9(p)),
+          Nat.add(Nat.mul(1n+p, 12n), 64n), 9n, ih)
+      +s2 : {Nat.is_le(Nat.add(9n, Nat.add(Nat.mul(1n+p, 12n), 64n)),
+                       Nat.add(3n, Nat.add(9n,
+                         Nat.add(Nat.mul(1n+p, 12n), 64n)))) == True{}
+             : Bool} =
+        NatProof.Nat.is_le_add_self_l(3n,
+          Nat.add(9n, Nat.add(Nat.mul(1n+p, 12n), 64n)))
+      NatProof.Nat.is_le_trans(Nat.add(9n, Nat.add(15n, KU.need9(p))),
+        Nat.add(9n, Nat.add(Nat.mul(1n+p, 12n), 64n)),
+        Nat.add(3n, Nat.add(9n, Nat.add(Nat.mul(1n+p, 12n), 64n))), s1, s2)
+
+# The fuel expression of `k_upper` with `to_nat k` written as `1 + e`.
+def KU.kup_fuel_eq(+k: U32, +e: Nat,
+    +h: {U32.to_nat(k) == Nat.add(1n, e) : Nat}) ->
+  {Nat.add(Nat.mul(U32.to_nat(k), 12n), 64n)
+   == Nat.add(Nat.mul(1n+e, 12n), 64n) : Nat}:
+  Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(z, 12n), 64n),
+    U32.to_nat(k), Nat.add(1n, e), h)
+
+# The profile table ends below the array size.
+def KU.prof_end_le_total(+c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                     U32.to_nat(G.prof_size())),
+             U32.to_nat(G.total_size(c, gg))) == True{} : Bool}:
+  +h1 : {Nat.is_le(U32.to_nat(G.off_mtab(c, gg)),
+                   U32.to_nat(G.off_greedy(c, gg))) == True{} : Bool} =
+    GL.GL.le_next(G.off_mtab(c, gg), G.mtab_size(), G.off_greedy(c, gg),
+      GL.GL.off_mtab_nat(c, gg, hlay))
+  +h2 : {Nat.is_le(U32.to_nat(G.off_greedy(c, gg)),
+                   U32.to_nat(G.off_wit(c, gg))) == True{} : Bool} =
+    GL.GL.le_next(G.off_greedy(c, gg), G.greedy_size(c), G.off_wit(c, gg),
+      GL.GL.off_greedy_nat(c, gg, hlay))
+  +h3 : {Nat.is_le(U32.to_nat(G.off_wit(c, gg)),
+                   U32.to_nat(G.total_size(c, gg))) == True{} : Bool} =
+    GL.GL.le_next(G.off_wit(c, gg), G.wit_size(c), G.total_size(c, gg),
+      GL.GL.off_wit_nat(c, gg, hlay))
+  +h4 : {Nat.is_le(U32.to_nat(G.off_mtab(c, gg)),
+                   U32.to_nat(G.off_wit(c, gg))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(U32.to_nat(G.off_mtab(c, gg)),
+      U32.to_nat(G.off_greedy(c, gg)), U32.to_nat(G.off_wit(c, gg)), h1, h2)
+  +h5 : {Nat.is_le(U32.to_nat(G.off_mtab(c, gg)),
+                   U32.to_nat(G.total_size(c, gg))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(U32.to_nat(G.off_mtab(c, gg)),
+      U32.to_nat(G.off_wit(c, gg)), U32.to_nat(G.total_size(c, gg)), h4, h3)
+  NatProof.Nat.is_le_eq_l(U32.to_nat(G.total_size(c, gg)),
+    U32.to_nat(G.off_mtab(c, gg)),
+    Nat.add(U32.to_nat(G.off_prof(c, gg)), U32.to_nat(G.prof_size())),
+    GL.GL.off_prof_nat(c, gg, hlay), h5)
+
+# The profile table fits the array depth.
+def KU.prof_fit(+c: U32, +gg: U32, +d: Nat,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d))
+            == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                     U32.to_nat(G.prof_size())),
+             FT.FT.pow2(d)) == True{} : Bool}:
+  +hend : {Nat.is_le(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                             U32.to_nat(G.prof_size())),
+                     U32.to_nat(G.total_size(c, gg))) == True{} : Bool} =
+    KU.prof_end_le_total(c, gg, hlay)
+  +hnat : {Nat.is_lt(U32.to_nat(G.total_size(c, gg)),
+                     U32.to_nat(Arr.Arr.pow2_u32(d))) == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(G.total_size(c, gg)),
+        U32.to_nat(Arr.Arr.pow2_u32(d))),
+      U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)), True{},
+      Equal.sym(Bool, U32.is_lt(G.total_size(c, gg),
+          Arr.Arr.pow2_u32(d)),
+        Nat.is_lt(U32.to_nat(G.total_size(c, gg)),
+          U32.to_nat(Arr.Arr.pow2_u32(d))),
+        FU.FU.u32_is_lt_nat(G.total_size(c, gg), Arr.Arr.pow2_u32(d))),
+      hfit)
+  +htot : {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d))
+           == True{} : Bool} =
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)),
+      Nat.is_lt(U32.to_nat(G.total_size(c, gg)),
+        U32.to_nat(Arr.Arr.pow2_u32(d))), True{},
+      Equal.cong(Nat, Bool,
+        z => Nat.is_lt(U32.to_nat(G.total_size(c, gg)), z),
+        FT.FT.pow2(d), U32.to_nat(Arr.Arr.pow2_u32(d)),
+        Equal.sym(Nat, U32.to_nat(Arr.Arr.pow2_u32(d)), FT.FT.pow2(d),
+          KU.to_nat_pow2_u32(d, hlt))),
+      hnat)
+  NatProof.Nat.is_le_lt_trans(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+      U32.to_nat(G.prof_size())), U32.to_nat(G.total_size(c, gg)),
+    FT.FT.pow2(d), hend, htot)
+
+# `a + 0` is `a`: the code starts the scan at index `o + 0`, the table at `o`.
+def KU.u32_add_zero(+a: U32) -> {U32.add(a, 0) == a : U32}:
+  match a:
+    case U32{+w}:
+      Equal.cong(Word(32n), U32, z => U32{z},
+        Word.adc(32n, w, Word.zero(32n), False{}, False{}), w,
+        FA.FA.add_zero_r(32n, w))
+
+# The entry state of the loop.
+def KU.entry_st() -> KU.St:
+  St{0, 0, 0, 0, K.maxu(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+
+# The fuel `k_upper` hands to the loop.
+def KU.fuel_of(+k: U32) -> Nat:
+  Nat.add(Nat.mul(U32.to_nat(k), 12n), 64n)
+
+# `K.k_upper` reaches the post-scan view of the whole candidate list from one
+# table segment at `o`. The initial read pair is `Array.get(a, o)`, so its
+# facts come from `TW.read_use`, and the segment is stated on the read view.
+def KU.kup_entry(+w: +List<Nat>, +S: +List<+List<Nat>>, +k: U32,
+    a: Array<U32>, +o: U32, +c: U32, +gg: U32, +id0: U32, +w0: +List<Nat>,
+    +R0: +List<KU.Entry>, +t: EV.EV.Tr,
+    +evt: {EV.EV.view(a) == t : EV.EV.Tr},
+    +ho: {U32.is_lt(o, 1073741824) == True{} : Bool},
+    +hkn: {U32.is_lt(k, 1073741824) == True{} : Bool},
+    +hok: {U32.is_lt(U32.add(o, k), 1073741824) == True{} : Bool},
+    +hTbl: KU.TblSeg(t, o, c, gg, Con{Ent{id0, w0}, R0}),
+    +hS: {KU.ewords(Con{Ent{id0, w0}, R0}) == S : +List<+List<Nat>>},
+    +hK: {U32.to_nat(k) == KU.lenw(S) : Nat},
+    +hkpos: {Nat.is_lt(0n, U32.to_nat(k)) == True{} : Bool}) ->
+  {EV.EV.view(K.k_upper(a, o, k, c, gg))
+   == KU.va4(t, KU.PrOf(S), c, gg, k) : EV.EV.Tr}:
+  TW.TW.read_use(
+    q => {EV.EV.view(KU.kupS(KU.fuel_of(k), 0, 0, o, k, c, gg,
+            KU.entry_st(), q))
+          == KU.va4(t, KU.PrOf(S), c, gg, k) : EV.EV.Tr},
+    a, o, t, evt,
+    a3 => +vv => e0 => e1 => e2 =>
+      # The head entry's table facts and the tail's table check.
+      +htk : KU.TblOk(t, o, c, gg, Con{Ent{id0, w0}, R0}) =
+        KU.tblseg_tblok(t, Con{Ent{id0, w0}, R0}, o, c, gg, hTbl)
+      +ez : {U32.add(o, 0) == o : U32} = KU.u32_add_zero(o)
+      +einc : {U32.inc(o) == U32.inc(U32.add(o, 0)) : U32} =
+        Equal.cong(U32, U32, z => U32.inc(z), o, U32.add(o, 0),
+          Equal.sym(U32, U32.add(o, 0), o, ez))
+      +eT : KU.TblOk(t, U32.inc(U32.add(o, 0)), c, gg, R0) =
+        %einc : KU.TblOk(t, _, c, gg, R0)
+        KU.tbl_tail(t, o, c, gg, id0, w0, R0, htk)
+      +f1 : {EV.EV.vget(t, U32.add(o, 0)) == id0 : U32} =
+        Equal.trans(U32, EV.EV.vget(t, U32.add(o, 0)), EV.EV.vget(t, o), id0,
+          Equal.cong(U32, U32, z => EV.EV.vget(t, z), U32.add(o, 0), o, ez),
+          KU.hf_f1(t, o, c, gg, id0, w0, R0, htk))
+      +f2 : {EV.EV.vget(t, U32.add(G.off_cmask(c, gg), id0))
+             == KU.mask_of(w0) : U32} =
+        KU.hf_f2(t, o, c, gg, id0, w0, R0, htk)
+      +f3 : {EV.EV.vget(t, U32.add(G.off_cdup(c, gg), id0))
+             == KU.dup_of(w0) : U32} =
+        KU.hf_f3(t, o, c, gg, id0, w0, R0, htk)
+      +f4 : {EV.EV.vget(t, U32.add(G.off_cat(c, gg), U32.mul(5, id0)))
+             == KU.nbit(KU.nth(0n, w0)) : U32} =
+        KU.hf_f4(t, o, c, gg, id0, w0, R0, htk)
+      +f5 : {EV.EV.vget(t,
+              U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, id0)), 1))
+             == KU.nbit(KU.nth(1n, w0)) : U32} =
+        KU.hf_f5(t, o, c, gg, id0, w0, R0, htk)
+      +f6 : {EV.EV.vget(t,
+              U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, id0)), 2))
+             == KU.nbit(KU.nth(2n, w0)) : U32} =
+        KU.hf_f6(t, o, c, gg, id0, w0, R0, htk)
+      +f7 : {EV.EV.vget(t,
+              U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, id0)), 3))
+             == KU.nbit(KU.nth(3n, w0)) : U32} =
+        KU.hf_f7(t, o, c, gg, id0, w0, R0, htk)
+      +f8 : {EV.EV.vget(t,
+              U32.add(U32.add(G.off_cat(c, gg), U32.mul(5, id0)), 4))
+             == KU.nbit(KU.nth(4n, w0)) : U32} =
+        KU.hf_f8(t, o, c, gg, id0, w0, R0, htk)
+      # The remaining count is one less than the set size.
+      +hSew : {KU.lenw(S) == KU.lenw(KU.ewords(Con{Ent{id0, w0}, R0}))
+               : Nat} =
+        Equal.cong(+List<+List<Nat>>, Nat, z => KU.lenw(z), S,
+          KU.ewords(Con{Ent{id0, w0}, R0}),
+          Equal.sym(+List<+List<Nat>>, KU.ewords(Con{Ent{id0, w0}, R0}), S,
+            hS))
+      +h1e : {U32.to_nat(k) == Nat.add(1n, KU.elent(R0)) : Nat} =
+        Equal.trans(Nat, U32.to_nat(k), KU.lenw(S),
+          Nat.add(1n, KU.elent(R0)), hK,
+          Equal.trans(Nat, KU.lenw(S),
+            KU.lenw(KU.ewords(Con{Ent{id0, w0}, R0})),
+            Nat.add(1n, KU.elent(R0)), hSew,
+            Equal.trans(Nat, KU.lenw(KU.ewords(Con{Ent{id0, w0}, R0})),
+              KU.elent(Con{Ent{id0, w0}, R0}), Nat.add(1n, KU.elent(R0)),
+              KU.lenw_ewords(Con{Ent{id0, w0}, R0}), {==})))
+      +hneed : {Nat.is_le(KU.need(K0{}, R0), KU.fuel_of(k)) == True{}
+                : Bool} =
+        NatProof.Nat.is_le_eq_r(KU.need(K0{}, R0),
+          Nat.add(Nat.mul(1n+KU.elent(R0), 12n), 64n), KU.fuel_of(k),
+          Equal.sym(Nat, KU.fuel_of(k),
+            Nat.add(Nat.mul(1n+KU.elent(R0), 12n), 64n),
+            KU.kup_fuel_eq(k, KU.elent(R0), h1e)),
+          KU.need_entry_le(KU.elent(R0)))
+      +eJK : {U32.is_lt(0, k) == True{} : Bool} =
+        Equal.trans(Bool, U32.is_lt(0, k),
+          Nat.is_lt(U32.to_nat(0), U32.to_nat(k)), True{},
+          FU.FU.u32_is_lt_nat(0, k), hkpos)
+      KU.kup_go(KU.fuel_of(k), K0{}, 0, o, k, c, gg, S, Nil{}, w0, id0, 0, vv,
+        0, 0, R0, t, U32.is_lt(U32.inc(0), k), {==}, ho, hkn, hok,
+        KU.entry_st(), (a3, vv),
+        hS, {==}, hK, eJK, {==}, {==}, {==}, {==},
+        {==}, e1, {==}, f1, f2, f3, f4, f5, f6, f7, f8, eT, hneed))
+
+# The result cell of `k_upper` holds the reference profile's value: the loop's
+# view equation, read back at the result cell.
+def KU.kup_cell(+w: +List<Nat>, +S: +List<+List<Nat>>, +k: U32,
+    a: Array<U32>, +o: U32, +c: U32, +gg: U32, +d: Nat, +t: EV.EV.Tr,
+    +id0: U32, +w0: +List<Nat>, +R0: +List<KU.Entry>,
+    +evt: {EV.EV.view(a) == t : EV.EV.Tr},
+    +ho: {U32.is_lt(o, 1073741824) == True{} : Bool},
+    +hkn: {U32.is_lt(k, 1073741824) == True{} : Bool},
+    +hok: {U32.is_lt(U32.add(o, k), 1073741824) == True{} : Bool},
+    +hTbl: KU.TblSeg(t, o, c, gg, Con{Ent{id0, w0}, R0}),
+    +hS: {KU.ewords(Con{Ent{id0, w0}, R0}) == S : +List<+List<Nat>>},
+    +hK: {U32.to_nat(k) == KU.lenw(S) : Nat},
+    +hkpos: {Nat.is_lt(0n, U32.to_nat(k)) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d))
+            == True{} : Bool}) ->
+  {EV.EV.vget(EV.EV.view(K.k_upper(a, o, k, c, gg)), K.kcell(c, gg))
+   == KU.resPr(KU.PrOf(S), k) : U32}:
+  +evw : {EV.EV.view(K.k_upper(a, o, k, c, gg))
+          == KU.va4(t, KU.PrOf(S), c, gg, k) : EV.EV.Tr} =
+    KU.kup_entry(w, S, k, a, o, c, gg, id0, w0, R0, t, evt, ho, hkn, hok,
+      hTbl, hS, hK, hkpos)
+  +hfitn : {Nat.is_lt(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                              U32.to_nat(G.prof_size())),
+                      FT.FT.pow2(d)) == True{} : Bool} =
+    KU.prof_fit(c, gg, d, hlay, hlt, hfit)
+  +eres : {EV.EV.vget(KU.va4(t, KU.PrOf(S), c, gg, k), K.kcell(c, gg))
+           == KU.resPr(KU.PrOf(S), k) : U32} =
+    KU.res_read(d, t, KU.PrOf(S), c, gg, k, hd, hlt, hlay, hfitn)
+  Equal.trans(U32,
+    EV.EV.vget(EV.EV.view(K.k_upper(a, o, k, c, gg)), K.kcell(c, gg)),
+    EV.EV.vget(KU.va4(t, KU.PrOf(S), c, gg, k), K.kcell(c, gg)),
+    KU.resPr(KU.PrOf(S), k),
+    Equal.cong(EV.EV.Tr, U32, z => EV.EV.vget(z, K.kcell(c, gg)),
+      EV.EV.view(K.k_upper(a, o, k, c, gg)),
+      KU.va4(t, KU.PrOf(S), c, gg, k), evw),
+    eres)
+
+# The branching-factor upper bound is sound: the number of feedback classes any
+# guess separates the candidate set into is at most the value `k_upper` stores.
+def KU.k_upper_sound(+w: +List<Nat>, +S: +List<+List<Nat>>, +k: U32,
+    a: Array<U32>, +o: U32, +c: U32, +gg: U32, +d: Nat, +t: EV.EV.Tr,
+    +id0: U32, +w0: +List<Nat>, +R0: +List<KU.Entry>,
+    +evt: {EV.EV.view(a) == t : EV.EV.Tr},
+    +hw: {KU.word5_ok(w) == True{} : Bool},
+    +hSa: {KU.all_lt32(S) == True{} : Bool},
+    +hSl: {KU.all_len5(S) == True{} : Bool},
+    +hk: {Nat.is_le(List.length(&2, +List<Nat>, S), U32.to_nat(k)) == True{}
+         : Bool},
+    +hK: {U32.to_nat(k) == KU.lenw(S) : Nat},
+    +hkpos: {Nat.is_lt(0n, U32.to_nat(k)) == True{} : Bool},
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +ho: {U32.is_lt(o, 1073741824) == True{} : Bool},
+    +hkn: {U32.is_lt(k, 1073741824) == True{} : Bool},
+    +hok: {U32.is_lt(U32.add(o, k), 1073741824) == True{} : Bool},
+    +hd: EV.EV.TDepth(d, t),
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d))
+            == True{} : Bool},
+    +hTbl: KU.TblSeg(t, o, c, gg, Con{Ent{id0, w0}, R0}),
+    +hS: {KU.ewords(Con{Ent{id0, w0}, R0}) == S : +List<+List<Nat>>}) ->
+  {Nat.is_le(KU.classes(w, S),
+     U32.to_nat(EV.EV.vget(EV.EV.view(K.k_upper(a, o, k, c, gg)),
+       K.kcell(c, gg)))) == True{} : Bool}:
+  +hcell : {EV.EV.vget(EV.EV.view(K.k_upper(a, o, k, c, gg)),
+                       K.kcell(c, gg))
+            == KU.resPr(KU.PrOf(S), k) : U32} =
+    KU.kup_cell(w, S, k, a, o, c, gg, d, t, id0, w0, R0, evt, ho, hkn, hok,
+      hTbl, hS, hK, hkpos, hlay, hd, hlt, hfit)
+  +hcs : {KU.resPr(KU.PrOf(S), k)
+          == EV.EV.vget(EV.EV.view(K.k_upper(a, o, k, c, gg)),
+               K.kcell(c, gg)) : U32} =
+    Equal.sym(U32, EV.EV.vget(EV.EV.view(K.k_upper(a, o, k, c, gg)),
+      K.kcell(c, gg)), KU.resPr(KU.PrOf(S), k), hcell)
+  %hcs : {Nat.is_le(KU.classes(w, S), U32.to_nat(_)) == True{} : Bool}
+  KU.classes_le_of_res(w, S, k, KU.resPr(KU.PrOf(S), k), hw, hSa, hSl, hk,
+    {==})
