@@ -15,6 +15,7 @@ import ./fast_arith.bend as FA
 import ./fast_tbl.bend as FT
 import ./fast_geo.bend as GL
 import ./fast_view.bend as EV
+import ./fast_ttw.bend as TW
 import ../src/fast/p12.bend as P
 import ../src/fast/arith.bend as A
 
@@ -2413,3 +2414,124 @@ def PS.u32_ne_of_gt(+x: U32, +y: U32,
   PS.u32_ne_of_nat_ne(x, y,
     PS.nat_ne_of_gt(U32.to_nat(x), U32.to_nat(y), h, Nat.is_eq(U32.to_nat(x),
       U32.to_nat(y)), {==}))
+
+# ---------------------------------------------------------------------------
+# The copy loop (`cpt`)
+# ---------------------------------------------------------------------------
+#
+# `cpt` copies `m` cells from `src` to `dst` and reads `src` once before the
+# loop starts. The loop walks the two ranges upward: after `n` steps the view is
+# `PS.cpy` of the first `n` cells and the value in hand is the source cell the
+# next step writes. The destination range lies below the source range, so a
+# write never touches a cell the loop still has to read.
+
+# A cell whose word has bits from `k` up clear is below `2^30` for `k <= 30`.
+def PS.lt30_of_zf(+k: Nat, +u: U32,
+    +hk30: {Nat.is_le(k, 30n) == True{} : Bool},
+    +hk32: {Nat.is_lt(k, 32n) == True{} : Bool},
+    +hz: {Arr.Arr.u32_zero_from(k, u) == True{} : Bool}) ->
+  {U32.is_lt(u, 1073741824) == True{} : Bool}:
+  PS.u32_lt30_of_nat(k, u, hk30, hk32, FT.FT.u32_to_nat_zero_from(k, u, hz))
+
+# The index `a + k` keeps its high bits clear when the Nat sum is below `2^d`.
+def PS.zf_idx(+d: Nat, +a: U32, +k: Nat,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hza: {Arr.Arr.u32_zero_from(d, a) == True{} : Bool},
+    +hk: {Nat.is_lt(k, FT.FT.pow2(d)) == True{} : Bool},
+    +hsum: {Nat.is_lt(Nat.add(U32.to_nat(a), k), FT.FT.pow2(d)) == True{}
+           : Bool}) ->
+  {Arr.Arr.u32_zero_from(d, U32.add(a, U32.from_nat(k))) == True{} : Bool}:
+  +e : {U32.to_nat(U32.add(a, U32.from_nat(k)))
+        == Nat.add(U32.to_nat(a), k) : Nat} =
+    PS.idx_nat(d, a, k, hd, hza, hk, hsum)
+  FT.FT.u32_zero_from_of_to_nat_lt(d, U32.add(a, U32.from_nat(k)),
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(U32.add(a, U32.from_nat(k))), FT.FT.pow2(d)),
+      Nat.is_lt(Nat.add(U32.to_nat(a), k), FT.FT.pow2(d)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, FT.FT.pow2(d)),
+        U32.to_nat(U32.add(a, U32.from_nat(k))), Nat.add(U32.to_nat(a), k), e),
+      hsum))
+
+# `a <= a + b`.
+def PS.nle_add_l(+a: Nat, +b: Nat) ->
+  {Nat.is_le(a, Nat.add(a, b)) == True{} : Bool}:
+  Equal.trans(Bool, Nat.is_le(a, Nat.add(a, b)),
+    Nat.is_le(a, Nat.add(b, a)), True{},
+    Equal.cong(Nat, Bool, z => Nat.is_le(a, z), Nat.add(a, b), Nat.add(b, a),
+      NatProof.NatPrf.add_comm(a, b)),
+    NatProof.Nat.is_le_add_self_l(b, a))
+
+# `1 + n <= n + (1 + j)`.
+def PS.nle_succ_add(+n: Nat, +j: Nat) ->
+  {Nat.is_le(1n+n, Nat.add(n, 1n+j)) == True{} : Bool}:
+  NatProof.Nat.is_le_eq_l(Nat.add(n, 1n+j), Nat.add(n, 1n), 1n+n,
+    NatProof.NatPrf.add_comm(n, 1n),
+    NatProof.Nat.is_le_eq_r(Nat.add(n, 1n), Nat.add(Nat.add(n, 1n), j),
+      Nat.add(n, 1n+j),
+      NatProof.NatPrf.add_assoc(n, 1n, j),
+      PS.nle_add_l(Nat.add(n, 1n), j)))
+
+# `n < n + (1 + j)`.
+def PS.nlt_add_succ(+n: Nat, +j: Nat) ->
+  {Nat.is_lt(n, Nat.add(n, 1n+j)) == True{} : Bool}:
+  NatProof.Nat.is_lt_le_trans(n, 1n+n, Nat.add(n, 1n+j),
+    NatProof.Nat.is_lt_succ_self(n), PS.nle_succ_add(n, j))
+
+# `n + (1 + j) == (1 + n) + j`.
+def PS.add_succ_shift(+n: Nat, +j: Nat) ->
+  {Nat.add(n, 1n+j) == Nat.add(1n+n, j) : Nat}:
+  Equal.trans(Nat, Nat.add(n, 1n+j), Nat.add(Nat.add(n, 1n), j),
+    Nat.add(1n+n, j),
+    Equal.sym(Nat, Nat.add(Nat.add(n, 1n), j), Nat.add(n, 1n+j),
+      NatProof.NatPrf.add_assoc(n, 1n, j)),
+    Equal.cong(Nat, Nat, z => Nat.add(z, j), Nat.add(n, 1n), Nat.add(1n, n),
+      NatProof.NatPrf.add_comm(n, 1n)))
+
+# A positive number is above zero.
+def PS.nlt_zero_of_pos(+x: Nat,
+    +h: {Nat.is_le(1n, x) == True{} : Bool}) ->
+  {Nat.is_lt(0n, x) == True{} : Bool}:
+  match x:
+    case 0n:
+      Empty.absurd({Nat.is_lt(0n, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+xp:
+      {==}
+
+# `a < b` and `b <= a` cannot both hold.
+def PS.lt_le_absurd(a: Nat, b: Nat,
+    +h1: {Nat.is_lt(a, b) == True{} : Bool},
+    +h2: {Nat.is_le(b, a) == True{} : Bool}) -> Empty:
+  match a b:
+    case 0n 0n:
+      Logic.Proof.false_ne_true(h1)
+    case 0n 1n+bp:
+      Logic.Proof.false_ne_true(h2)
+    case 1n+ap 0n:
+      Logic.Proof.false_ne_true(h1)
+    case 1n+ap 1n+bp:
+      PS.lt_le_absurd(ap, bp, h1, h2)
+
+# `1 + a <= b` and `b <= a` cannot both hold.
+def PS.le_succ_absurd(a: Nat, b: Nat,
+    +h1: {Nat.is_le(1n+a, b) == True{} : Bool},
+    +h2: {Nat.is_le(b, a) == True{} : Bool}) -> Empty:
+  match a b:
+    case 0n 0n:
+      Logic.Proof.false_ne_true(h1)
+    case 0n 1n+bp:
+      Logic.Proof.false_ne_true(h2)
+    case 1n+ap 0n:
+      Logic.Proof.false_ne_true(h1)
+    case 1n+ap 1n+bp:
+      PS.le_succ_absurd(ap, bp, h1, h2)
+
+# The loop's state: the copied prefix, the counter, the source cell in hand and
+# the two `2^31` bounds the 32-bit comparisons need.
+def PS.cpt_inv(+i: U32, +src: U32, +dst: U32, +n: Nat, +m0: EV.EV.Tr,
+    -a2: Array<U32>, +v: U32) -> Data:
+  Arr.Arr.DPair<{EV.EV.view(a2) == PS.cpy(m0, m0, src, dst, n) : EV.EV.Tr},
+    Arr.Arr.DPair<{i == U32.from_nat(n) : U32},
+      Arr.Arr.DPair<{v == EV.EV.vget(m0, U32.add(src, U32.from_nat(n))) : U32},
+        Arr.Arr.DPair<{Arr.Arr.u32_zero_from(31n, i) == True{} : Bool},
+          {U32.is_lt(U32.inc(i), 2147483648) == True{} : Bool}>>>>
