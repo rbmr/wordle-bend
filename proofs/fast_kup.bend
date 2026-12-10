@@ -10463,3 +10463,123 @@ def KU.resPrOf_unfold(+S: +List<+List<Nat>>, +k: U32) ->
             KU.prof_bu(S),KU.prof_cd(S))),
         k), 243) : U32}:
   {==}
+
+# ---------------------------------------------------------------------------
+# Section 10: The result cell lies below the profile region
+# ---------------------------------------------------------------------------
+
+def KU.kcell_lt_prof(+c: U32, +gg: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool}) ->
+  {Nat.is_lt(U32.to_nat(K.kcell(c, gg)), U32.to_nat(G.off_prof(c, gg)))
+   == True{} : Bool}:
+  +hq : {U32.is_lt(G.off_qgen(c, gg), 1073741824) == True{} : Bool} =
+    GL.GL.off_qgen_lt(c, gg, hlay)
+  +eK : {U32.to_nat(K.kcell(c, gg))
+         == Nat.add(U32.to_nat(G.off_qgen(c, gg)), 727n) : Nat} =
+    GL.GL.add_nat(G.off_qgen(c, gg), 727, hq, {==})
+  +eP : {U32.to_nat(G.off_prof(c, gg))
+         == Nat.add(U32.to_nat(G.off_qgen(c, gg)), 768n) : Nat} =
+    GL.GL.off_qgen_nat(c, gg, hlay)
+  +hlt : {Nat.is_lt(Nat.add(U32.to_nat(G.off_qgen(c, gg)), 727n),
+                   Nat.add(U32.to_nat(G.off_qgen(c, gg)), 768n))
+          == True{} : Bool} =
+    FT.FT.nat_lt_add_l(727n, 768n, U32.to_nat(G.off_qgen(c, gg)), {==})
+  Equal.trans(Bool,
+    Nat.is_lt(U32.to_nat(K.kcell(c, gg)), U32.to_nat(G.off_prof(c, gg))),
+    Nat.is_lt(Nat.add(U32.to_nat(G.off_qgen(c, gg)), 727n),
+              Nat.add(U32.to_nat(G.off_qgen(c, gg)), 768n)),
+    True{},
+    Equal.trans(Bool,
+      Nat.is_lt(U32.to_nat(K.kcell(c, gg)), U32.to_nat(G.off_prof(c, gg))),
+      Nat.is_lt(Nat.add(U32.to_nat(G.off_qgen(c, gg)), 727n),
+                U32.to_nat(G.off_prof(c, gg))),
+      Nat.is_lt(Nat.add(U32.to_nat(G.off_qgen(c, gg)), 727n),
+                Nat.add(U32.to_nat(G.off_qgen(c, gg)), 768n)),
+      Equal.cong(Nat, Bool,
+        z => Nat.is_lt(z, U32.to_nat(G.off_prof(c, gg))),
+        U32.to_nat(K.kcell(c, gg)),
+        Nat.add(U32.to_nat(G.off_qgen(c, gg)), 727n), eK),
+      Equal.cong(Nat, Bool,
+        y => Nat.is_lt(Nat.add(U32.to_nat(G.off_qgen(c, gg)), 727n), y),
+        U32.to_nat(G.off_prof(c, gg)),
+        Nat.add(U32.to_nat(G.off_qgen(c, gg)), 768n), eP)),
+    hlt)
+
+# A cell `pcell(c, gg, i, q)` is at or above the start of the profile region.
+def KU.prof_le_pcell(+c: U32, +gg: U32, +i: U32, +q: U32,
+    +hoff: {U32.is_lt(G.off_prof(c, gg), 1073741824) == True{} : Bool},
+    +hmul: {U32.is_lt(U32.mul(i, 6), 1073741824) == True{} : Bool},
+    +hprev: {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(i, 6)),
+                       1073741824) == True{} : Bool},
+    +hq: {U32.is_lt(q, 1073741824) == True{} : Bool}) ->
+  {Nat.is_le(U32.to_nat(G.off_prof(c, gg)),
+             U32.to_nat(P.pcell(c, gg, i, q))) == True{} : Bool}:
+  +e1 : {U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6)))
+         == Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                    U32.to_nat(U32.mul(i, 6))) : Nat} =
+    GL.GL.add_nat(G.off_prof(c, gg), U32.mul(i, 6), hoff, hmul)
+  +e2 : {U32.to_nat(P.pcell(c, gg, i, q))
+         == Nat.add(U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6))),
+                    U32.to_nat(q)) : Nat} =
+    GL.GL.add_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6)), q, hprev, hq)
+  +e3 : {U32.to_nat(P.pcell(c, gg, i, q))
+         == Nat.add(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                            U32.to_nat(U32.mul(i, 6))),
+                    U32.to_nat(q)) : Nat} =
+    Equal.trans(Nat, U32.to_nat(P.pcell(c, gg, i, q)),
+      Nat.add(U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6))),
+              U32.to_nat(q)),
+      Nat.add(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                      U32.to_nat(U32.mul(i, 6))), U32.to_nat(q)),
+      e2,
+      Equal.cong(Nat, Nat,
+        z => Nat.add(z, U32.to_nat(q)),
+        U32.to_nat(U32.add(G.off_prof(c, gg), U32.mul(i, 6))),
+        Nat.add(U32.to_nat(G.off_prof(c, gg)), U32.to_nat(U32.mul(i, 6))),
+        e1))
+  +e4 : {U32.to_nat(P.pcell(c, gg, i, q))
+         == Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                    Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q))) : Nat} =
+    Equal.trans(Nat, U32.to_nat(P.pcell(c, gg, i, q)),
+      Nat.add(Nat.add(U32.to_nat(G.off_prof(c, gg)),
+                      U32.to_nat(U32.mul(i, 6))), U32.to_nat(q)),
+      Nat.add(U32.to_nat(G.off_prof(c, gg)),
+              Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q))),
+      e3,
+      NatProof.NatPrf.add_assoc(U32.to_nat(G.off_prof(c, gg)),
+        U32.to_nat(U32.mul(i, 6)), U32.to_nat(q)))
+  +hle : {Nat.is_le(U32.to_nat(G.off_prof(c, gg)),
+        Nat.add(U32.to_nat(G.off_prof(c, gg)),
+          Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q))))
+        == True{} : Bool} =
+    FT.FT.nat_le_add_l(U32.to_nat(G.off_prof(c, gg)),
+      Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q)))
+  NatProof.Nat.is_le_eq_r(U32.to_nat(G.off_prof(c, gg)),
+    Nat.add(U32.to_nat(G.off_prof(c, gg)),
+      Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q))),
+    U32.to_nat(P.pcell(c, gg, i, q)), Equal.sym(Nat,
+      U32.to_nat(P.pcell(c, gg, i, q)),
+      Nat.add(U32.to_nat(G.off_prof(c, gg)),
+        Nat.add(U32.to_nat(U32.mul(i, 6)), U32.to_nat(q))), e4),
+    hle)
+
+# The result cell and every profile cell are different cells.
+def KU.kcell_neq_pcell(+c: U32, +gg: U32, +i: U32, +q: U32,
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hmul: {U32.is_lt(U32.mul(i, 6), 1073741824) == True{} : Bool},
+    +hprev: {U32.is_lt(U32.add(G.off_prof(c, gg), U32.mul(i, 6)),
+                       1073741824) == True{} : Bool},
+    +hq: {U32.is_lt(q, 1073741824) == True{} : Bool}) ->
+  {U32.is_eq(K.kcell(c, gg), P.pcell(c, gg, i, q)) == False{} : Bool}:
+  +hk : {Nat.is_lt(U32.to_nat(K.kcell(c, gg)),
+                   U32.to_nat(G.off_prof(c, gg))) == True{} : Bool} =
+    KU.kcell_lt_prof(c, gg, hlay)
+  +hp : {Nat.is_le(U32.to_nat(G.off_prof(c, gg)),
+                   U32.to_nat(P.pcell(c, gg, i, q))) == True{} : Bool} =
+    KU.prof_le_pcell(c, gg, i, q, GL.GL.off_prof_lt(c, gg, hlay), hmul,
+      hprev, hq)
+  +hlt : {Nat.is_lt(U32.to_nat(K.kcell(c, gg)),
+                   U32.to_nat(P.pcell(c, gg, i, q))) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(U32.to_nat(K.kcell(c, gg)),
+      U32.to_nat(G.off_prof(c, gg)), U32.to_nat(P.pcell(c, gg, i, q)), hk, hp)
+  GL.GL.ne_idx(K.kcell(c, gg), P.pcell(c, gg, i, q), hlt)
