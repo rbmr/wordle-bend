@@ -40,6 +40,7 @@ import ./fast_tbl.bend as FT
 import ./fast_geo.bend as GL
 import ./fast_view.bend as EV
 import ./fast_ep.bend as EP
+import ./fast_ttw.bend as TW
 
 # ---------------------------------------------------------------------------
 # Section 1: Reference definitions, distinct feedback count, basic bounds,
@@ -11317,3 +11318,91 @@ def KU.st_cd_prscan(+P: +List<+List<Nat>>, +Q: +List<+List<Nat>>, +w: +List<Nat>
     U32.or(KU.prof_cd(P), KU.dup_of(w)), KU.prof_cd(Q),
     Equal.sym(U32, KU.prof_cd(Q),
       U32.or(KU.prof_cd(P), KU.dup_of(w)), hcd))
+
+# ---------------------------------------------------------------------------
+# Section 14: the table facts at the head of the candidate scan
+# ---------------------------------------------------------------------------
+
+def KU.HeadFacts(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>) -> Data:
+  +oa = U32.add(G.off_cat(c, gg), U32.mul(5, id))
+  Arr.Arr.DPair<
+    {EV.EV.vget(t, pos) == id : U32},
+    Arr.Arr.DPair<
+      {EV.EV.vget(t, U32.add(G.off_cmask(c, gg), id)) == KU.mask_of(w) : U32},
+      Arr.Arr.DPair<
+        {EV.EV.vget(t, U32.add(G.off_cdup(c, gg), id)) == KU.dup_of(w) : U32},
+        Arr.Arr.DPair<
+          {EV.EV.vget(t, oa) == KU.nbit(KU.nth(0n, w)) : U32},
+          Arr.Arr.DPair<
+            {EV.EV.vget(t, U32.add(oa, 1)) == KU.nbit(KU.nth(1n, w)) : U32},
+            Arr.Arr.DPair<
+              {EV.EV.vget(t, U32.add(oa, 2)) == KU.nbit(KU.nth(2n, w)) : U32},
+              Arr.Arr.DPair<
+                {EV.EV.vget(t, U32.add(oa, 3)) == KU.nbit(KU.nth(3n, w)) : U32},
+                Arr.Arr.DPair<
+                  {EV.EV.vget(t, U32.add(oa, 4)) == KU.nbit(KU.nth(4n, w)) : U32},
+                  {KU.word5_ok(w) == True{} : Bool}>>>>>>>>
+
+def KU.TblOk(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32,
+    +es: +List<KU.Entry>) -> Data:
+  match es:
+    case Nil{}:
+      Unit
+    case Con{+e, +t1}:
+      +u = KU.eid(e)
+      +w = KU.ew(e)
+      Arr.Arr.DPair<
+        KU.HeadFacts(t, pos, c, gg, u, w),
+        KU.TblOk(t, U32.inc(pos), c, gg, t1)>
+
+# Split the first entry off a table segment.
+def KU.split_head(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32,
+    +id: U32, +w: +List<Nat>, +R: +List<KU.Entry>,
+    h: KU.TblOk(t, pos, c, gg, Con{Ent{id, w}, R})) ->
+  Arr.Arr.DPair<KU.HeadFacts(t, pos, c, gg, id, w),
+    KU.TblOk(t, U32.inc(pos), c, gg, R)>:
+  h
+
+def KU.ScanInv(+ph: U32, +j: U32, +o: U32, +k: U32, +c: U32, +gg: U32,
+    +S: +List<+List<Nat>>, +P: +List<+List<Nat>>, +id: U32, +w: +List<Nat>,
+    +R: +List<KU.Entry>, +t: EV.EV.Tr, s: KU.St, a: Array<U32>) -> Data:
+  Arr.Arr.DPair<
+    {EV.EV.view(a) == t : EV.EV.Tr},
+    Arr.Arr.DPair<
+      {List.append(&2, +List<Nat>, P, w <> KU.ewords(R)) == S
+       : +List<+List<Nat>>},
+      Arr.Arr.DPair<
+        {U32.to_nat(j) == KU.lenw(P) : Nat},
+        Arr.Arr.DPair<
+          {U32.to_nat(k) == KU.lenw(S) : Nat},
+          Arr.Arr.DPair<
+            {KU.prj(s) == KU.PrScan(ph, P,
+              List.append(&2, +List<Nat>, P, w <> Nil{})) : KU.Pr},
+            Arr.Arr.DPair<
+              KU.HeadFacts(t, U32.add(o, j), c, gg, id, w),
+              KU.TblOk(t, U32.inc(U32.add(o, j)), c, gg, R)>>>>>>
+
+# Work left from a scan phase: `r` candidates follow the current one.
+def KU.need(+ph: U32, +r: Nat) -> Nat:
+  match ph:
+    case 0:
+      Nat.add(Nat.mul(9n, r), 14n)
+    case 1:
+      Nat.add(Nat.mul(9n, r), 13n)
+    case 2:
+      Nat.add(Nat.mul(9n, r), 12n)
+    case 3:
+      Nat.add(Nat.mul(9n, r), 11n)
+    case 4:
+      Nat.add(Nat.mul(9n, r), 10n)
+    case 5:
+      Nat.add(Nat.mul(9n, r), 9n)
+    case 6:
+      Nat.add(Nat.mul(9n, r), 8n)
+    case 7:
+      Nat.add(Nat.mul(9n, r), 7n)
+    case 8:
+      Nat.add(Nat.mul(9n, r), 6n)
+    case _:
+      5n
