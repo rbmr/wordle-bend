@@ -9132,3 +9132,64 @@ def KU.brmask_of_not_at(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
   +hbit = KU.first_diff_bit(i, l, S, hl, hS, h)
   KU.ubit_brmask_of_other(KU.prof_a(i, S), l, KU.first_diff(i, l, S),
     hl, hne, hbit)
+
+def KU.first_gray_bit(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool},
+    +hS: {KU.all_lt32(S) == True{} : Bool},
+    +h: {Bool.and(KU.has_not_at(i, l, S),
+                  Bool.or(KU.has_absent(l, S), KU.has_dup(l, S)))
+         == True{} : Bool}) ->
+  {KU.ubit(l, KU.b1m(KU.prof_a(i, S), KU.prof_bu(S), KU.prof_cd(S)))
+   == True{} : Bool}:
+  +hnot = Logic.Proof.and_true_l(KU.has_not_at(i, l, S),
+    Bool.or(KU.has_absent(l, S), KU.has_dup(l, S)), h)
+  +hor = Logic.Proof.and_true_r(KU.has_not_at(i, l, S),
+    Bool.or(KU.has_absent(l, S), KU.has_dup(l, S)), h)
+  +hbr = KU.brmask_of_not_at(i, l, S, hl, hS, hnot)
+  +hbu = KU.ubit_prof_bu(l, S, hl)
+  +hcd = KU.ubit_prof_cd(l, S, hl)
+  +horbit : {KU.ubit(l, U32.or(KU.prof_bu(S), KU.prof_cd(S))) == True{}
+             : Bool} =
+    KU.or_elim(
+      {KU.ubit(l, U32.or(KU.prof_bu(S), KU.prof_cd(S))) == True{} : Bool},
+      KU.has_absent(l, S), KU.has_dup(l, S), hor,
+      habs =>
+        KU.ubit_or_true_l(l, KU.prof_bu(S), KU.prof_cd(S),
+          Equal.trans(Bool, KU.ubit(l, KU.prof_bu(S)),
+            KU.has_absent(l, S), True{}, hbu, habs)),
+      hdup =>
+        KU.ubit_or_true_r(l, KU.prof_bu(S), KU.prof_cd(S),
+          Equal.trans(Bool, KU.ubit(l, KU.prof_cd(S)),
+            KU.has_dup(l, S), True{}, hcd, hdup)))
+  KU.ubit_and_t(l, K.brmask(KU.prof_a(i, S)),
+    U32.or(KU.prof_bu(S), KU.prof_cd(S)), hbr, horbit)
+
+def KU.pfct_le_fct(+i: Nat, +l: Nat, +cls: KU.Cls,
+    +S: +List<+List<Nat>>,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool},
+    +hS: {KU.all_lt32(S) == True{} : Bool}) ->
+  {Nat.is_le(KU.pfct(i, l, cls, S),
+     U32.to_nat(KU.fctm(KU.prof_a(i, S), KU.prof_e(i, S), KU.prof_d(i, S),
+       KU.prof_bu(S), KU.prof_cd(S)))) == True{} : Bool}:
+  match cls:
+    case CUniq{}:
+      KU.fct_uniq(KU.prof_a(i, S), KU.prof_e(i, S), KU.prof_d(i, S),
+        KU.prof_bu(S), KU.prof_cd(S), l,
+        KU.has_at(i, l, S), KU.has_else(i, l, S), KU.has_absent(l, S),
+        KU.ubit_prof_a(i, l, S, hl), KU.ubit_prof_e(i, l, S, hl),
+        KU.ubit_prof_bu(l, S, hl))
+    case CFirst{}:
+      KU.fct_first(KU.prof_a(i, S), KU.prof_e(i, S), KU.prof_d(i, S),
+        KU.prof_bu(S), KU.prof_cd(S), l,
+        KU.has_at(i, l, S), KU.has_else(i, l, S),
+        Bool.and(KU.has_not_at(i, l, S),
+          Bool.or(KU.has_absent(l, S), KU.has_dup(l, S))),
+        KU.ubit_prof_a(i, l, S, hl), KU.ubit_prof_e(i, l, S, hl),
+        h => KU.first_gray_bit(i, l, S, hl, hS, h))
+    case CLater{}:
+      KU.fct_later(KU.prof_a(i, S), KU.prof_e(i, S), KU.prof_d(i, S),
+        KU.prof_bu(S), KU.prof_cd(S), l,
+        KU.has_at(i, l, S), KU.has_dup_else(i, l, S),
+        KU.has_not_at(i, l, S),
+        KU.ubit_prof_a(i, l, S, hl), KU.ubit_prof_d(i, l, S, hl),
+        h => KU.brmask_of_not_at(i, l, S, hl, hS, h))
