@@ -10243,3 +10243,165 @@ def KU.PrScan(+ph: U32, +P: +List<+List<Nat>>, +Q: +List<+List<Nat>>) -> KU.Pr:
          KU.prof_d(3n, Q), KU.prof_d(4n, P)}
     case _:
       KU.PrOf(P)
+
+# ---------------------------------------------------------------------------
+# Section 8: Appending one candidate to a reference profile
+# ---------------------------------------------------------------------------
+
+def KU.or_swap3(+A: U32, +B: U32, +C: U32) ->
+  {U32.or(U32.or(A, C), B) == U32.or(U32.or(A, B), C) : U32}:
+  Equal.trans(U32, U32.or(U32.or(A, C), B), U32.or(A, U32.or(C, B)),
+    U32.or(U32.or(A, B), C),
+    KU.u32_or_assoc(A, C, B),
+    Equal.trans(U32, U32.or(A, U32.or(C, B)), U32.or(A, U32.or(B, C)),
+      U32.or(U32.or(A, B), C),
+      Equal.cong(U32, U32, z => U32.or(A, z),
+        U32.or(C, B), U32.or(B, C), KU.u32_or_comm(C, B)),
+      Equal.sym(U32, U32.or(U32.or(A, B), C),
+        U32.or(A, U32.or(B, C)), KU.u32_or_assoc(A, B, C))))
+
+def KU.and_swap3(+A: U32, +B: U32, +C: U32) ->
+  {U32.and(U32.and(A, C), B) == U32.and(U32.and(A, B), C) : U32}:
+  Equal.trans(U32, U32.and(U32.and(A, C), B), U32.and(A, U32.and(C, B)),
+    U32.and(U32.and(A, B), C),
+    KU.u32_and_assoc(A, C, B),
+    Equal.trans(U32, U32.and(A, U32.and(C, B)), U32.and(A, U32.and(B, C)),
+      U32.and(U32.and(A, B), C),
+      Equal.cong(U32, U32, z => U32.and(A, z),
+        U32.and(C, B), U32.and(B, C), KU.u32_and_comm(C, B)),
+      Equal.sym(U32, U32.and(U32.and(A, B), C),
+        U32.and(A, U32.and(B, C)), KU.u32_and_assoc(A, B, C))))
+
+def KU.prof_a_snoc(+i: Nat, +S: +List<+List<Nat>>, +w: +List<Nat>) ->
+  {KU.prof_a(i, List.append(&2, +List<Nat>, S, w <> Nil{}))
+   == U32.or(KU.prof_a(i, S), KU.nbit(KU.nth(i, w))) : U32}:
+  match S:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      +A : U32 = KU.prof_a(i, t)
+      +B : U32 = KU.nbit(KU.nth(i, h))
+      +C : U32 = KU.nbit(KU.nth(i, w))
+      +ih : {KU.prof_a(i, List.append(&2, +List<Nat>, t, w <> Nil{}))
+             == U32.or(A, C) : U32} = KU.prof_a_snoc(i, t, w)
+      Equal.trans(U32,
+        U32.or(KU.prof_a(i, List.append(&2, +List<Nat>, t, w <> Nil{})), B),
+        U32.or(U32.or(A, C), B),
+        U32.or(U32.or(A, B), C),
+        Equal.cong(U32, U32, z => U32.or(z, B),
+          KU.prof_a(i, List.append(&2, +List<Nat>, t, w <> Nil{})),
+          U32.or(A, C), ih),
+        KU.or_swap3(A, B, C))
+
+def KU.prof_e_snoc(+i: Nat, +S: +List<+List<Nat>>, +w: +List<Nat>) ->
+  {KU.prof_e(i, List.append(&2, +List<Nat>, S, w <> Nil{}))
+   == U32.or(KU.prof_e(i, S),
+        U32.and(KU.mask_of(w), U32.xor(KU.nbit(KU.nth(i, w)), K.maxu())))
+   : U32}:
+  match S:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      +A : U32 = KU.prof_e(i, t)
+      +B : U32 = U32.and(KU.mask_of(h),
+        U32.xor(KU.nbit(KU.nth(i, h)), K.maxu()))
+      +C : U32 = U32.and(KU.mask_of(w),
+        U32.xor(KU.nbit(KU.nth(i, w)), K.maxu()))
+      +ih : {KU.prof_e(i, List.append(&2, +List<Nat>, t, w <> Nil{}))
+             == U32.or(A, C) : U32} = KU.prof_e_snoc(i, t, w)
+      Equal.trans(U32,
+        U32.or(KU.prof_e(i, List.append(&2, +List<Nat>, t, w <> Nil{})), B),
+        U32.or(U32.or(A, C), B),
+        U32.or(U32.or(A, B), C),
+        Equal.cong(U32, U32, z => U32.or(z, B),
+          KU.prof_e(i, List.append(&2, +List<Nat>, t, w <> Nil{})),
+          U32.or(A, C), ih),
+        KU.or_swap3(A, B, C))
+
+def KU.prof_d_snoc(+i: Nat, +S: +List<+List<Nat>>, +w: +List<Nat>) ->
+  {KU.prof_d(i, List.append(&2, +List<Nat>, S, w <> Nil{}))
+   == U32.or(KU.prof_d(i, S),
+        U32.and(KU.dup_of(w), U32.xor(KU.nbit(KU.nth(i, w)), K.maxu())))
+   : U32}:
+  match S:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      +A : U32 = KU.prof_d(i, t)
+      +B : U32 = U32.and(KU.dup_of(h),
+        U32.xor(KU.nbit(KU.nth(i, h)), K.maxu()))
+      +C : U32 = U32.and(KU.dup_of(w),
+        U32.xor(KU.nbit(KU.nth(i, w)), K.maxu()))
+      +ih : {KU.prof_d(i, List.append(&2, +List<Nat>, t, w <> Nil{}))
+             == U32.or(A, C) : U32} = KU.prof_d_snoc(i, t, w)
+      Equal.trans(U32,
+        U32.or(KU.prof_d(i, List.append(&2, +List<Nat>, t, w <> Nil{})), B),
+        U32.or(U32.or(A, C), B),
+        U32.or(U32.or(A, B), C),
+        Equal.cong(U32, U32, z => U32.or(z, B),
+          KU.prof_d(i, List.append(&2, +List<Nat>, t, w <> Nil{})),
+          U32.or(A, C), ih),
+        KU.or_swap3(A, B, C))
+
+def KU.prof_cm_snoc(+S: +List<+List<Nat>>, +w: +List<Nat>) ->
+  {KU.prof_cm(List.append(&2, +List<Nat>, S, w <> Nil{}))
+   == U32.or(KU.prof_cm(S), KU.mask_of(w)) : U32}:
+  match S:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      +A : U32 = KU.prof_cm(t)
+      +B : U32 = KU.mask_of(h)
+      +C : U32 = KU.mask_of(w)
+      +ih : {KU.prof_cm(List.append(&2, +List<Nat>, t, w <> Nil{}))
+             == U32.or(A, C) : U32} = KU.prof_cm_snoc(t, w)
+      Equal.trans(U32,
+        U32.or(KU.prof_cm(List.append(&2, +List<Nat>, t, w <> Nil{})), B),
+        U32.or(U32.or(A, C), B),
+        U32.or(U32.or(A, B), C),
+        Equal.cong(U32, U32, z => U32.or(z, B),
+          KU.prof_cm(List.append(&2, +List<Nat>, t, w <> Nil{})),
+          U32.or(A, C), ih),
+        KU.or_swap3(A, B, C))
+
+def KU.prof_ci_snoc(+S: +List<+List<Nat>>, +w: +List<Nat>) ->
+  {KU.prof_ci(List.append(&2, +List<Nat>, S, w <> Nil{}))
+   == U32.and(KU.prof_ci(S), KU.mask_of(w)) : U32}:
+  match S:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      +A : U32 = KU.prof_ci(t)
+      +B : U32 = KU.mask_of(h)
+      +C : U32 = KU.mask_of(w)
+      +ih : {KU.prof_ci(List.append(&2, +List<Nat>, t, w <> Nil{}))
+             == U32.and(A, C) : U32} = KU.prof_ci_snoc(t, w)
+      Equal.trans(U32,
+        U32.and(KU.prof_ci(List.append(&2, +List<Nat>, t, w <> Nil{})), B),
+        U32.and(U32.and(A, C), B),
+        U32.and(U32.and(A, B), C),
+        Equal.cong(U32, U32, z => U32.and(z, B),
+          KU.prof_ci(List.append(&2, +List<Nat>, t, w <> Nil{})),
+          U32.and(A, C), ih),
+        KU.and_swap3(A, B, C))
+
+def KU.prof_cd_snoc(+S: +List<+List<Nat>>, +w: +List<Nat>) ->
+  {KU.prof_cd(List.append(&2, +List<Nat>, S, w <> Nil{}))
+   == U32.or(KU.prof_cd(S), KU.dup_of(w)) : U32}:
+  match S:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      +A : U32 = KU.prof_cd(t)
+      +B : U32 = KU.dup_of(h)
+      +C : U32 = KU.dup_of(w)
+      +ih : {KU.prof_cd(List.append(&2, +List<Nat>, t, w <> Nil{}))
+             == U32.or(A, C) : U32} = KU.prof_cd_snoc(t, w)
+      Equal.trans(U32,
+        U32.or(KU.prof_cd(List.append(&2, +List<Nat>, t, w <> Nil{})), B),
+        U32.or(U32.or(A, C), B),
+        U32.or(U32.or(A, B), C),
+        Equal.cong(U32, U32, z => U32.or(z, B),
+          KU.prof_cd(List.append(&2, +List<Nat>, t, w <> Nil{})),
+          U32.or(A, C), ih),
+        KU.or_swap3(A, B, C))
