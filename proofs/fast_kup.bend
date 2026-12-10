@@ -10069,3 +10069,177 @@ def KU.u32_or_assoc(+a: U32, +b: U32, +c: U32) ->
         Word.or(32n, Word.or(32n, wa, wb), wc),
         Word.or(32n, wa, Word.or(32n, wb, wc)),
         KU.w_or_assoc(32n, wa, wb, wc))
+
+# ---------------------------------------------------------------------------
+# Section 7: The scan state and its pure reference value
+# ---------------------------------------------------------------------------
+
+# An entry of the candidate scan: the id stored in the set cell and the word
+# that id names (its five letters).
+type KU.Entry is Data:
+  Ent{id: U32, w: +List<Nat>}
+
+def KU.eid(+e: KU.Entry) -> U32:
+  match e:
+    case Ent{u, _}:
+      u
+
+def KU.ew(+e: KU.Entry) -> +List<Nat>:
+  match e:
+    case Ent{_, +w}:
+      w
+
+# Words of an entry list, in scan order.
+def KU.ewords(+es: +List<KU.Entry>) -> +List<+List<Nat>>:
+  match es:
+    case Nil{}:
+      Nil{}
+    case Con{+e, +t}:
+      KU.ew(e) <> KU.ewords(t)
+
+def KU.elent(+es: +List<KU.Entry>) -> Nat:
+  match es:
+    case Nil{}:
+      0n
+    case Con{_, +t}:
+      1n+KU.elent(t)
+
+def KU.lenw(+ws: +List<+List<Nat>>) -> Nat:
+  match ws:
+    case Nil{}:
+      0n
+    case Con{_, +t}:
+      1n+KU.lenw(t)
+
+# The set cell and the three table cells of one remaining candidate, followed
+# by the rest of the scan.
+def KU.TblSeg(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32,
+    +es: +List<KU.Entry>) -> Data:
+  match es:
+    case Nil{}:
+      Unit
+    case Con{+e, +t1}:
+      +u = KU.eid(e)
+      +w = KU.ew(e)
+      +oa = U32.add(G.off_cat(c, gg), U32.mul(5, u))
+      Arr.Arr.DPair<
+        {EV.EV.vget(t, pos) == u : U32},
+        Arr.Arr.DPair<
+          {EV.EV.vget(t, U32.add(G.off_cmask(c, gg), u)) == KU.mask_of(w) : U32},
+          Arr.Arr.DPair<
+            {EV.EV.vget(t, U32.add(G.off_cdup(c, gg), u)) == KU.dup_of(w) : U32},
+            Arr.Arr.DPair<
+              {EV.EV.vget(t, oa) == KU.nbit(KU.nth(0n, w)) : U32},
+              Arr.Arr.DPair<
+                {EV.EV.vget(t, U32.add(oa, 1)) == KU.nbit(KU.nth(1n, w)) : U32},
+                Arr.Arr.DPair<
+                  {EV.EV.vget(t, U32.add(oa, 2)) == KU.nbit(KU.nth(2n, w)) : U32},
+                  Arr.Arr.DPair<
+                    {EV.EV.vget(t, U32.add(oa, 3)) == KU.nbit(KU.nth(3n, w)) : U32},
+                    Arr.Arr.DPair<
+                      {EV.EV.vget(t, U32.add(oa, 4)) == KU.nbit(KU.nth(4n, w)) : U32},
+                      Arr.Arr.DPair<
+                        {KU.word5_ok(w) == True{} : Bool},
+                        KU.TblSeg(t, U32.inc(pos), c, gg, t1)>>>>>>>>>
+
+# The 21 mutable U32 fields of `kup`.
+type KU.St is Data:
+  St{cand: U32, m: U32, dup: U32, cm: U32, ca: U32, cd: U32,
+     a0: U32, a1: U32, a2: U32, a3: U32, a4: U32,
+     e0: U32, e1: U32, e2: U32, e3: U32, e4: U32,
+     d0: U32, d1: U32, d2: U32, d3: U32, d4: U32}
+
+# The 18 profile fields, the part the reference profiles describe.
+type KU.Pr is Data:
+  Pr{cm: U32, ca: U32, cd: U32,
+     a0: U32, a1: U32, a2: U32, a3: U32, a4: U32,
+     e0: U32, e1: U32, e2: U32, e3: U32, e4: U32,
+     d0: U32, d1: U32, d2: U32, d3: U32, d4: U32}
+
+def KU.prj(s: KU.St) -> KU.Pr:
+  match s:
+    case St{cand, m, dup, +cm, +ca, +cd, +a0, +a1, +a2, +a3, +a4,
+            +e0, +e1, +e2, +e3, +e4, +d0, +d1, +d2, +d3, +d4}:
+      Pr{cm, ca, cd, a0, a1, a2, a3, a4, e0, e1, e2, e3, e4,
+         d0, d1, d2, d3, d4}
+
+def KU.kupS(+fuel: Nat, +ph: U32, +j: U32, +o: U32, +k: U32, +c: U32,
+    +gg: U32, s: KU.St, p: Array<U32> & U32) -> Array<U32>:
+  match s:
+    case St{+cand, +m, +dup, +cm, +ca, +cd, +a0, +a1, +a2, +a3, +a4,
+            +e0, +e1, +e2, +e3, +e4, +d0, +d1, +d2, +d3, +d4}:
+      K.kup(fuel, ph, j, o, k, cand, m, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4, c, gg, p)
+
+# Or-union of the candidate masks.
+def KU.prof_cm(+S: +List<+List<Nat>>) -> U32:
+  match S:
+    case Nil{}:
+      0
+    case Con{+s, +t}:
+      U32.or(KU.prof_cm(t), KU.mask_of(s))
+
+# The pure profile record of a processed candidate list.
+def KU.PrOf(+S: +List<+List<Nat>>) -> KU.Pr:
+  Pr{KU.prof_cm(S), KU.prof_ci(S), KU.prof_cd(S),
+     KU.prof_a(0n, S), KU.prof_a(1n, S), KU.prof_a(2n, S),
+     KU.prof_a(3n, S), KU.prof_a(4n, S),
+     KU.prof_e(0n, S), KU.prof_e(1n, S), KU.prof_e(2n, S),
+     KU.prof_e(3n, S), KU.prof_e(4n, S),
+     KU.prof_d(0n, S), KU.prof_d(1n, S), KU.prof_d(2n, S),
+     KU.prof_d(3n, S), KU.prof_d(4n, S)}
+
+# The expected profile record in each phase. `P` is the processed prefix and
+# `Q = P <> [w]` is the prefix extended by the candidate being read.
+def KU.PrScan(+ph: U32, +P: +List<+List<Nat>>, +Q: +List<+List<Nat>>) -> KU.Pr:
+  match ph:
+    case 3:
+      Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(P),
+         KU.prof_a(0n, P), KU.prof_a(1n, P), KU.prof_a(2n, P),
+         KU.prof_a(3n, P), KU.prof_a(4n, P),
+         KU.prof_e(0n, P), KU.prof_e(1n, P), KU.prof_e(2n, P),
+         KU.prof_e(3n, P), KU.prof_e(4n, P),
+         KU.prof_d(0n, P), KU.prof_d(1n, P), KU.prof_d(2n, P),
+         KU.prof_d(3n, P), KU.prof_d(4n, P)}
+    case 4:
+      Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q),
+         KU.prof_a(0n, P), KU.prof_a(1n, P), KU.prof_a(2n, P),
+         KU.prof_a(3n, P), KU.prof_a(4n, P),
+         KU.prof_e(0n, P), KU.prof_e(1n, P), KU.prof_e(2n, P),
+         KU.prof_e(3n, P), KU.prof_e(4n, P),
+         KU.prof_d(0n, P), KU.prof_d(1n, P), KU.prof_d(2n, P),
+         KU.prof_d(3n, P), KU.prof_d(4n, P)}
+    case 5:
+      Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q),
+         KU.prof_a(0n, Q), KU.prof_a(1n, P), KU.prof_a(2n, P),
+         KU.prof_a(3n, P), KU.prof_a(4n, P),
+         KU.prof_e(0n, Q), KU.prof_e(1n, P), KU.prof_e(2n, P),
+         KU.prof_e(3n, P), KU.prof_e(4n, P),
+         KU.prof_d(0n, Q), KU.prof_d(1n, P), KU.prof_d(2n, P),
+         KU.prof_d(3n, P), KU.prof_d(4n, P)}
+    case 6:
+      Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q),
+         KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, P),
+         KU.prof_a(3n, P), KU.prof_a(4n, P),
+         KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, P),
+         KU.prof_e(3n, P), KU.prof_e(4n, P),
+         KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, P),
+         KU.prof_d(3n, P), KU.prof_d(4n, P)}
+    case 7:
+      Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q),
+         KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q),
+         KU.prof_a(3n, P), KU.prof_a(4n, P),
+         KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q),
+         KU.prof_e(3n, P), KU.prof_e(4n, P),
+         KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q),
+         KU.prof_d(3n, P), KU.prof_d(4n, P)}
+    case 8:
+      Pr{KU.prof_cm(Q), KU.prof_ci(Q), KU.prof_cd(Q),
+         KU.prof_a(0n, Q), KU.prof_a(1n, Q), KU.prof_a(2n, Q),
+         KU.prof_a(3n, Q), KU.prof_a(4n, P),
+         KU.prof_e(0n, Q), KU.prof_e(1n, Q), KU.prof_e(2n, Q),
+         KU.prof_e(3n, Q), KU.prof_e(4n, P),
+         KU.prof_d(0n, Q), KU.prof_d(1n, Q), KU.prof_d(2n, Q),
+         KU.prof_d(3n, Q), KU.prof_d(4n, P)}
+    case _:
+      KU.PrOf(P)
