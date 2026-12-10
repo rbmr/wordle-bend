@@ -18,6 +18,7 @@ import ./classbound_nat.bend as CB
 import ./fast_geo.bend as GL
 import ./fast_view.bend as EV
 import ./fast_ttw.bend as TW
+import ./fast_wcopy.bend as WC
 import ../src/fast/p12.bend as P
 import ../src/fast/arith.bend as A
 
@@ -5029,3 +5030,94 @@ def PS.ins_write5(+d: Nat, +m: EV.EV.Tr, +base: U32, +j: Nat, +kn: Nat,
         PS.app(PS.tak(kn, xs), key <> PS.drp(kn, xs)), eu2, eu3),
       Equal.sym(+List<PS.Tri>, PS.ins(key, xs),
         PS.app(PS.tak(kn, xs), key <> PS.drp(kn, xs)), eins)))
+
+# ---------------------------------------------------------------------------
+# The loop's slot indexes and reads
+# ---------------------------------------------------------------------------
+#
+# The insertion walks one slot left at a time with `U32.sub(k, 1)`. When the
+# counter is the successor of `c`, that part is `c`, and a read of a slot is a
+# read of the list's tuple at that position.
+
+# The predecessor of a successor.
+def PS.sub_one_from_nat(+c: Nat) ->
+  {U32.sub(U32.from_nat(1n+c), 1) == U32.from_nat(c) : U32}:
+  WC.WC.inc_sub_one(U32.from_nat(c))
+
+# The same when the counter is a named cell.
+def PS.sub_one_of(+k: U32, +c: Nat,
+    +ek: {k == U32.from_nat(1n+c) : U32}) ->
+  {U32.sub(k, 1) == U32.from_nat(c) : U32}:
+  Equal.trans(U32, U32.sub(k, 1), U32.sub(U32.from_nat(1n+c), 1),
+    U32.from_nat(c),
+    Equal.cong(U32, U32, z => U32.sub(z, 1), k, U32.from_nat(1n+c), ek),
+    PS.sub_one_from_nat(c))
+
+# The slot of the predecessor is the slot of `c`.
+def PS.slot_pred(+base: U32, +c: Nat) ->
+  {U32.add(base, U32.mul(U32.sub(U32.from_nat(1n+c), 1), 3))
+   == U32.add(base, U32.mul(U32.from_nat(c), 3)) : U32}:
+  Equal.cong(U32, U32, u => U32.add(base, U32.mul(u, 3)),
+    U32.sub(U32.from_nat(1n+c), 1), U32.from_nat(c), PS.sub_one_from_nat(c))
+
+# The first cell of a slot is the lower bound of the tuple at its position.
+def PS.read_lb(+m: EV.EV.Tr, +base: U32, c: Nat, +j: Nat,
+    +hj: {Nat.is_lt(j, c) == True{} : Bool}) ->
+  {EV.EV.vget(m, U32.add(base, U32.mul(U32.from_nat(j), 3)))
+   == PS.lb(PS.nth(j, PS.tris(m, base, c))) : U32}:
+  Equal.trans(U32,
+    EV.EV.vget(m, U32.add(base, U32.mul(U32.from_nat(j), 3))),
+    PS.lb(PS.tri_at(m, base, U32.from_nat(j))),
+    PS.lb(PS.nth(j, PS.tris(m, base, c))), {==},
+    Equal.sym(U32, PS.lb(PS.nth(j, PS.tris(m, base, c))),
+      PS.lb(PS.tri_at(m, base, U32.from_nat(j))),
+      Equal.cong(PS.Tri, U32, PS.lb,
+        PS.nth(j, PS.tris(m, base, c)),
+        PS.tri_at(m, base, U32.from_nat(j)), PS.nth_tris(m, base, c, j, hj))))
+
+# The second cell of a slot is the expected value of its tuple.
+def PS.read_xp(+m: EV.EV.Tr, +base: U32, c: Nat, +j: Nat,
+    +hj: {Nat.is_lt(j, c) == True{} : Bool}) ->
+  {EV.EV.vget(m, U32.add(U32.add(base, U32.mul(U32.from_nat(j), 3)), 1))
+   == PS.xp(PS.nth(j, PS.tris(m, base, c))) : U32}:
+  Equal.trans(U32,
+    EV.EV.vget(m, U32.add(U32.add(base, U32.mul(U32.from_nat(j), 3)), 1)),
+    PS.xp(PS.tri_at(m, base, U32.from_nat(j))),
+    PS.xp(PS.nth(j, PS.tris(m, base, c))), {==},
+    Equal.sym(U32, PS.xp(PS.nth(j, PS.tris(m, base, c))),
+      PS.xp(PS.tri_at(m, base, U32.from_nat(j))),
+      Equal.cong(PS.Tri, U32, PS.xp,
+        PS.nth(j, PS.tris(m, base, c)),
+        PS.tri_at(m, base, U32.from_nat(j)), PS.nth_tris(m, base, c, j, hj))))
+
+# The third cell of a slot is the guess index of its tuple.
+def PS.read_gi(+m: EV.EV.Tr, +base: U32, c: Nat, +j: Nat,
+    +hj: {Nat.is_lt(j, c) == True{} : Bool}) ->
+  {EV.EV.vget(m, U32.add(U32.add(base, U32.mul(U32.from_nat(j), 3)), 2))
+   == PS.gi(PS.nth(j, PS.tris(m, base, c))) : U32}:
+  Equal.trans(U32,
+    EV.EV.vget(m, U32.add(U32.add(base, U32.mul(U32.from_nat(j), 3)), 2)),
+    PS.gi(PS.tri_at(m, base, U32.from_nat(j))),
+    PS.gi(PS.nth(j, PS.tris(m, base, c))), {==},
+    Equal.sym(U32, PS.gi(PS.nth(j, PS.tris(m, base, c))),
+      PS.gi(PS.tri_at(m, base, U32.from_nat(j))),
+      Equal.cong(PS.Tri, U32, PS.gi,
+        PS.nth(j, PS.tris(m, base, c)),
+        PS.tri_at(m, base, U32.from_nat(j)), PS.nth_tris(m, base, c, j, hj))))
+
+# The tuple before the key's slot, in the split form of the loop's content.
+def PS.nth_prev_content(+c: Nat, +xs: +List<PS.Tri>, +y: PS.Tri,
+    +hlen: {Nat.is_le(1n+c, PS.len(xs)) == True{} : Bool}) ->
+  {PS.nth(c, PS.app(PS.tak(1n+c, xs), y <> PS.drp(1n+c, xs)))
+   == PS.nth(c, xs) : PS.Tri}:
+  +etl : {PS.len(PS.tak(1n+c, xs)) == 1n+c : Nat} =
+    PS.len_tak(1n+c, xs, hlen)
+  +hlt : {Nat.is_lt(c, PS.len(PS.tak(1n+c, xs))) == True{} : Bool} =
+    PS.lt_eq_r(c, 1n+c, PS.len(PS.tak(1n+c, xs)),
+      Equal.sym(Nat, PS.len(PS.tak(1n+c, xs)), 1n+c, etl),
+      NatProof.Nat.is_lt_succ_self(c))
+  Equal.trans(PS.Tri,
+    PS.nth(c, PS.app(PS.tak(1n+c, xs), y <> PS.drp(1n+c, xs))),
+    PS.nth(c, PS.tak(1n+c, xs)), PS.nth(c, xs),
+    PS.nth_app_lt(PS.tak(1n+c, xs), y <> PS.drp(1n+c, xs), c, hlt),
+    PS.nth_tak(1n+c, c, xs, NatProof.Nat.is_lt_succ_self(c)))
