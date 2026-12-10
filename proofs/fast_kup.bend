@@ -1891,7 +1891,7 @@ def KU.occurs_before(+l: Nat, +i: Nat, +w: +List<Nat>) -> Bool:
       False{}
     case 1n+p Con{+h, +t}:
       Bool.or(Nat.is_eq(h, l), KU.occurs_before(l, p, t))
-    case _ Nil{}:
+    case 1n+_ Nil{}:
       False{}
 
 # Class of position `i` in `w`.
@@ -2244,3 +2244,1272 @@ def KU.cnt_eq_one_of_mem(+l: Nat, +s: +List<Nat>, +S: +List<+List<Nat>>,
                 Equal.sym(Bool, KU.has_dup(l, S), False{}, hcd),
                 KU.has_dup_of_mem(l, s, S, hm, hd))))
   KU.cnt_eq_one_of_bounds(KU.cnt(l, s), hnz, hlt2)
+
+
+# ---------------------------------------------------------------------------
+# Section 2b: Per-color soundness and special-case exact-1 behavior
+# ---------------------------------------------------------------------------
+
+def KU.le_of_lt_sub(+a: Nat, +b: Nat,
+    +h: {Nat.is_lt(0n, Nat.sub(a, b)) == True{} : Bool}) ->
+  {Nat.is_le(1n+b, a) == True{} : Bool}:
+  match a b:
+    case 0n _:
+      Empty.absurd({Nat.is_le(1n+b, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(
+          Equal.trans(Bool, False{}, Nat.is_lt(0n, Nat.sub(0n, b)), True{},
+            Equal.sym(Bool, Nat.is_lt(0n, Nat.sub(0n, b)), False{},
+              Equal.cong(Nat, Bool, z => Nat.is_lt(0n, z),
+                Nat.sub(0n, b), 0n, KU.nat_sub_zero_l(b))), h)))
+    case 1n+ap 0n:
+      NatProof.Nat.is_le_zero_l(ap)
+    case 1n+ap 1n+bp:
+      KU.le_of_lt_sub(ap, bp, h)
+
+def KU.le_of_sub_not_pos(+a: Nat, +b: Nat,
+    +h: {Nat.is_lt(0n, Nat.sub(a, b)) == False{} : Bool}) ->
+  {Nat.is_le(a, b) == True{} : Bool}:
+  match a b:
+    case 0n _:
+      NatProof.Nat.is_le_zero_l(b)
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_le(1n+ap, 0n) == True{} : Bool},
+        Logic.Proof.true_ne_false(h))
+    case 1n+ap 1n+bp:
+      KU.le_of_sub_not_pos(ap, bp, h)
+
+def KU.sub_zero_of_le(+a: Nat, +b: Nat,
+    +h: {Nat.is_le(a, b) == True{} : Bool}) -> {Nat.sub(a, b) == 0n : Nat}:
+  match a b:
+    case 0n _:
+      KU.nat_sub_zero_l(b)
+    case 1n+ap 0n:
+      Empty.absurd({1n+ap == 0n : Nat}, Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      KU.sub_zero_of_le(ap, bp, h)
+
+def KU.cnt_ge1_of_nth(+i: Nat, +l: Nat, +xs: +List<Nat>,
+    +hi: {Nat.is_lt(i, List.length(&2, Nat, xs)) == True{} : Bool},
+    +he: {Nat.is_eq(KU.nth(i, xs), l) == True{} : Bool}) ->
+  {Nat.is_le(1n, KU.cnt(l, xs)) == True{} : Bool}:
+  match i xs:
+    case 0n Con{+h, +t}:
+      +el : {Nat.is_eq(l, h) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(l, h), Nat.is_eq(h, l), True{},
+          KU.nat_eq_sym(l, h), he)
+      Equal.trans(Bool, Nat.is_le(1n, Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t))),
+        Nat.is_le(1n, 1n+KU.cnt(l, t)), True{},
+        Equal.cong(Bool, Bool, b => Nat.is_le(1n, Nat.add(KU.b2n(b), KU.cnt(l, t))),
+          Nat.is_eq(l, h), True{}, el),
+        NatProof.Nat.is_le_zero_l(KU.cnt(l, t)))
+    case 1n+p Con{+h, +t}:
+      NatProof.Nat.is_le_trans(1n, KU.cnt(l, t),
+        Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t)),
+        KU.cnt_ge1_of_nth(p, l, t, hi, he),
+        NatProof.Nat.is_le_add_self_l(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t)))
+    case _ Nil{}:
+      Empty.absurd({Nat.is_le(1n, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(
+          Equal.trans(Bool, False{}, Nat.is_lt(i, 0n), True{},
+            Equal.sym(Bool, Nat.is_lt(i, 0n), False{}, KU.nat_lt_zero_false(i)), hi)))
+
+def KU.and_false_r(b: Bool) -> {Bool.and(b, False{}) == False{} : Bool}:
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def KU.gc_zero_of_cnt_zero_go(+l: Nat, +g: Nat, +gt: +List<Nat>,
+    +s: Nat, +st: +List<Nat>, b: Bool,
+    +eb: {b == Nat.is_eq(l, g) : Bool},
+    +hz: {Nat.add(KU.b2n(Nat.is_eq(l, g)), KU.cnt(l, gt)) == 0n : Nat},
+    ih: {KU.cnt(l, gt) == 0n : Nat} -> {KU.gc(l, gt, st) == 0n : Nat}) ->
+  {Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+           KU.gc(l, gt, st)) == 0n : Nat}:
+  match b:
+    case True{}:
+      +h1 : {1n+KU.cnt(l, gt) == 0n : Nat} =
+        Equal.trans(Nat, 1n+KU.cnt(l, gt),
+          Nat.add(KU.b2n(Nat.is_eq(l, g)), KU.cnt(l, gt)), 0n,
+          Equal.cong(Bool, Nat, x => Nat.add(KU.b2n(x), KU.cnt(l, gt)),
+            True{}, Nat.is_eq(l, g), eb), hz)
+      Empty.absurd(
+        {Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+                 KU.gc(l, gt, st)) == 0n : Nat},
+        NatProof.NatPrf.zero_ne_succ(KU.cnt(l, gt),
+          Equal.sym(Nat, 1n+KU.cnt(l, gt), 0n, h1)))
+    case False{}:
+      +hf : {Nat.is_eq(l, g) == False{} : Bool} =
+        Equal.sym(Bool, False{}, Nat.is_eq(l, g), eb)
+      +hzt : {KU.cnt(l, gt) == 0n : Nat} =
+        Equal.trans(Nat, KU.cnt(l, gt),
+          Nat.add(KU.b2n(Nat.is_eq(l, g)), KU.cnt(l, gt)), 0n,
+          Equal.cong(Bool, Nat, x => Nat.add(KU.b2n(x), KU.cnt(l, gt)),
+            False{}, Nat.is_eq(l, g), eb), hz)
+      +hand : {Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g)) == False{} : Bool} =
+        Equal.trans(Bool, Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g)),
+          Bool.and(Nat.is_eq(g, s), False{}), False{},
+          Equal.cong(Bool, Bool, x => Bool.and(Nat.is_eq(g, s), x),
+            Nat.is_eq(l, g), False{}, hf),
+          KU.and_false_r(Nat.is_eq(g, s)))
+      Equal.trans(Nat,
+        Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+                KU.gc(l, gt, st)),
+        KU.gc(l, gt, st), 0n,
+        Equal.cong(Bool, Nat, x => Nat.add(KU.b2n(x), KU.gc(l, gt, st)),
+          Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g)), False{}, hand),
+        ih(hzt))
+
+def KU.gc_zero_of_cnt_zero(+l: Nat, +gs: +List<Nat>, +ss: +List<Nat>,
+    +hz: {KU.cnt(l, gs) == 0n : Nat}) -> {KU.gc(l, gs, ss) == 0n : Nat}:
+  match gs ss:
+    case Nil{} _:
+      {==}
+    case Con{_, _} Nil{}:
+      {==}
+    case Con{+g, +gt} Con{+s, +st}:
+      KU.gc_zero_of_cnt_zero_go(l, g, gt, s, st, Nat.is_eq(l, g), {==}, hz,
+        hzt => KU.gc_zero_of_cnt_zero(l, gt, st, hzt))
+
+# If `occurs_before(l, i, gs) == False`, then `prev_ng(l, i, gs, ss) == 0n`.
+def KU.prev_ng_zero_of_no_before(+l: Nat, +i: Nat, +gs: +List<Nat>, +ss: +List<Nat>,
+    +hnb: {KU.occurs_before(l, i, gs) == False{} : Bool}) ->
+  {KU.prev_ng(l, i, gs, ss) == 0n : Nat}:
+  match i gs ss:
+    case 0n _ _:
+      {==}
+    case 1n+p Con{+g, +gt} Con{+s, +st}:
+      +hne : {Nat.is_eq(g, l) == False{} : Bool} =
+        KU.or_false_l(Nat.is_eq(g, l), KU.occurs_before(l, p, gt), hnb)
+      +hnt : {KU.occurs_before(l, p, gt) == False{} : Bool} =
+        KU.or_false_r(Nat.is_eq(g, l), KU.occurs_before(l, p, gt), hnb)
+      +hand : {Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l)) == False{} : Bool} =
+        Equal.trans(Bool,
+          Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l)),
+          Bool.and(Bool.not(Nat.is_eq(g, s)), False{}), False{},
+          Equal.cong(Bool, Bool, x => Bool.and(Bool.not(Nat.is_eq(g, s)), x),
+            Nat.is_eq(g, l), False{}, hne),
+          KU.and_false_r(Bool.not(Nat.is_eq(g, s))))
+      Equal.trans(Nat,
+        Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                KU.prev_ng(l, p, gt, st)),
+        KU.prev_ng(l, p, gt, st), 0n,
+        Equal.cong(Bool, Nat, x => Nat.add(KU.b2n(x), KU.prev_ng(l, p, gt, st)),
+          Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l)), False{}, hand),
+        KU.prev_ng_zero_of_no_before(l, p, gt, st, hnt))
+    case 1n+_ Nil{} _:
+      {==}
+    case 1n+_ Con{_, _} Nil{}:
+      {==}
+
+# Unique-occurrence helper: if `cnt(l, gs) <= 1`, `gs[i] == l`, and `ss[i] != l`,
+# then both `gc(l, gs, ss) == 0n` and `prev_ng(l, i, gs, ss) == 0n`.
+def KU.le1_zero_of_ge1(+a: Nat, +b: Nat,
+    +h1: {Nat.is_le(1n, b) == True{} : Bool},
+    +h2: {Nat.is_le(Nat.add(a, b), 1n) == True{} : Bool}) ->
+  {a == 0n : Nat}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+ap:
+      +hb0 : {Nat.is_le(b, 0n) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(b, Nat.add(ap, b), 0n,
+          NatProof.Nat.is_le_add_self_l(ap, b), h2)
+      +h10 : {Nat.is_le(1n, 0n) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(1n, b, 0n, h1, hb0)
+      Empty.absurd({1n+ap == 0n : Nat}, Logic.Proof.false_ne_true(h10))
+
+def KU.uniq_gc_zero_step(+l: Nat, +p: Nat, +g: Nat, +gt: +List<Nat>,
+    +s: Nat, +st: +List<Nat>, b: Bool,
+    +eb: {b == Nat.is_eq(l, g) : Bool},
+    +h1: {Nat.is_le(1n, KU.cnt(l, gt)) == True{} : Bool},
+    +hle1: {Nat.is_le(Nat.add(KU.b2n(Nat.is_eq(l, g)), KU.cnt(l, gt)), 1n) == True{} : Bool},
+    ih: {Nat.is_le(KU.cnt(l, gt), 1n) == True{} : Bool} -> {KU.gc(l, gt, st) == 0n : Nat}) ->
+  {Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+           KU.gc(l, gt, st)) == 0n : Nat}:
+  match b:
+    case True{}:
+      +hge : {Nat.is_le(1n+KU.cnt(l, gt), 1n) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(1n+KU.cnt(l, gt), 1n),
+          Nat.is_le(Nat.add(KU.b2n(Nat.is_eq(l, g)), KU.cnt(l, gt)), 1n), True{},
+          Equal.cong(Bool, Bool, x => Nat.is_le(Nat.add(KU.b2n(x), KU.cnt(l, gt)), 1n),
+            True{}, Nat.is_eq(l, g), eb), hle1)
+      +h10 : {Nat.is_le(1n, 0n) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(1n, KU.cnt(l, gt), 0n, h1, hge)
+      Empty.absurd(
+        {Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+                 KU.gc(l, gt, st)) == 0n : Nat},
+        Logic.Proof.false_ne_true(h10))
+    case False{}:
+      +hf : {Nat.is_eq(l, g) == False{} : Bool} =
+        Equal.sym(Bool, False{}, Nat.is_eq(l, g), eb)
+      +hlt : {Nat.is_le(KU.cnt(l, gt), 1n) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(KU.cnt(l, gt), 1n),
+          Nat.is_le(Nat.add(KU.b2n(Nat.is_eq(l, g)), KU.cnt(l, gt)), 1n), True{},
+          Equal.cong(Bool, Bool, x => Nat.is_le(Nat.add(KU.b2n(x), KU.cnt(l, gt)), 1n),
+            False{}, Nat.is_eq(l, g), eb), hle1)
+      +hand : {Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g)) == False{} : Bool} =
+        Equal.trans(Bool, Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g)),
+          Bool.and(Nat.is_eq(g, s), False{}), False{},
+          Equal.cong(Bool, Bool, x => Bool.and(Nat.is_eq(g, s), x),
+            Nat.is_eq(l, g), False{}, hf),
+          KU.and_false_r(Nat.is_eq(g, s)))
+      Equal.trans(Nat,
+        Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+                KU.gc(l, gt, st)),
+        KU.gc(l, gt, st), 0n,
+        Equal.cong(Bool, Nat, x => Nat.add(KU.b2n(x), KU.gc(l, gt, st)),
+          Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g)), False{}, hand),
+        ih(hlt))
+
+def KU.uniq_gc_zero(+i: Nat, +l: Nat, +gs: +List<Nat>, +ss: +List<Nat>,
+    +hi: {Nat.is_lt(i, List.length(&2, Nat, gs)) == True{} : Bool},
+    +hgi: {Nat.is_eq(KU.nth(i, gs), l) == True{} : Bool},
+    +hsi: {Nat.is_eq(KU.nth(i, ss), l) == False{} : Bool},
+    +hle1: {Nat.is_le(KU.cnt(l, gs), 1n) == True{} : Bool}) ->
+  {KU.gc(l, gs, ss) == 0n : Nat}:
+  match i gs ss:
+    case 0n Con{+g, +gt} Con{+s, +st}:
+      +egl : {g == l : Nat} = NatProof.NatPrf.is_eq_true(g, l, hgi)
+      +elg : {Nat.is_eq(l, g) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(l, g), Nat.is_eq(g, l), True{},
+          KU.nat_eq_sym(l, g), hgi)
+      +hgt_le : {Nat.is_le(1n+KU.cnt(l, gt), 1n) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(1n+KU.cnt(l, gt), 1n),
+          Nat.is_le(Nat.add(KU.b2n(Nat.is_eq(l, g)), KU.cnt(l, gt)), 1n), True{},
+          Equal.cong(Bool, Bool, x => Nat.is_le(Nat.add(KU.b2n(x), KU.cnt(l, gt)), 1n),
+            True{}, Nat.is_eq(l, g), Equal.sym(Bool, Nat.is_eq(l, g), True{}, elg)),
+          hle1)
+      +hgt0 : {KU.cnt(l, gt) == 0n : Nat} =
+        NatProof.Nat.eq_zero_of_le_zero(KU.cnt(l, gt), hgt_le)
+      +hgs : {Nat.is_eq(g, s) == False{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(g, s), Nat.is_eq(s, l), False{},
+          Equal.trans(Bool, Nat.is_eq(g, s), Nat.is_eq(s, g), Nat.is_eq(s, l),
+            KU.nat_eq_sym(g, s),
+            Equal.cong(Nat, Bool, z => Nat.is_eq(s, z), g, l, egl)), hsi)
+      +hand : {Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g)) == False{} : Bool} =
+        Equal.cong(Bool, Bool, x => Bool.and(x, Nat.is_eq(l, g)),
+          Nat.is_eq(g, s), False{}, hgs)
+      Equal.trans(Nat,
+        Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+                KU.gc(l, gt, st)),
+        KU.gc(l, gt, st), 0n,
+        Equal.cong(Bool, Nat, x => Nat.add(KU.b2n(x), KU.gc(l, gt, st)),
+          Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g)), False{}, hand),
+        KU.gc_zero_of_cnt_zero(l, gt, st, hgt0))
+    case 1n+p Con{+g, +gt} Con{+s, +st}:
+      +h1 : {Nat.is_le(1n, KU.cnt(l, gt)) == True{} : Bool} =
+        KU.cnt_ge1_of_nth(p, l, gt, hi, hgi)
+      KU.uniq_gc_zero_step(l, p, g, gt, s, st, Nat.is_eq(l, g), {==}, h1, hle1,
+        hlt => KU.uniq_gc_zero(p, l, gt, st, hi, hgi, hsi, hlt))
+    case _ Nil{} _:
+      {==}
+    case _ Con{_, _} Nil{}:
+      {==}
+
+def KU.uniq_no_before_step(+l: Nat, +g: Nat, +gt: +List<Nat>, b: Bool,
+    +eb: {b == Nat.is_eq(l, g) : Bool},
+    +h1: {Nat.is_le(1n, KU.cnt(l, gt)) == True{} : Bool},
+    +hle1: {Nat.is_le(Nat.add(KU.b2n(Nat.is_eq(l, g)), KU.cnt(l, gt)), 1n) == True{} : Bool},
+    +p: Nat,
+    ih: {Nat.is_le(KU.cnt(l, gt), 1n) == True{} : Bool} ->
+        {KU.occurs_before(l, p, gt) == False{} : Bool}) ->
+  {Bool.or(Nat.is_eq(g, l), KU.occurs_before(l, p, gt)) == False{} : Bool}:
+  match b:
+    case True{}:
+      +hge : {Nat.is_le(1n+KU.cnt(l, gt), 1n) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(1n+KU.cnt(l, gt), 1n),
+          Nat.is_le(Nat.add(KU.b2n(Nat.is_eq(l, g)), KU.cnt(l, gt)), 1n), True{},
+          Equal.cong(Bool, Bool, x => Nat.is_le(Nat.add(KU.b2n(x), KU.cnt(l, gt)), 1n),
+            True{}, Nat.is_eq(l, g), eb), hle1)
+      Empty.absurd(
+        {Bool.or(Nat.is_eq(g, l), KU.occurs_before(l, p, gt)) == False{} : Bool},
+        Logic.Proof.false_ne_true(NatProof.Nat.is_le_trans(1n, KU.cnt(l, gt), 0n, h1, hge)))
+    case False{}:
+      +hgl : {Nat.is_eq(g, l) == False{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(g, l), Nat.is_eq(l, g), False{},
+          KU.nat_eq_sym(g, l), Equal.sym(Bool, False{}, Nat.is_eq(l, g), eb))
+      +hlt : {Nat.is_le(KU.cnt(l, gt), 1n) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(KU.cnt(l, gt), 1n),
+          Nat.is_le(Nat.add(KU.b2n(Nat.is_eq(l, g)), KU.cnt(l, gt)), 1n), True{},
+          Equal.cong(Bool, Bool, x => Nat.is_le(Nat.add(KU.b2n(x), KU.cnt(l, gt)), 1n),
+            False{}, Nat.is_eq(l, g), eb), hle1)
+      Equal.trans(Bool,
+        Bool.or(Nat.is_eq(g, l), KU.occurs_before(l, p, gt)),
+        KU.occurs_before(l, p, gt), False{},
+        Equal.cong(Bool, Bool, x => Bool.or(x, KU.occurs_before(l, p, gt)),
+          Nat.is_eq(g, l), False{}, hgl),
+        ih(hlt))
+
+def KU.uniq_no_before(+i: Nat, +l: Nat, +gs: +List<Nat>,
+    +hi: {Nat.is_lt(i, List.length(&2, Nat, gs)) == True{} : Bool},
+    +hgi: {Nat.is_eq(KU.nth(i, gs), l) == True{} : Bool},
+    +hle1: {Nat.is_le(KU.cnt(l, gs), 1n) == True{} : Bool}) ->
+  {KU.occurs_before(l, i, gs) == False{} : Bool}:
+  match i gs:
+    case 0n _:
+      {==}
+    case 1n+p Con{+g, +gt}:
+      KU.uniq_no_before_step(l, g, gt, Nat.is_eq(l, g), {==},
+        KU.cnt_ge1_of_nth(p, l, gt, hi, hgi), hle1, p,
+        hlt => KU.uniq_no_before(p, l, gt, hi, hgi, hlt))
+    case 1n+_ Nil{}:
+      {==}
+
+def KU.le_add_self_r(+a: Nat, +b: Nat) ->
+  {Nat.is_le(a, Nat.add(a, b)) == True{} : Bool}:
+  NatProof.Nat.is_le_eq_r(a, Nat.add(b, a), Nat.add(a, b),
+    NatProof.NatPrf.add_comm(b, a),
+    NatProof.Nat.is_le_add_self_l(b, a))
+
+# Key later-occurrence lemma: if `occurs_before(l, i, gs) == True` and
+# `len(gs) == len(ss)`, then `1 <= gc(l, gs, ss) + prev_ng(l, i, gs, ss)`.
+def KU.before_gc_add_prev_go(+l: Nat, +g: Nat, +s: Nat, +gt: +List<Nat>,
+    +st: +List<Nat>, +p: Nat, bgs: Bool,
+    +hegl: {Nat.is_eq(g, l) == True{} : Bool},
+    +ebgs: {bgs == Nat.is_eq(g, s) : Bool}) ->
+  {Nat.is_le(1n,
+     Nat.add(Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+                     KU.gc(l, gt, st)),
+             Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                     KU.prev_ng(l, p, gt, st)))) == True{} : Bool}:
+  match bgs:
+    case True{}:
+      +elg : {Nat.is_eq(l, g) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(l, g), Nat.is_eq(g, l), True{},
+          KU.nat_eq_sym(l, g), hegl)
+      +hgs = Equal.sym(Bool, True{}, Nat.is_eq(g, s), ebgs)
+      +h1 : {Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g)) == True{} : Bool} =
+        Logic.Proof.and_intro(Nat.is_eq(g, s), Nat.is_eq(l, g), hgs, elg)
+      +e1 : {Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))), KU.gc(l, gt, st))
+             == 1n+KU.gc(l, gt, st) : Nat} =
+        Equal.cong(Bool, Nat, x => Nat.add(KU.b2n(x), KU.gc(l, gt, st)),
+          Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g)), True{}, h1)
+      NatProof.Nat.is_le_trans(1n,
+        Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))), KU.gc(l, gt, st)),
+        Nat.add(Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))), KU.gc(l, gt, st)),
+                Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                        KU.prev_ng(l, p, gt, st))),
+        NatProof.Nat.is_le_eq_r(1n, 1n+KU.gc(l, gt, st),
+          Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))), KU.gc(l, gt, st)),
+          Equal.sym(Nat,
+            Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))), KU.gc(l, gt, st)),
+            1n+KU.gc(l, gt, st), e1),
+          NatProof.Nat.is_le_zero_l(KU.gc(l, gt, st))),
+        KU.le_add_self_r(
+          Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))), KU.gc(l, gt, st)),
+          Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                  KU.prev_ng(l, p, gt, st))))
+    case False{}:
+      +hgs = Equal.sym(Bool, False{}, Nat.is_eq(g, s), ebgs)
+      +h1 : {Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l)) == True{} : Bool} =
+        Logic.Proof.and_intro(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l),
+          Equal.cong(Bool, Bool, x => Bool.not(x), Nat.is_eq(g, s), False{}, hgs),
+          hegl)
+      +e1 : {Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                     KU.prev_ng(l, p, gt, st))
+             == 1n+KU.prev_ng(l, p, gt, st) : Nat} =
+        Equal.cong(Bool, Nat, x => Nat.add(KU.b2n(x), KU.prev_ng(l, p, gt, st)),
+          Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l)), True{}, h1)
+      NatProof.Nat.is_le_trans(1n,
+        Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                KU.prev_ng(l, p, gt, st)),
+        Nat.add(Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))), KU.gc(l, gt, st)),
+                Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                        KU.prev_ng(l, p, gt, st))),
+        NatProof.Nat.is_le_eq_r(1n, 1n+KU.prev_ng(l, p, gt, st),
+          Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                  KU.prev_ng(l, p, gt, st)),
+          Equal.sym(Nat,
+            Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                    KU.prev_ng(l, p, gt, st)),
+            1n+KU.prev_ng(l, p, gt, st), e1),
+          NatProof.Nat.is_le_zero_l(KU.prev_ng(l, p, gt, st))),
+        NatProof.Nat.is_le_add_self_l(
+          Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))), KU.gc(l, gt, st)),
+          Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                  KU.prev_ng(l, p, gt, st))))
+
+def KU.before_gc_add_prev(+l: Nat, +i: Nat, +gs: +List<Nat>, +ss: +List<Nat>,
+    +hl: {List.length(&2, Nat, gs) == List.length(&2, Nat, ss) : Nat},
+    +hb: {KU.occurs_before(l, i, gs) == True{} : Bool}) ->
+  {Nat.is_le(1n, Nat.add(KU.gc(l, gs, ss), KU.prev_ng(l, i, gs, ss))) == True{} : Bool}:
+  match i gs ss:
+    case 0n _ _:
+      Empty.absurd(
+        {Nat.is_le(1n, Nat.add(KU.gc(l, gs, ss), 0n)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hb))
+    case 1n+p Con{+g, +gt} Con{+s, +st}:
+      KU.or_elim(
+        {Nat.is_le(1n,
+           Nat.add(Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+                           KU.gc(l, gt, st)),
+                   Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                           KU.prev_ng(l, p, gt, st)))) == True{} : Bool},
+        Nat.is_eq(g, l), KU.occurs_before(l, p, gt), hb,
+        hgl => KU.before_gc_add_prev_go(l, g, s, gt, st, p, Nat.is_eq(g, s), hgl, {==}),
+        ht =>
+          +hlt : {List.length(&2, Nat, gt) == List.length(&2, Nat, st) : Nat} =
+            Equal.cong(Nat, Nat, NatProof.NatPrf.pred,
+              List.length(&2, Nat, g <> gt), List.length(&2, Nat, s <> st), hl)
+          +ih : {Nat.is_le(1n, Nat.add(KU.gc(l, gt, st), KU.prev_ng(l, p, gt, st)))
+                 == True{} : Bool} =
+            KU.before_gc_add_prev(l, p, gt, st, hlt, ht)
+          NatProof.Nat.is_le_trans(1n,
+            Nat.add(KU.gc(l, gt, st), KU.prev_ng(l, p, gt, st)),
+            Nat.add(Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+                            KU.gc(l, gt, st)),
+                    Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                            KU.prev_ng(l, p, gt, st))),
+            ih,
+            CB.CB.is_le_add(
+              KU.gc(l, gt, st),
+              Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+                      KU.gc(l, gt, st)),
+              KU.prev_ng(l, p, gt, st),
+              Nat.add(KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                      KU.prev_ng(l, p, gt, st)),
+              NatProof.Nat.is_le_add_self_l(
+                KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))), KU.gc(l, gt, st)),
+              NatProof.Nat.is_le_add_self_l(
+                KU.b2n(Bool.and(Bool.not(Nat.is_eq(g, s)), Nat.is_eq(g, l))),
+                KU.prev_ng(l, p, gt, st)))))
+    case 1n+p Nil{} _:
+      Empty.absurd(
+        {Nat.is_le(1n, Nat.add(KU.gc(l, Nil{}, ss), 0n)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hb))
+    case 1n+p Con{+g, +gt} Nil{}:
+      Empty.absurd(
+        {Nat.is_le(1n, 0n) == True{} : Bool},
+        NatProof.NatPrf.zero_ne_succ(List.length(&2, Nat, gt),
+          Equal.sym(Nat, List.length(&2, Nat, g <> gt), 0n, hl)))
+
+# Later occurrence producing Yellow implies `2 <= cnt(l, s)`.
+def KU.later_yellow_cnt_ge2(+i: Nat, +l: Nat, +w: +List<Nat>, +s: +List<Nat>,
+    +hl: {List.length(&2, Nat, w) == List.length(&2, Nat, s) : Nat},
+    +hb: {KU.occurs_before(l, i, w) == True{} : Bool},
+    +hy: {Nat.is_lt(0n, Nat.sub(KU.cnt(l, Feedback.non_green(w, s)),
+                                KU.prev_ng(l, i, w, s))) == True{} : Bool}) ->
+  {Nat.is_le(2n, KU.cnt(l, s)) == True{} : Bool}:
+  +g = KU.gc(l, w, s)
+  +ng = KU.cnt(l, Feedback.non_green(w, s))
+  +pv = KU.prev_ng(l, i, w, s)
+  +hsum : {Nat.add(g, ng) == KU.cnt(l, s) : Nat} =
+    Equal.trans(Nat, Nat.add(g, ng), KU.c_pair(l, w, s), KU.cnt(l, s),
+      KU.cnt_non_green_add(l, w, s), KU.c_pair_eq_cnt(l, w, s, hl))
+  +h1 : {Nat.is_le(1n, Nat.add(g, pv)) == True{} : Bool} =
+    KU.before_gc_add_prev(l, i, w, s, hl, hb)
+  +h2 : {Nat.is_le(1n+pv, ng) == True{} : Bool} = KU.le_of_lt_sub(ng, pv, hy)
+  +hstep : {Nat.is_le(Nat.add(g, 1n+pv), Nat.add(g, ng)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(1n+pv, ng, g, h2)
+  +e1 : {Nat.add(g, 1n+pv) == 1n+Nat.add(g, pv) : Nat} =
+    NatProof.NatPrf.add_succ(g, pv)
+  +h2le : {Nat.is_le(2n, Nat.add(g, ng)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(2n, 1n+Nat.add(g, pv), Nat.add(g, ng),
+      h1,
+      NatProof.Nat.is_le_eq_l(Nat.add(g, ng), Nat.add(g, 1n+pv), 1n+Nat.add(g, pv),
+        e1, hstep))
+  NatProof.Nat.is_le_eq_r(2n, Nat.add(g, ng), KU.cnt(l, s), hsum, h2le)
+
+# --- Per-position allowed colors and membership in the normal case ---
+
+def KU.pos_colors_cls(+i: Nat, +l: Nat, +cls: KU.Cls, +S: +List<+List<Nat>>) ->
+  +List<Feedback.Color>:
+  match cls:
+    case CUniq{}:
+      KU.colors3(KU.has_at(i, l, S), KU.has_else(i, l, S), KU.has_absent(l, S))
+    case CFirst{}:
+      KU.colors3(KU.has_at(i, l, S), KU.has_else(i, l, S),
+        Bool.and(KU.has_not_at(i, l, S),
+          Bool.or(KU.has_absent(l, S), KU.has_dup(l, S))))
+    case CLater{}:
+      KU.colors3(KU.has_at(i, l, S), KU.has_dup_else(i, l, S), KU.has_not_at(i, l, S))
+
+def KU.pos_colors(+w: +List<Nat>, +i: Nat, +S: +List<+List<Nat>>) ->
+  +List<Feedback.Color>:
+  KU.pos_colors_cls(i, KU.nth(i, w), KU.cls_of(w, i), S)
+
+def KU.pos_colors_len_le(+i: Nat, +l: Nat, +cls: KU.Cls, +S: +List<+List<Nat>>) ->
+  {Nat.is_le(List.length(&2, Feedback.Color, KU.pos_colors_cls(i, l, cls, S)),
+             KU.pfct(i, l, cls, S)) == True{} : Bool}:
+  match cls:
+    case CUniq{}:
+      KU.colors3_len_le(KU.has_at(i, l, S), KU.has_else(i, l, S), KU.has_absent(l, S))
+    case CFirst{}:
+      KU.colors3_len_le(KU.has_at(i, l, S), KU.has_else(i, l, S),
+        Bool.and(KU.has_not_at(i, l, S),
+          Bool.or(KU.has_absent(l, S), KU.has_dup(l, S))))
+    case CLater{}:
+      KU.colors3_len_le(KU.has_at(i, l, S), KU.has_dup_else(i, l, S), KU.has_not_at(i, l, S))
+
+# Helpers to invert `KU.cls_of`.
+def KU.cls_disc_later(c: KU.Cls) -> Type:
+  match c:
+    case CLater{}:
+      Unit
+    case _:
+      Empty
+
+def KU.cls_disc_uniq(c: KU.Cls) -> Type:
+  match c:
+    case CUniq{}:
+      Unit
+    case _:
+      Empty
+
+def KU.clater_ne_cfirst(e: {CLater{} == CFirst{} : KU.Cls}) -> Empty:
+  %e : KU.cls_disc_later(_)
+  Unit{}
+
+def KU.clater_ne_cuniq(e: {CLater{} == CUniq{} : KU.Cls}) -> Empty:
+  %e : KU.cls_disc_later(_)
+  Unit{}
+
+def KU.cuniq_ne_clater(e: {CUniq{} == CLater{} : KU.Cls}) -> Empty:
+  %e : KU.cls_disc_uniq(_)
+  Unit{}
+
+def KU.cuniq_ne_cfirst(e: {CUniq{} == CFirst{} : KU.Cls}) -> Empty:
+  %e : KU.cls_disc_uniq(_)
+  Unit{}
+
+def KU.occurs_before_of_clater_go(b2: Bool, bb: Bool,
+    +he: {CLater{} == Feedback.Bool.case(KU.Cls, b2,
+            Feedback.Bool.case(KU.Cls, bb, CLater{}, CFirst{}), CUniq{}) : KU.Cls}) ->
+  {bb == True{} : Bool}:
+  match b2 bb:
+    case True{} True{}:
+      {==}
+    case True{} False{}:
+      Empty.absurd({False{} == True{} : Bool}, KU.clater_ne_cfirst(he))
+    case False{} _:
+      Empty.absurd({bb == True{} : Bool}, KU.clater_ne_cuniq(he))
+
+def KU.occurs_before_of_clater(+w: +List<Nat>, +i: Nat, +l: Nat,
+    +hwi: {KU.nth(i, w) == l : Nat},
+    +hcls: {CLater{} == KU.cls_of(w, i) : KU.Cls}) ->
+  {KU.occurs_before(l, i, w) == True{} : Bool}:
+  +h0 : {KU.occurs_before(KU.nth(i, w), i, w) == True{} : Bool} =
+    KU.occurs_before_of_clater_go(
+      Nat.is_le(2n, KU.cnt(KU.nth(i, w), w)),
+      KU.occurs_before(KU.nth(i, w), i, w), hcls)
+  Equal.trans(Bool, KU.occurs_before(l, i, w),
+    KU.occurs_before(KU.nth(i, w), i, w), True{},
+    Equal.cong(Nat, Bool, z => KU.occurs_before(z, i, w), l, KU.nth(i, w),
+      Equal.sym(Nat, KU.nth(i, w), l, hwi)), h0)
+
+def KU.le1_of_not_ge2(n: Nat, +h: {Nat.is_le(2n, n) == False{} : Bool}) ->
+  {Nat.is_le(n, 1n) == True{} : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+0n:
+      {==}
+    case 1n+(1n+p):
+      Empty.absurd({Nat.is_le(2n+p, 1n) == True{} : Bool},
+        Logic.Proof.true_ne_false(
+          Equal.trans(Bool, True{}, Nat.is_le(0n, p), False{},
+            Equal.sym(Bool, Nat.is_le(0n, p), True{},
+              NatProof.Nat.is_le_zero_l(p)), h)))
+
+def KU.cnt_le1_of_cuniq_go(b2: Bool, bb: Bool,
+    +he: {CUniq{} == Feedback.Bool.case(KU.Cls, b2,
+            Feedback.Bool.case(KU.Cls, bb, CLater{}, CFirst{}), CUniq{}) : KU.Cls}) ->
+  {b2 == False{} : Bool}:
+  match b2 bb:
+    case False{} _:
+      {==}
+    case True{} True{}:
+      Empty.absurd({True{} == False{} : Bool}, KU.cuniq_ne_clater(he))
+    case True{} False{}:
+      Empty.absurd({True{} == False{} : Bool}, KU.cuniq_ne_cfirst(he))
+
+def KU.cnt_le1_of_cuniq(+w: +List<Nat>, +i: Nat, +l: Nat,
+    +hwi: {KU.nth(i, w) == l : Nat},
+    +hcls: {CUniq{} == KU.cls_of(w, i) : KU.Cls}) ->
+  {Nat.is_le(KU.cnt(l, w), 1n) == True{} : Bool}:
+  +hf0 : {Nat.is_le(2n, KU.cnt(KU.nth(i, w), w)) == False{} : Bool} =
+    KU.cnt_le1_of_cuniq_go(
+      Nat.is_le(2n, KU.cnt(KU.nth(i, w), w)),
+      KU.occurs_before(KU.nth(i, w), i, w), hcls)
+  +hf : {Nat.is_le(2n, KU.cnt(l, w)) == False{} : Bool} =
+    Equal.trans(Bool, Nat.is_le(2n, KU.cnt(l, w)),
+      Nat.is_le(2n, KU.cnt(KU.nth(i, w), w)), False{},
+      Equal.cong(Nat, Bool, z => Nat.is_le(2n, KU.cnt(z, w)), l, KU.nth(i, w),
+        Equal.sym(Nat, KU.nth(i, w), l, hwi)), hf0)
+  KU.le1_of_not_ge2(KU.cnt(l, w), hf)
+
+def KU.cls_norm(+cls: KU.Cls, +l: Nat, +S: +List<+List<Nat>>) -> Bool:
+  match cls:
+    case CUniq{}:
+      True{}
+    case CFirst{}:
+      Bool.or(KU.has_absent(l, S), KU.has_dup(l, S))
+    case CLater{}:
+      True{}
+
+# Membership of `col_formula(l, s[i], rem)` in `pos_colors_cls` for `CUniq`, `CFirst`
+# (when `bu || cd == True`), and `CLater`.
+def KU.col_in_pos_colors_green(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
+    +cls: KU.Cls, +hat: {KU.has_at(i, l, S) == True{} : Bool}) ->
+  {KU.mem_col(Feedback.Green{}, KU.pos_colors_cls(i, l, cls, S)) == True{} : Bool}:
+  match cls:
+    case CUniq{}:
+      KU.mem_colors3_green(KU.has_at(i, l, S), KU.has_else(i, l, S),
+        KU.has_absent(l, S), hat)
+    case CFirst{}:
+      KU.mem_colors3_green(KU.has_at(i, l, S), KU.has_else(i, l, S),
+        Bool.and(KU.has_not_at(i, l, S),
+          Bool.or(KU.has_absent(l, S), KU.has_dup(l, S))), hat)
+    case CLater{}:
+      KU.mem_colors3_green(KU.has_at(i, l, S), KU.has_dup_else(i, l, S),
+        KU.has_not_at(i, l, S), hat)
+
+def KU.col_in_pos_colors_yellow(+i: Nat, +l: Nat, +w: +List<Nat>, +s: +List<Nat>,
+    +S: +List<+List<Nat>>, +cls: KU.Cls,
+    +hl: {List.length(&2, Nat, w) == List.length(&2, Nat, s) : Nat},
+    +hwi: {KU.nth(i, w) == l : Nat},
+    +hm: {KU.mem_word(s, S) == True{} : Bool},
+    +hcls: {cls == KU.cls_of(w, i) : KU.Cls},
+    +hsi: {Nat.is_eq(KU.nth(i, s), l) == False{} : Bool},
+    +hy: {Nat.is_lt(0n, Nat.sub(KU.cnt(l, Feedback.non_green(w, s)),
+                                KU.prev_ng(l, i, w, s))) == True{} : Bool},
+    +hel: {KU.has_else(i, l, S) == True{} : Bool}) ->
+  {KU.mem_col(Feedback.Yellow{}, KU.pos_colors_cls(i, l, cls, S)) == True{} : Bool}:
+  match cls:
+    case CUniq{}:
+      KU.mem_colors3_yellow(KU.has_at(i, l, S), KU.has_else(i, l, S),
+        KU.has_absent(l, S), hel)
+    case CFirst{}:
+      KU.mem_colors3_yellow(KU.has_at(i, l, S), KU.has_else(i, l, S),
+        Bool.and(KU.has_not_at(i, l, S),
+          Bool.or(KU.has_absent(l, S), KU.has_dup(l, S))), hel)
+    case CLater{}:
+      +hb = KU.occurs_before_of_clater(w, i, l, hwi, hcls)
+      +hc2 = KU.later_yellow_cnt_ge2(i, l, w, s, hl, hb, hy)
+      +hde = KU.has_dup_else_of_mem(i, l, s, S, hm, hc2, hsi)
+      KU.mem_colors3_yellow(KU.has_at(i, l, S), KU.has_dup_else(i, l, S),
+        KU.has_not_at(i, l, S), hde)
+
+def KU.col_in_pos_colors_gray(+i: Nat, +l: Nat, +w: +List<Nat>, +s: +List<Nat>,
+    +S: +List<+List<Nat>>, +cls: KU.Cls,
+    +hi: {Nat.is_lt(i, List.length(&2, Nat, w)) == True{} : Bool},
+    +hl: {List.length(&2, Nat, w) == List.length(&2, Nat, s) : Nat},
+    +hwi: {KU.nth(i, w) == l : Nat},
+    +hm: {KU.mem_word(s, S) == True{} : Bool},
+    +hcls: {cls == KU.cls_of(w, i) : KU.Cls},
+    +hnorm: {KU.cls_norm(cls, l, S) == True{} : Bool},
+    +hsi: {Nat.is_eq(KU.nth(i, s), l) == False{} : Bool},
+    +hnat: {KU.has_not_at(i, l, S) == True{} : Bool},
+    +hnylt: {Nat.is_lt(0n, Nat.sub(KU.cnt(l, Feedback.non_green(w, s)),
+                                   KU.prev_ng(l, i, w, s))) == False{} : Bool}) ->
+  {KU.mem_col(Feedback.Gray{}, KU.pos_colors_cls(i, l, cls, S)) == True{} : Bool}:
+  match cls:
+    case CUniq{}:
+      +hle1 = KU.cnt_le1_of_cuniq(w, i, l, hwi, hcls)
+      +hgi : {Nat.is_eq(KU.nth(i, w), l) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(KU.nth(i, w), l), Nat.is_eq(l, l), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_eq(z, l), KU.nth(i, w), l, hwi),
+          NatProof.NatPrf.is_eq_refl(l))
+      +hgc0 = KU.uniq_gc_zero(i, l, w, s, hi, hgi, hsi, hle1)
+      +hpv0 = KU.prev_ng_zero_of_no_before(l, i, w, s,
+                KU.uniq_no_before(i, l, w, hi, hgi, hle1))
+      +hng_le : {Nat.is_le(KU.cnt(l, Feedback.non_green(w, s)), 0n) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(KU.cnt(l, Feedback.non_green(w, s)),
+          KU.prev_ng(l, i, w, s), 0n, hpv0,
+          KU.le_of_sub_not_pos(KU.cnt(l, Feedback.non_green(w, s)),
+            KU.prev_ng(l, i, w, s), hnylt))
+      +hng0 = NatProof.Nat.eq_zero_of_le_zero(KU.cnt(l, Feedback.non_green(w, s)), hng_le)
+      +hc0 : {KU.cnt(l, s) == 0n : Nat} =
+        Equal.trans(Nat, KU.cnt(l, s),
+          Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))), 0n,
+          Equal.sym(Nat,
+            Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))),
+            KU.cnt(l, s),
+            Equal.trans(Nat,
+              Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))),
+              KU.c_pair(l, w, s), KU.cnt(l, s),
+              KU.cnt_non_green_add(l, w, s), KU.c_pair_eq_cnt(l, w, s, hl))),
+          Equal.trans(Nat,
+            Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))),
+            Nat.add(0n, KU.cnt(l, Feedback.non_green(w, s))), 0n,
+            Equal.cong(Nat, Nat, z => Nat.add(z, KU.cnt(l, Feedback.non_green(w, s))),
+              KU.gc(l, w, s), 0n, hgc0),
+            hng0))
+      +hab = KU.has_absent_of_mem(l, s, S, hm,
+               Equal.cong(Nat, Bool, z => Nat.is_eq(z, 0n), KU.cnt(l, s), 0n, hc0))
+      KU.mem_colors3_gray(KU.has_at(i, l, S), KU.has_else(i, l, S),
+        KU.has_absent(l, S), hab)
+    case CFirst{}:
+      +hb1 = Logic.Proof.and_intro(KU.has_not_at(i, l, S),
+               Bool.or(KU.has_absent(l, S), KU.has_dup(l, S)), hnat, hnorm)
+      KU.mem_colors3_gray(KU.has_at(i, l, S), KU.has_else(i, l, S),
+        Bool.and(KU.has_not_at(i, l, S),
+          Bool.or(KU.has_absent(l, S), KU.has_dup(l, S))), hb1)
+    case CLater{}:
+      KU.mem_colors3_gray(KU.has_at(i, l, S), KU.has_dup_else(i, l, S),
+        KU.has_not_at(i, l, S), hnat)
+
+def KU.col_in_pos_colors_go(+i: Nat, +l: Nat, +w: +List<Nat>, +s: +List<Nat>,
+    +S: +List<+List<Nat>>, +cls: KU.Cls, eq: Bool, ylt: Bool,
+    +hi: {Nat.is_lt(i, List.length(&2, Nat, w)) == True{} : Bool},
+    +hl: {List.length(&2, Nat, w) == List.length(&2, Nat, s) : Nat},
+    +hwi: {KU.nth(i, w) == l : Nat},
+    +hm: {KU.mem_word(s, S) == True{} : Bool},
+    +hcls: {cls == KU.cls_of(w, i) : KU.Cls},
+    +hnorm: {KU.cls_norm(cls, l, S) == True{} : Bool},
+    +eeq: {eq == Nat.is_eq(l, KU.nth(i, s)) : Bool},
+    +eylt: {ylt == Nat.is_lt(0n, Nat.sub(KU.cnt(l, Feedback.non_green(w, s)),
+                                         KU.prev_ng(l, i, w, s))) : Bool}) ->
+  {KU.mem_col(
+     Feedback.Bool.case(Feedback.Color, eq, Feedback.Green{},
+       Feedback.Bool.case(Feedback.Color, ylt, Feedback.Yellow{}, Feedback.Gray{})),
+     KU.pos_colors_cls(i, l, cls, S)) == True{} : Bool}:
+  match eq ylt:
+    case True{} _:
+      +hsi : {Nat.is_eq(KU.nth(i, s), l) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(KU.nth(i, s), l), Nat.is_eq(l, KU.nth(i, s)), True{},
+          KU.nat_eq_sym(KU.nth(i, s), l),
+          Equal.sym(Bool, True{}, Nat.is_eq(l, KU.nth(i, s)), eeq))
+      KU.col_in_pos_colors_green(i, l, S, cls, KU.has_at_of_mem(i, l, s, S, hm, hsi))
+    case False{} True{}:
+      +hsi : {Nat.is_eq(KU.nth(i, s), l) == False{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(KU.nth(i, s), l), Nat.is_eq(l, KU.nth(i, s)), False{},
+          KU.nat_eq_sym(KU.nth(i, s), l),
+          Equal.sym(Bool, False{}, Nat.is_eq(l, KU.nth(i, s)), eeq))
+      +hy : {Nat.is_lt(0n, Nat.sub(KU.cnt(l, Feedback.non_green(w, s)),
+                                   KU.prev_ng(l, i, w, s))) == True{} : Bool} =
+        Equal.sym(Bool, True{},
+          Nat.is_lt(0n, Nat.sub(KU.cnt(l, Feedback.non_green(w, s)),
+                                KU.prev_ng(l, i, w, s))), eylt)
+      +hng1 : {Nat.is_le(1n, KU.cnt(l, Feedback.non_green(w, s))) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(1n, 1n+KU.prev_ng(l, i, w, s),
+          KU.cnt(l, Feedback.non_green(w, s)),
+          NatProof.Nat.is_le_zero_l(KU.prev_ng(l, i, w, s)),
+          KU.le_of_lt_sub(KU.cnt(l, Feedback.non_green(w, s)),
+            KU.prev_ng(l, i, w, s), hy))
+      +hsum : {Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s)))
+               == KU.cnt(l, s) : Nat} =
+        Equal.trans(Nat,
+          Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))),
+          KU.c_pair(l, w, s), KU.cnt(l, s),
+          KU.cnt_non_green_add(l, w, s), KU.c_pair_eq_cnt(l, w, s, hl))
+      +hc1 : {Nat.is_le(1n, KU.cnt(l, s)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(1n,
+          Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))),
+          KU.cnt(l, s), hsum,
+          NatProof.Nat.is_le_trans(1n, KU.cnt(l, Feedback.non_green(w, s)),
+            Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))),
+            hng1,
+            NatProof.Nat.is_le_add_self_l(KU.gc(l, w, s),
+              KU.cnt(l, Feedback.non_green(w, s)))))
+      KU.col_in_pos_colors_yellow(i, l, w, s, S, cls, hl, hwi, hm, hcls, hsi, hy,
+        KU.has_else_of_mem(i, l, s, S, hm, hc1, hsi))
+    case False{} False{}:
+      +hsi : {Nat.is_eq(KU.nth(i, s), l) == False{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(KU.nth(i, s), l), Nat.is_eq(l, KU.nth(i, s)), False{},
+          KU.nat_eq_sym(KU.nth(i, s), l),
+          Equal.sym(Bool, False{}, Nat.is_eq(l, KU.nth(i, s)), eeq))
+      +hnylt : {Nat.is_lt(0n, Nat.sub(KU.cnt(l, Feedback.non_green(w, s)),
+                                      KU.prev_ng(l, i, w, s))) == False{} : Bool} =
+        Equal.sym(Bool, False{},
+          Nat.is_lt(0n, Nat.sub(KU.cnt(l, Feedback.non_green(w, s)),
+                                KU.prev_ng(l, i, w, s))), eylt)
+      KU.col_in_pos_colors_gray(i, l, w, s, S, cls, hi, hl, hwi, hm, hcls, hnorm,
+        hsi, KU.has_not_at_of_mem(i, l, s, S, hm, hsi), hnylt)
+
+def KU.nth_fb_in_pos_colors(+i: Nat, +w: +List<Nat>, +s: +List<Nat>,
+    +S: +List<+List<Nat>>,
+    +hi: {Nat.is_lt(i, List.length(&2, Nat, w)) == True{} : Bool},
+    +hl: {List.length(&2, Nat, w) == List.length(&2, Nat, s) : Nat},
+    +hm: {KU.mem_word(s, S) == True{} : Bool},
+    +hnorm: {KU.cls_norm(KU.cls_of(w, i), KU.nth(i, w), S) == True{} : Bool}) ->
+  {KU.mem_col(KU.nth_col(i, Feedback.feedback(w, s)), KU.pos_colors(w, i, S))
+   == True{} : Bool}:
+  +l = KU.nth(i, w)
+  +his : {Nat.is_lt(i, List.length(&2, Nat, s)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(i, List.length(&2, Nat, s)),
+      Nat.is_lt(i, List.length(&2, Nat, w)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(i, z),
+        List.length(&2, Nat, s), List.length(&2, Nat, w),
+        Equal.sym(Nat, List.length(&2, Nat, w), List.length(&2, Nat, s), hl)), hi)
+  +ef : {KU.nth_col(i, Feedback.feedback(w, s))
+         == KU.col_formula(l, KU.nth(i, s),
+              Nat.sub(KU.cnt(l, Feedback.non_green(w, s)),
+                      KU.prev_ng(l, i, w, s))) : Feedback.Color} =
+    KU.nth_feedback(i, w, s, hi, his)
+  Equal.trans(Bool,
+    KU.mem_col(KU.nth_col(i, Feedback.feedback(w, s)), KU.pos_colors(w, i, S)),
+    KU.mem_col(
+      KU.col_formula(l, KU.nth(i, s),
+        Nat.sub(KU.cnt(l, Feedback.non_green(w, s)), KU.prev_ng(l, i, w, s))),
+      KU.pos_colors(w, i, S)),
+    True{},
+    Equal.cong(Feedback.Color, Bool, c => KU.mem_col(c, KU.pos_colors(w, i, S)),
+      KU.nth_col(i, Feedback.feedback(w, s)),
+      KU.col_formula(l, KU.nth(i, s),
+        Nat.sub(KU.cnt(l, Feedback.non_green(w, s)), KU.prev_ng(l, i, w, s))), ef),
+    KU.col_in_pos_colors_go(i, l, w, s, S, KU.cls_of(w, i),
+      Nat.is_eq(l, KU.nth(i, s)),
+      Nat.is_lt(0n, Nat.sub(KU.cnt(l, Feedback.non_green(w, s)),
+                            KU.prev_ng(l, i, w, s))),
+      hi, hl, {==}, hm, {==}, hnorm, {==}, {==}))
+
+# --- Exact-1 behavior when `cnt(l, s) == 1n` ---
+
+def KU.gc_ge1_of_match(+t: Nat, +l: Nat, +gs: +List<Nat>, +ss: +List<Nat>,
+    +ht: {Nat.is_lt(t, List.length(&2, Nat, gs)) == True{} : Bool},
+    +hl: {List.length(&2, Nat, gs) == List.length(&2, Nat, ss) : Nat},
+    +hg: {KU.nth(t, gs) == l : Nat},
+    +hs: {KU.nth(t, ss) == l : Nat}) ->
+  {Nat.is_le(1n, KU.gc(l, gs, ss)) == True{} : Bool}:
+  match t gs ss:
+    case 0n Con{+g, +gt} Con{+s, +st}:
+      +egs : {Nat.is_eq(g, s) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(g, s), Nat.is_eq(l, l), True{},
+          Equal.trans(Bool, Nat.is_eq(g, s), Nat.is_eq(l, s), Nat.is_eq(l, l),
+            Equal.cong(Nat, Bool, z => Nat.is_eq(z, s), g, l, hg),
+            Equal.cong(Nat, Bool, z => Nat.is_eq(l, z), s, l, hs)),
+          NatProof.NatPrf.is_eq_refl(l))
+      +elg : {Nat.is_eq(l, g) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(l, g), Nat.is_eq(l, l), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_eq(l, z), g, l, hg),
+          NatProof.NatPrf.is_eq_refl(l))
+      +hand = Logic.Proof.and_intro(Nat.is_eq(g, s), Nat.is_eq(l, g), egs, elg)
+      Equal.trans(Bool,
+        Nat.is_le(1n, Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))),
+                              KU.gc(l, gt, st))),
+        Nat.is_le(1n, 1n+KU.gc(l, gt, st)), True{},
+        Equal.cong(Bool, Bool,
+          x => Nat.is_le(1n, Nat.add(KU.b2n(x), KU.gc(l, gt, st))),
+          Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g)), True{}, hand),
+        NatProof.Nat.is_le_zero_l(KU.gc(l, gt, st)))
+    case 1n+p Con{+g, +gt} Con{+s, +st}:
+      +hlt = Equal.cong(Nat, Nat, NatProof.NatPrf.pred,
+               List.length(&2, Nat, g <> gt), List.length(&2, Nat, s <> st), hl)
+      NatProof.Nat.is_le_trans(1n, KU.gc(l, gt, st),
+        Nat.add(KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))), KU.gc(l, gt, st)),
+        KU.gc_ge1_of_match(p, l, gt, st, ht, hlt, hg, hs),
+        NatProof.Nat.is_le_add_self_l(
+          KU.b2n(Bool.and(Nat.is_eq(g, s), Nat.is_eq(l, g))), KU.gc(l, gt, st)))
+    case _ Nil{} _:
+      Empty.absurd({Nat.is_le(1n, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(
+          Equal.trans(Bool, False{}, Nat.is_lt(t, 0n), True{},
+            Equal.sym(Bool, Nat.is_lt(t, 0n), False{}, KU.nat_lt_zero_false(t)), ht)))
+    case _ Con{+g, +gt} Nil{}:
+      Empty.absurd({Nat.is_le(1n, 0n) == True{} : Bool},
+        NatProof.NatPrf.zero_ne_succ(List.length(&2, Nat, gt),
+          Equal.sym(Nat, List.length(&2, Nat, g <> gt), 0n, hl)))
+
+def KU.nth_ne_of_cnt1_head(+l: Nat, +h: Nat, +t: +List<Nat>,
+    +p: Nat, +hu: {Nat.is_lt(p, List.length(&2, Nat, t)) == True{} : Bool},
+    +hc1: {Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t)) == 1n : Nat},
+    +eh: {h == l : Nat}) -> {Nat.is_eq(KU.nth(p, t), l) == False{} : Bool}:
+  +elh : {Nat.is_eq(l, h) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_eq(l, h), Nat.is_eq(l, l), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_eq(l, z), h, l, eh),
+      NatProof.NatPrf.is_eq_refl(l))
+  +h1t : {1n+KU.cnt(l, t) == 1n : Nat} =
+    Equal.trans(Nat, 1n+KU.cnt(l, t),
+      Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t)), 1n,
+      Equal.cong(Bool, Nat, b => Nat.add(KU.b2n(b), KU.cnt(l, t)),
+        True{}, Nat.is_eq(l, h), Equal.sym(Bool, Nat.is_eq(l, h), True{}, elh)),
+      hc1)
+  +hct0 : {KU.cnt(l, t) == 0n : Nat} =
+    Equal.cong(Nat, Nat, NatProof.NatPrf.pred, 1n+KU.cnt(l, t), 1n, h1t)
+  FbProof.BoolProof.false_of_not_true(Nat.is_eq(KU.nth(p, t), l),
+    heq => Logic.Proof.false_ne_true(
+             NatProof.Nat.is_le_eq_r(1n, KU.cnt(l, t), 0n, hct0,
+               KU.cnt_ge1_of_nth(p, l, t, hu, heq))))
+
+def KU.nth_ne_of_cnt1_step(+l: Nat, +h: Nat, +t: +List<Nat>, b: Bool,
+    +eb: {b == Nat.is_eq(l, h) : Bool},
+    +hc1: {Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t)) == 1n : Nat},
+    +h1: {Nat.is_le(1n, KU.cnt(l, t)) == True{} : Bool}) ->
+  {KU.cnt(l, t) == 1n : Nat}:
+  match b:
+    case True{}:
+      +h1t : {1n+KU.cnt(l, t) == 1n : Nat} =
+        Equal.trans(Nat, 1n+KU.cnt(l, t),
+          Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t)), 1n,
+          Equal.cong(Bool, Nat, x => Nat.add(KU.b2n(x), KU.cnt(l, t)),
+            True{}, Nat.is_eq(l, h), eb), hc1)
+      +hct0 : {KU.cnt(l, t) == 0n : Nat} =
+        Equal.cong(Nat, Nat, NatProof.NatPrf.pred, 1n+KU.cnt(l, t), 1n, h1t)
+      Empty.absurd({KU.cnt(l, t) == 1n : Nat},
+        Logic.Proof.false_ne_true(NatProof.Nat.is_le_eq_r(1n, KU.cnt(l, t), 0n, hct0, h1)))
+    case False{}:
+      Equal.trans(Nat, KU.cnt(l, t),
+        Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t)), 1n,
+        Equal.cong(Bool, Nat, x => Nat.add(KU.b2n(x), KU.cnt(l, t)),
+          False{}, Nat.is_eq(l, h), eb), hc1)
+
+# If `cnt(l, s) == 1n`, `s[t] == l`, and `u != t`, then `s[u] != l`.
+def KU.nth_ne_of_cnt1(+t: Nat, +u: Nat, +l: Nat, +s: +List<Nat>,
+    +ht: {Nat.is_lt(t, List.length(&2, Nat, s)) == True{} : Bool},
+    +hu: {Nat.is_lt(u, List.length(&2, Nat, s)) == True{} : Bool},
+    +hne: {Nat.is_eq(u, t) == False{} : Bool},
+    +hc1: {KU.cnt(l, s) == 1n : Nat},
+    +hst: {KU.nth(t, s) == l : Nat}) ->
+  {Nat.is_eq(KU.nth(u, s), l) == False{} : Bool}:
+  match t u s:
+    case 0n 0n _:
+      Empty.absurd({Nat.is_eq(KU.nth(0n, s), l) == False{} : Bool},
+        Logic.Proof.true_ne_false(hne))
+    case 0n 1n+up Con{+h, +tl}:
+      KU.nth_ne_of_cnt1_head(l, h, tl, up, hu, hc1, hst)
+    case 1n+tp 0n Con{+h, +tl}:
+      +h1 : {Nat.is_le(1n, KU.cnt(l, tl)) == True{} : Bool} =
+        KU.cnt_ge1_of_nth(tp, l, tl, ht,
+          Equal.trans(Bool, Nat.is_eq(KU.nth(tp, tl), l), Nat.is_eq(l, l), True{},
+            Equal.cong(Nat, Bool, z => Nat.is_eq(z, l), KU.nth(tp, tl), l, hst),
+            NatProof.NatPrf.is_eq_refl(l)))
+      FbProof.BoolProof.false_of_not_true(Nat.is_eq(h, l),
+        ehl =>
+          +elh : {Nat.is_eq(l, h) == True{} : Bool} =
+            Equal.trans(Bool, Nat.is_eq(l, h), Nat.is_eq(h, l), True{},
+              KU.nat_eq_sym(l, h), ehl)
+          +h1t : {1n+KU.cnt(l, tl) == 1n : Nat} =
+            Equal.trans(Nat, 1n+KU.cnt(l, tl),
+              Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, tl)), 1n,
+              Equal.cong(Bool, Nat, x => Nat.add(KU.b2n(x), KU.cnt(l, tl)),
+                True{}, Nat.is_eq(l, h), Equal.sym(Bool, Nat.is_eq(l, h), True{}, elh)),
+              hc1)
+          +hct0 = Equal.cong(Nat, Nat, NatProof.NatPrf.pred, 1n+KU.cnt(l, tl), 1n, h1t)
+          Logic.Proof.false_ne_true(NatProof.Nat.is_le_eq_r(1n, KU.cnt(l, tl), 0n, hct0, h1)))
+    case 1n+tp 1n+up Con{+h, +tl}:
+      +h1 : {Nat.is_le(1n, KU.cnt(l, tl)) == True{} : Bool} =
+        KU.cnt_ge1_of_nth(tp, l, tl, ht,
+          Equal.trans(Bool, Nat.is_eq(KU.nth(tp, tl), l), Nat.is_eq(l, l), True{},
+            Equal.cong(Nat, Bool, z => Nat.is_eq(z, l), KU.nth(tp, tl), l, hst),
+            NatProof.NatPrf.is_eq_refl(l)))
+      KU.nth_ne_of_cnt1(tp, up, l, tl, ht, hu, hne,
+        KU.nth_ne_of_cnt1_step(l, h, tl, Nat.is_eq(l, h), {==}, hc1, h1), hst)
+    case _ _ Nil{}:
+      Empty.absurd({Nat.is_eq(KU.nth(u, Nil{}), l) == False{} : Bool},
+        Logic.Proof.false_ne_true(
+          Equal.trans(Bool, False{}, Nat.is_lt(t, 0n), True{},
+            Equal.sym(Bool, Nat.is_lt(t, 0n), False{}, KU.nat_lt_zero_false(t)), ht)))
+
+def KU.exact1_green_at_go(+t: Nat, +u: Nat, +l: Nat, +w: +List<Nat>, +s: +List<Nat>,
+    eq: Bool, +eeq: {eq == Nat.is_eq(u, t) : Bool},
+    +ht: {Nat.is_lt(t, List.length(&2, Nat, w)) == True{} : Bool},
+    +hu: {Nat.is_lt(u, List.length(&2, Nat, w)) == True{} : Bool},
+    +hts: {Nat.is_lt(t, List.length(&2, Nat, s)) == True{} : Bool},
+    +hus: {Nat.is_lt(u, List.length(&2, Nat, s)) == True{} : Bool},
+    +hl: {List.length(&2, Nat, w) == List.length(&2, Nat, s) : Nat},
+    +hc1: {KU.cnt(l, s) == 1n : Nat},
+    +hwt: {KU.nth(t, w) == l : Nat},
+    +hst: {KU.nth(t, s) == l : Nat},
+    +hwu: {KU.nth(u, w) == l : Nat}) ->
+  {KU.nth_col(u, Feedback.feedback(w, s))
+   == Feedback.Bool.case(Feedback.Color, eq,
+        Feedback.Green{}, Feedback.Gray{}) : Feedback.Color}:
+  match eq:
+    case True{}:
+      +eut : {u == t : Nat} =
+        NatProof.NatPrf.is_eq_true(u, t, Equal.sym(Bool, True{}, Nat.is_eq(u, t), eeq))
+      +hsu : {KU.nth(u, s) == l : Nat} =
+        Equal.trans(Nat, KU.nth(u, s), KU.nth(t, s), l,
+          Equal.cong(Nat, Nat, z => KU.nth(z, s), u, t, eut), hst)
+      +eqws : {Nat.is_eq(KU.nth(u, w), KU.nth(u, s)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(KU.nth(u, w), KU.nth(u, s)),
+          Nat.is_eq(l, l), True{},
+          Equal.trans(Bool, Nat.is_eq(KU.nth(u, w), KU.nth(u, s)),
+            Nat.is_eq(l, KU.nth(u, s)), Nat.is_eq(l, l),
+            Equal.cong(Nat, Bool, z => Nat.is_eq(z, KU.nth(u, s)), KU.nth(u, w), l, hwu),
+            Equal.cong(Nat, Bool, z => Nat.is_eq(l, z), KU.nth(u, s), l, hsu)),
+          NatProof.NatPrf.is_eq_refl(l))
+      Equal.trans(Feedback.Color,
+        KU.nth_col(u, Feedback.feedback(w, s)),
+        KU.col_formula(KU.nth(u, w), KU.nth(u, s),
+          Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                  KU.prev_ng(KU.nth(u, w), u, w, s))),
+        Feedback.Green{},
+        KU.nth_feedback(u, w, s, hu, hus),
+        Equal.cong(Bool, Feedback.Color,
+          b => Feedback.Bool.case(Feedback.Color, b, Feedback.Green{},
+                 Feedback.Bool.case(Feedback.Color,
+                   Nat.is_lt(0n, Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                                         KU.prev_ng(KU.nth(u, w), u, w, s))),
+                   Feedback.Yellow{}, Feedback.Gray{})),
+          Nat.is_eq(KU.nth(u, w), KU.nth(u, s)), True{}, eqws))
+    case False{}:
+      +hne : {Nat.is_eq(u, t) == False{} : Bool} =
+        Equal.sym(Bool, False{}, Nat.is_eq(u, t), eeq)
+      +hsu_ne : {Nat.is_eq(KU.nth(u, s), l) == False{} : Bool} =
+        KU.nth_ne_of_cnt1(t, u, l, s, hts, hus, hne, hc1, hst)
+      +hws_ne : {Nat.is_eq(KU.nth(u, w), KU.nth(u, s)) == False{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(KU.nth(u, w), KU.nth(u, s)),
+          Nat.is_eq(KU.nth(u, s), l), False{},
+          Equal.trans(Bool, Nat.is_eq(KU.nth(u, w), KU.nth(u, s)),
+            Nat.is_eq(l, KU.nth(u, s)), Nat.is_eq(KU.nth(u, s), l),
+            Equal.cong(Nat, Bool, z => Nat.is_eq(z, KU.nth(u, s)), KU.nth(u, w), l, hwu),
+            KU.nat_eq_sym(l, KU.nth(u, s))),
+          hsu_ne)
+      +hgc1 : {Nat.is_le(1n, KU.gc(l, w, s)) == True{} : Bool} =
+        KU.gc_ge1_of_match(t, l, w, s, ht, hl, hwt, hst)
+      +hsum : {Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))) == 1n : Nat} =
+        Equal.trans(Nat,
+          Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))),
+          KU.cnt(l, s), 1n,
+          Equal.trans(Nat,
+            Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))),
+            KU.c_pair(l, w, s), KU.cnt(l, s),
+            KU.cnt_non_green_add(l, w, s), KU.c_pair_eq_cnt(l, w, s, hl)),
+          hc1)
+      +hng0 : {KU.cnt(l, Feedback.non_green(w, s)) == 0n : Nat} =
+        KU.le1_zero_of_ge1(KU.cnt(l, Feedback.non_green(w, s)), KU.gc(l, w, s), hgc1,
+          NatProof.Nat.is_le_eq_l(1n, 1n,
+            Nat.add(KU.cnt(l, Feedback.non_green(w, s)), KU.gc(l, w, s)),
+            Equal.sym(Nat,
+              Nat.add(KU.cnt(l, Feedback.non_green(w, s)), KU.gc(l, w, s)), 1n,
+              Equal.trans(Nat,
+                Nat.add(KU.cnt(l, Feedback.non_green(w, s)), KU.gc(l, w, s)),
+                Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))), 1n,
+                NatProof.NatPrf.add_comm(KU.cnt(l, Feedback.non_green(w, s)), KU.gc(l, w, s)),
+                hsum)),
+            NatProof.Nat.is_le_refl(1n)))
+      +hsub0 : {Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                        KU.prev_ng(KU.nth(u, w), u, w, s)) == 0n : Nat} =
+        Equal.trans(Nat,
+          Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                  KU.prev_ng(KU.nth(u, w), u, w, s)),
+          Nat.sub(0n, KU.prev_ng(KU.nth(u, w), u, w, s)), 0n,
+          Equal.cong(Nat, Nat,
+            z => Nat.sub(z, KU.prev_ng(KU.nth(u, w), u, w, s)),
+            KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)), 0n,
+            Equal.trans(Nat,
+              KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+              KU.cnt(l, Feedback.non_green(w, s)), 0n,
+              Equal.cong(Nat, Nat, z => KU.cnt(z, Feedback.non_green(w, s)),
+                KU.nth(u, w), l, hwu), hng0)),
+          KU.nat_sub_zero_l(KU.prev_ng(KU.nth(u, w), u, w, s)))
+      Equal.trans(Feedback.Color,
+        KU.nth_col(u, Feedback.feedback(w, s)),
+        KU.col_formula(KU.nth(u, w), KU.nth(u, s),
+          Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                  KU.prev_ng(KU.nth(u, w), u, w, s))),
+        Feedback.Gray{},
+        KU.nth_feedback(u, w, s, hu, hus),
+        Equal.trans(Feedback.Color,
+          KU.col_formula(KU.nth(u, w), KU.nth(u, s),
+            Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                    KU.prev_ng(KU.nth(u, w), u, w, s))),
+          Feedback.Bool.case(Feedback.Color,
+            Nat.is_lt(0n, Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                                  KU.prev_ng(KU.nth(u, w), u, w, s))),
+            Feedback.Yellow{}, Feedback.Gray{}),
+          Feedback.Gray{},
+          Equal.cong(Bool, Feedback.Color,
+            b => Feedback.Bool.case(Feedback.Color, b, Feedback.Green{},
+                   Feedback.Bool.case(Feedback.Color,
+                     Nat.is_lt(0n, Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                                           KU.prev_ng(KU.nth(u, w), u, w, s))),
+                     Feedback.Yellow{}, Feedback.Gray{})),
+            Nat.is_eq(KU.nth(u, w), KU.nth(u, s)), False{}, hws_ne),
+          Equal.cong(Nat, Feedback.Color,
+            n => Feedback.Bool.case(Feedback.Color, Nat.is_lt(0n, n),
+                   Feedback.Yellow{}, Feedback.Gray{}),
+            Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                    KU.prev_ng(KU.nth(u, w), u, w, s)),
+            0n, hsub0)))
+
+# Exact-1 Case A: if `cnt(l, s) == 1`, `w[t] == s[t] == l`, and `w[u] == l`,
+# then position `u` is Green if `u == t` and Gray if `u != t`.
+def KU.exact1_green_at(+t: Nat, +u: Nat, +l: Nat, +w: +List<Nat>, +s: +List<Nat>,
+    +ht: {Nat.is_lt(t, List.length(&2, Nat, w)) == True{} : Bool},
+    +hu: {Nat.is_lt(u, List.length(&2, Nat, w)) == True{} : Bool},
+    +hl: {List.length(&2, Nat, w) == List.length(&2, Nat, s) : Nat},
+    +hc1: {KU.cnt(l, s) == 1n : Nat},
+    +hwt: {KU.nth(t, w) == l : Nat},
+    +hst: {KU.nth(t, s) == l : Nat},
+    +hwu: {KU.nth(u, w) == l : Nat}) ->
+  {KU.nth_col(u, Feedback.feedback(w, s))
+   == Feedback.Bool.case(Feedback.Color, Nat.is_eq(u, t),
+        Feedback.Green{}, Feedback.Gray{}) : Feedback.Color}:
+  +hts : {Nat.is_lt(t, List.length(&2, Nat, s)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(t, List.length(&2, Nat, s)),
+      Nat.is_lt(t, List.length(&2, Nat, w)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(t, z),
+        List.length(&2, Nat, s), List.length(&2, Nat, w),
+        Equal.sym(Nat, List.length(&2, Nat, w), List.length(&2, Nat, s), hl)), ht)
+  +hus : {Nat.is_lt(u, List.length(&2, Nat, s)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(u, List.length(&2, Nat, s)),
+      Nat.is_lt(u, List.length(&2, Nat, w)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(u, z),
+        List.length(&2, Nat, s), List.length(&2, Nat, w),
+        Equal.sym(Nat, List.length(&2, Nat, w), List.length(&2, Nat, s), hl)), hu)
+  KU.exact1_green_at_go(t, u, l, w, s, Nat.is_eq(u, t), {==}, ht, hu, hts, hus,
+    hl, hc1, hwt, hst, hwu)
+
+# Exact-1 Case B: if `cnt(l, s) == 1`, `gc(l, w, s) == 0`, `w[u] == l`, and `s[u] != l`,
+# then position `u` is Yellow if `occurs_before(l, u, w) == False` and Gray if `True`.
+def KU.exact1_no_green_go(+u: Nat, +l: Nat, +w: +List<Nat>, +s: +List<Nat>,
+    bf: Bool, +ebf: {bf == KU.occurs_before(l, u, w) : Bool},
+    +hu: {Nat.is_lt(u, List.length(&2, Nat, w)) == True{} : Bool},
+    +hus: {Nat.is_lt(u, List.length(&2, Nat, s)) == True{} : Bool},
+    +hl: {List.length(&2, Nat, w) == List.length(&2, Nat, s) : Nat},
+    +hgc0: {KU.gc(l, w, s) == 0n : Nat},
+    +hwu: {KU.nth(u, w) == l : Nat},
+    +hws_ne: {Nat.is_eq(KU.nth(u, w), KU.nth(u, s)) == False{} : Bool},
+    +hng1: {KU.cnt(l, Feedback.non_green(w, s)) == 1n : Nat}) ->
+  {KU.nth_col(u, Feedback.feedback(w, s))
+   == Feedback.Bool.case(Feedback.Color, bf,
+        Feedback.Gray{}, Feedback.Yellow{}) : Feedback.Color}:
+  match bf:
+    case True{}:
+      +hb = Equal.sym(Bool, True{}, KU.occurs_before(l, u, w), ebf)
+      +h1 : {Nat.is_le(1n, KU.prev_ng(l, u, w, s)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(1n,
+          Nat.add(KU.gc(l, w, s), KU.prev_ng(l, u, w, s)),
+          KU.prev_ng(l, u, w, s),
+          Equal.cong(Nat, Nat, z => Nat.add(z, KU.prev_ng(l, u, w, s)),
+            KU.gc(l, w, s), 0n, hgc0),
+          KU.before_gc_add_prev(l, u, w, s, hl, hb))
+      +hsub0 : {Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                        KU.prev_ng(KU.nth(u, w), u, w, s)) == 0n : Nat} =
+        Equal.trans(Nat,
+          Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                  KU.prev_ng(KU.nth(u, w), u, w, s)),
+          Nat.sub(1n, KU.prev_ng(l, u, w, s)), 0n,
+          Equal.trans(Nat,
+            Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                    KU.prev_ng(KU.nth(u, w), u, w, s)),
+            Nat.sub(KU.cnt(l, Feedback.non_green(w, s)), KU.prev_ng(l, u, w, s)),
+            Nat.sub(1n, KU.prev_ng(l, u, w, s)),
+            Equal.cong(Nat, Nat,
+              z => Nat.sub(KU.cnt(z, Feedback.non_green(w, s)), KU.prev_ng(z, u, w, s)),
+              KU.nth(u, w), l, hwu),
+            Equal.cong(Nat, Nat, z => Nat.sub(z, KU.prev_ng(l, u, w, s)),
+              KU.cnt(l, Feedback.non_green(w, s)), 1n, hng1)),
+          KU.sub_zero_of_le(1n, KU.prev_ng(l, u, w, s), h1))
+      Equal.trans(Feedback.Color,
+        KU.nth_col(u, Feedback.feedback(w, s)),
+        KU.col_formula(KU.nth(u, w), KU.nth(u, s),
+          Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                  KU.prev_ng(KU.nth(u, w), u, w, s))),
+        Feedback.Gray{},
+        KU.nth_feedback(u, w, s, hu, hus),
+        Equal.trans(Feedback.Color,
+          KU.col_formula(KU.nth(u, w), KU.nth(u, s),
+            Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                    KU.prev_ng(KU.nth(u, w), u, w, s))),
+          Feedback.Bool.case(Feedback.Color,
+            Nat.is_lt(0n, Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                                  KU.prev_ng(KU.nth(u, w), u, w, s))),
+            Feedback.Yellow{}, Feedback.Gray{}),
+          Feedback.Gray{},
+          Equal.cong(Bool, Feedback.Color,
+            b => Feedback.Bool.case(Feedback.Color, b, Feedback.Green{},
+                   Feedback.Bool.case(Feedback.Color,
+                     Nat.is_lt(0n, Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                                           KU.prev_ng(KU.nth(u, w), u, w, s))),
+                     Feedback.Yellow{}, Feedback.Gray{})),
+            Nat.is_eq(KU.nth(u, w), KU.nth(u, s)), False{}, hws_ne),
+          Equal.cong(Nat, Feedback.Color,
+            n => Feedback.Bool.case(Feedback.Color, Nat.is_lt(0n, n),
+                   Feedback.Yellow{}, Feedback.Gray{}),
+            Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                    KU.prev_ng(KU.nth(u, w), u, w, s)),
+            0n, hsub0)))
+    case False{}:
+      +hnb = Equal.sym(Bool, False{}, KU.occurs_before(l, u, w), ebf)
+      +hpv0 = KU.prev_ng_zero_of_no_before(l, u, w, s, hnb)
+      +hsub1 : {Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                        KU.prev_ng(KU.nth(u, w), u, w, s)) == 1n : Nat} =
+        Equal.trans(Nat,
+          Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                  KU.prev_ng(KU.nth(u, w), u, w, s)),
+          Nat.sub(KU.cnt(l, Feedback.non_green(w, s)), KU.prev_ng(l, u, w, s)), 1n,
+          Equal.cong(Nat, Nat,
+            z => Nat.sub(KU.cnt(z, Feedback.non_green(w, s)), KU.prev_ng(z, u, w, s)),
+            KU.nth(u, w), l, hwu),
+          Equal.trans(Nat,
+            Nat.sub(KU.cnt(l, Feedback.non_green(w, s)), KU.prev_ng(l, u, w, s)),
+            Nat.sub(1n, 0n), 1n,
+            Equal.trans(Nat,
+              Nat.sub(KU.cnt(l, Feedback.non_green(w, s)), KU.prev_ng(l, u, w, s)),
+              Nat.sub(1n, KU.prev_ng(l, u, w, s)),
+              Nat.sub(1n, 0n),
+              Equal.cong(Nat, Nat, z => Nat.sub(z, KU.prev_ng(l, u, w, s)),
+                KU.cnt(l, Feedback.non_green(w, s)), 1n, hng1),
+              Equal.cong(Nat, Nat, z => Nat.sub(1n, z),
+                KU.prev_ng(l, u, w, s), 0n, hpv0)),
+            {==}))
+      Equal.trans(Feedback.Color,
+        KU.nth_col(u, Feedback.feedback(w, s)),
+        KU.col_formula(KU.nth(u, w), KU.nth(u, s),
+          Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                  KU.prev_ng(KU.nth(u, w), u, w, s))),
+        Feedback.Yellow{},
+        KU.nth_feedback(u, w, s, hu, hus),
+        Equal.trans(Feedback.Color,
+          KU.col_formula(KU.nth(u, w), KU.nth(u, s),
+            Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                    KU.prev_ng(KU.nth(u, w), u, w, s))),
+          Feedback.Bool.case(Feedback.Color,
+            Nat.is_lt(0n, Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                                  KU.prev_ng(KU.nth(u, w), u, w, s))),
+            Feedback.Yellow{}, Feedback.Gray{}),
+          Feedback.Yellow{},
+          Equal.cong(Bool, Feedback.Color,
+            b => Feedback.Bool.case(Feedback.Color, b, Feedback.Green{},
+                   Feedback.Bool.case(Feedback.Color,
+                     Nat.is_lt(0n, Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                                           KU.prev_ng(KU.nth(u, w), u, w, s))),
+                     Feedback.Yellow{}, Feedback.Gray{})),
+            Nat.is_eq(KU.nth(u, w), KU.nth(u, s)), False{}, hws_ne),
+          Equal.cong(Nat, Feedback.Color,
+            n => Feedback.Bool.case(Feedback.Color, Nat.is_lt(0n, n),
+                   Feedback.Yellow{}, Feedback.Gray{}),
+            Nat.sub(KU.cnt(KU.nth(u, w), Feedback.non_green(w, s)),
+                    KU.prev_ng(KU.nth(u, w), u, w, s)),
+            1n, hsub1)))
+
+def KU.exact1_no_green(+u: Nat, +l: Nat, +w: +List<Nat>, +s: +List<Nat>,
+    +hu: {Nat.is_lt(u, List.length(&2, Nat, w)) == True{} : Bool},
+    +hl: {List.length(&2, Nat, w) == List.length(&2, Nat, s) : Nat},
+    +hc1: {KU.cnt(l, s) == 1n : Nat},
+    +hgc0: {KU.gc(l, w, s) == 0n : Nat},
+    +hwu: {KU.nth(u, w) == l : Nat},
+    +hsu_ne: {Nat.is_eq(KU.nth(u, s), l) == False{} : Bool}) ->
+  {KU.nth_col(u, Feedback.feedback(w, s))
+   == Feedback.Bool.case(Feedback.Color, KU.occurs_before(l, u, w),
+        Feedback.Gray{}, Feedback.Yellow{}) : Feedback.Color}:
+  +hus : {Nat.is_lt(u, List.length(&2, Nat, s)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(u, List.length(&2, Nat, s)),
+      Nat.is_lt(u, List.length(&2, Nat, w)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(u, z),
+        List.length(&2, Nat, s), List.length(&2, Nat, w),
+        Equal.sym(Nat, List.length(&2, Nat, w), List.length(&2, Nat, s), hl)), hu)
+  +hws_ne : {Nat.is_eq(KU.nth(u, w), KU.nth(u, s)) == False{} : Bool} =
+    Equal.trans(Bool, Nat.is_eq(KU.nth(u, w), KU.nth(u, s)),
+      Nat.is_eq(KU.nth(u, s), l), False{},
+      Equal.trans(Bool, Nat.is_eq(KU.nth(u, w), KU.nth(u, s)),
+        Nat.is_eq(l, KU.nth(u, s)), Nat.is_eq(KU.nth(u, s), l),
+        Equal.cong(Nat, Bool, z => Nat.is_eq(z, KU.nth(u, s)), KU.nth(u, w), l, hwu),
+        KU.nat_eq_sym(l, KU.nth(u, s))),
+      hsu_ne)
+  +hng1 : {KU.cnt(l, Feedback.non_green(w, s)) == 1n : Nat} =
+    Equal.trans(Nat, KU.cnt(l, Feedback.non_green(w, s)),
+      Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))), 1n,
+      Equal.sym(Nat,
+        Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))),
+        KU.cnt(l, Feedback.non_green(w, s)),
+        Equal.cong(Nat, Nat, z => Nat.add(z, KU.cnt(l, Feedback.non_green(w, s))),
+          KU.gc(l, w, s), 0n, hgc0)),
+      Equal.trans(Nat,
+        Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))),
+        KU.cnt(l, s), 1n,
+        Equal.trans(Nat,
+          Nat.add(KU.gc(l, w, s), KU.cnt(l, Feedback.non_green(w, s))),
+          KU.c_pair(l, w, s), KU.cnt(l, s),
+          KU.cnt_non_green_add(l, w, s), KU.c_pair_eq_cnt(l, w, s, hl)),
+        hc1))
+  KU.exact1_no_green_go(u, l, w, s, KU.occurs_before(l, u, w), {==},
+    hu, hus, hl, hgc0, hwu, hws_ne, hng1)
+
+
