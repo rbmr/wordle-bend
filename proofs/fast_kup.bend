@@ -8595,3 +8595,141 @@ def KU.fctm_eq3_of_bit(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
     U32.to_nat(FA.FA.pick(q3, 3, i0)), 3n, e1,
     Equal.trans(Nat, U32.to_nat(FA.FA.pick(q3, 3, i0)), U32.to_nat(3), 3n,
       Equal.cong(U32, Nat, U32.to_nat, FA.FA.pick(q3, 3, i0), 3, e2), {==}))
+
+def KU.ubit_and_t(+l: Nat, +x: U32, +y: U32,
+    +hx: {KU.ubit(l, x) == True{} : Bool},
+    +hy: {KU.ubit(l, y) == True{} : Bool}) ->
+  {KU.ubit(l, U32.and(x, y)) == True{} : Bool}:
+  Equal.trans(Bool, KU.ubit(l, U32.and(x, y)),
+    Bool.and(KU.ubit(l, x), KU.ubit(l, y)), True{},
+    KU.ubit_and(l, x, y),
+    Equal.trans(Bool, Bool.and(KU.ubit(l, x), KU.ubit(l, y)),
+      Bool.and(True{}, True{}), True{},
+      Equal.trans(Bool, Bool.and(KU.ubit(l, x), KU.ubit(l, y)),
+        Bool.and(True{}, KU.ubit(l, y)), Bool.and(True{}, True{}),
+        Equal.cong(Bool, Bool, z => Bool.and(z, KU.ubit(l, y)),
+          KU.ubit(l, x), True{}, hx),
+        Equal.cong(Bool, Bool, z => Bool.and(True{}, z),
+          KU.ubit(l, y), True{}, hy)),
+      {==}))
+
+def KU.ubit_or_t(+l: Nat, +x: U32, +y: U32,
+    +hx: {KU.ubit(l, x) == True{} : Bool},
+    +hy: {KU.ubit(l, y) == True{} : Bool}) ->
+  {KU.ubit(l, U32.or(x, y)) == True{} : Bool}:
+  Equal.trans(Bool, KU.ubit(l, U32.or(x, y)),
+    Bool.or(KU.ubit(l, x), KU.ubit(l, y)), True{},
+    KU.ubit_or(l, x, y),
+    Equal.trans(Bool, Bool.or(KU.ubit(l, x), KU.ubit(l, y)),
+      Bool.or(True{}, True{}), True{},
+      Equal.trans(Bool, Bool.or(KU.ubit(l, x), KU.ubit(l, y)),
+        Bool.or(True{}, KU.ubit(l, y)), Bool.or(True{}, True{}),
+        Equal.cong(Bool, Bool, z => Bool.or(z, KU.ubit(l, y)),
+          KU.ubit(l, x), True{}, hx),
+        Equal.cong(Bool, Bool, z => Bool.or(True{}, z),
+          KU.ubit(l, y), True{}, hy)),
+      {==}))
+
+def KU.ubit_or_true_l(+l: Nat, +x: U32, +y: U32,
+    +hx: {KU.ubit(l, x) == True{} : Bool}) ->
+  {KU.ubit(l, U32.or(x, y)) == True{} : Bool}:
+  Equal.trans(Bool, KU.ubit(l, U32.or(x, y)),
+    Bool.or(KU.ubit(l, x), KU.ubit(l, y)), True{},
+    KU.ubit_or(l, x, y), KU.or_l(KU.ubit(l, x), KU.ubit(l, y), hx))
+
+def KU.ubit_or_true_r(+l: Nat, +x: U32, +y: U32,
+    +hy: {KU.ubit(l, y) == True{} : Bool}) ->
+  {KU.ubit(l, U32.or(x, y)) == True{} : Bool}:
+  Equal.trans(Bool, KU.ubit(l, U32.or(x, y)),
+    Bool.or(KU.ubit(l, x), KU.ubit(l, y)), True{},
+    KU.ubit_or(l, x, y), KU.or_r(KU.ubit(l, x), KU.ubit(l, y), hy))
+
+# Injections of one true disjunct into `eq3m` and `ge2m`.
+def KU.eq3_A(+l: Nat, +a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
+    +h: {KU.ubit(l, U32.and(U32.and(a, e), bu)) == True{} : Bool}) ->
+  {KU.ubit(l, KU.eq3m(a, e, du, bu, cd)) == True{} : Bool}:
+  +ab = U32.and(U32.and(a, e), bu)
+  +bb = U32.and(U32.and(a, e), KU.b1m(a, bu, cd))
+  +h1 = KU.ubit_or_true_l(l, ab, bb, h)
+  KU.ubit_or_true_l(l, U32.or(ab, bb), U32.and(U32.and(a, du), K.brmask(a)), h1)
+
+def KU.eq3_B(+l: Nat, +a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
+    +h: {KU.ubit(l, U32.and(U32.and(a, e), KU.b1m(a, bu, cd)))
+         == True{} : Bool}) ->
+  {KU.ubit(l, KU.eq3m(a, e, du, bu, cd)) == True{} : Bool}:
+  +ab = U32.and(U32.and(a, e), bu)
+  +bb = U32.and(U32.and(a, e), KU.b1m(a, bu, cd))
+  +h1 = KU.ubit_or_true_r(l, ab, bb, h)
+  KU.ubit_or_true_l(l, U32.or(ab, bb), U32.and(U32.and(a, du), K.brmask(a)), h1)
+
+def KU.eq3_C(+l: Nat, +a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
+    +h: {KU.ubit(l, U32.and(U32.and(a, du), K.brmask(a))) == True{} : Bool}) ->
+  {KU.ubit(l, KU.eq3m(a, e, du, bu, cd)) == True{} : Bool}:
+  +ab = U32.and(U32.and(a, e), bu)
+  +bb = U32.and(U32.and(a, e), KU.b1m(a, bu, cd))
+  KU.ubit_or_true_r(l, U32.or(ab, bb),
+    U32.and(U32.and(a, du), K.brmask(a)), h)
+
+def KU.ge2_A(+l: Nat, +a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
+    +h: {KU.ubit(l, U32.and(a, e)) == True{} : Bool}) ->
+  {KU.ubit(l, KU.ge2m(a, e, du, bu, cd)) == True{} : Bool}:
+  +ae = U32.and(a, e)
+  +ao = U32.or(a, e)
+  +h1 = KU.ubit_or_true_l(l, ae, U32.and(ao, bu), h)
+  +h2 = KU.ubit_or_true_l(l, U32.or(ae, U32.and(ao, bu)),
+          U32.or(ae, U32.and(ao, KU.b1m(a, bu, cd))), h1)
+  KU.ubit_or_true_l(l,
+    U32.or(U32.or(ae, U32.and(ao, bu)),
+           U32.or(ae, U32.and(ao, KU.b1m(a, bu, cd)))),
+    U32.or(U32.and(a, du), U32.and(U32.or(a, du), K.brmask(a))), h2)
+
+def KU.ge2_D(+l: Nat, +a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
+    +h: {KU.ubit(l, U32.and(U32.or(a, e), bu)) == True{} : Bool}) ->
+  {KU.ubit(l, KU.ge2m(a, e, du, bu, cd)) == True{} : Bool}:
+  +ae = U32.and(a, e)
+  +ao = U32.or(a, e)
+  +h1 = KU.ubit_or_true_r(l, ae, U32.and(ao, bu), h)
+  +h2 = KU.ubit_or_true_l(l, U32.or(ae, U32.and(ao, bu)),
+          U32.or(ae, U32.and(ao, KU.b1m(a, bu, cd))), h1)
+  KU.ubit_or_true_l(l,
+    U32.or(U32.or(ae, U32.and(ao, bu)),
+           U32.or(ae, U32.and(ao, KU.b1m(a, bu, cd)))),
+    U32.or(U32.and(a, du), U32.and(U32.or(a, du), K.brmask(a))), h2)
+
+def KU.ge2_E(+l: Nat, +a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
+    +h: {KU.ubit(l, U32.and(U32.or(a, e), KU.b1m(a, bu, cd)))
+         == True{} : Bool}) ->
+  {KU.ubit(l, KU.ge2m(a, e, du, bu, cd)) == True{} : Bool}:
+  +ae = U32.and(a, e)
+  +ao = U32.or(a, e)
+  +h1 = KU.ubit_or_true_r(l, ae, U32.and(ao, KU.b1m(a, bu, cd)), h)
+  +h2 = KU.ubit_or_true_r(l, U32.or(ae, U32.and(ao, bu)),
+          U32.or(ae, U32.and(ao, KU.b1m(a, bu, cd))), h1)
+  KU.ubit_or_true_l(l,
+    U32.or(U32.or(ae, U32.and(ao, bu)),
+           U32.or(ae, U32.and(ao, KU.b1m(a, bu, cd)))),
+    U32.or(U32.and(a, du), U32.and(U32.or(a, du), K.brmask(a))), h2)
+
+def KU.ge2_F(+l: Nat, +a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
+    +h: {KU.ubit(l, U32.and(a, du)) == True{} : Bool}) ->
+  {KU.ubit(l, KU.ge2m(a, e, du, bu, cd)) == True{} : Bool}:
+  +ae = U32.and(a, e)
+  +ao = U32.or(a, e)
+  +h1 = KU.ubit_or_true_l(l, U32.and(a, du),
+          U32.and(U32.or(a, du), K.brmask(a)), h)
+  KU.ubit_or_true_r(l,
+    U32.or(U32.or(ae, U32.and(ao, bu)),
+           U32.or(ae, U32.and(ao, KU.b1m(a, bu, cd)))),
+    U32.or(U32.and(a, du), U32.and(U32.or(a, du), K.brmask(a))), h1)
+
+def KU.ge2_G(+l: Nat, +a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
+    +h: {KU.ubit(l, U32.and(U32.or(a, du), K.brmask(a))) == True{} : Bool}) ->
+  {KU.ubit(l, KU.ge2m(a, e, du, bu, cd)) == True{} : Bool}:
+  +ae = U32.and(a, e)
+  +ao = U32.or(a, e)
+  +h1 = KU.ubit_or_true_r(l, U32.and(a, du),
+          U32.and(U32.or(a, du), K.brmask(a)), h)
+  KU.ubit_or_true_r(l,
+    U32.or(U32.or(ae, U32.and(ao, bu)),
+           U32.or(ae, U32.and(ao, KU.b1m(a, bu, cd)))),
+    U32.or(U32.and(a, du), U32.and(U32.or(a, du), K.brmask(a))), h1)
