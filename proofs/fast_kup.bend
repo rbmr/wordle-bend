@@ -9281,3 +9281,41 @@ def KU.to_nat_lt_pow2(+u: U32, +b: Nat, +c: Nat, +k: Nat,
     Equal.cong(Nat, Bool, z => Nat.is_lt(z, FT.FT.pow2(k)),
       U32.to_nat(u), b, he),
     NatProof.Nat.is_le_lt_trans(b, c, FT.FT.pow2(k), hbc, hck))
+
+# Pointwise bounds multiply over the five positions.
+def KU.prod5_le(+f0: Nat, +f1: Nat, +f2: Nat, +f3: Nat, +f4: Nat,
+    +t0: Nat, +t1: Nat, +t2: Nat, +t3: Nat, +t4: Nat,
+    +h0: {Nat.is_le(f0, t0) == True{} : Bool},
+    +h1: {Nat.is_le(f1, t1) == True{} : Bool},
+    +h2: {Nat.is_le(f2, t2) == True{} : Bool},
+    +h3: {Nat.is_le(f3, t3) == True{} : Bool},
+    +h4: {Nat.is_le(f4, t4) == True{} : Bool}) ->
+  {Nat.is_le(Nat.mul(Nat.mul(Nat.mul(Nat.mul(f0, f1), f2), f3), f4),
+             Nat.mul(Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), t4))
+   == True{} : Bool}:
+  +b1 : {Nat.is_le(Nat.mul(f0, f1), Nat.mul(t0, t1)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.mul(f0, f1), Nat.mul(t0, f1),
+      Nat.mul(t0, t1),
+      CB.CB.is_le_mul_l(f0, t0, f1, h0),
+      CB.CB.is_le_mul_r(f1, t1, t0, h1))
+  +b2 : {Nat.is_le(Nat.mul(Nat.mul(f0, f1), f2),
+                   Nat.mul(Nat.mul(t0, t1), t2)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.mul(Nat.mul(f0, f1), f2),
+      Nat.mul(Nat.mul(t0, t1), f2), Nat.mul(Nat.mul(t0, t1), t2),
+      CB.CB.is_le_mul_l(Nat.mul(f0, f1), Nat.mul(t0, t1), f2, b1),
+      CB.CB.is_le_mul_r(f2, t2, Nat.mul(t0, t1), h2))
+  +b3 : {Nat.is_le(Nat.mul(Nat.mul(Nat.mul(f0, f1), f2), f3),
+                   Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3))
+         == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.mul(Nat.mul(Nat.mul(f0, f1), f2), f3),
+      Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), f3),
+      Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3),
+      CB.CB.is_le_mul_l(Nat.mul(Nat.mul(f0, f1), f2),
+        Nat.mul(Nat.mul(t0, t1), t2), f3, b2),
+      CB.CB.is_le_mul_r(f3, t3, Nat.mul(Nat.mul(t0, t1), t2), h3))
+  NatProof.Nat.is_le_trans(Nat.mul(Nat.mul(Nat.mul(Nat.mul(f0, f1), f2), f3), f4),
+    Nat.mul(Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), f4),
+    Nat.mul(Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), t4),
+    CB.CB.is_le_mul_l(Nat.mul(Nat.mul(Nat.mul(f0, f1), f2), f3),
+      Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), f4, b3),
+    CB.CB.is_le_mul_r(f4, t4, Nat.mul(Nat.mul(Nat.mul(t0, t1), t2), t3), h4))
