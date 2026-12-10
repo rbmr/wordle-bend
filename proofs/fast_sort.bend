@@ -4152,3 +4152,23 @@ def PS.tris_vset3_far(+d: Nat, +m: EV.EV.Tr, +base: U32, +kn: Nat, +y: PS.Tri,
             U32.add(base, U32.mul(U32.from_nat(kn), 3)), y), base,
             U32.from_nat(c)),
           PS.tri_at(m, base, U32.from_nat(c)), hw))
+
+# The three cases of a Nat comparison, each with the order it certifies.
+def PS.cmp_elim(-T: Type, +a: Nat, +b: Nat, q: Cmp,
+    +eq: {Nat.cmp(a, b) == q : Cmp},
+    kt: {Nat.is_lt(a, b) == True{} : Bool} -> T,
+    ke: {a == b : Nat} -> T,
+    kg: {Nat.is_lt(b, a) == True{} : Bool} -> T) -> T:
+  match q:
+    case LT{}:
+      kt(Equal.cong(Cmp, Bool, z => Cmp.is_lt(z), Nat.cmp(a, b), q, eq))
+    case EQ{}:
+      ke(PS.ncmp_eq(a, b,
+        Equal.cong(Cmp, Bool, z => Cmp.is_eq(z), Nat.cmp(a, b), q, eq)))
+    case GT{}:
+      kg(Equal.trans(Bool, Nat.is_lt(b, a),
+        Cmp.is_lt(PS.cswap(Nat.cmp(a, b))), Cmp.is_lt(PS.cswap(q)),
+        Equal.cong(Cmp, Bool, z => Cmp.is_lt(z), Nat.cmp(b, a),
+          PS.cswap(Nat.cmp(a, b)), PS.ncmp_swap(a, b)),
+        Equal.cong(Cmp, Bool, z => Cmp.is_lt(PS.cswap(z)), Nat.cmp(a, b), q,
+          eq)))
