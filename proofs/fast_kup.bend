@@ -8429,3 +8429,169 @@ def KU.ubit_prof_cd(+l: Nat, +S: +List<+List<Nat>>,
           Bool.or(KU.has_dup(l, t), Nat.is_le(2n, KU.cnt(l, s))),
           eor, ec),
         esw)
+
+# ---------------------------------------------------------------------------
+# Section 3c: the code factor `fct` dominates every per-letter color count
+# ---------------------------------------------------------------------------
+
+def KU.eq3m(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32) -> U32:
+  +br = K.brmask(a)
+  +b1 = U32.and(br, U32.or(bu, cd))
+  +ae = U32.and(a, e)
+  +aed = U32.and(a, du)
+  U32.or(U32.or(U32.and(ae, bu), U32.and(ae, b1)), U32.and(aed, br))
+
+def KU.ge2m(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32) -> U32:
+  +br = K.brmask(a)
+  +b1 = U32.and(br, U32.or(bu, cd))
+  +ae = U32.and(a, e)
+  +aoe = U32.or(a, e)
+  +aed = U32.and(a, du)
+  +aoed = U32.or(a, du)
+  U32.or(U32.or(U32.or(ae, U32.and(aoe, bu)),
+                U32.or(ae, U32.and(aoe, b1))),
+        U32.or(aed, U32.and(aoed, br)))
+
+def KU.b1m(+a: U32, +bu: U32, +cd: U32) -> U32:
+  U32.and(K.brmask(a), U32.or(bu, cd))
+
+def KU.fctm(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32) -> U32:
+  A.sel(A.nz(KU.eq3m(a, e, du, bu, cd)), 3,
+    A.sel(A.nz(KU.ge2m(a, e, du, bu, cd)), 2, 1))
+
+def KU.fctm_eq_fct(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32) ->
+  {KU.fctm(a, e, du, bu, cd) == K.fct(a, e, du, bu, cd) : U32}:
+  {==}
+
+def KU.fctm_rewrite(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32) ->
+  {KU.fctm(a, e, du, bu, cd)
+   == FA.FA.pick(Bool.not(U32.is_eq(KU.eq3m(a, e, du, bu, cd), 0)), 3,
+        FA.FA.pick(Bool.not(U32.is_eq(KU.ge2m(a, e, du, bu, cd), 0)), 2, 1))
+       : U32}:
+  +q3 = Bool.not(U32.is_eq(KU.eq3m(a, e, du, bu, cd), 0))
+  +q2 = Bool.not(U32.is_eq(KU.ge2m(a, e, du, bu, cd), 0))
+  +i0 = A.sel(A.nz(KU.ge2m(a, e, du, bu, cd)), 2, 1)
+  +e3 = FA.FA.nz_eq(KU.eq3m(a, e, du, bu, cd))
+  +e2 = FA.FA.nz_eq(KU.ge2m(a, e, du, bu, cd))
+  +o1 : {KU.fctm(a, e, du, bu, cd)
+         == A.sel(FA.FA.b01(q3), 3, i0) : U32} =
+    Equal.cong(U32, U32,
+      f => A.sel(f, 3, i0),
+      A.nz(KU.eq3m(a, e, du, bu, cd)), FA.FA.b01(q3), e3)
+  +o2 : {A.sel(FA.FA.b01(q3), 3, i0)
+         == A.sel(FA.FA.b01(q3), 3, FA.FA.pick(q2, 2, 1)) : U32} =
+    Equal.cong(U32, U32, z => A.sel(FA.FA.b01(q3), 3, z),
+      i0, FA.FA.pick(q2, 2, 1),
+      Equal.trans(U32, i0, A.sel(FA.FA.b01(q2), 2, 1),
+        FA.FA.pick(q2, 2, 1),
+        Equal.cong(U32, U32, f => A.sel(f, 2, 1),
+          A.nz(KU.ge2m(a, e, du, bu, cd)), FA.FA.b01(q2), e2),
+        FA.FA.sel_b01(q2, 2, 1)))
+  +o3 : {A.sel(FA.FA.b01(q3), 3, FA.FA.pick(q2, 2, 1))
+         == FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1)) : U32} =
+    FA.FA.sel_b01(q3, 3, FA.FA.pick(q2, 2, 1))
+  Equal.trans(U32, KU.fctm(a, e, du, bu, cd),
+    A.sel(FA.FA.b01(q3), 3, i0),
+    FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1)),
+    o1, Equal.trans(U32, A.sel(FA.FA.b01(q3), 3, i0),
+      A.sel(FA.FA.b01(q3), 3, FA.FA.pick(q2, 2, 1)),
+      FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1)), o2, o3))
+
+def KU.pick321_ge1(q3: Bool, q2: Bool) ->
+  {Nat.is_le(1n, U32.to_nat(FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1))))
+   == True{} : Bool}:
+  match q3 q2:
+    case True{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case False{} True{}:
+      {==}
+    case False{} False{}:
+      {==}
+
+def KU.pick32_ge2(q3: Bool) ->
+  {Nat.is_le(2n, U32.to_nat(FA.FA.pick(q3, 3, 2))) == True{} : Bool}:
+  match q3:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def KU.fctm_ge1(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32) ->
+  {Nat.is_le(1n, U32.to_nat(KU.fctm(a, e, du, bu, cd))) == True{} : Bool}:
+  +q3 = Bool.not(U32.is_eq(KU.eq3m(a, e, du, bu, cd), 0))
+  +q2 = Bool.not(U32.is_eq(KU.ge2m(a, e, du, bu, cd), 0))
+  +ef = KU.fctm_rewrite(a, e, du, bu, cd)
+  +etn : {U32.to_nat(KU.fctm(a, e, du, bu, cd))
+          == U32.to_nat(FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1))) : Nat} =
+    Equal.cong(U32, Nat, U32.to_nat, KU.fctm(a, e, du, bu, cd),
+      FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1)), ef)
+  +es : {Nat.is_le(1n, U32.to_nat(KU.fctm(a, e, du, bu, cd)))
+         == Nat.is_le(1n, U32.to_nat(FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1))))
+         : Bool} =
+    Equal.cong(Nat, Bool, z => Nat.is_le(1n, z),
+      U32.to_nat(KU.fctm(a, e, du, bu, cd)),
+      U32.to_nat(FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1))), etn)
+  +eb = KU.pick321_ge1(q3, q2)
+  Equal.trans(Bool, Nat.is_le(1n, U32.to_nat(KU.fctm(a, e, du, bu, cd))),
+    Nat.is_le(1n, U32.to_nat(FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1)))),
+    True{}, es, eb)
+
+def KU.fctm_ge2_of_bit(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
+    +l: Nat, +hb: {KU.ubit(l, KU.ge2m(a, e, du, bu, cd)) == True{} : Bool}) ->
+  {Nat.is_le(2n, U32.to_nat(KU.fctm(a, e, du, bu, cd))) == True{} : Bool}:
+  +q3 = Bool.not(U32.is_eq(KU.eq3m(a, e, du, bu, cd), 0))
+  +q2 = Bool.not(U32.is_eq(KU.ge2m(a, e, du, bu, cd), 0))
+  +hne : {U32.is_eq(KU.ge2m(a, e, du, bu, cd), 0) == False{} : Bool} =
+    KU.u32_ne_zero_of_ubit(l, KU.ge2m(a, e, du, bu, cd), hb)
+  +hq2 : {q2 == True{} : Bool} =
+    Equal.cong(Bool, Bool, Bool.not,
+        U32.is_eq(KU.ge2m(a, e, du, bu, cd), 0), False{}, hne)
+  +ef = KU.fctm_rewrite(a, e, du, bu, cd)
+  +e1 : {FA.FA.pick(q2, 2, 1) == 2 : U32} =
+    Equal.cong(Bool, U32, z => FA.FA.pick(z, 2, 1), q2, True{}, hq2)
+  +etn : {U32.to_nat(KU.fctm(a, e, du, bu, cd))
+          == U32.to_nat(FA.FA.pick(q3, 3, 2)) : Nat} =
+    Equal.trans(Nat, U32.to_nat(KU.fctm(a, e, du, bu, cd)),
+      U32.to_nat(FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1))),
+      U32.to_nat(FA.FA.pick(q3, 3, 2)),
+      Equal.cong(U32, Nat, U32.to_nat, KU.fctm(a, e, du, bu, cd),
+        FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1)), ef),
+      Equal.cong(U32, Nat, U32.to_nat,
+        FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1)), FA.FA.pick(q3, 3, 2),
+        Equal.cong(U32, U32, z => FA.FA.pick(q3, 3, z),
+          FA.FA.pick(q2, 2, 1), 2, e1)))
+  +es : {Nat.is_le(2n, U32.to_nat(KU.fctm(a, e, du, bu, cd)))
+         == Nat.is_le(2n, U32.to_nat(FA.FA.pick(q3, 3, 2))) : Bool} =
+    Equal.cong(Nat, Bool, z => Nat.is_le(2n, z),
+      U32.to_nat(KU.fctm(a, e, du, bu, cd)),
+      U32.to_nat(FA.FA.pick(q3, 3, 2)), etn)
+  +eb = KU.pick32_ge2(q3)
+  Equal.trans(Bool, Nat.is_le(2n, U32.to_nat(KU.fctm(a, e, du, bu, cd))),
+    Nat.is_le(2n, U32.to_nat(FA.FA.pick(q3, 3, 2))), True{}, es, eb)
+
+def KU.fctm_eq3_of_bit(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32,
+    +l: Nat, +hb: {KU.ubit(l, KU.eq3m(a, e, du, bu, cd)) == True{} : Bool}) ->
+  {U32.to_nat(KU.fctm(a, e, du, bu, cd)) == 3n : Nat}:
+  +q3 = Bool.not(U32.is_eq(KU.eq3m(a, e, du, bu, cd), 0))
+  +q2 = Bool.not(U32.is_eq(KU.ge2m(a, e, du, bu, cd), 0))
+  +i0 = FA.FA.pick(q2, 2, 1)
+  +hne : {U32.is_eq(KU.eq3m(a, e, du, bu, cd), 0) == False{} : Bool} =
+    KU.u32_ne_zero_of_ubit(l, KU.eq3m(a, e, du, bu, cd), hb)
+  +hq3 : {q3 == True{} : Bool} =
+    Equal.cong(Bool, Bool, Bool.not,
+        U32.is_eq(KU.eq3m(a, e, du, bu, cd), 0), False{}, hne)
+  +ef = KU.fctm_rewrite(a, e, du, bu, cd)
+  +e1 : {U32.to_nat(KU.fctm(a, e, du, bu, cd))
+         == U32.to_nat(FA.FA.pick(q3, 3, i0)) : Nat} =
+    Equal.cong(U32, Nat, U32.to_nat, KU.fctm(a, e, du, bu, cd),
+      FA.FA.pick(q3, 3, i0), ef)
+  +e2 : {FA.FA.pick(q3, 3, i0) == 3 : U32} =
+    Equal.trans(U32, FA.FA.pick(q3, 3, i0), FA.FA.pick(True{}, 3, i0), 3,
+      Equal.cong(Bool, U32, z => FA.FA.pick(z, 3, i0), q3, True{}, hq3),
+      {==})
+  Equal.trans(Nat, U32.to_nat(KU.fctm(a, e, du, bu, cd)),
+    U32.to_nat(FA.FA.pick(q3, 3, i0)), 3n, e1,
+    Equal.trans(Nat, U32.to_nat(FA.FA.pick(q3, 3, i0)), U32.to_nat(3), 3n,
+      Equal.cong(U32, Nat, U32.to_nat, FA.FA.pick(q3, 3, i0), 3, e2), {==}))
