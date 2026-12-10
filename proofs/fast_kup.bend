@@ -14174,3 +14174,61 @@ def KU.kup_go(+fuel: Nat, +p: KU.SPh, +j: U32, +o: U32, +kn: U32, +c: U32,
             eW, NatProof.Nat.is_le_trans(KU.needc(FE{}),
               KU.need(FE{}, R), 1n+f, KU.needc_le_need(FE{}, R),
               hneed))
+
+# ---------------------------------------------------------------------------
+# Section 19: the per-candidate table segment as head facts
+# ---------------------------------------------------------------------------
+#
+# `KU.TblSeg` is the entry-list form of the table hypothesis: one record of the
+# set cell and the five table cells per remaining candidate, followed by the
+# head word check. Its head is the same nine facts as `KU.HeadFacts`, with the
+# recursive tail under the word check, so the two are related by one split of
+# the last pair.
+
+def KU.tblseg_head(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>, +R: +List<KU.Entry>,
+    +e: KU.TblSeg(t, pos, c, gg, Con{Ent{id, w}, R})) ->
+  KU.HeadFacts(t, pos, c, gg, id, w):
+  match e:
+    case Arr.DPair{+h0, +r0}:
+      Arr.DPair{+h1, +r1} = r0
+      Arr.DPair{+h2, +r2} = r1
+      Arr.DPair{+h3, +r3} = r2
+      Arr.DPair{+h4, +r4} = r3
+      Arr.DPair{+h5, +r5} = r4
+      Arr.DPair{+h6, +r6} = r5
+      Arr.DPair{+h7, +r7} = r6
+      Arr.DPair{+h8, +tail} = r7
+      Arr.DPair{h0, Arr.DPair{h1, Arr.DPair{h2, Arr.DPair{h3,
+        Arr.DPair{h4, Arr.DPair{h5, Arr.DPair{h6,
+          Arr.DPair{h7, h8}}}}}}}}
+
+def KU.tblseg_tail(+t: EV.EV.Tr, +pos: U32, +c: U32, +gg: U32, +id: U32,
+    +w: +List<Nat>, +R: +List<KU.Entry>,
+    +e: KU.TblSeg(t, pos, c, gg, Con{Ent{id, w}, R})) ->
+  KU.TblSeg(t, U32.inc(pos), c, gg, R):
+  match e:
+    case Arr.DPair{+h0, +r0}:
+      Arr.DPair{+h1, +r1} = r0
+      Arr.DPair{+h2, +r2} = r1
+      Arr.DPair{+h3, +r3} = r2
+      Arr.DPair{+h4, +r4} = r3
+      Arr.DPair{+h5, +r5} = r4
+      Arr.DPair{+h6, +r6} = r5
+      Arr.DPair{+h7, +r7} = r6
+      Arr.DPair{+h8, +tail} = r7
+      tail
+
+# A segment check gives the loop's table check, entry by entry.
+def KU.tblseg_tblok(+t: EV.EV.Tr, +es: +List<KU.Entry>, +pos: U32, +c: U32,
+    +gg: U32, +e: KU.TblSeg(t, pos, c, gg, es)) ->
+  KU.TblOk(t, pos, c, gg, es):
+  match es:
+    case Nil{}:
+      Unit{}
+    case Con{+en, +rst}:
+      match en:
+        case Ent{id2, w2}:
+          +eh = KU.tblseg_head(t, pos, c, gg, id2, w2, rst, e)
+          +et = KU.tblseg_tail(t, pos, c, gg, id2, w2, rst, e)
+          Arr.DPair{eh, KU.tblseg_tblok(t, rst, U32.inc(pos), c, gg, et)}
