@@ -5430,8 +5430,10 @@ def PS.outside(+x: U32, +base: U32, cnt: Nat) -> Bool:
     Nat.is_le(Nat.add(U32.to_nat(base), Nat.mul(cnt, 3n)), U32.to_nat(x)))
 
 # The result of the insertion: the tuple list of the first `1+j` tuples is the
-# pure insertion, the outside cell `x` is unchanged, and the tuple of the slot
-# after those tuples is the one the run started from.
+# pure insertion, the outside cell `x` is unchanged, the tuple of the slot
+# after those tuples is the one the run started from, and the view keeps the
+# depth it started with (a turn of the sort loop writes the buffer, so the
+# depth fact has to come out of the run).
 def PS.InsRes(+d: Nat, +j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32,
     +kg: U32, +base: U32, +x: U32, +m0: EV.EV.Tr, r: Array<U32>) -> Type:
   {PS.tris(EV.EV.view(r), base, 1n+j) == PS.ins(T{klb, kex, kg}, xs)
