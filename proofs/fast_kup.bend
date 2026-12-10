@@ -11673,35 +11673,35 @@ def KU.sph(p: KU.SPh) -> U32:
 def KU.needc(p: KU.SPh) -> Nat:
   match p:
     case K0{}:
-      14n
+      15n
     case K1{}:
-      13n
+      14n
     case K2{}:
-      12n
+      13n
     case K3{}:
-      11n
+      12n
     case K4{}:
-      10n
+      11n
     case K5{}:
-      9n
+      10n
     case K6{}:
-      8n
+      9n
     case K7{}:
-      7n
+      8n
     case K8{}:
-      6n
+      7n
     case F9{}:
-      5n
+      6n
     case F17{}:
-      4n
+      5n
     case F18{}:
-      3n
+      4n
     case F19{}:
-      2n
+      3n
     case F20{}:
-      1n
+      2n
     case FE{}:
-      0n
+      1n
 
 # Nine per candidate, without multiplication (Nats are unary).
 def KU.need9(+n: Nat) -> Nat:
@@ -11821,3 +11821,122 @@ def KU.VAt(p: KU.SPh, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
     case _:
       t
 
+# Every phase needs at least one fuel unit.
+def KU.needc_pos(p: KU.SPh) -> {Nat.is_le(1n, KU.needc(p)) == True{} : Bool}:
+  match p:
+    case K0{}:
+      {==}
+    case K1{}:
+      {==}
+    case K2{}:
+      {==}
+    case K3{}:
+      {==}
+    case K4{}:
+      {==}
+    case K5{}:
+      {==}
+    case K6{}:
+      {==}
+    case K7{}:
+      {==}
+    case K8{}:
+      {==}
+    case F9{}:
+      {==}
+    case F17{}:
+      {==}
+    case F18{}:
+      {==}
+    case F19{}:
+      {==}
+    case F20{}:
+      {==}
+    case FE{}:
+      {==}
+
+# The whole loop's goal: the view of the result is the post-scan record.
+def KU.KFin(+t: EV.EV.Tr, +S: +List<+List<Nat>>, +c: U32, +gg: U32, +kn: U32,
+    r: Array<U32>) -> Data:
+  {EV.EV.view(r) == KU.fv4(t, KU.PrOf(S), c, gg, kn) : EV.EV.Tr}
+
+# `KU.G` is the loop's goal at a phase, as one type: the code's `kup` from here
+# ends with the post-scan view. Written as a def so that the same goal can be
+# named any number of times (a function parameter would be linear).
+def KU.G(+t: EV.EV.Tr, +S: +List<+List<Nat>>, +c: U32, +gg: U32, +kn: U32,
+    +fuel: Nat, +ph: U32, +j: U32, +o: U32, s: KU.St,
+    rp: Array<U32> & U32) -> Data:
+  KU.KFin(t, S, c, gg, kn, KU.kupS(fuel, ph, j, o, kn, c, gg, s, rp))
+
+# The view `KU.rowSet` builds, cell by cell.
+def KU.vrow(+t: EV.EV.Tr, +c: U32, +gg: U32, +i: U32, +pr: KU.Pr) -> EV.EV.Tr:
+  KU.rowSet(t, c, gg, i, pr)
+
+# Phase 11 hands the array back untouched.
+def KU.kup_fe(s: KU.St, +fuel: Nat, +j: U32, +o: U32, +kn: U32, +c: U32,
+    +gg: U32, rp: Array<U32> & U32) ->
+  {KU.kupS(fuel, 11, j, o, kn, c, gg, s, rp)
+   == Arr.Arr.fst(Array<U32>, U32, rp) : Array<U32>}:
+  match s:
+    case St{cand, m, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      match fuel:
+        case 0n:
+          (a2p, +v) = rp
+          {==}
+        case 1n+f:
+          (a2p, +v) = rp
+          {==}
+
+# Fuel 0 is impossible at every phase.
+def KU.kup_zero(+p: KU.SPh, +j: U32, +o: U32, +kn: U32, +c: U32, +gg: U32,
+    s: KU.St, rp: Array<U32> & U32, +R: +List<KU.Entry>, +t: EV.EV.Tr,
+    +S: +List<+List<Nat>>,
+    +hneed: {Nat.is_le(KU.need(p, R), 0n) == True{} : Bool}) ->
+  KU.G(t, S, c, gg, kn, 0n, KU.sph(p), j, o, s, rp):
+  match p:
+    case K0{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 0, j, o, s, rp),
+        KU.need_zero_absurd(K0{}, R, hneed, {==}))
+    case K1{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 1, j, o, s, rp),
+        KU.need_zero_absurd(K1{}, R, hneed, {==}))
+    case K2{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 2, j, o, s, rp),
+        KU.need_zero_absurd(K2{}, R, hneed, {==}))
+    case K3{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 3, j, o, s, rp),
+        KU.need_zero_absurd(K3{}, R, hneed, {==}))
+    case K4{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 4, j, o, s, rp),
+        KU.need_zero_absurd(K4{}, R, hneed, {==}))
+    case K5{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 5, j, o, s, rp),
+        KU.need_zero_absurd(K5{}, R, hneed, {==}))
+    case K6{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 6, j, o, s, rp),
+        KU.need_zero_absurd(K6{}, R, hneed, {==}))
+    case K7{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 7, j, o, s, rp),
+        KU.need_zero_absurd(K7{}, R, hneed, {==}))
+    case K8{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 8, j, o, s, rp),
+        KU.need_zero_absurd(K8{}, R, hneed, {==}))
+    case F9{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 9, j, o, s, rp),
+        KU.need_zero_absurd(F9{}, R, hneed, {==}))
+    case F17{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 17, j, o, s, rp),
+        KU.need_zero_absurd(F17{}, R, hneed, {==}))
+    case F18{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 18, j, o, s, rp),
+        KU.need_zero_absurd(F18{}, R, hneed, {==}))
+    case F19{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 19, j, o, s, rp),
+        KU.need_zero_absurd(F19{}, R, hneed, {==}))
+    case F20{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 20, j, o, s, rp),
+        KU.need_zero_absurd(F20{}, R, hneed, {==}))
+    case FE{}:
+      Empty.absurd(KU.G(t, S, c, gg, kn, 0n, 11, j, o, s, rp),
+        KU.need_zero_absurd(FE{}, R, hneed, {==}))
