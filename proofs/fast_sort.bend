@@ -946,3 +946,342 @@ def PS.tris_len(+m: EV.EV.Tr, +base: U32, count: Nat) ->
         PS.snoc_len(PS.tris(m, base, c), PS.tri_at(m, base, U32.from_nat(c))),
         Equal.cong(Nat, Nat, z => Nat.add(1n, z), PS.len(PS.tris(m, base, c)), c,
           PS.tris_len(m, base, c)))
+
+# ---------------------------------------------------------------------------
+# The code's `tgt` is the decision `PS.tgt_b`
+# ---------------------------------------------------------------------------
+#
+# `A.tgt` composes the 0/1 predicates with `max` and `mul`; on 0/1 values
+# those are `or` and `and` of the underlying Bools.
+
+def PS.max01(a: Bool, b: Bool) ->
+  {U32.max(FA.FA.b01(a), FA.FA.b01(b)) == FA.FA.b01(Bool.or(a, b)) : U32}:
+  match a:
+    case True{}:
+      match b:
+        case True{}:
+          {==}
+        case False{}:
+          {==}
+    case False{}:
+      match b:
+        case True{}:
+          {==}
+        case False{}:
+          {==}
+
+def PS.mul01(a: Bool, b: Bool) ->
+  {U32.mul(FA.FA.b01(a), FA.FA.b01(b)) == FA.FA.b01(Bool.and(a, b)) : U32}:
+  match a:
+    case True{}:
+      match b:
+        case True{}:
+          {==}
+        case False{}:
+          {==}
+    case False{}:
+      match b:
+        case True{}:
+          {==}
+        case False{}:
+          {==}
+
+def PS.mul_cong(+x1: U32, +x2: U32, +y1: U32, +y2: U32,
+    +e1: {x1 == x2 : U32}, +e2: {y1 == y2 : U32}) ->
+  {U32.mul(x1, y1) == U32.mul(x2, y2) : U32}:
+  Equal.trans(U32, U32.mul(x1, y1), U32.mul(x2, y1), U32.mul(x2, y2),
+    Equal.cong(U32, U32, z => U32.mul(z, y1), x1, x2, e1),
+    Equal.cong(U32, U32, z => U32.mul(x2, z), y1, y2, e2))
+
+def PS.max_cong(+x1: U32, +x2: U32, +y1: U32, +y2: U32,
+    +e1: {x1 == x2 : U32}, +e2: {y1 == y2 : U32}) ->
+  {U32.max(x1, y1) == U32.max(x2, y2) : U32}:
+  Equal.trans(U32, U32.max(x1, y1), U32.max(x2, y1), U32.max(x2, y2),
+    Equal.cong(U32, U32, z => U32.max(z, y1), x1, x2, e1),
+    Equal.cong(U32, U32, z => U32.max(x2, z), y1, y2, e2))
+
+def PS.lexb(c1: Cmp, c2: Cmp, c3: Cmp) ->
+  {Bool.or(Cmp.is_gt(c1),
+           Bool.and(Cmp.is_eq(c1),
+             Bool.or(Cmp.is_gt(c2),
+               Bool.and(Cmp.is_eq(c2), Cmp.is_gt(c3)))))
+   == Cmp.is_gt(PS.cmpp(c1, c2, c3)) : Bool}:
+  match c1:
+    case LT{}:
+      {==}
+    case GT{}:
+      {==}
+    case EQ{}:
+      match c2:
+        case LT{}:
+          {==}
+        case GT{}:
+          {==}
+        case EQ{}:
+          match c3:
+            case LT{}:
+              {==}
+            case EQ{}:
+              {==}
+            case GT{}:
+              {==}
+
+# The nested `cmpp` of the three keys is the flat one.
+def PS.cmpp3(+c1: Cmp, +c2: Cmp, +c3: Cmp) ->
+  {PS.cmpp(c1, PS.cmpp(c2, c3, EQ{}), EQ{}) == PS.cmpp(c1, c2, c3) : Cmp}:
+  match c1:
+    case LT{}:
+      {==}
+    case GT{}:
+      {==}
+    case EQ{}:
+      match c2:
+        case LT{}:
+          {==}
+        case GT{}:
+          {==}
+        case EQ{}:
+          Equal.trans(Cmp, PS.cmpp(EQ{}, PS.cmpp(EQ{}, c3, EQ{}), EQ{}),
+            PS.cmpp(EQ{}, c3, EQ{}), c3,
+            PS.cmpp_id(PS.cmpp(EQ{}, c3, EQ{})), PS.cmpp_id(c3))
+
+# The code's `tgt` on the six keys is the 0/1 form of the decision.
+def PS.tgteq6(+a1: U32, +a2: U32, +a3: U32, +b1: U32, +b2: U32, +b3: U32,
+    +ha1: {U32.is_lt(a1, 2147483648) == True{} : Bool},
+    +ha2: {U32.is_lt(a2, 2147483648) == True{} : Bool},
+    +ha3: {U32.is_lt(a3, 2147483648) == True{} : Bool},
+    +hb1: {U32.is_lt(b1, 2147483648) == True{} : Bool},
+    +hb2: {U32.is_lt(b2, 2147483648) == True{} : Bool},
+    +hb3: {U32.is_lt(b3, 2147483648) == True{} : Bool}) ->
+  {P.tgt(a1, a2, a3, b1, b2, b3)
+   == FA.FA.b01(Cmp.is_gt(PS.cmpp(U32.cmp(a1, b1), U32.cmp(a2, b2),
+                                 U32.cmp(a3, b3)))) : U32}:
+  +g1 : {A.gt01b(a1, b1) == FA.FA.b01(Cmp.is_gt(U32.cmp(a1, b1))) : U32} =
+    FA.FA.gt01b_eq(a1, b1, ha1, hb1)
+  +q1 : {A.eq01(a1, b1) == FA.FA.b01(Cmp.is_eq(U32.cmp(a1, b1))) : U32} =
+    FA.FA.eq01_eq(a1, b1)
+  +g2 : {A.gt01b(a2, b2) == FA.FA.b01(Cmp.is_gt(U32.cmp(a2, b2))) : U32} =
+    FA.FA.gt01b_eq(a2, b2, ha2, hb2)
+  +q2 : {A.eq01(a2, b2) == FA.FA.b01(Cmp.is_eq(U32.cmp(a2, b2))) : U32} =
+    FA.FA.eq01_eq(a2, b2)
+  +g3 : {A.gt01b(a3, b3) == FA.FA.b01(Cmp.is_gt(U32.cmp(a3, b3))) : U32} =
+    FA.FA.gt01b_eq(a3, b3, ha3, hb3)
+  +t1 : {U32.mul(A.eq01(a2, b2), A.gt01b(a3, b3))
+         == FA.FA.b01(Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                               Cmp.is_gt(U32.cmp(a3, b3)))) : U32} =
+    Equal.trans(U32, U32.mul(A.eq01(a2, b2), A.gt01b(a3, b3)),
+      U32.mul(FA.FA.b01(Cmp.is_eq(U32.cmp(a2, b2))),
+        FA.FA.b01(Cmp.is_gt(U32.cmp(a3, b3)))),
+      FA.FA.b01(Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                         Cmp.is_gt(U32.cmp(a3, b3)))),
+      PS.mul_cong(A.eq01(a2, b2), FA.FA.b01(Cmp.is_eq(U32.cmp(a2, b2))),
+        A.gt01b(a3, b3), FA.FA.b01(Cmp.is_gt(U32.cmp(a3, b3))), q2, g3),
+      PS.mul01(Cmp.is_eq(U32.cmp(a2, b2)), Cmp.is_gt(U32.cmp(a3, b3))))
+  +t2 : {U32.max(A.gt01b(a2, b2), U32.mul(A.eq01(a2, b2), A.gt01b(a3, b3)))
+         == FA.FA.b01(Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+                              Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                                       Cmp.is_gt(U32.cmp(a3, b3))))) : U32} =
+    Equal.trans(U32,
+      U32.max(A.gt01b(a2, b2), U32.mul(A.eq01(a2, b2), A.gt01b(a3, b3))),
+      U32.max(FA.FA.b01(Cmp.is_gt(U32.cmp(a2, b2))),
+        FA.FA.b01(Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                           Cmp.is_gt(U32.cmp(a3, b3))))),
+      FA.FA.b01(Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+                        Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                                 Cmp.is_gt(U32.cmp(a3, b3))))),
+      PS.max_cong(A.gt01b(a2, b2), FA.FA.b01(Cmp.is_gt(U32.cmp(a2, b2))),
+        U32.mul(A.eq01(a2, b2), A.gt01b(a3, b3)),
+        FA.FA.b01(Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                           Cmp.is_gt(U32.cmp(a3, b3)))), g2, t1),
+      PS.max01(Cmp.is_gt(U32.cmp(a2, b2)),
+        Bool.and(Cmp.is_eq(U32.cmp(a2, b2)), Cmp.is_gt(U32.cmp(a3, b3)))))
+  +t3 : {U32.mul(A.eq01(a1, b1),
+            U32.max(A.gt01b(a2, b2), U32.mul(A.eq01(a2, b2), A.gt01b(a3, b3))))
+         == FA.FA.b01(Bool.and(Cmp.is_eq(U32.cmp(a1, b1)),
+                              Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+                                Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                                  Cmp.is_gt(U32.cmp(a3, b3)))))) : U32} =
+    Equal.trans(U32,
+      U32.mul(A.eq01(a1, b1),
+        U32.max(A.gt01b(a2, b2), U32.mul(A.eq01(a2, b2), A.gt01b(a3, b3)))),
+      U32.mul(FA.FA.b01(Cmp.is_eq(U32.cmp(a1, b1))),
+        FA.FA.b01(Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+                          Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                                   Cmp.is_gt(U32.cmp(a3, b3)))))),
+      FA.FA.b01(Bool.and(Cmp.is_eq(U32.cmp(a1, b1)),
+                        Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+                          Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                            Cmp.is_gt(U32.cmp(a3, b3)))))),
+      PS.mul_cong(A.eq01(a1, b1), FA.FA.b01(Cmp.is_eq(U32.cmp(a1, b1))),
+        U32.max(A.gt01b(a2, b2), U32.mul(A.eq01(a2, b2), A.gt01b(a3, b3))),
+        FA.FA.b01(Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+                          Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                                   Cmp.is_gt(U32.cmp(a3, b3))))), q1, t2),
+      PS.mul01(Cmp.is_eq(U32.cmp(a1, b1)),
+        Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+          Bool.and(Cmp.is_eq(U32.cmp(a2, b2)), Cmp.is_gt(U32.cmp(a3, b3))))))
+  +t4 : {U32.max(A.gt01b(a1, b1),
+            U32.mul(A.eq01(a1, b1),
+              U32.max(A.gt01b(a2, b2),
+                U32.mul(A.eq01(a2, b2), A.gt01b(a3, b3)))))
+         == FA.FA.b01(Bool.or(Cmp.is_gt(U32.cmp(a1, b1)),
+              Bool.and(Cmp.is_eq(U32.cmp(a1, b1)),
+                Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+                  Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                    Cmp.is_gt(U32.cmp(a3, b3))))))) : U32} =
+    Equal.trans(U32,
+      U32.max(A.gt01b(a1, b1),
+        U32.mul(A.eq01(a1, b1),
+          U32.max(A.gt01b(a2, b2), U32.mul(A.eq01(a2, b2), A.gt01b(a3, b3))))),
+      U32.max(FA.FA.b01(Cmp.is_gt(U32.cmp(a1, b1))),
+        FA.FA.b01(Bool.and(Cmp.is_eq(U32.cmp(a1, b1)),
+                           Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+                             Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                               Cmp.is_gt(U32.cmp(a3, b3))))))),
+      FA.FA.b01(Bool.or(Cmp.is_gt(U32.cmp(a1, b1)),
+                  Bool.and(Cmp.is_eq(U32.cmp(a1, b1)),
+                    Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+                      Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                        Cmp.is_gt(U32.cmp(a3, b3))))))),
+      PS.max_cong(A.gt01b(a1, b1), FA.FA.b01(Cmp.is_gt(U32.cmp(a1, b1))),
+        U32.mul(A.eq01(a1, b1),
+          U32.max(A.gt01b(a2, b2), U32.mul(A.eq01(a2, b2), A.gt01b(a3, b3)))),
+        FA.FA.b01(Bool.and(Cmp.is_eq(U32.cmp(a1, b1)),
+                           Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+                             Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                               Cmp.is_gt(U32.cmp(a3, b3)))))), g1, t3),
+      PS.max01(Cmp.is_gt(U32.cmp(a1, b1)),
+        Bool.and(Cmp.is_eq(U32.cmp(a1, b1)),
+          Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+            Bool.and(Cmp.is_eq(U32.cmp(a2, b2)), Cmp.is_gt(U32.cmp(a3, b3)))))))
+  Equal.trans(U32,
+    P.tgt(a1, a2, a3, b1, b2, b3),
+    FA.FA.b01(Bool.or(Cmp.is_gt(U32.cmp(a1, b1)),
+                Bool.and(Cmp.is_eq(U32.cmp(a1, b1)),
+                  Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+                    Bool.and(Cmp.is_eq(U32.cmp(a2, b2)),
+                      Cmp.is_gt(U32.cmp(a3, b3))))))),
+    FA.FA.b01(Cmp.is_gt(PS.cmpp(U32.cmp(a1, b1), U32.cmp(a2, b2),
+                                U32.cmp(a3, b3)))),
+    t4,
+    Equal.cong(Bool, U32, FA.FA.b01,
+      Bool.or(Cmp.is_gt(U32.cmp(a1, b1)),
+        Bool.and(Cmp.is_eq(U32.cmp(a1, b1)),
+          Bool.or(Cmp.is_gt(U32.cmp(a2, b2)),
+            Bool.and(Cmp.is_eq(U32.cmp(a2, b2)), Cmp.is_gt(U32.cmp(a3, b3)))))),
+      Cmp.is_gt(PS.cmpp(U32.cmp(a1, b1), U32.cmp(a2, b2), U32.cmp(a3, b3))),
+      PS.lexb(U32.cmp(a1, b1), U32.cmp(a2, b2), U32.cmp(a3, b3))))
+
+# The key-list decision is the component decision.
+def PS.tgt_b_cmp(+x: PS.Tri, +y: PS.Tri) ->
+  {PS.tgt_b(x, y)
+   == Cmp.is_gt(PS.cmpp(U32.cmp(PS.lb(x), PS.lb(y)),
+                        U32.cmp(PS.xp(x), PS.xp(y)),
+                        U32.cmp(PS.gi(x), PS.gi(y)))) : Bool}:
+  match x y:
+    case T{a1, a2, a3} T{b1, b2, b3}:
+      +i1 : Cmp = Nat.cmp(U32.to_nat(a1), U32.to_nat(b1))
+      +i2 : Cmp = Nat.cmp(U32.to_nat(a2), U32.to_nat(b2))
+      +i3 : Cmp = Nat.cmp(U32.to_nat(a3), U32.to_nat(b3))
+      +d0 : {PS.llex(PS.keys(x), PS.keys(y))
+             == PS.cmpp(i1, PS.cmpp(i2, PS.cmpp(i3, EQ{}, EQ{}), EQ{}), EQ{})
+             : Cmp} =
+        {==}
+      +d1 : {PS.cmpp(i2, PS.cmpp(i3, EQ{}, EQ{}), EQ{})
+             == PS.cmpp(i2, i3, EQ{}) : Cmp} =
+        PS.cmpp3(i2, i3, EQ{})
+      +d2 : {PS.cmpp(i1, PS.cmpp(i2, PS.cmpp(i3, EQ{}, EQ{}), EQ{}), EQ{})
+             == PS.cmpp(i1, i2, i3) : Cmp} =
+        Equal.trans(Cmp,
+          PS.cmpp(i1, PS.cmpp(i2, PS.cmpp(i3, EQ{}, EQ{}), EQ{}), EQ{}),
+          PS.cmpp(i1, PS.cmpp(i2, i3, EQ{}), EQ{}), PS.cmpp(i1, i2, i3),
+          Equal.cong(Cmp, Cmp, z => PS.cmpp(i1, z, EQ{}),
+            PS.cmpp(i2, PS.cmpp(i3, EQ{}, EQ{}), EQ{}),
+            PS.cmpp(i2, i3, EQ{}), d1),
+          PS.cmpp3(i1, i2, i3))
+      +u1 : {i1 == U32.cmp(a1, b1) : Cmp} =
+        Equal.sym(Cmp, U32.cmp(a1, b1), i1, FU.FU.u32_cmp_nat(a1, b1))
+      +u2 : {i2 == U32.cmp(a2, b2) : Cmp} =
+        Equal.sym(Cmp, U32.cmp(a2, b2), i2, FU.FU.u32_cmp_nat(a2, b2))
+      +u3 : {i3 == U32.cmp(a3, b3) : Cmp} =
+        Equal.sym(Cmp, U32.cmp(a3, b3), i3, FU.FU.u32_cmp_nat(a3, b3))
+      +d3 : {PS.cmpp(i1, i2, i3)
+             == PS.cmpp(U32.cmp(a1, b1), U32.cmp(a2, b2), U32.cmp(a3, b3))
+             : Cmp} =
+        Equal.trans(Cmp, PS.cmpp(i1, i2, i3),
+          PS.cmpp(U32.cmp(a1, b1), U32.cmp(a2, b2), i3),
+          PS.cmpp(U32.cmp(a1, b1), U32.cmp(a2, b2), U32.cmp(a3, b3)),
+          Equal.trans(Cmp, PS.cmpp(i1, i2, i3),
+            PS.cmpp(U32.cmp(a1, b1), i2, i3),
+            PS.cmpp(U32.cmp(a1, b1), U32.cmp(a2, b2), i3),
+            Equal.cong(Cmp, Cmp, z => PS.cmpp(z, i2, i3),
+              i1, U32.cmp(a1, b1), u1),
+            Equal.cong(Cmp, Cmp, z => PS.cmpp(U32.cmp(a1, b1), z, i3),
+              i2, U32.cmp(a2, b2), u2)),
+          Equal.cong(Cmp, Cmp,
+            z => PS.cmpp(U32.cmp(a1, b1), U32.cmp(a2, b2), z),
+            i3, U32.cmp(a3, b3), u3))
+      Equal.trans(Bool, PS.tgt_b(x, y),
+        Cmp.is_gt(PS.cmpp(i1, i2, i3)),
+        Cmp.is_gt(PS.cmpp(U32.cmp(a1, b1), U32.cmp(a2, b2),
+                          U32.cmp(a3, b3))),
+        Equal.trans(Bool, Cmp.is_gt(PS.llex(PS.keys(x), PS.keys(y))),
+          Cmp.is_gt(PS.cmpp(i1, PS.cmpp(i2, PS.cmpp(i3, EQ{}, EQ{}), EQ{}), EQ{})),
+          Cmp.is_gt(PS.cmpp(i1, i2, i3)),
+          Equal.cong(Cmp, Bool, Cmp.is_gt,
+            PS.llex(PS.keys(x), PS.keys(y)),
+            PS.cmpp(i1, PS.cmpp(i2, PS.cmpp(i3, EQ{}, EQ{}), EQ{}), EQ{}), d0),
+          Equal.cong(Cmp, Bool, Cmp.is_gt,
+            PS.cmpp(i1, PS.cmpp(i2, PS.cmpp(i3, EQ{}, EQ{}), EQ{}), EQ{}),
+            PS.cmpp(i1, i2, i3), d2)),
+        Equal.cong(Cmp, Bool, Cmp.is_gt, PS.cmpp(i1, i2, i3),
+          PS.cmpp(U32.cmp(a1, b1), U32.cmp(a2, b2), U32.cmp(a3, b3)), d3))
+
+# The code's `tgt` on a tuple pair is the 0/1 form of `PS.tgt_b`.
+def PS.tgt_b_code(+x: PS.Tri, +y: PS.Tri,
+    +ha1: {U32.is_lt(PS.lb(x), 2147483648) == True{} : Bool},
+    +ha2: {U32.is_lt(PS.xp(x), 2147483648) == True{} : Bool},
+    +ha3: {U32.is_lt(PS.gi(x), 2147483648) == True{} : Bool},
+    +hb1: {U32.is_lt(PS.lb(y), 2147483648) == True{} : Bool},
+    +hb2: {U32.is_lt(PS.xp(y), 2147483648) == True{} : Bool},
+    +hb3: {U32.is_lt(PS.gi(y), 2147483648) == True{} : Bool}) ->
+  {P.tgt(PS.lb(x), PS.xp(x), PS.gi(x), PS.lb(y), PS.xp(y), PS.gi(y))
+   == FA.FA.b01(PS.tgt_b(x, y)) : U32}:
+  Equal.trans(U32,
+    P.tgt(PS.lb(x), PS.xp(x), PS.gi(x), PS.lb(y), PS.xp(y), PS.gi(y)),
+    FA.FA.b01(Cmp.is_gt(PS.cmpp(U32.cmp(PS.lb(x), PS.lb(y)),
+                                U32.cmp(PS.xp(x), PS.xp(y)),
+                                U32.cmp(PS.gi(x), PS.gi(y))))),
+    FA.FA.b01(PS.tgt_b(x, y)),
+    PS.tgteq6(PS.lb(x), PS.xp(x), PS.gi(x), PS.lb(y), PS.xp(y), PS.gi(y),
+      ha1, ha2, ha3, hb1, hb2, hb3),
+    Equal.cong(Bool, U32, FA.FA.b01,
+      Cmp.is_gt(PS.cmpp(U32.cmp(PS.lb(x), PS.lb(y)),
+                        U32.cmp(PS.xp(x), PS.xp(y)),
+                        U32.cmp(PS.gi(x), PS.gi(y)))),
+      PS.tgt_b(x, y), Equal.sym(Bool, PS.tgt_b(x, y),
+        Cmp.is_gt(PS.cmpp(U32.cmp(PS.lb(x), PS.lb(y)),
+                          U32.cmp(PS.xp(x), PS.xp(y)),
+                          U32.cmp(PS.gi(x), PS.gi(y)))), PS.tgt_b_cmp(x, y))))
+
+# The phase decision of the insertion is the tuple decision.
+def PS.sel_tgt(+x: PS.Tri, +y: PS.Tri,
+    +ha1: {U32.is_lt(PS.lb(x), 2147483648) == True{} : Bool},
+    +ha2: {U32.is_lt(PS.xp(x), 2147483648) == True{} : Bool},
+    +ha3: {U32.is_lt(PS.gi(x), 2147483648) == True{} : Bool},
+    +hb1: {U32.is_lt(PS.lb(y), 2147483648) == True{} : Bool},
+    +hb2: {U32.is_lt(PS.xp(y), 2147483648) == True{} : Bool},
+    +hb3: {U32.is_lt(PS.gi(y), 2147483648) == True{} : Bool}) ->
+  {A.sel(P.tgt(PS.lb(x), PS.xp(x), PS.gi(x), PS.lb(y), PS.xp(y), PS.gi(y)),
+         4, 5)
+   == FA.FA.pick(PS.tgt_b(x, y), 4, 5) : U32}:
+  Equal.trans(U32,
+    A.sel(P.tgt(PS.lb(x), PS.xp(x), PS.gi(x), PS.lb(y), PS.xp(y), PS.gi(y)),
+      4, 5),
+    A.sel(FA.FA.b01(PS.tgt_b(x, y)), 4, 5),
+    FA.FA.pick(PS.tgt_b(x, y), 4, 5),
+    Equal.cong(U32, U32, z => A.sel(z, 4, 5),
+      P.tgt(PS.lb(x), PS.xp(x), PS.gi(x), PS.lb(y), PS.xp(y), PS.gi(y)),
+      FA.FA.b01(PS.tgt_b(x, y)),
+      PS.tgt_b_code(x, y, ha1, ha2, ha3, hb1, hb2, hb3)),
+    FA.FA.sel_b01(PS.tgt_b(x, y), 4, 5))
