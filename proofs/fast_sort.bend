@@ -4789,3 +4789,103 @@ def PS.tris_vset3_at(+d: Nat, +m: EV.EV.Tr, +base: U32, +kn: Nat, +y: PS.Tri,
   PS.tris_vset3_at_go(d, m, base, kn, y, cnt,
     Nat.cmp(kn, NatProof.NatPrf.pred(cnt)), {==}, hd, hlt, hd30, hzb, p, hp,
     hcnt, h3d, hbd, hkn, hknp, hk3, hkb)
+
+# ---------------------------------------------------------------------------
+# A slot of the tuple list
+# ---------------------------------------------------------------------------
+#
+# The loops read and write slots by index. The facts below identify a slot of
+# the buffer with its position in `PS.tris` and describe the list after a
+# write: the tuple at slot j below the length is the j-th tuple of the list.
+
+# The tuple at a position below the length of the list.
+def PS.nth_tris_go(+m: EV.EV.Tr, +base: U32, +c: Nat, +j: Nat, q: Cmp,
+    +hq: {Nat.cmp(j, NatProof.NatPrf.pred(c)) == q : Cmp},
+    +hj: {Nat.is_lt(j, c) == True{} : Bool}) ->
+  {PS.nth(j, PS.tris(m, base, c))
+   == PS.tri_at(m, base, U32.from_nat(j)) : PS.Tri}:
+  match c:
+    case 0n:
+      Empty.absurd(
+        {PS.nth(j, PS.tris(m, base, 0n))
+         == PS.tri_at(m, base, U32.from_nat(j)) : PS.Tri},
+        PS.lt_zero(j, hj))
+    case 1n++c2:
+      match q:
+        case LT{}:
+          +hjc : {Nat.is_lt(j, c2) == True{} : Bool} =
+            PS.nlt_val(j, c2, LT{}, hq, {==})
+          +hlenc : {Nat.is_lt(j, PS.len(PS.tris(m, base, c2))) == True{}
+                   : Bool} =
+            PS.lt_eq_r(j, c2, PS.len(PS.tris(m, base, c2)),
+              Equal.sym(Nat, PS.len(PS.tris(m, base, c2)), c2,
+                PS.tris_len(m, base, c2)), hjc)
+          +ih : {PS.nth(j, PS.tris(m, base, c2))
+                 == PS.tri_at(m, base, U32.from_nat(j)) : PS.Tri} =
+            PS.nth_tris_go(m, base, c2, j,
+              Nat.cmp(j, NatProof.NatPrf.pred(c2)), {==}, hjc)
+          Equal.trans(PS.Tri, PS.nth(j, PS.tris(m, base, 1n+c2)),
+            PS.nth(j, PS.tris(m, base, c2)),
+            PS.tri_at(m, base, U32.from_nat(j)),
+            Equal.trans(PS.Tri, PS.nth(j, PS.tris(m, base, 1n+c2)),
+              PS.nth(j, PS.snoc(PS.tris(m, base, c2),
+                PS.tri_at(m, base, U32.from_nat(c2)))),
+              PS.nth(j, PS.tris(m, base, c2)), {==},
+              PS.nth_snoc_lt(PS.tris(m, base, c2),
+                PS.tri_at(m, base, U32.from_nat(c2)), j, hlenc)),
+            ih)
+        case EQ{}:
+          +ejc : {j == c2 : Nat} = PS.neq_val(j, c2, EQ{}, hq, {==})
+          +esym : {U32.from_nat(c2) == U32.from_nat(j) : U32} =
+            Equal.cong(Nat, U32, z => U32.from_nat(z), c2, j,
+              Equal.sym(Nat, j, c2, ejc))
+          +etl : {PS.len(PS.tris(m, base, c2)) == c2 : Nat} =
+            PS.tris_len(m, base, c2)
+          Equal.trans(PS.Tri, PS.nth(j, PS.tris(m, base, 1n+c2)),
+            PS.tri_at(m, base, U32.from_nat(c2)),
+            PS.tri_at(m, base, U32.from_nat(j)),
+            Equal.trans(PS.Tri, PS.nth(j, PS.tris(m, base, 1n+c2)),
+              PS.nth(c2, PS.tris(m, base, 1n+c2)),
+              PS.tri_at(m, base, U32.from_nat(c2)),
+              Equal.cong(Nat, PS.Tri,
+                z => PS.nth(z, PS.tris(m, base, 1n+c2)), j, c2, ejc),
+              Equal.trans(PS.Tri, PS.nth(c2, PS.tris(m, base, 1n+c2)),
+                PS.nth(c2, PS.snoc(PS.tris(m, base, c2),
+                  PS.tri_at(m, base, U32.from_nat(c2)))),
+                PS.tri_at(m, base, U32.from_nat(c2)), {==},
+                Equal.trans(PS.Tri,
+                  PS.nth(c2, PS.snoc(PS.tris(m, base, c2),
+                    PS.tri_at(m, base, U32.from_nat(c2)))),
+                  PS.nth(PS.len(PS.tris(m, base, c2)),
+                    PS.snoc(PS.tris(m, base, c2),
+                      PS.tri_at(m, base, U32.from_nat(c2)))),
+                  PS.tri_at(m, base, U32.from_nat(c2)),
+                  Equal.cong(Nat, PS.Tri,
+                    z => PS.nth(z, PS.snoc(PS.tris(m, base, c2),
+                      PS.tri_at(m, base, U32.from_nat(c2)))),
+                    c2, PS.len(PS.tris(m, base, c2)),
+                    Equal.sym(Nat, PS.len(PS.tris(m, base, c2)), c2, etl)),
+                  PS.nth_snoc_end(PS.tris(m, base, c2),
+                    PS.tri_at(m, base, U32.from_nat(c2)))))),
+            Equal.cong(U32, PS.Tri, u => PS.tri_at(m, base, u),
+              U32.from_nat(c2), U32.from_nat(j), esym))
+        case GT{}:
+          +hgt : {Nat.is_lt(c2, j) == True{} : Bool} =
+            PS.nlt_val(c2, j, LT{},
+              Equal.trans(Cmp, Nat.cmp(c2, j),
+                PS.cswap(Nat.cmp(j, c2)), LT{}, PS.ncmp_swap(j, c2),
+                Equal.cong(Cmp, Cmp, PS.cswap, Nat.cmp(j, c2), GT{}, hq)),
+              {==})
+          +hjle : {Nat.is_le(j, c2) == True{} : Bool} =
+            NatProof.Nat.is_le_of_lt_succ(j, c2, hj)
+          Empty.absurd(
+            {PS.nth(j, PS.tris(m, base, 1n+c2))
+             == PS.tri_at(m, base, U32.from_nat(j)) : PS.Tri},
+            PS.lt_le_absurd(c2, j, hgt, hjle))
+
+# The tuple at slot j is the tuple at position j of the list.
+def PS.nth_tris(+m: EV.EV.Tr, +base: U32, +c: Nat, +j: Nat,
+    +hj: {Nat.is_lt(j, c) == True{} : Bool}) ->
+  {PS.nth(j, PS.tris(m, base, c))
+   == PS.tri_at(m, base, U32.from_nat(j)) : PS.Tri}:
+  PS.nth_tris_go(m, base, c, j, Nat.cmp(j, NatProof.NatPrf.pred(c)), {==}, hj)
