@@ -7791,3 +7791,520 @@ def KU.ubit_prof_a(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
           Bool.or(KU.has_at(i, l, t), Nat.is_eq(l, KU.nth(i, s))),
           Bool.or(Nat.is_eq(l, KU.nth(i, s)), KU.has_at(i, l, t)),
           KU.has_at(i, l, s <> t), esw, et))
+
+def KU.and_true_r(a: Bool) -> {Bool.and(a, True{}) == a : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def KU.or_false_eq(a: Bool) -> {Bool.or(a, False{}) == a : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def KU.not_not(b: Bool) -> {Bool.not(Bool.not(b)) == b : Bool}:
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def KU.not_or_and(a: Bool, b: Bool) ->
+  {Bool.not(Bool.or(a, b)) == Bool.and(Bool.not(b), Bool.not(a)) : Bool}:
+  match a b:
+    case True{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case False{} True{}:
+      {==}
+    case False{} False{}:
+      {==}
+
+def KU.not_and_or(a: Bool, b: Bool) ->
+  {Bool.not(Bool.and(a, b)) == Bool.or(Bool.not(b), Bool.not(a)) : Bool}:
+  match a b:
+    case True{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case False{} True{}:
+      {==}
+    case False{} False{}:
+      {==}
+
+def KU.not_eq_zero(+c: Nat) ->
+  {Bool.not(Nat.is_eq(c, 0n)) == Nat.is_le(1n, c) : Bool}:
+  match c:
+    case 0n:
+      {==}
+    case 1n+p:
+      match p:
+        case 0n:
+          {==}
+        case 1n+q:
+          {==}
+
+def KU.or_le2_le1(+n: Nat) ->
+  {Bool.or(Nat.is_le(2n, n), Nat.is_le(1n, n))
+   == Nat.is_le(2n, Nat.add(1n, n)) : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+0n:
+      {==}
+    case 1n+(1n+p):
+      match p:
+        case 0n:
+          {==}
+        case 1n+q:
+          {==}
+
+# Whether letter `h` occurs again in `t`; the letter's duplicate bit.
+def KU.dup_cond(+h: Nat, +c: Bool) -> U32:
+  Feedback.Bool.case(U32, c, KU.nbit(h), 0)
+
+def KU.dup_letter(+h: Nat, +t: +List<Nat>) -> U32:
+  KU.dup_cond(h, Nat.is_le(1n, KU.cnt(h, t)))
+
+def KU.ubit_dup_cond(+h: Nat, +c: Bool, +l: Nat,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool}) ->
+  {KU.ubit(l, KU.dup_cond(h, c))
+   == Bool.and(c, Nat.is_eq(l, h)) : Bool}:
+  match c:
+    case True{}:
+      Equal.trans(Bool, KU.ubit(l, KU.nbit(h)), Nat.is_eq(l, h),
+        Bool.and(True{}, Nat.is_eq(l, h)), KU.ubit_nbit(l, h, hl), {==})
+    case False{}:
+      Equal.trans(Bool, KU.ubit(l, 0), False{},
+        Bool.and(False{}, Nat.is_eq(l, h)), KU.ubit_zero(l), {==})
+
+def KU.ubit_dup_letter(+h: Nat, +t: +List<Nat>, +l: Nat,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool}) ->
+  {KU.ubit(l, KU.dup_letter(h, t))
+   == Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h)) : Bool}:
+  KU.ubit_dup_cond(h, Nat.is_le(1n, KU.cnt(h, t)), l, hl)
+
+# Letters that occur at least twice in a word.
+def KU.dup_of(+s: +List<Nat>) -> U32:
+  match s:
+    case Nil{}:
+      0
+    case Con{+h, +t}:
+      U32.or(KU.dup_of(t), KU.dup_letter(h, t))
+
+def KU.dup_cons_bit(+h: Nat, +t: +List<Nat>, +l: Nat, +q: Bool,
+    +eq: {q == Nat.is_eq(l, h) : Bool}) ->
+  {Bool.or(Nat.is_le(2n, KU.cnt(l, t)),
+           Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h)))
+   == Nat.is_le(2n, KU.cnt(l, h <> t)) : Bool}:
+  match q:
+    case True{}:
+      +elh : {Nat.is_eq(l, h) == True{} : Bool} =
+        Equal.sym(Bool, True{}, Nat.is_eq(l, h), eq)
+      +hen : {l == h : Nat} = NatProof.NatPrf.is_eq_true(l, h, elh)
+      +ecnt : {KU.cnt(l, t) == KU.cnt(h, t) : Nat} =
+        Equal.cong(Nat, Nat, z => KU.cnt(z, t), l, h, hen)
+      +elhs : {Bool.or(Nat.is_le(2n, KU.cnt(l, t)),
+                       Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h)))
+               == Bool.or(Nat.is_le(2n, KU.cnt(h, t)),
+                          Nat.is_le(1n, KU.cnt(h, t))) : Bool} =
+        Equal.trans(Bool,
+          Bool.or(Nat.is_le(2n, KU.cnt(l, t)),
+                  Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h))),
+          Bool.or(Nat.is_le(2n, KU.cnt(h, t)),
+                  Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h))),
+          Bool.or(Nat.is_le(2n, KU.cnt(h, t)),
+                  Nat.is_le(1n, KU.cnt(h, t))),
+          Equal.cong(Bool, Bool, z => Bool.or(z,
+              Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h))),
+            Nat.is_le(2n, KU.cnt(l, t)), Nat.is_le(2n, KU.cnt(h, t)),
+            Equal.cong(Nat, Bool, z => Nat.is_le(2n, z),
+              KU.cnt(l, t), KU.cnt(h, t), ecnt)),
+          Equal.cong(Bool, Bool, z => Bool.or(Nat.is_le(2n, KU.cnt(h, t)), z),
+            Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h)),
+            Nat.is_le(1n, KU.cnt(h, t)),
+            Equal.trans(Bool,
+              Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h)),
+              Bool.and(Nat.is_le(1n, KU.cnt(h, t)), True{}),
+              Nat.is_le(1n, KU.cnt(h, t)),
+              Equal.cong(Bool, Bool,
+                z => Bool.and(Nat.is_le(1n, KU.cnt(h, t)), z),
+                Nat.is_eq(l, h), True{}, elh),
+              KU.and_true_r(Nat.is_le(1n, KU.cnt(h, t))))))
+      +erhs : {Nat.is_le(2n, KU.cnt(l, h <> t))
+               == Nat.is_le(2n, Nat.add(1n, KU.cnt(h, t))) : Bool} =
+        Equal.trans(Bool, Nat.is_le(2n, KU.cnt(l, h <> t)),
+          Nat.is_le(2n, Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t))),
+          Nat.is_le(2n, Nat.add(1n, KU.cnt(h, t))),
+          {==},
+          Equal.trans(Bool,
+            Nat.is_le(2n, Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t))),
+            Nat.is_le(2n, Nat.add(1n, KU.cnt(l, t))),
+            Nat.is_le(2n, Nat.add(1n, KU.cnt(h, t))),
+            Equal.cong(Nat, Bool, z => Nat.is_le(2n, Nat.add(z, KU.cnt(l, t))),
+              KU.b2n(Nat.is_eq(l, h)), 1n,
+              Equal.trans(Nat, KU.b2n(Nat.is_eq(l, h)), KU.b2n(True{}), 1n,
+                Equal.cong(Bool, Nat, KU.b2n, Nat.is_eq(l, h), True{}, elh),
+                {==})),
+            Equal.cong(Nat, Bool, z => Nat.is_le(2n, Nat.add(1n, z)),
+              KU.cnt(l, t), KU.cnt(h, t), ecnt)))
+      Equal.trans(Bool,
+        Bool.or(Nat.is_le(2n, KU.cnt(l, t)),
+                Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h))),
+        Bool.or(Nat.is_le(2n, KU.cnt(h, t)), Nat.is_le(1n, KU.cnt(h, t))),
+        Nat.is_le(2n, KU.cnt(l, h <> t)),
+        elhs,
+        Equal.trans(Bool,
+          Bool.or(Nat.is_le(2n, KU.cnt(h, t)), Nat.is_le(1n, KU.cnt(h, t))),
+          Nat.is_le(2n, Nat.add(1n, KU.cnt(h, t))),
+          Nat.is_le(2n, KU.cnt(l, h <> t)),
+          KU.or_le2_le1(KU.cnt(h, t)), Equal.sym(Bool,
+            Nat.is_le(2n, KU.cnt(l, h <> t)),
+            Nat.is_le(2n, Nat.add(1n, KU.cnt(h, t))), erhs)))
+    case False{}:
+      +ef : {Nat.is_eq(l, h) == False{} : Bool} =
+        Equal.sym(Bool, False{}, Nat.is_eq(l, h), eq)
+      +elhs : {Bool.or(Nat.is_le(2n, KU.cnt(l, t)),
+                       Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h)))
+               == Nat.is_le(2n, KU.cnt(l, t)) : Bool} =
+        Equal.trans(Bool,
+          Bool.or(Nat.is_le(2n, KU.cnt(l, t)),
+                  Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h))),
+          Bool.or(Nat.is_le(2n, KU.cnt(l, t)), False{}),
+          Nat.is_le(2n, KU.cnt(l, t)),
+          Equal.cong(Bool, Bool, z => Bool.or(Nat.is_le(2n, KU.cnt(l, t)), z),
+            Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h)), False{},
+            Equal.trans(Bool,
+              Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h)),
+              Bool.and(Nat.is_le(1n, KU.cnt(h, t)), False{}), False{},
+              Equal.cong(Bool, Bool,
+                z => Bool.and(Nat.is_le(1n, KU.cnt(h, t)), z),
+                Nat.is_eq(l, h), False{}, ef),
+              KU.and_false_r(Nat.is_le(1n, KU.cnt(h, t))))),
+          KU.or_false_eq(Nat.is_le(2n, KU.cnt(l, t))))
+      +erhs : {Nat.is_le(2n, KU.cnt(l, h <> t))
+               == Nat.is_le(2n, KU.cnt(l, t)) : Bool} =
+        Equal.trans(Bool, Nat.is_le(2n, KU.cnt(l, h <> t)),
+          Nat.is_le(2n, Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t))),
+          Nat.is_le(2n, KU.cnt(l, t)),
+          {==},
+          Equal.trans(Bool,
+            Nat.is_le(2n, Nat.add(KU.b2n(Nat.is_eq(l, h)), KU.cnt(l, t))),
+            Nat.is_le(2n, Nat.add(0n, KU.cnt(l, t))),
+            Nat.is_le(2n, KU.cnt(l, t)),
+            Equal.cong(Nat, Bool, z => Nat.is_le(2n, Nat.add(z, KU.cnt(l, t))),
+              KU.b2n(Nat.is_eq(l, h)), 0n,
+              Equal.trans(Nat, KU.b2n(Nat.is_eq(l, h)), KU.b2n(False{}), 0n,
+                Equal.cong(Bool, Nat, KU.b2n, Nat.is_eq(l, h), False{}, ef),
+                {==})),
+            {==}))
+      Equal.trans(Bool,
+        Bool.or(Nat.is_le(2n, KU.cnt(l, t)),
+                Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h))),
+        Nat.is_le(2n, KU.cnt(l, t)),
+        Nat.is_le(2n, KU.cnt(l, h <> t)),
+        elhs, Equal.sym(Bool, Nat.is_le(2n, KU.cnt(l, h <> t)),
+          Nat.is_le(2n, KU.cnt(l, t)), erhs))
+
+def KU.ubit_dup_of(+s: +List<Nat>, +l: Nat,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool}) ->
+  {KU.ubit(l, KU.dup_of(s)) == Nat.is_le(2n, KU.cnt(l, s)) : Bool}:
+  match s:
+    case Nil{}:
+      Equal.trans(Bool, KU.ubit(l, 0), False{}, Nat.is_le(2n, 0n),
+        KU.ubit_zero(l), {==})
+    case Con{+h, +t}:
+      +ih = KU.ubit_dup_of(t, l, hl)
+      +ub = KU.ubit_dup_letter(h, t, l, hl)
+      +eor = KU.ubit_or(l, KU.dup_of(t), KU.dup_letter(h, t))
+      +ec : {Bool.or(KU.ubit(l, KU.dup_of(t)), KU.ubit(l, KU.dup_letter(h, t)))
+             == Bool.or(Nat.is_le(2n, KU.cnt(l, t)),
+                        Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h))
+                        ) : Bool} =
+        Equal.trans(Bool,
+          Bool.or(KU.ubit(l, KU.dup_of(t)), KU.ubit(l, KU.dup_letter(h, t))),
+          Bool.or(Nat.is_le(2n, KU.cnt(l, t)), KU.ubit(l, KU.dup_letter(h, t))),
+          Bool.or(Nat.is_le(2n, KU.cnt(l, t)),
+                  Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h))),
+          Equal.cong(Bool, Bool, z => Bool.or(z, KU.ubit(l, KU.dup_letter(h, t))),
+            KU.ubit(l, KU.dup_of(t)), Nat.is_le(2n, KU.cnt(l, t)), ih),
+          Equal.cong(Bool, Bool, z => Bool.or(Nat.is_le(2n, KU.cnt(l, t)), z),
+            KU.ubit(l, KU.dup_letter(h, t)),
+            Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h)), ub))
+      Equal.trans(Bool, KU.ubit(l, KU.dup_of(h <> t)),
+        Bool.or(Nat.is_le(2n, KU.cnt(l, t)),
+                Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h))),
+        Nat.is_le(2n, KU.cnt(l, h <> t)),
+        Equal.trans(Bool, KU.ubit(l, KU.dup_of(h <> t)),
+          Bool.or(KU.ubit(l, KU.dup_of(t)), KU.ubit(l, KU.dup_letter(h, t))),
+          Bool.or(Nat.is_le(2n, KU.cnt(l, t)),
+                  Bool.and(Nat.is_le(1n, KU.cnt(h, t)), Nat.is_eq(l, h))),
+          eor, ec),
+        KU.dup_cons_bit(h, t, l, Nat.is_eq(l, h), {==}))
+
+def KU.ubit_and_notbit(+l: Nat, +x: U32, +y: U32,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool}) ->
+  {KU.ubit(l, U32.and(x, U32.xor(y, K.maxu())))
+   == Bool.and(KU.ubit(l, x), Bool.not(KU.ubit(l, y))) : Bool}:
+  Equal.trans(Bool, KU.ubit(l, U32.and(x, U32.xor(y, K.maxu()))),
+    Bool.and(KU.ubit(l, x), KU.ubit(l, U32.xor(y, K.maxu()))),
+    Bool.and(KU.ubit(l, x), Bool.not(KU.ubit(l, y))),
+    KU.ubit_and(l, x, U32.xor(y, K.maxu())),
+    Equal.cong(Bool, Bool, z => Bool.and(KU.ubit(l, x), z),
+      KU.ubit(l, U32.xor(y, K.maxu())), Bool.not(KU.ubit(l, y)),
+      KU.ubit_not(l, y, hl)))
+
+# Letters occurring in some candidate but not at position i of that candidate.
+def KU.prof_e(+i: Nat, +S: +List<+List<Nat>>) -> U32:
+  match S:
+    case Nil{}:
+      0
+    case Con{+s, +t}:
+      U32.or(KU.prof_e(i, t),
+        U32.and(KU.mask_of(s), U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))
+
+def KU.ubit_prof_e(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool}) ->
+  {KU.ubit(l, KU.prof_e(i, S)) == KU.has_else(i, l, S) : Bool}:
+  match S:
+    case Nil{}:
+      Equal.trans(Bool, KU.ubit(l, 0), False{}, KU.has_else(i, l, Nil{}),
+        KU.ubit_zero(l), {==})
+    case Con{+s, +t}:
+      +ih = KU.ubit_prof_e(i, l, t, hl)
+      +um = KU.ubit_mask_of(s, l, hl)
+      +ub = KU.ubit_and_notbit(l, KU.mask_of(s), KU.nbit(KU.nth(i, s)), hl)
+      +enb = KU.ubit_nbit(l, KU.nth(i, s), hl)
+      +eterm : {KU.ubit(l, U32.and(KU.mask_of(s),
+                    U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))
+                == Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                            Bool.not(Nat.is_eq(l, KU.nth(i, s)))) : Bool} =
+        Equal.trans(Bool,
+          KU.ubit(l, U32.and(KU.mask_of(s),
+            U32.xor(KU.nbit(KU.nth(i, s)), K.maxu()))),
+          Bool.and(KU.ubit(l, KU.mask_of(s)),
+                   Bool.not(KU.ubit(l, KU.nbit(KU.nth(i, s))))),
+          Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                   Bool.not(Nat.is_eq(l, KU.nth(i, s)))),
+          ub,
+          Equal.trans(Bool,
+            Bool.and(KU.ubit(l, KU.mask_of(s)),
+                     Bool.not(KU.ubit(l, KU.nbit(KU.nth(i, s))))),
+            Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                     Bool.not(KU.ubit(l, KU.nbit(KU.nth(i, s))))),
+            Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                     Bool.not(Nat.is_eq(l, KU.nth(i, s)))),
+            Equal.cong(Bool, Bool,
+              z => Bool.and(z, Bool.not(KU.ubit(l, KU.nbit(KU.nth(i, s))))),
+              KU.ubit(l, KU.mask_of(s)), Nat.is_le(1n, KU.cnt(l, s)), um),
+            Equal.cong(Bool, Bool,
+              z => Bool.and(Nat.is_le(1n, KU.cnt(l, s)), Bool.not(z)),
+              KU.ubit(l, KU.nbit(KU.nth(i, s))), Nat.is_eq(l, KU.nth(i, s)),
+              enb)))
+      +esym : {Bool.not(Nat.is_eq(l, KU.nth(i, s)))
+               == Bool.not(Nat.is_eq(KU.nth(i, s), l)) : Bool} =
+        Equal.cong(Bool, Bool, Bool.not, Nat.is_eq(l, KU.nth(i, s)),
+          Nat.is_eq(KU.nth(i, s), l), KU.nat_eq_sym(l, KU.nth(i, s)))
+      +etarg : {Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                         Bool.not(Nat.is_eq(l, KU.nth(i, s))))
+                == Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                            Bool.not(Nat.is_eq(KU.nth(i, s), l))) : Bool} =
+        Equal.cong(Bool, Bool,
+          z => Bool.and(Nat.is_le(1n, KU.cnt(l, s)), z),
+          Bool.not(Nat.is_eq(l, KU.nth(i, s))),
+          Bool.not(Nat.is_eq(KU.nth(i, s), l)), esym)
+      +eor = KU.ubit_or(l, KU.prof_e(i, t),
+        U32.and(KU.mask_of(s), U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))
+      +ec : {Bool.or(KU.ubit(l, KU.prof_e(i, t)),
+                     KU.ubit(l, U32.and(KU.mask_of(s),
+                       U32.xor(KU.nbit(KU.nth(i, s)), K.maxu()))))
+             == Bool.or(KU.has_else(i, l, t),
+                  Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                           Bool.not(Nat.is_eq(KU.nth(i, s), l)))) : Bool} =
+        Equal.trans(Bool,
+          Bool.or(KU.ubit(l, KU.prof_e(i, t)),
+                  KU.ubit(l, U32.and(KU.mask_of(s),
+                    U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))),
+          Bool.or(KU.has_else(i, l, t),
+                  KU.ubit(l, U32.and(KU.mask_of(s),
+                    U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))),
+          Bool.or(KU.has_else(i, l, t),
+                  Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                           Bool.not(Nat.is_eq(KU.nth(i, s), l)))),
+          Equal.cong(Bool, Bool, z => Bool.or(z,
+              KU.ubit(l, U32.and(KU.mask_of(s),
+                U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))),
+            KU.ubit(l, KU.prof_e(i, t)), KU.has_else(i, l, t), ih),
+          Equal.cong(Bool, Bool, z => Bool.or(KU.has_else(i, l, t), z),
+            KU.ubit(l, U32.and(KU.mask_of(s),
+              U32.xor(KU.nbit(KU.nth(i, s)), K.maxu()))),
+            Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                     Bool.not(Nat.is_eq(KU.nth(i, s), l))),
+            Equal.trans(Bool,
+              KU.ubit(l, U32.and(KU.mask_of(s),
+                U32.xor(KU.nbit(KU.nth(i, s)), K.maxu()))),
+              Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                       Bool.not(Nat.is_eq(l, KU.nth(i, s)))),
+              Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                       Bool.not(Nat.is_eq(KU.nth(i, s), l))),
+              eterm, etarg)))
+      +esw : {Bool.or(KU.has_else(i, l, t),
+                      Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                               Bool.not(Nat.is_eq(KU.nth(i, s), l))))
+              == KU.has_else(i, l, s <> t) : Bool} =
+        Equal.trans(Bool,
+          Bool.or(KU.has_else(i, l, t),
+                  Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                           Bool.not(Nat.is_eq(KU.nth(i, s), l)))),
+          Bool.or(Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                           Bool.not(Nat.is_eq(KU.nth(i, s), l))),
+                  KU.has_else(i, l, t)),
+          KU.has_else(i, l, s <> t),
+          KU.or_comm(KU.has_else(i, l, t),
+            Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                     Bool.not(Nat.is_eq(KU.nth(i, s), l)))),
+          {==})
+      Equal.trans(Bool, KU.ubit(l, KU.prof_e(i, s <> t)),
+        Bool.or(KU.has_else(i, l, t),
+                Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                         Bool.not(Nat.is_eq(KU.nth(i, s), l)))),
+        KU.has_else(i, l, s <> t),
+        Equal.trans(Bool, KU.ubit(l, KU.prof_e(i, s <> t)),
+          Bool.or(KU.ubit(l, KU.prof_e(i, t)),
+                  KU.ubit(l, U32.and(KU.mask_of(s),
+                    U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))),
+          Bool.or(KU.has_else(i, l, t),
+                  Bool.and(Nat.is_le(1n, KU.cnt(l, s)),
+                           Bool.not(Nat.is_eq(KU.nth(i, s), l)))),
+          eor, ec),
+        esw)
+
+# Letters duplicated in a candidate and not at position i of that candidate.
+def KU.prof_d(+i: Nat, +S: +List<+List<Nat>>) -> U32:
+  match S:
+    case Nil{}:
+      0
+    case Con{+s, +t}:
+      U32.or(KU.prof_d(i, t),
+        U32.and(KU.dup_of(s), U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))
+
+def KU.ubit_prof_d(+i: Nat, +l: Nat, +S: +List<+List<Nat>>,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool}) ->
+  {KU.ubit(l, KU.prof_d(i, S)) == KU.has_dup_else(i, l, S) : Bool}:
+  match S:
+    case Nil{}:
+      Equal.trans(Bool, KU.ubit(l, 0), False{}, KU.has_dup_else(i, l, Nil{}),
+        KU.ubit_zero(l), {==})
+    case Con{+s, +t}:
+      +ih = KU.ubit_prof_d(i, l, t, hl)
+      +ud = KU.ubit_dup_of(s, l, hl)
+      +ub = KU.ubit_and_notbit(l, KU.dup_of(s), KU.nbit(KU.nth(i, s)), hl)
+      +enb = KU.ubit_nbit(l, KU.nth(i, s), hl)
+      +eterm : {KU.ubit(l, U32.and(KU.dup_of(s),
+                    U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))
+                == Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                            Bool.not(Nat.is_eq(l, KU.nth(i, s)))) : Bool} =
+        Equal.trans(Bool,
+          KU.ubit(l, U32.and(KU.dup_of(s),
+            U32.xor(KU.nbit(KU.nth(i, s)), K.maxu()))),
+          Bool.and(KU.ubit(l, KU.dup_of(s)),
+                   Bool.not(KU.ubit(l, KU.nbit(KU.nth(i, s))))),
+          Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                   Bool.not(Nat.is_eq(l, KU.nth(i, s)))),
+          ub,
+          Equal.trans(Bool,
+            Bool.and(KU.ubit(l, KU.dup_of(s)),
+                     Bool.not(KU.ubit(l, KU.nbit(KU.nth(i, s))))),
+            Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                     Bool.not(KU.ubit(l, KU.nbit(KU.nth(i, s))))),
+            Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                     Bool.not(Nat.is_eq(l, KU.nth(i, s)))),
+            Equal.cong(Bool, Bool,
+              z => Bool.and(z, Bool.not(KU.ubit(l, KU.nbit(KU.nth(i, s))))),
+              KU.ubit(l, KU.dup_of(s)), Nat.is_le(2n, KU.cnt(l, s)), ud),
+            Equal.cong(Bool, Bool,
+              z => Bool.and(Nat.is_le(2n, KU.cnt(l, s)), Bool.not(z)),
+              KU.ubit(l, KU.nbit(KU.nth(i, s))), Nat.is_eq(l, KU.nth(i, s)),
+              enb)))
+      +esym : {Bool.not(Nat.is_eq(l, KU.nth(i, s)))
+               == Bool.not(Nat.is_eq(KU.nth(i, s), l)) : Bool} =
+        Equal.cong(Bool, Bool, Bool.not, Nat.is_eq(l, KU.nth(i, s)),
+          Nat.is_eq(KU.nth(i, s), l), KU.nat_eq_sym(l, KU.nth(i, s)))
+      +etarg : {Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                         Bool.not(Nat.is_eq(l, KU.nth(i, s))))
+                == Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                            Bool.not(Nat.is_eq(KU.nth(i, s), l))) : Bool} =
+        Equal.cong(Bool, Bool,
+          z => Bool.and(Nat.is_le(2n, KU.cnt(l, s)), z),
+          Bool.not(Nat.is_eq(l, KU.nth(i, s))),
+          Bool.not(Nat.is_eq(KU.nth(i, s), l)), esym)
+      +eor = KU.ubit_or(l, KU.prof_d(i, t),
+        U32.and(KU.dup_of(s), U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))
+      +ec : {Bool.or(KU.ubit(l, KU.prof_d(i, t)),
+                     KU.ubit(l, U32.and(KU.dup_of(s),
+                       U32.xor(KU.nbit(KU.nth(i, s)), K.maxu()))))
+             == Bool.or(KU.has_dup_else(i, l, t),
+                  Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                           Bool.not(Nat.is_eq(KU.nth(i, s), l)))) : Bool} =
+        Equal.trans(Bool,
+          Bool.or(KU.ubit(l, KU.prof_d(i, t)),
+                  KU.ubit(l, U32.and(KU.dup_of(s),
+                    U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))),
+          Bool.or(KU.has_dup_else(i, l, t),
+                  KU.ubit(l, U32.and(KU.dup_of(s),
+                    U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))),
+          Bool.or(KU.has_dup_else(i, l, t),
+                  Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                           Bool.not(Nat.is_eq(KU.nth(i, s), l)))),
+          Equal.cong(Bool, Bool, z => Bool.or(z,
+              KU.ubit(l, U32.and(KU.dup_of(s),
+                U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))),
+            KU.ubit(l, KU.prof_d(i, t)), KU.has_dup_else(i, l, t), ih),
+          Equal.cong(Bool, Bool, z => Bool.or(KU.has_dup_else(i, l, t), z),
+            KU.ubit(l, U32.and(KU.dup_of(s),
+              U32.xor(KU.nbit(KU.nth(i, s)), K.maxu()))),
+            Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                     Bool.not(Nat.is_eq(KU.nth(i, s), l))),
+            Equal.trans(Bool,
+              KU.ubit(l, U32.and(KU.dup_of(s),
+                U32.xor(KU.nbit(KU.nth(i, s)), K.maxu()))),
+              Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                       Bool.not(Nat.is_eq(l, KU.nth(i, s)))),
+              Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                       Bool.not(Nat.is_eq(KU.nth(i, s), l))),
+              eterm, etarg)))
+      +esw : {Bool.or(KU.has_dup_else(i, l, t),
+                      Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                               Bool.not(Nat.is_eq(KU.nth(i, s), l))))
+              == KU.has_dup_else(i, l, s <> t) : Bool} =
+        Equal.trans(Bool,
+          Bool.or(KU.has_dup_else(i, l, t),
+                  Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                           Bool.not(Nat.is_eq(KU.nth(i, s), l)))),
+          Bool.or(Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                           Bool.not(Nat.is_eq(KU.nth(i, s), l))),
+                  KU.has_dup_else(i, l, t)),
+          KU.has_dup_else(i, l, s <> t),
+          KU.or_comm(KU.has_dup_else(i, l, t),
+            Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                     Bool.not(Nat.is_eq(KU.nth(i, s), l)))),
+          {==})
+      Equal.trans(Bool, KU.ubit(l, KU.prof_d(i, s <> t)),
+        Bool.or(KU.has_dup_else(i, l, t),
+                Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                         Bool.not(Nat.is_eq(KU.nth(i, s), l)))),
+        KU.has_dup_else(i, l, s <> t),
+        Equal.trans(Bool, KU.ubit(l, KU.prof_d(i, s <> t)),
+          Bool.or(KU.ubit(l, KU.prof_d(i, t)),
+                  KU.ubit(l, U32.and(KU.dup_of(s),
+                    U32.xor(KU.nbit(KU.nth(i, s)), K.maxu())))),
+          Bool.or(KU.has_dup_else(i, l, t),
+                  Bool.and(Nat.is_le(2n, KU.cnt(l, s)),
+                           Bool.not(Nat.is_eq(KU.nth(i, s), l)))),
+          eor, ec),
+        esw)
