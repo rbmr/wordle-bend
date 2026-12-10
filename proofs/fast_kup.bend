@@ -21,6 +21,11 @@ import Base
 import ../src/feedback.bend as Feedback
 import ../src/groups.bend as Groups
 import ../src/tree.bend as Tree
+import ../src/fast/arith.bend as A
+import ../src/fast/geo.bend as G
+import ../src/fast/tab.bend as T
+import ../src/fast/prof.bend as P
+import ../src/fast/kup.bend as K
 import ./logic.bend as Logic
 import ./nat.bend as NatProof
 import ./array.bend as Arr
@@ -28,6 +33,13 @@ import ./feedback.bend as FbProof
 import ./groupsdistinct.bend as GD
 import ./cover_list.bend as CoverList
 import ./classbound_nat.bend as CB
+import ./fast_u32.bend as FU
+import ./fast_arith.bend as FA
+import ./fast_mul.bend as FM
+import ./fast_tbl.bend as FT
+import ./fast_geo.bend as GL
+import ./fast_view.bend as EV
+import ./fast_ep.bend as EP
 
 # ---------------------------------------------------------------------------
 # Section 1: Reference definitions, distinct feedback count, basic bounds,
@@ -6860,3 +6872,774 @@ def KU.classes_le_pfct_prod(+w: +List<Nat>, +S: +List<+List<Nat>>,
       List.length(&2, +List<Feedback.Color>, KU.cover_all(w, S)),
       KU.prod_pfct(w, 0n <> (1n <> (2n <> (3n <> (4n <> Nil{})))), S),
       hcov, hlen))
+
+
+# ---------------------------------------------------------------------------
+# Section 3a: Word/U32 bit lemmas, word mask bit formulas, and `K.brmask`
+# ---------------------------------------------------------------------------
+
+def KU.wbit(+n: Nat, +j: Nat, +w: Word(n)) -> Bool:
+  match n:
+    case 0n:
+      False{}
+    case 1n+p:
+      match j:
+        case 0n:
+          match w:
+            case WCon{b, t}:
+              b
+        case 1n+jp:
+          match w:
+            case WCon{b, t}:
+              KU.wbit(p, jp, t)
+
+def KU.ubit(+j: Nat, +u: U32) -> Bool:
+  match u:
+    case U32{w}:
+      KU.wbit(32n, j, w)
+
+def KU.wbit_zero(+n: Nat, +j: Nat) ->
+  {KU.wbit(n, j, Word.zero(n)) == False{} : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      match j:
+        case 0n:
+          {==}
+        case 1n+jp:
+          KU.wbit_zero(p, jp)
+
+def KU.ubit_zero(+j: Nat) -> {KU.ubit(j, 0) == False{} : Bool}:
+  KU.wbit_zero(32n, j)
+
+def KU.wbit_or(+n: Nat, +j: Nat, +a: Word(n), +b: Word(n)) ->
+  {KU.wbit(n, j, Word.or(n, a, b))
+   == Bool.or(KU.wbit(n, j, a), KU.wbit(n, j, b)) : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      match j:
+        case 0n:
+          match a b:
+            case WCon{ab, at} WCon{bb, bt}:
+              {==}
+        case 1n+jp:
+          match a b:
+            case WCon{ab, at} WCon{bb, bt}:
+              KU.wbit_or(p, jp, at, bt)
+
+def KU.ubit_or(+j: Nat, +a: U32, +b: U32) ->
+  {KU.ubit(j, U32.or(a, b)) == Bool.or(KU.ubit(j, a), KU.ubit(j, b)) : Bool}:
+  match a b:
+    case U32{wa} U32{wb}:
+      KU.wbit_or(32n, j, wa, wb)
+
+def KU.wbit_and(+n: Nat, +j: Nat, +a: Word(n), +b: Word(n)) ->
+  {KU.wbit(n, j, Word.and(n, a, b))
+   == Bool.and(KU.wbit(n, j, a), KU.wbit(n, j, b)) : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      match j:
+        case 0n:
+          match a b:
+            case WCon{ab, at} WCon{bb, bt}:
+              {==}
+        case 1n+jp:
+          match a b:
+            case WCon{ab, at} WCon{bb, bt}:
+              KU.wbit_and(p, jp, at, bt)
+
+def KU.ubit_and(+j: Nat, +a: U32, +b: U32) ->
+  {KU.ubit(j, U32.and(a, b)) == Bool.and(KU.ubit(j, a), KU.ubit(j, b)) : Bool}:
+  match a b:
+    case U32{wa} U32{wb}:
+      KU.wbit_and(32n, j, wa, wb)
+
+def KU.wbit_xor(+n: Nat, +j: Nat, +a: Word(n), +b: Word(n)) ->
+  {KU.wbit(n, j, Word.xor(n, a, b))
+   == Bool.xor(KU.wbit(n, j, a), KU.wbit(n, j, b)) : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      match j:
+        case 0n:
+          match a b:
+            case WCon{ab, at} WCon{bb, bt}:
+              {==}
+        case 1n+jp:
+          match a b:
+            case WCon{ab, at} WCon{bb, bt}:
+              KU.wbit_xor(p, jp, at, bt)
+
+def KU.ubit_xor(+j: Nat, +a: U32, +b: U32) ->
+  {KU.ubit(j, U32.xor(a, b)) == Bool.xor(KU.ubit(j, a), KU.ubit(j, b)) : Bool}:
+  match a b:
+    case U32{wa} U32{wb}:
+      KU.wbit_xor(32n, j, wa, wb)
+
+def KU.word_ones(+n: Nat) -> Word(n):
+  match n:
+    case 0n:
+      WNil{}
+    case 1n+p:
+      WCon{True{}, KU.word_ones(p)}
+
+def KU.maxu_eq_ones() -> {K.maxu() == U32{KU.word_ones(32n)} : U32}:
+  {==}
+
+def KU.wbit_ones(+n: Nat, +j: Nat,
+    +hj: {Nat.is_lt(j, n) == True{} : Bool}) ->
+  {KU.wbit(n, j, KU.word_ones(n)) == True{} : Bool}:
+  match n j:
+    case 0n _:
+      Empty.absurd({False{} == True{} : Bool},
+        Logic.Proof.false_ne_true(
+          Equal.trans(Bool, False{}, Nat.is_lt(j, 0n), True{},
+            Equal.sym(Bool, Nat.is_lt(j, 0n), False{}, KU.nat_lt_zero_false(j)), hj)))
+    case 1n+p 0n:
+      {==}
+    case 1n+p 1n+jp:
+      KU.wbit_ones(p, jp, hj)
+
+def KU.ubit_maxu(+j: Nat, +hj: {Nat.is_lt(j, 32n) == True{} : Bool}) ->
+  {KU.ubit(j, K.maxu()) == True{} : Bool}:
+  Equal.trans(Bool, KU.ubit(j, K.maxu()), KU.ubit(j, U32{KU.word_ones(32n)}), True{},
+    Equal.cong(U32, Bool, u => KU.ubit(j, u), K.maxu(), U32{KU.word_ones(32n)},
+      KU.maxu_eq_ones()),
+    KU.wbit_ones(32n, j, hj))
+
+def KU.bool_xor_true_r(b: Bool) -> {Bool.xor(b, True{}) == Bool.not(b) : Bool}:
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def KU.ubit_not(+j: Nat, +a: U32, +hj: {Nat.is_lt(j, 32n) == True{} : Bool}) ->
+  {KU.ubit(j, U32.xor(a, K.maxu())) == Bool.not(KU.ubit(j, a)) : Bool}:
+  Equal.trans(Bool, KU.ubit(j, U32.xor(a, K.maxu())),
+    Bool.xor(KU.ubit(j, a), KU.ubit(j, K.maxu())), Bool.not(KU.ubit(j, a)),
+    KU.ubit_xor(j, a, K.maxu()),
+    Equal.trans(Bool, Bool.xor(KU.ubit(j, a), KU.ubit(j, K.maxu())),
+      Bool.xor(KU.ubit(j, a), True{}), Bool.not(KU.ubit(j, a)),
+      Equal.cong(Bool, Bool, x => Bool.xor(KU.ubit(j, a), x),
+        KU.ubit(j, K.maxu()), True{}, KU.ubit_maxu(j, hj)),
+      KU.bool_xor_true_r(KU.ubit(j, a))))
+
+# If any bit of `u` is `True`, then `u != 0` and `A.nz(u) == 1`.
+def KU.u32_ne_zero_of_ubit(+j: Nat, +u: U32,
+    +hb: {KU.ubit(j, u) == True{} : Bool}) ->
+  {U32.is_eq(u, 0) == False{} : Bool}:
+  FbProof.BoolProof.false_of_not_true(U32.is_eq(u, 0),
+    heq =>
+      +eu0 = Arr.Arr.u32_is_eq_true(u, 0, heq)
+      Logic.Proof.false_ne_true(
+        Equal.trans(Bool, False{}, KU.ubit(j, 0), True{},
+          Equal.sym(Bool, KU.ubit(j, 0), False{}, KU.ubit_zero(j)),
+          Equal.trans(Bool, KU.ubit(j, 0), KU.ubit(j, u), True{},
+            Equal.cong(U32, Bool, z => KU.ubit(j, z), 0, u,
+              Equal.sym(U32, u, 0, eu0)), hb))))
+
+def KU.nz_eq1_of_ubit(+j: Nat, +u: U32,
+    +hb: {KU.ubit(j, u) == True{} : Bool}) ->
+  {A.nz(u) == 1 : U32}:
+  +hne = KU.u32_ne_zero_of_ubit(j, u, hb)
+  Equal.trans(U32, A.nz(u), FA.FA.b01(Bool.not(U32.is_eq(u, 0))), 1,
+    FA.FA.nz_eq(u),
+    Equal.cong(Bool, U32, x => FA.FA.b01(Bool.not(x)), U32.is_eq(u, 0), False{}, hne))
+
+# --- Left-shift bit lemma and `T.lbit` ---
+
+def KU.shl_spec(+n: Nat, +j: Nat, +c: Bool, +w: Word(n)) -> Bool:
+  match j:
+    case 0n:
+      c
+    case 1n+jp:
+      KU.wbit(n, jp, w)
+
+def KU.shl_spec_eq_wbit(+p: Nat, +jp: Nat, +b: Bool, +t: Word(p)) ->
+  {KU.shl_spec(p, jp, b, t) == KU.wbit(1n+p, jp, WCon{b, t}) : Bool}:
+  match jp:
+    case 0n:
+      {==}
+    case 1n+jpp:
+      {==}
+
+def KU.wbit_shl_put(+n: Nat, +j: Nat, +c: Bool, +w: Word(n),
+    +hj: {Nat.is_lt(j, n) == True{} : Bool}) ->
+  {KU.wbit(n, j, Word.shl.put(n, c, w)) == KU.shl_spec(n, j, c, w) : Bool}:
+  match n:
+    case 0n:
+      Empty.absurd(
+        {False{} == KU.shl_spec(0n, j, c, w) : Bool},
+        Logic.Proof.false_ne_true(
+          Equal.trans(Bool, False{}, Nat.is_lt(j, 0n), True{},
+            Equal.sym(Bool, Nat.is_lt(j, 0n), False{}, KU.nat_lt_zero_false(j)), hj)))
+    case 1n+p:
+      match j:
+        case 0n:
+          match w:
+            case WCon{b, t}:
+              {==}
+        case 1n+jp:
+          match w:
+            case WCon{b, t}:
+              Equal.trans(Bool, KU.wbit(p, jp, Word.shl.put(p, b, t)),
+                KU.shl_spec(p, jp, b, t), KU.wbit(1n+p, jp, WCon{b, t}),
+                KU.wbit_shl_put(p, jp, b, t, hj),
+                KU.shl_spec_eq_wbit(p, jp, b, t))
+
+def KU.wbit_shl(+n: Nat, +j: Nat, +w: Word(n),
+    +hj: {Nat.is_lt(j, n) == True{} : Bool}) ->
+  {KU.wbit(n, j, Word.shl(n, w)) == KU.shl_spec(n, j, False{}, w) : Bool}:
+  match n:
+    case 0n:
+      Empty.absurd(
+        {False{} == KU.shl_spec(0n, j, False{}, w) : Bool},
+        Logic.Proof.false_ne_true(
+          Equal.trans(Bool, False{}, Nat.is_lt(j, 0n), True{},
+            Equal.sym(Bool, Nat.is_lt(j, 0n), False{}, KU.nat_lt_zero_false(j)), hj)))
+    case 1n+p:
+      match j:
+        case 0n:
+          match w:
+            case WCon{b, t}:
+              {==}
+        case 1n+jp:
+          match w:
+            case WCon{b, t}:
+              Equal.trans(Bool, KU.wbit(p, jp, Word.shl.put(p, b, t)),
+                KU.shl_spec(p, jp, b, t), KU.wbit(1n+p, jp, WCon{b, t}),
+                KU.wbit_shl_put(p, jp, b, t, hj),
+                KU.shl_spec_eq_wbit(p, jp, b, t))
+
+def KU.ubit_shl_spec(+j: Nat, +u: U32) -> Bool:
+  match j:
+    case 0n:
+      False{}
+    case 1n+jp:
+      KU.ubit(jp, u)
+
+def KU.ubit_shl(+j: Nat, +u: U32,
+    +hj: {Nat.is_lt(j, 32n) == True{} : Bool}) ->
+  {KU.ubit(j, U32.shl(u)) == KU.ubit_shl_spec(j, u) : Bool}:
+  match j u:
+    case 0n U32{w}:
+      KU.wbit_shl(32n, 0n, w, hj)
+    case 1n+jp U32{w}:
+      KU.wbit_shl(32n, 1n+jp, w, hj)
+
+def KU.ubit_one(+j: Nat) -> {KU.ubit(j, 1) == Nat.is_eq(j, 0n) : Bool}:
+  match j:
+    case 0n:
+      {==}
+    case 1n+jp:
+      KU.wbit_zero(31n, jp)
+
+def KU.ubit_shln1(+k: Nat, +j: Nat,
+    +hj: {Nat.is_lt(j, 32n) == True{} : Bool}) ->
+  {KU.ubit(j, U32.shln(1, k)) == Nat.is_eq(j, k) : Bool}:
+  match k:
+    case 0n:
+      KU.ubit_one(j)
+    case 1n+kp:
+      match j:
+        case 0n:
+          KU.ubit_shl(0n, U32.shln(1, kp), hj)
+        case 1n+jp:
+          +e1 = KU.ubit_shl(1n+jp, U32.shln(1, kp), hj)
+          +hjp : {Nat.is_lt(jp, 32n) == True{} : Bool} =
+            NatProof.Nat.is_le_lt_trans(jp, 1n+jp, 32n,
+              NatProof.Nat.is_le_of_lt(jp, 1n+jp, NatProof.Nat.is_lt_succ_self(jp)), hj)
+          Equal.trans(Bool, KU.ubit(1n+jp, U32.shl(U32.shln(1, kp))),
+            KU.ubit(jp, U32.shln(1, kp)), Nat.is_eq(jp, kp),
+            e1, KU.ubit_shln1(kp, jp, hjp))
+
+def KU.ubit_lbit(+u: U32, +j: Nat,
+    +hj: {Nat.is_lt(j, 32n) == True{} : Bool}) ->
+  {KU.ubit(j, T.lbit(u)) == Nat.is_eq(j, U32.to_nat(u)) : Bool}:
+  KU.ubit_shln1(U32.to_nat(u), j, hj)
+
+# --- 5-boolean identities for `lmask5` and `ldup5` ---
+
+def KU.or5_ge1(b0: Bool, b1: Bool, b2: Bool, b3: Bool, b4: Bool) ->
+  {Bool.or(Bool.or(b0, b1), Bool.or(Bool.or(b2, b3), b4))
+   == Nat.is_le(1n, Nat.add(KU.b2n(b0),
+                      Nat.add(KU.b2n(b1),
+                        Nat.add(KU.b2n(b2),
+                          Nat.add(KU.b2n(b3),
+                            Nat.add(KU.b2n(b4), 0n)))))) : Bool}:
+  match b0 b1 b2 b3 b4:
+    case True{} _ _ _ _:
+      Equal.sym(Bool, Nat.is_le(0n,
+        Nat.add(KU.b2n(b1), Nat.add(KU.b2n(b2), Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n))))),
+        True{},
+        NatProof.Nat.is_le_zero_l(
+          Nat.add(KU.b2n(b1), Nat.add(KU.b2n(b2), Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n))))))
+    case False{} True{} _ _ _:
+      Equal.sym(Bool, Nat.is_le(0n,
+        Nat.add(KU.b2n(b2), Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n)))),
+        True{},
+        NatProof.Nat.is_le_zero_l(
+          Nat.add(KU.b2n(b2), Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n)))))
+    case False{} False{} True{} _ _:
+      Equal.sym(Bool, Nat.is_le(0n, Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n))),
+        True{}, NatProof.Nat.is_le_zero_l(Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n))))
+    case False{} False{} False{} True{} _:
+      Equal.sym(Bool, Nat.is_le(0n, Nat.add(KU.b2n(b4), 0n)),
+        True{}, NatProof.Nat.is_le_zero_l(Nat.add(KU.b2n(b4), 0n)))
+    case False{} False{} False{} False{} True{}:
+      {==}
+    case False{} False{} False{} False{} False{}:
+      {==}
+
+def KU.dup5_bool(+b0: Bool, +b1: Bool, +b2: Bool, +b3: Bool, +b4: Bool) -> Bool:
+  Bool.or(Bool.or(Bool.or(Bool.and(b0, b1), Bool.and(b0, b2)),
+                  Bool.or(Bool.and(b0, b3), Bool.and(b0, b4))),
+          Bool.or(Bool.or(Bool.or(Bool.and(b1, b2), Bool.and(b1, b3)),
+                          Bool.or(Bool.and(b1, b4), Bool.and(b2, b3))),
+                  Bool.or(Bool.and(b2, b4), Bool.and(b3, b4))))
+
+def KU.dup5_ge2(b0: Bool, b1: Bool, b2: Bool, b3: Bool, b4: Bool) ->
+  {KU.dup5_bool(b0, b1, b2, b3, b4)
+   == Nat.is_le(2n, Nat.add(KU.b2n(b0),
+                      Nat.add(KU.b2n(b1),
+                        Nat.add(KU.b2n(b2),
+                          Nat.add(KU.b2n(b3),
+                            Nat.add(KU.b2n(b4), 0n)))))) : Bool}:
+  match b0 b1 b2 b3 b4:
+    case True{} True{} _ _ _:
+      Equal.sym(Bool, Nat.is_le(0n,
+        Nat.add(KU.b2n(b2), Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n)))),
+        True{},
+        NatProof.Nat.is_le_zero_l(
+          Nat.add(KU.b2n(b2), Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n)))))
+    case True{} False{} True{} _ _:
+      Equal.sym(Bool, Nat.is_le(0n, Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n))),
+        True{}, NatProof.Nat.is_le_zero_l(Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n))))
+    case True{} False{} False{} True{} _:
+      Equal.sym(Bool, Nat.is_le(0n, Nat.add(KU.b2n(b4), 0n)),
+        True{}, NatProof.Nat.is_le_zero_l(Nat.add(KU.b2n(b4), 0n)))
+    case True{} False{} False{} False{} True{}:
+      {==}
+    case True{} False{} False{} False{} False{}:
+      {==}
+    case False{} True{} True{} _ _:
+      Equal.sym(Bool, Nat.is_le(0n, Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n))),
+        True{}, NatProof.Nat.is_le_zero_l(Nat.add(KU.b2n(b3), Nat.add(KU.b2n(b4), 0n))))
+    case False{} True{} False{} True{} _:
+      Equal.sym(Bool, Nat.is_le(0n, Nat.add(KU.b2n(b4), 0n)),
+        True{}, NatProof.Nat.is_le_zero_l(Nat.add(KU.b2n(b4), 0n)))
+    case False{} True{} False{} False{} True{}:
+      {==}
+    case False{} True{} False{} False{} False{}:
+      {==}
+    case False{} False{} True{} True{} _:
+      Equal.sym(Bool, Nat.is_le(0n, Nat.add(KU.b2n(b4), 0n)),
+        True{}, NatProof.Nat.is_le_zero_l(Nat.add(KU.b2n(b4), 0n)))
+    case False{} False{} True{} False{} True{}:
+      {==}
+    case False{} False{} True{} False{} False{}:
+      {==}
+    case False{} False{} False{} True{} True{}:
+      {==}
+    case False{} False{} False{} True{} False{}:
+      {==}
+    case False{} False{} False{} False{} True{}:
+      {==}
+    case False{} False{} False{} False{} False{}:
+      {==}
+
+def KU.ubit_lmask5(+u0: U32, +u1: U32, +u2: U32, +u3: U32, +u4: U32, +l: Nat,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool}) ->
+  {KU.ubit(l, T.lmask5(u0, u1, u2, u3, u4))
+   == Nat.is_le(1n, KU.cnt(l,
+        U32.to_nat(u0) <> (U32.to_nat(u1) <> (U32.to_nat(u2) <>
+          (U32.to_nat(u3) <> (U32.to_nat(u4) <> Nil{})))))) : Bool}:
+  +b0 = T.lbit(u0)
+  +b1 = T.lbit(u1)
+  +b2 = T.lbit(u2)
+  +b3 = T.lbit(u3)
+  +b4 = T.lbit(u4)
+  +e0 = KU.ubit_lbit(u0, l, hl)
+  +e1 = KU.ubit_lbit(u1, l, hl)
+  +e2 = KU.ubit_lbit(u2, l, hl)
+  +e3 = KU.ubit_lbit(u3, l, hl)
+  +e4 = KU.ubit_lbit(u4, l, hl)
+  +ea = Equal.trans(Bool, KU.ubit(l, U32.or(b0, b1)),
+          Bool.or(KU.ubit(l, b0), KU.ubit(l, b1)),
+          Bool.or(Nat.is_eq(l, U32.to_nat(u0)), Nat.is_eq(l, U32.to_nat(u1))),
+          KU.ubit_or(l, b0, b1),
+          Equal.trans(Bool, Bool.or(KU.ubit(l, b0), KU.ubit(l, b1)),
+            Bool.or(Nat.is_eq(l, U32.to_nat(u0)), KU.ubit(l, b1)),
+            Bool.or(Nat.is_eq(l, U32.to_nat(u0)), Nat.is_eq(l, U32.to_nat(u1))),
+            Equal.cong(Bool, Bool, x => Bool.or(x, KU.ubit(l, b1)),
+              KU.ubit(l, b0), Nat.is_eq(l, U32.to_nat(u0)), e0),
+            Equal.cong(Bool, Bool, x => Bool.or(Nat.is_eq(l, U32.to_nat(u0)), x),
+              KU.ubit(l, b1), Nat.is_eq(l, U32.to_nat(u1)), e1)))
+  +eb23 = Equal.trans(Bool, KU.ubit(l, U32.or(b2, b3)),
+            Bool.or(KU.ubit(l, b2), KU.ubit(l, b3)),
+            Bool.or(Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3))),
+            KU.ubit_or(l, b2, b3),
+            Equal.trans(Bool, Bool.or(KU.ubit(l, b2), KU.ubit(l, b3)),
+              Bool.or(Nat.is_eq(l, U32.to_nat(u2)), KU.ubit(l, b3)),
+              Bool.or(Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3))),
+              Equal.cong(Bool, Bool, x => Bool.or(x, KU.ubit(l, b3)),
+                KU.ubit(l, b2), Nat.is_eq(l, U32.to_nat(u2)), e2),
+              Equal.cong(Bool, Bool, x => Bool.or(Nat.is_eq(l, U32.to_nat(u2)), x),
+                KU.ubit(l, b3), Nat.is_eq(l, U32.to_nat(u3)), e3)))
+  +eb = Equal.trans(Bool, KU.ubit(l, U32.or(U32.or(b2, b3), b4)),
+          Bool.or(KU.ubit(l, U32.or(b2, b3)), KU.ubit(l, b4)),
+          Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3))),
+                  Nat.is_eq(l, U32.to_nat(u4))),
+          KU.ubit_or(l, U32.or(b2, b3), b4),
+          Equal.trans(Bool, Bool.or(KU.ubit(l, U32.or(b2, b3)), KU.ubit(l, b4)),
+            Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3))),
+                    KU.ubit(l, b4)),
+            Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3))),
+                    Nat.is_eq(l, U32.to_nat(u4))),
+            Equal.cong(Bool, Bool, x => Bool.or(x, KU.ubit(l, b4)),
+              KU.ubit(l, U32.or(b2, b3)),
+              Bool.or(Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3))), eb23),
+            Equal.cong(Bool, Bool,
+              x => Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3))), x),
+              KU.ubit(l, b4), Nat.is_eq(l, U32.to_nat(u4)), e4)))
+  +eall = Equal.trans(Bool, KU.ubit(l, T.lmask5(u0, u1, u2, u3, u4)),
+            Bool.or(KU.ubit(l, U32.or(b0, b1)), KU.ubit(l, U32.or(U32.or(b2, b3), b4))),
+            Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u0)), Nat.is_eq(l, U32.to_nat(u1))),
+                    Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3))),
+                            Nat.is_eq(l, U32.to_nat(u4)))),
+            KU.ubit_or(l, U32.or(b0, b1), U32.or(U32.or(b2, b3), b4)),
+            Equal.trans(Bool,
+              Bool.or(KU.ubit(l, U32.or(b0, b1)), KU.ubit(l, U32.or(U32.or(b2, b3), b4))),
+              Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u0)), Nat.is_eq(l, U32.to_nat(u1))),
+                      KU.ubit(l, U32.or(U32.or(b2, b3), b4))),
+              Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u0)), Nat.is_eq(l, U32.to_nat(u1))),
+                      Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3))),
+                              Nat.is_eq(l, U32.to_nat(u4)))),
+              Equal.cong(Bool, Bool, x => Bool.or(x, KU.ubit(l, U32.or(U32.or(b2, b3), b4))),
+                KU.ubit(l, U32.or(b0, b1)),
+                Bool.or(Nat.is_eq(l, U32.to_nat(u0)), Nat.is_eq(l, U32.to_nat(u1))), ea),
+              Equal.cong(Bool, Bool,
+                x => Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u0)), Nat.is_eq(l, U32.to_nat(u1))), x),
+                KU.ubit(l, U32.or(U32.or(b2, b3), b4)),
+                Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3))),
+                        Nat.is_eq(l, U32.to_nat(u4))), eb)))
+  Equal.trans(Bool, KU.ubit(l, T.lmask5(u0, u1, u2, u3, u4)),
+    Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u0)), Nat.is_eq(l, U32.to_nat(u1))),
+            Bool.or(Bool.or(Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3))),
+                    Nat.is_eq(l, U32.to_nat(u4)))),
+    Nat.is_le(1n, KU.cnt(l,
+      U32.to_nat(u0) <> (U32.to_nat(u1) <> (U32.to_nat(u2) <>
+        (U32.to_nat(u3) <> (U32.to_nat(u4) <> Nil{})))))),
+    eall,
+    KU.or5_ge1(Nat.is_eq(l, U32.to_nat(u0)), Nat.is_eq(l, U32.to_nat(u1)),
+      Nat.is_eq(l, U32.to_nat(u2)), Nat.is_eq(l, U32.to_nat(u3)),
+      Nat.is_eq(l, U32.to_nat(u4))))
+
+def KU.ubit_or_pair(+l: Nat, +x1: U32, +x2: U32, +b1: Bool, +b2: Bool,
+    +e1: {KU.ubit(l, x1) == b1 : Bool}, +e2: {KU.ubit(l, x2) == b2 : Bool}) ->
+  {KU.ubit(l, U32.or(x1, x2)) == Bool.or(b1, b2) : Bool}:
+  Equal.trans(Bool, KU.ubit(l, U32.or(x1, x2)),
+    Bool.or(KU.ubit(l, x1), KU.ubit(l, x2)), Bool.or(b1, b2),
+    KU.ubit_or(l, x1, x2),
+    Equal.trans(Bool, Bool.or(KU.ubit(l, x1), KU.ubit(l, x2)),
+      Bool.or(b1, KU.ubit(l, x2)), Bool.or(b1, b2),
+      Equal.cong(Bool, Bool, z => Bool.or(z, KU.ubit(l, x2)), KU.ubit(l, x1), b1, e1),
+      Equal.cong(Bool, Bool, z => Bool.or(b1, z), KU.ubit(l, x2), b2, e2)))
+
+def KU.ubit_and_pair(+l: Nat, +x1: U32, +x2: U32, +b1: Bool, +b2: Bool,
+    +e1: {KU.ubit(l, x1) == b1 : Bool}, +e2: {KU.ubit(l, x2) == b2 : Bool}) ->
+  {KU.ubit(l, U32.and(x1, x2)) == Bool.and(b1, b2) : Bool}:
+  Equal.trans(Bool, KU.ubit(l, U32.and(x1, x2)),
+    Bool.and(KU.ubit(l, x1), KU.ubit(l, x2)), Bool.and(b1, b2),
+    KU.ubit_and(l, x1, x2),
+    Equal.trans(Bool, Bool.and(KU.ubit(l, x1), KU.ubit(l, x2)),
+      Bool.and(b1, KU.ubit(l, x2)), Bool.and(b1, b2),
+      Equal.cong(Bool, Bool, z => Bool.and(z, KU.ubit(l, x2)), KU.ubit(l, x1), b1, e1),
+      Equal.cong(Bool, Bool, z => Bool.and(b1, z), KU.ubit(l, x2), b2, e2)))
+
+def KU.ubit_ldup5(+u0: U32, +u1: U32, +u2: U32, +u3: U32, +u4: U32, +l: Nat,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool}) ->
+  {KU.ubit(l, T.ldup5(u0, u1, u2, u3, u4))
+   == Nat.is_le(2n, KU.cnt(l,
+        U32.to_nat(u0) <> (U32.to_nat(u1) <> (U32.to_nat(u2) <>
+          (U32.to_nat(u3) <> (U32.to_nat(u4) <> Nil{})))))) : Bool}:
+  +b0 = T.lbit(u0)
+  +b1 = T.lbit(u1)
+  +b2 = T.lbit(u2)
+  +b3 = T.lbit(u3)
+  +b4 = T.lbit(u4)
+  +q0 = Nat.is_eq(l, U32.to_nat(u0))
+  +q1 = Nat.is_eq(l, U32.to_nat(u1))
+  +q2 = Nat.is_eq(l, U32.to_nat(u2))
+  +q3 = Nat.is_eq(l, U32.to_nat(u3))
+  +q4 = Nat.is_eq(l, U32.to_nat(u4))
+  +e0 = KU.ubit_lbit(u0, l, hl)
+  +e1 = KU.ubit_lbit(u1, l, hl)
+  +e2 = KU.ubit_lbit(u2, l, hl)
+  +e3 = KU.ubit_lbit(u3, l, hl)
+  +e4 = KU.ubit_lbit(u4, l, hl)
+  +p01 = KU.ubit_and_pair(l, b0, b1, q0, q1, e0, e1)
+  +p02 = KU.ubit_and_pair(l, b0, b2, q0, q2, e0, e2)
+  +p03 = KU.ubit_and_pair(l, b0, b3, q0, q3, e0, e3)
+  +p04 = KU.ubit_and_pair(l, b0, b4, q0, q4, e0, e4)
+  +p12 = KU.ubit_and_pair(l, b1, b2, q1, q2, e1, e2)
+  +p13 = KU.ubit_and_pair(l, b1, b3, q1, q3, e1, e3)
+  +p14 = KU.ubit_and_pair(l, b1, b4, q1, q4, e1, e4)
+  +p23 = KU.ubit_and_pair(l, b2, b3, q2, q3, e2, e3)
+  +p24 = KU.ubit_and_pair(l, b2, b4, q2, q4, e2, e4)
+  +p34 = KU.ubit_and_pair(l, b3, b4, q3, q4, e3, e4)
+  +g1 = KU.ubit_or_pair(l, U32.and(b0, b1), U32.and(b0, b2),
+          Bool.and(q0, q1), Bool.and(q0, q2), p01, p02)
+  +g2 = KU.ubit_or_pair(l, U32.and(b0, b3), U32.and(b0, b4),
+          Bool.and(q0, q3), Bool.and(q0, q4), p03, p04)
+  +g12 = KU.ubit_or_pair(l, U32.or(U32.and(b0, b1), U32.and(b0, b2)),
+           U32.or(U32.and(b0, b3), U32.and(b0, b4)),
+           Bool.or(Bool.and(q0, q1), Bool.and(q0, q2)),
+           Bool.or(Bool.and(q0, q3), Bool.and(q0, q4)), g1, g2)
+  +g3 = KU.ubit_or_pair(l, U32.and(b1, b2), U32.and(b1, b3),
+          Bool.and(q1, q2), Bool.and(q1, q3), p12, p13)
+  +g4 = KU.ubit_or_pair(l, U32.and(b1, b4), U32.and(b2, b3),
+          Bool.and(q1, q4), Bool.and(q2, q3), p14, p23)
+  +g34 = KU.ubit_or_pair(l, U32.or(U32.and(b1, b2), U32.and(b1, b3)),
+           U32.or(U32.and(b1, b4), U32.and(b2, b3)),
+           Bool.or(Bool.and(q1, q2), Bool.and(q1, q3)),
+           Bool.or(Bool.and(q1, q4), Bool.and(q2, q3)), g3, g4)
+  +g5 = KU.ubit_or_pair(l, U32.and(b2, b4), U32.and(b3, b4),
+          Bool.and(q2, q4), Bool.and(q3, q4), p24, p34)
+  +g345 = KU.ubit_or_pair(l,
+            U32.or(U32.or(U32.and(b1, b2), U32.and(b1, b3)),
+                   U32.or(U32.and(b1, b4), U32.and(b2, b3))),
+            U32.or(U32.and(b2, b4), U32.and(b3, b4)),
+            Bool.or(Bool.or(Bool.and(q1, q2), Bool.and(q1, q3)),
+                    Bool.or(Bool.and(q1, q4), Bool.and(q2, q3))),
+            Bool.or(Bool.and(q2, q4), Bool.and(q3, q4)), g34, g5)
+  +gall = KU.ubit_or_pair(l,
+            U32.or(U32.or(U32.and(b0, b1), U32.and(b0, b2)),
+                   U32.or(U32.and(b0, b3), U32.and(b0, b4))),
+            U32.or(U32.or(U32.or(U32.and(b1, b2), U32.and(b1, b3)),
+                          U32.or(U32.and(b1, b4), U32.and(b2, b3))),
+                   U32.or(U32.and(b2, b4), U32.and(b3, b4))),
+            Bool.or(Bool.or(Bool.and(q0, q1), Bool.and(q0, q2)),
+                    Bool.or(Bool.and(q0, q3), Bool.and(q0, q4))),
+            Bool.or(Bool.or(Bool.or(Bool.and(q1, q2), Bool.and(q1, q3)),
+                            Bool.or(Bool.and(q1, q4), Bool.and(q2, q3))),
+                    Bool.or(Bool.and(q2, q4), Bool.and(q3, q4))), g12, g345)
+  Equal.trans(Bool, KU.ubit(l, T.ldup5(u0, u1, u2, u3, u4)),
+    KU.dup5_bool(q0, q1, q2, q3, q4),
+    Nat.is_le(2n, KU.cnt(l,
+      U32.to_nat(u0) <> (U32.to_nat(u1) <> (U32.to_nat(u2) <>
+        (U32.to_nat(u3) <> (U32.to_nat(u4) <> Nil{})))))),
+    gall, KU.dup5_ge2(q0, q1, q2, q3, q4))
+
+# --- 2-bit word lemma for `K.brmask` ---
+
+def KU.word_and_self(+n: Nat, +w: Word(n)) ->
+  {Word.and(n, w, w) == w : Word(n)}:
+  match n:
+    case 0n:
+      match w:
+        case WNil{}:
+          {==}
+    case 1n+p:
+      match w:
+        case WCon{b, +t}:
+          match b:
+            case True{}:
+              Equal.cong(Word(p), Word(1n+p), x => WCon{True{}, x},
+                Word.and(p, t, t), t, KU.word_and_self(p, t))
+            case False{}:
+              Equal.cong(Word(p), Word(1n+p), x => WCon{False{}, x},
+                Word.and(p, t, t), t, KU.word_and_self(p, t))
+
+# `Word.sub(1+p, WCon{False, t}, pow2_word(0, 1+p))` borrows into `t`:
+# `Word.adc(1+p, WCon{False, t}, WCon{True, zero(p)}, True, True)
+#   = WCon{True, Word.adc(p, t, zero(p), True, False)}`
+# Wait: `Word.adc(p, t, zero(p), True, False)` is `t - 1` (`Word.sub(p, t, pow2_word(0, p))`)!
+def KU.sub1_eq_borrow(+n: Nat, +w: Word(n)) ->
+  {Word.adc(n, w, Word.zero(n), True{}, False{})
+   == Word.adc(n, w, Arr.Arr.pow2_word(0n, n), True{}, True{}) : Word(n)}:
+  match n:
+    case 0n:
+      match w:
+        case WNil{}:
+          {==}
+    case 1n+p:
+      match w:
+        case WCon{b, t}:
+          match b:
+            case True{}:
+              {==}
+            case False{}:
+              {==}
+
+def KU.word_tail(+m: Nat, w: Word(1n+m)) -> Word(m):
+  match w:
+    case WCon{_, r}:
+      r
+
+def KU.u32_word(u: U32) -> Word(32n):
+  match u:
+    case U32{w}:
+      w
+
+def KU.two_bits_tail_zero(+m: Nat, +t: Word(m), +p: Nat, +q: Nat,
+    +hne: {Nat.is_eq(p, q) == False{} : Bool},
+    +hp: {KU.wbit(1n+m, p, WCon{True{}, t}) == True{} : Bool},
+    +hq: {KU.wbit(1n+m, q, WCon{True{}, t}) == True{} : Bool},
+    +et0: {t == Word.zero(m) : Word(m)}) -> Empty:
+  match p q:
+    case 0n 0n:
+      Logic.Proof.true_ne_false(hne)
+    case 0n 1n+qp:
+      Logic.Proof.false_ne_true(
+        Equal.trans(Bool, False{}, KU.wbit(m, qp, Word.zero(m)), True{},
+          Equal.sym(Bool, KU.wbit(m, qp, Word.zero(m)), False{},
+            KU.wbit_zero(m, qp)),
+          Equal.trans(Bool, KU.wbit(m, qp, Word.zero(m)), KU.wbit(m, qp, t), True{},
+            Equal.cong(Word(m), Bool, x => KU.wbit(m, qp, x),
+              Word.zero(m), t, Equal.sym(Word(m), t, Word.zero(m), et0)), hq)))
+    case 1n+pp _:
+      Logic.Proof.false_ne_true(
+        Equal.trans(Bool, False{}, KU.wbit(m, pp, Word.zero(m)), True{},
+          Equal.sym(Bool, KU.wbit(m, pp, Word.zero(m)), False{},
+            KU.wbit_zero(m, pp)),
+          Equal.trans(Bool, KU.wbit(m, pp, Word.zero(m)), KU.wbit(m, pp, t), True{},
+            Equal.cong(Word(m), Bool, x => KU.wbit(m, pp, x),
+              Word.zero(m), t, Equal.sym(Word(m), t, Word.zero(m), et0)), hp)))
+
+# If `w` has two distinct bits `p != q` set (`True`), then `w & (w - 1) != 0`.
+def KU.two_bits_sub1_ne_zero(+n: Nat, +w: Word(n), +p: Nat, +q: Nat,
+    +hne: {Nat.is_eq(p, q) == False{} : Bool},
+    +hp: {KU.wbit(n, p, w) == True{} : Bool},
+    +hq: {KU.wbit(n, q, w) == True{} : Bool},
+    +hz: {Word.and(n, w, Word.sub(n, w, Arr.Arr.pow2_word(0n, n)))
+          == Word.zero(n) : Word(n)}) -> Empty:
+  match n:
+    case 0n:
+      Logic.Proof.false_ne_true(hp)
+    case 1n+m:
+      match w:
+        case WCon{b, +t}:
+          match b:
+            case True{}:
+              +esub : {Word.adc(m, t, Word.zero(m), True{}, True{}) == t : Word(m)} =
+                FA.FA.adc_zero(m, t)
+              +et0 : {t == Word.zero(m) : Word(m)} =
+                Equal.trans(Word(m), t, Word.and(m, t, t), Word.zero(m),
+                  Equal.sym(Word(m), Word.and(m, t, t), t, KU.word_and_self(m, t)),
+                  Equal.trans(Word(m), Word.and(m, t, t),
+                    Word.and(m, t, Word.adc(m, t, Word.zero(m), True{}, True{})),
+                    Word.zero(m),
+                    Equal.cong(Word(m), Word(m), x => Word.and(m, t, x),
+                      t, Word.adc(m, t, Word.zero(m), True{}, True{}),
+                      Equal.sym(Word(m), Word.adc(m, t, Word.zero(m), True{}, True{}),
+                        t, esub)),
+                    Equal.cong(Word(1n+m), Word(m), x => KU.word_tail(m, x),
+                      Word.and(1n+m, WCon{True{}, t},
+                        Word.sub(1n+m, WCon{True{}, t}, Arr.Arr.pow2_word(0n, 1n+m))),
+                      Word.zero(1n+m), hz)))
+              KU.two_bits_tail_zero(m, t, p, q, hne, hp, hq, et0)
+            case False{}:
+              match p q:
+                case 0n _:
+                  Logic.Proof.false_ne_true(hp)
+                case 1n+_ 0n:
+                  Logic.Proof.false_ne_true(hq)
+                case 1n+pp 1n+qp:
+                  +htail : {Word.and(m, t, Word.adc(m, t, Word.zero(m), True{}, False{}))
+                            == Word.zero(m) : Word(m)} =
+                    Equal.cong(Word(1n+m), Word(m), x => KU.word_tail(m, x),
+                      Word.and(1n+m, WCon{False{}, t},
+                        Word.sub(1n+m, WCon{False{}, t}, Arr.Arr.pow2_word(0n, 1n+m))),
+                      Word.zero(1n+m), hz)
+                  +htz : {Word.and(m, t, Word.sub(m, t, Arr.Arr.pow2_word(0n, m)))
+                          == Word.zero(m) : Word(m)} =
+                    Equal.trans(Word(m),
+                      Word.and(m, t, Word.sub(m, t, Arr.Arr.pow2_word(0n, m))),
+                      Word.and(m, t, Word.adc(m, t, Word.zero(m), True{}, False{})),
+                      Word.zero(m),
+                      Equal.cong(Word(m), Word(m), x => Word.and(m, t, x),
+                        Word.sub(m, t, Arr.Arr.pow2_word(0n, m)),
+                        Word.adc(m, t, Word.zero(m), True{}, False{}),
+                        Equal.sym(Word(m),
+                          Word.adc(m, t, Word.zero(m), True{}, False{}),
+                          Word.sub(m, t, Arr.Arr.pow2_word(0n, m)),
+                          KU.sub1_eq_borrow(m, t))),
+                      htail)
+                  KU.two_bits_sub1_ne_zero(m, t, pp, qp, hne, hp, hq, htz)
+
+def KU.two_bits_u32_absurd(+a: U32, +l: Nat, +l2: Nat,
+    +hne: {Nat.is_eq(l, l2) == False{} : Bool},
+    +h1: {KU.ubit(l, a) == True{} : Bool},
+    +h2: {KU.ubit(l2, a) == True{} : Bool},
+    +hz: {U32.and(a, U32.sub(a, 1)) == 0 : U32}) -> Empty:
+  match a:
+    case U32{wa}:
+      KU.two_bits_sub1_ne_zero(32n, wa, l, l2, hne, h1, h2,
+        Equal.cong(U32, Word(32n), KU.u32_word,
+          U32.and(U32{wa}, U32.sub(U32{wa}, 1)), 0, hz))
+
+def KU.ubit_brmask_go(+a: U32, +l: Nat, +l2: Nat, b: Bool,
+    +eb: {b == U32.is_eq(U32.and(a, U32.sub(a, 1)), 0) : Bool},
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool},
+    +hne: {Nat.is_eq(l, l2) == False{} : Bool},
+    +h2: {KU.ubit(l2, a) == True{} : Bool}) ->
+  {KU.ubit(l, A.sel(FA.FA.b01(b), U32.xor(a, K.maxu()), K.maxu())) == True{} : Bool}:
+  match b:
+    case False{}:
+      +esf : {A.sel(0, U32.xor(a, K.maxu()), K.maxu()) == K.maxu() : U32} =
+        FA.FA.sel_false(U32.xor(a, K.maxu()), K.maxu())
+      Equal.trans(Bool, KU.ubit(l, A.sel(0, U32.xor(a, K.maxu()), K.maxu())),
+        KU.ubit(l, K.maxu()), True{},
+        Equal.cong(U32, Bool, u => KU.ubit(l, u),
+          A.sel(0, U32.xor(a, K.maxu()), K.maxu()), K.maxu(), esf),
+        KU.ubit_maxu(l, hl))
+    case True{}:
+      +hz : {U32.and(a, U32.sub(a, 1)) == 0 : U32} =
+        Arr.Arr.u32_is_eq_true(U32.and(a, U32.sub(a, 1)), 0,
+          Equal.sym(Bool, True{}, U32.is_eq(U32.and(a, U32.sub(a, 1)), 0), eb))
+      +hf : {KU.ubit(l, a) == False{} : Bool} =
+        FbProof.BoolProof.false_of_not_true(KU.ubit(l, a),
+          h1 => KU.two_bits_u32_absurd(a, l, l2, hne, h1, h2, hz))
+      +est : {A.sel(1, U32.xor(a, K.maxu()), K.maxu())
+              == U32.xor(a, K.maxu()) : U32} =
+        FA.FA.sel_true(U32.xor(a, K.maxu()), K.maxu())
+      +econg : {KU.ubit(l, A.sel(1, U32.xor(a, K.maxu()), K.maxu()))
+                == KU.ubit(l, U32.xor(a, K.maxu())) : Bool} =
+        Equal.cong(U32, Bool, u => KU.ubit(l, u),
+          A.sel(1, U32.xor(a, K.maxu()), K.maxu()), U32.xor(a, K.maxu()), est)
+      Equal.trans(Bool,
+        KU.ubit(l, A.sel(1, U32.xor(a, K.maxu()), K.maxu())),
+        Bool.not(KU.ubit(l, a)), True{},
+        Equal.trans(Bool,
+          KU.ubit(l, A.sel(1, U32.xor(a, K.maxu()), K.maxu())),
+          KU.ubit(l, U32.xor(a, K.maxu())), Bool.not(KU.ubit(l, a)),
+          econg, KU.ubit_not(l, a, hl)),
+        Equal.cong(Bool, Bool, x => Bool.not(x), KU.ubit(l, a), False{}, hf))
+
+# If `a` has some bit `l2 != l` set (`True`), then bit `l` of `K.brmask(a)` is `True`!
+def KU.ubit_brmask_of_other(+a: U32, +l: Nat, +l2: Nat,
+    +hl: {Nat.is_lt(l, 32n) == True{} : Bool},
+    +hne: {Nat.is_eq(l, l2) == False{} : Bool},
+    +h2: {KU.ubit(l2, a) == True{} : Bool}) ->
+  {KU.ubit(l, K.brmask(a)) == True{} : Bool}:
+  +eeq : {A.eq01(U32.and(a, U32.sub(a, 1)), 0)
+          == FA.FA.b01(U32.is_eq(U32.and(a, U32.sub(a, 1)), 0)) : U32} =
+    FA.FA.eq01_eq(U32.and(a, U32.sub(a, 1)), 0)
+  Equal.trans(Bool, KU.ubit(l, K.brmask(a)),
+    KU.ubit(l, A.sel(FA.FA.b01(U32.is_eq(U32.and(a, U32.sub(a, 1)), 0)),
+                     U32.xor(a, K.maxu()), K.maxu())),
+    True{},
+    Equal.cong(U32, Bool,
+      f => KU.ubit(l, A.sel(f, U32.xor(a, K.maxu()), K.maxu())),
+      A.eq01(U32.and(a, U32.sub(a, 1)), 0),
+      FA.FA.b01(U32.is_eq(U32.and(a, U32.sub(a, 1)), 0)), eeq),
+    KU.ubit_brmask_go(a, l, l2, U32.is_eq(U32.and(a, U32.sub(a, 1)), 0),
+      {==}, hl, hne, h2))
