@@ -11493,3 +11493,120 @@ def KU.postView(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +k: U32) ->
 def KU.FinishGoal(a: Array<U32>, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
     +k: U32) -> Data:
   {EV.EV.view(a) == KU.postView(t, pr, c, gg, k) : EV.EV.Tr}
+
+# ---------------------------------------------------------------------------
+# Section 16: the class bound follows from the result-cell value
+# ---------------------------------------------------------------------------
+#
+# The remaining loop obligation is to show `k_upper` writes `KU.resPrOf(S, k)`.
+# Once that cell value is known, the reference bound of Section 5 applies.
+
+def KU.classes_le_of_res(+w: +List<Nat>, +S: +List<+List<Nat>>, +k: U32,
+    +res: U32,
+    +hw: {KU.word5_ok(w) == True{} : Bool},
+    +hSa: {KU.all_lt32(S) == True{} : Bool},
+    +hSl: {KU.all_len5(S) == True{} : Bool},
+    +hk: {Nat.is_le(List.length(&2, +List<Nat>, S), U32.to_nat(k)) == True{}
+         : Bool},
+    +hres: {res == KU.resPrOf(S, k) : U32}) ->
+  {Nat.is_le(KU.classes(w, S), U32.to_nat(res)) == True{} : Bool}:
+  +hcode = KU.classes_le_code_min(w, S, k, hw, hSa, hSl, hk)
+  +eunfold = KU.resPrOf_unfold(S, k)
+  +ecode : {KU.resPrOf(S, k)
+            == U32.min(U32.min(
+                 U32.mul(U32.mul(U32.mul(U32.mul(
+                   KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),
+                     KU.prof_bu(S),KU.prof_cd(S)),
+                   KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),
+                     KU.prof_bu(S),KU.prof_cd(S))),
+                   KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),
+                     KU.prof_bu(S),KU.prof_cd(S))),
+                   KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),
+                     KU.prof_bu(S),KU.prof_cd(S))),
+                   KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),
+                     KU.prof_bu(S),KU.prof_cd(S))),
+                 k), 243) : U32} =
+    eunfold
+  +eres : {res
+           == U32.min(U32.min(
+                U32.mul(U32.mul(U32.mul(U32.mul(
+                  KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),
+                    KU.prof_bu(S),KU.prof_cd(S)),
+                  KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),
+                    KU.prof_bu(S),KU.prof_cd(S))),
+                  KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),
+                    KU.prof_bu(S),KU.prof_cd(S))),
+                  KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),
+                    KU.prof_bu(S),KU.prof_cd(S))),
+                  KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),
+                    KU.prof_bu(S),KU.prof_cd(S))),
+                k), 243) : U32} =
+    Equal.trans(U32, res, KU.resPrOf(S, k),
+      U32.min(U32.min(
+        U32.mul(U32.mul(U32.mul(U32.mul(
+          KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),
+            KU.prof_bu(S),KU.prof_cd(S)),
+          KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+        k), 243), hres, ecode)
+  +etn : {U32.to_nat(res)
+          == U32.to_nat(U32.min(U32.min(
+               U32.mul(U32.mul(U32.mul(U32.mul(
+                 KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),
+                   KU.prof_bu(S),KU.prof_cd(S)),
+                 KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),
+                   KU.prof_bu(S),KU.prof_cd(S))),
+                 KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),
+                   KU.prof_bu(S),KU.prof_cd(S))),
+                 KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),
+                   KU.prof_bu(S),KU.prof_cd(S))),
+                 KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),
+                   KU.prof_bu(S),KU.prof_cd(S))),
+               k), 243)) : Nat} =
+    Equal.cong(U32, Nat, U32.to_nat, res,
+      U32.min(U32.min(
+        U32.mul(U32.mul(U32.mul(U32.mul(
+          KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),
+            KU.prof_bu(S),KU.prof_cd(S)),
+          KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+        k), 243), eres)
+  NatProof.Nat.is_le_eq_r(KU.classes(w, S),
+    U32.to_nat(U32.min(U32.min(
+      U32.mul(U32.mul(U32.mul(U32.mul(
+        KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),
+          KU.prof_bu(S),KU.prof_cd(S)),
+        KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),
+          KU.prof_bu(S),KU.prof_cd(S))),
+        KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),
+          KU.prof_bu(S),KU.prof_cd(S))),
+        KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),
+          KU.prof_bu(S),KU.prof_cd(S))),
+        KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),
+          KU.prof_bu(S),KU.prof_cd(S))),
+      k), 243)), U32.to_nat(res), Equal.sym(Nat, U32.to_nat(res),
+      U32.to_nat(U32.min(U32.min(
+        U32.mul(U32.mul(U32.mul(U32.mul(
+          KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),
+            KU.prof_bu(S),KU.prof_cd(S)),
+          KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+        k), 243)), etn), hcode)
