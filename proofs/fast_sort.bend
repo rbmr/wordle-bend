@@ -5432,13 +5432,14 @@ def PS.outside(+x: U32, +base: U32, cnt: Nat) -> Bool:
 # The result of the insertion: the tuple list of the first `1+j` tuples is the
 # pure insertion, the outside cell `x` is unchanged, and the tuple of the slot
 # after those tuples is the one the run started from.
-def PS.InsRes(+j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32, +kg: U32,
-    +base: U32, +x: U32, +m0: EV.EV.Tr, r: Array<U32>) -> Type:
+def PS.InsRes(+d: Nat, +j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32,
+    +kg: U32, +base: U32, +x: U32, +m0: EV.EV.Tr, r: Array<U32>) -> Type:
   {PS.tris(EV.EV.view(r), base, 1n+j) == PS.ins(T{klb, kex, kg}, xs)
    : +List<PS.Tri>} &
   {EV.EV.vget(EV.EV.view(r), x) == EV.EV.vget(m0, x) : U32} &
   {PS.tri_at(EV.EV.view(r), base, U32.from_nat(1n+j))
-   == PS.tri_at(m0, base, U32.from_nat(1n+j)) : PS.Tri}
+   == PS.tri_at(m0, base, U32.from_nat(1n+j)) : PS.Tri} &
+  EV.EV.TDepth(d, EV.EV.view(r))
 
 # ---------------------------------------------------------------------------
 # The three cells of one slot
@@ -5718,10 +5719,10 @@ def PS.out_ne(+d: Nat, +base: U32, +cnt: Nat, +kn: Nat, +i: U32, +B: Nat,
 # `PS.ins_write5` and the frame at one outside cell.
 
 # The result type of the insertion, as a named type family over the array.
-def PS.InsSigma(+j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32,
+def PS.InsSigma(+d: Nat, +j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32,
     +kg: U32, +base: U32, +x: U32, +m0: EV.EV.Tr) -> Type:
   Sigma<&1, &1, Array<U32>, r =>
-    PS.InsRes(j, xs, klb, kex, kg, base, x, m0, r)>
+    PS.InsRes(d, j, xs, klb, kex, kg, base, x, m0, r)>
 
 # Write a whole tuple with three writes, handing back the view equality.
 def PS.set3_use(-ResT: Type, a: Array<U32>, +i: U32, +y: PS.Tri,
@@ -5746,16 +5747,17 @@ def PS.set3_use(-ResT: Type, a: Array<U32>, +i: U32, +y: PS.Tri,
                   U32.inc(i), PS.xp(y)), U32.inc(U32.inc(i)), PS.gi(y)),
                 PS.vset3(m, i, y), ev3, {==})))))
 
-def PS.mkInsRes(+j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32,
+def PS.mkInsRes(+d: Nat, +j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32,
     +kg: U32, +base: U32, +x: U32, +m0: EV.EV.Tr, r: Array<U32>,
     el: {PS.tris(EV.EV.view(r), base, 1n+j) == PS.ins(T{klb, kex, kg}, xs)
          : +List<PS.Tri>},
     ef: {EV.EV.vget(EV.EV.view(r), x) == EV.EV.vget(m0, x) : U32},
     et: {PS.tri_at(EV.EV.view(r), base, U32.from_nat(1n+j))
-         == PS.tri_at(m0, base, U32.from_nat(1n+j)) : PS.Tri}) ->
+         == PS.tri_at(m0, base, U32.from_nat(1n+j)) : PS.Tri},
+    ht: EV.EV.TDepth(d, EV.EV.view(r))) ->
   Sigma<&1, &1, Array<U32>, q =>
-    PS.InsRes(j, xs, klb, kex, kg, base, x, m0, q)>:
-  (r, (el, (ef, et)))
+    PS.InsRes(d, j, xs, klb, kex, kg, base, x, m0, q)>:
+  (r, (el, (ef, (et, ht))))
 
 def PS.ins_p5(+d: Nat, +m: EV.EV.Tr, +hd: EV.EV.TDepth(d, m),
     a: Array<U32>, +ev: {EV.EV.view(a) == m : EV.EV.Tr}, +v: U32,
@@ -5795,7 +5797,7 @@ def PS.ins_p5(+d: Nat, +m: EV.EV.Tr, +hd: EV.EV.TDepth(d, m),
           x) == False{} : Bool},
     +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool}) ->
   Sigma<&1, &1, Array<U32>, r =>
-    PS.InsRes(j, xs, klb, kex, kg, base, x, m0, r)>:
+    PS.InsRes(d, j, xs, klb, kex, kg, base, x, m0, r)>:
   +key : PS.Tri = T{klb, kex, kg}
   +dst : U32 = U32.add(base, U32.mul(U32.from_nat(kn), 3))
   +B : Nat = Nat.add(U32.to_nat(base), Nat.mul(kn, 3n))
@@ -5809,7 +5811,7 @@ def PS.ins_p5(+d: Nat, +m: EV.EV.Tr, +hd: EV.EV.TDepth(d, m),
     PS.slot2_zf(d, dst, B, hlt, hd30, hz0, ei, hkb)
   +hknlt : {Nat.is_lt(kn, 1n+j) == True{} : Bool} =
     hknx
-  PS.set3_use(PS.InsSigma(j, xs, klb, kex, kg, base, x, m0),
+  PS.set3_use(PS.InsSigma(d, j, xs, klb, kex, kg, base, x, m0),
     a, dst, key, m, ev,
     b3 => evk =>
       +ekk : {EV.EV.view(b3) == PS.vset3(m, dst, key) : EV.EV.Tr} = evk
@@ -5852,13 +5854,19 @@ def PS.ins_p5(+d: Nat, +m: EV.EV.Tr, +hd: EV.EV.TDepth(d, m),
             PS.tf_hi(d, m, base, j, kn, dst, key, p, B, hd, hlt, hd30, hzb,
               hp, hcnt, h3n, hbn, hkb, ei, {==}, hknx),
             etf))
-      res = PS.mkInsRes(j, xs, klb, kex, kg, base, x, m0, b3, el2, ef, etf)
+      +htf : EV.EV.TDepth(d, EV.EV.view(b3)) =
+        %Equal.sym(EV.EV.Tr, EV.EV.view(b3), PS.vset3(m, dst, key), ekk)
+          : EV.EV.TDepth(d, _)
+        PS.vset3_depth(d, m, dst, key, hd)
+      res = PS.mkInsRes(d, j, xs, klb, kex, kg, base, x, m0, b3, el2, ef,
+        etf, htf)
       res)
 
 # The result type of a read: the array pair together with the insertion result.
-def PS.InsPR(+j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32, +kg: U32,
-    +base: U32, +x: U32, +m0: EV.EV.Tr) -> (Array<U32> & U32) -> Type:
-  q => PS.InsSigma(j, xs, klb, kex, kg, base, x, m0)
+def PS.InsPR(+d: Nat, +j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32,
+    +kg: U32, +base: U32, +x: U32, +m0: EV.EV.Tr) ->
+    (Array<U32> & U32) -> Type:
+  q => PS.InsSigma(d, j, xs, klb, kex, kg, base, x, m0)
 
 # A position below the written one is unchanged by `PS.upd`.
 def PS.nth_upd_lt(k: Nat, xs: +List<PS.Tri>, +y: PS.Tri, i: Nat,
@@ -5995,17 +6003,18 @@ def PS.sneed(p: PS.Ph, kn: Nat) -> Nat:
 def PS.InsG(+fuel: Nat, +p: PS.Ph, +k: U32, +klb: U32, +kex: U32, +kg: U32,
     +base: U32, +plb: U32, +pex: U32, +pg: U32, -rp: Array<U32> & U32,
     r: Array<U32>, +j: Nat, +xs: +List<PS.Tri>, +x: U32,
-    +m0: EV.EV.Tr) -> Type:
+    +m0: EV.EV.Tr, +d: Nat) -> Type:
   {r == P.ins_go(fuel, PS.ph(p), k, klb, kex, kg, base, plb, pex, pg, rp)
    : Array<U32>} &
-  PS.InsRes(j, xs, klb, kex, kg, base, x, m0, r)
+  PS.InsRes(d, j, xs, klb, kex, kg, base, x, m0, r)
 
 # The same statement over the array the run hands back.
 def PS.GenS(+fuel: Nat, +p: PS.Ph, +k: U32, +klb: U32, +kex: U32, +kg: U32,
     +base: U32, +plb: U32, +pex: U32, +pg: U32, -rp: Array<U32> & U32,
-    +j: Nat, +xs: +List<PS.Tri>, +x: U32, +m0: EV.EV.Tr) -> Type:
+    +j: Nat, +xs: +List<PS.Tri>, +x: U32, +m0: EV.EV.Tr, +d: Nat) -> Type:
   Sigma<&1, &1, Array<U32>, r =>
-    PS.InsG(fuel, p, k, klb, kex, kg, base, plb, pex, pg, rp, r, j, xs, x, m0)>
+    PS.InsG(fuel, p, k, klb, kex, kg, base, plb, pex, pg, rp, r, j, xs, x,
+      m0, d)>
 
 # The slot before the key's, as a Nat: `kn - 1` with the zero saturating. It is
 # a def so that a `kn` known to be a successor reduces to its predecessor.
@@ -6182,8 +6191,8 @@ def PS.need_pos(p: PS.Ph, +kn: Nat) ->
 def PS.ins_halt(+p: PS.Ph, +k: U32, +klb: U32, +kex: U32, +kg: U32,
     +base: U32, +plb: U32, +pex: U32, +pg: U32, a: Array<U32>, +v: U32,
     +j: Nat, +xs: +List<PS.Tri>, +x: U32, +m0: EV.EV.Tr, +kn: Nat,
-    +hb: {Nat.is_le(PS.sneed(p, kn), 0n) == True{} : Bool}) ->
-  PS.GenS(0n, p, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0):
+    +hb: {Nat.is_le(PS.sneed(p, kn), 0n) == True{} : Bool}, +d: Nat) ->
+  PS.GenS(0n, p, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d):
   +e0 : {PS.sneed(p, kn) == 0n : Nat} =
     NatProof.Nat.eq_zero_of_le_zero(PS.sneed(p, kn), hb)
   +hp : {Nat.is_lt(0n, PS.sneed(p, kn)) == True{} : Bool} = PS.need_pos(p, kn)
@@ -6193,7 +6202,7 @@ def PS.ins_halt(+p: PS.Ph, +k: U32, +klb: U32, +kex: U32, +kg: U32,
         Equal.sym(Nat, PS.sneed(p, kn), 0n, e0)),
       hp)
   Empty.absurd(
-    PS.GenS(0n, p, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0),
+    PS.GenS(0n, p, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d),
     Logic.Proof.false_ne_true(hz))
 
 # The frame of a tuple write, with the three apartness facts in the shape
@@ -6255,7 +6264,7 @@ def PS.p5_code(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
     +hout: {PS.outside(x, base, 1n+j) == True{} : Bool},
     +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool}) ->
   PS.GenS(1n+f, P5{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x,
-    m0):
+    m0, d):
   Arr.DPair{+ev, +r1} = inv
   Arr.DPair{+hl, +etf} = r1
   +key : PS.Tri = T{klb, kex, kg}
@@ -6282,17 +6291,17 @@ def PS.p5_code(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
       {==}, hknx, {==}, hout)
   TW.TW.set_use(
     q => PS.GenS(1n+f, P5{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j,
-      xs, x, m0),
+      xs, x, m0, d),
     a, dst, klb, m, ev,
     b1 => e1 => ev1 =>
       TW.TW.set_use(
         q => PS.GenS(1n+f, P5{}, k, klb, kex, kg, base, plb, pex, pg, (a, v),
-          j, xs, x, m0),
+          j, xs, x, m0, d),
         b1, U32.inc(dst), kex, EV.EV.vset(m, dst, klb), ev1,
         b2 => e2 => ev2 =>
           TW.TW.set_use(
             q => PS.GenS(1n+f, P5{}, k, klb, kex, kg, base, plb, pex, pg,
-              (a, v), j, xs, x, m0),
+              (a, v), j, xs, x, m0, d),
             b2, U32.inc(U32.inc(dst)), kg,
             EV.EV.vset(EV.EV.vset(m, dst, klb), U32.inc(dst), kex), ev2,
             b3 => e3 => ev3 =>
@@ -6378,7 +6387,11 @@ def PS.p5_code(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
                     PS.tf_hi(d, m, base, j, kn, dst, key, p, B, hd, hlt, hd30,
                       hzb, hp, hcnt, h3n, hbn, hkb, ei, {==}, hknx),
                     etf))
-              (b3, (ecode, (el2, (ef, etf2)))))))
+              +htf2 : EV.EV.TDepth(d, EV.EV.view(b3)) =
+                %Equal.sym(EV.EV.Tr, EV.EV.view(b3),
+                  PS.vset3(m, dst, key), evk) : EV.EV.TDepth(d, _)
+                PS.vset3_depth(d, m, dst, key, hd)
+              (b3, (ecode, (el2, (ef, (etf2, htf2))))))))
 
 # ---------------------------------------------------------------------------
 # Steps of the phase machine
@@ -6391,14 +6404,14 @@ def PS.p5_code(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
 # A step's result, carried from the call the read leads to back to the call the
 # phase's own code makes.
 def PS.recode(+j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32, +kg: U32,
-    +base: U32, +x: U32, +m0: EV.EV.Tr, -sn: Array<U32>, -sc: Array<U32>,
-    +e: {sn == sc : Array<U32>},
+    +base: U32, +x: U32, +m0: EV.EV.Tr, +d: Nat, -sn: Array<U32>,
+    -sc: Array<U32>, +e: {sn == sc : Array<U32>},
     s: Sigma<&1, &1, Array<U32>, r =>
         {r == sn : Array<U32>} &
-        PS.InsRes(j, xs, klb, kex, kg, base, x, m0, r)>) ->
+        PS.InsRes(d, j, xs, klb, kex, kg, base, x, m0, r)>) ->
   Sigma<&1, &1, Array<U32>, r =>
     {r == sc : Array<U32>} &
-    PS.InsRes(j, xs, klb, kex, kg, base, x, m0, r)>:
+    PS.InsRes(d, j, xs, klb, kex, kg, base, x, m0, r)>:
   (r, facts) = s
   (e1, e2) = facts
   (r, (Equal.trans(Array<U32>, r, sn, sc, e1, e), e2))
@@ -6453,20 +6466,20 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
          PS.InsInv(P4{}, kn, xs, m, b, w, plb, pex, v, T{klb, kex, kg}, base, m0, j) ->
          {Nat.is_le(PS.sneed(P4{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P4{}, k, klb, kex, kg, base, plb, pex, v, (b, w), j, xs,
-           x, m0)),
+           x, m0, d)),
     c5: (@b: Array<U32> -> @w: U32 ->
          PS.InsInv(P5{}, kn, xs, m, b, w, plb, pex, v, T{klb, kex, kg}, base, m0, j) ->
          {Nat.is_le(PS.sneed(P5{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P5{}, k, klb, kex, kg, base, plb, pex, v, (b, w), j, xs,
-           x, m0))) ->
-  PS.GenS(1n+f, P3{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0):
+           x, m0, d))) ->
+  PS.GenS(1n+f, P3{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d):
   match dec:
         case True{}:
           match kn:
             case 0n:
               Empty.absurd(
                 PS.GenS(1n+f, P3{}, k, klb, kex, kg, base, plb, pex, pg, (a, v),
-                  j, xs, x, m0),
+                  j, xs, x, m0, d),
                 Logic.Proof.false_ne_true(hpos))
             case 1n+kp:
       Arr.DPair{+evm, +r1} = inv
@@ -6536,12 +6549,12 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
                 {==}))
           TW.TW.read_use(
             q => PS.GenS(1n+f, P3{}, k, klb, kex, kg, base, plb, pex, pg,
-              (a, v), j, xs, x, m0),
+              (a, v), j, xs, x, m0, d),
             a, idx, m, evm,
             a4 => w3 => e03 => ev4 => ew4 =>
               +inv4 : PS.InsInv(P4{}, 1n+kp, xs, m, a4, w3, plb, pex,
                 v, T{klb, kex, kg}, base, m0, j) = Arr.DPair{ev4, Arr.DPair{eplb, Arr.DPair{epex, Arr.DPair{epg, etf}}}}
-              PS.recode(j, xs, klb, kex, kg, base, x, m0,
+              PS.recode(j, xs, klb, kex, kg, base, x, m0, d,
                 P.ins_go(f, 4, k, klb, kex, kg, base, plb, pex, v, (a4, w3)),
                 P.ins_go(1n+f, 3, k, klb, kex, kg, base, plb, pex, pg, (a, v)),
                 Equal.sym(Array<U32>,
@@ -6557,7 +6570,7 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
             case 0n:
               Empty.absurd(
                 PS.GenS(1n+f, P3{}, k, klb, kex, kg, base, plb, pex, pg, (a, v),
-                  j, xs, x, m0),
+                  j, xs, x, m0, d),
                 Logic.Proof.false_ne_true(hpos))
             case 1n+kp:
       Arr.DPair{+evm, +r1} = inv
@@ -6627,7 +6640,7 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
                 {==}))
           TW.TW.read_use(
             q => PS.GenS(1n+f, P3{}, k, klb, kex, kg, base, plb, pex, pg,
-              (a, v), j, xs, x, m0),
+              (a, v), j, xs, x, m0, d),
             a, idx, m, evm,
             a4 => w3 => e03 => ev4 => ew4 =>
               +eprev : {T{plb, pex, v} == prev : PS.Tri} =
@@ -6660,7 +6673,7 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
                 PS.le_all_tak_succ(kp, xs, T{klb, kex, kg}, hs, hkplen, hle5)
               +inv5 : PS.InsInv(P5{}, 1n+kp, xs, m, a4, w3, plb, pex,
                 v, T{klb, kex, kg}, base, m0, j) = Arr.DPair{ev4, Arr.DPair{hl5, etf}}
-              PS.recode(j, xs, klb, kex, kg, base, x, m0,
+              PS.recode(j, xs, klb, kex, kg, base, x, m0, d,
                 P.ins_go(f, 5, k, klb, kex, kg, base, plb, pex, v, (a4, w3)),
                 P.ins_go(1n+f, 3, k, klb, kex, kg, base, plb, pex, pg, (a, v)),
                 Equal.sym(Array<U32>,
@@ -6699,14 +6712,14 @@ def PS.p0_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
          PS.InsInv(P1{}, kn, xs, m, b, w, 0, 0, 0, T{klb, kex, kg}, base, m0, j) ->
          {Nat.is_le(PS.sneed(P1{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P1{}, k, klb, kex, kg, base, 0, 0, 0, (b, w), j, xs, x,
-           m0))) ->
+           m0, d))) ->
   PS.GenS(1n+f, P0{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x,
-    m0):
+    m0, d):
   match kn:
     case 0n:
       Empty.absurd(
         PS.GenS(1n+f, P0{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j,
-          xs, x, m0),
+          xs, x, m0, d),
         Logic.Proof.false_ne_true(hpos))
     case 1n+kp:
       Arr.DPair{+evm, +etf} = inv
@@ -6750,7 +6763,7 @@ def PS.p0_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
           PS.need_lt(kn, 31n, 32n, {==}), hb)
       TW.TW.read_use(
         q => PS.GenS(1n+f, P0{}, k, klb, kex, kg, base, plb, pex, pg, (a, v),
-          j, xs, x, m0),
+          j, xs, x, m0, d),
         a, i0, m, evm,
         a1 => wv => e01 => ev1 => ew1 =>
           +w : U32 = wv
@@ -6769,7 +6782,7 @@ def PS.p0_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                       PS.nth(kp, PS.tris(m, base, 1n+j)), prev, en)))
               +inv1 : PS.InsInv(P1{}, 1n+kp, xs, m, a1, w, 0, 0, 0, T{klb, kex, kg}, base, m0, j) =
                 Arr.DPair{ev1, Arr.DPair{hw, etf}}
-              PS.recode(j, xs, klb, kex, kg, base, x, m0,
+              PS.recode(j, xs, klb, kex, kg, base, x, m0, d,
                 P.ins_go(f, 1, k, klb, kex, kg, base, 0, 0, 0, (a1, w)),
                 P.ins_go(1n+f, 0, k, klb, kex, kg, base, plb, pex, pg, (a, v)),
                 Equal.sym(Array<U32>,
@@ -6797,14 +6810,14 @@ def PS.p1_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
          PS.InsInv(P2{}, kn, xs, m, b, w, v, 0, 0, T{klb, kex, kg}, base, m0, j) ->
          {Nat.is_le(PS.sneed(P2{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P2{}, k, klb, kex, kg, base, v, 0, 0, (b, w), j, xs, x,
-           m0))) ->
+           m0, d))) ->
   PS.GenS(1n+f, P1{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x,
-    m0):
+    m0, d):
   match kn:
     case 0n:
       Empty.absurd(
         PS.GenS(1n+f, P1{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j,
-          xs, x, m0),
+          xs, x, m0, d),
         Logic.Proof.false_ne_true(hpos))
     case 1n+kp:
       Arr.DPair{+evm, +r1} = inv
@@ -6847,7 +6860,7 @@ def PS.p1_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
           PS.need_lt(kn, 30n, 31n, {==}), hb)
       TW.TW.read_use(
         q => PS.GenS(1n+f, P1{}, k, klb, kex, kg, base, plb, pex, pg, (a, v),
-          j, xs, x, m0),
+          j, xs, x, m0, d),
         a, i1, m, evm,
         a1 => wv => e01 => ev1 => ew1 =>
           +w : U32 = wv
@@ -6866,7 +6879,7 @@ def PS.p1_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                   PS.nth(kp, PS.tris(m, base, 1n+j)), prev, en)))
           +inv2 : PS.InsInv(P2{}, 1n+kp, xs, m, a1, w, v, 0, 0, T{klb, kex, kg}, base, m0, j) =
             Arr.DPair{ev1, Arr.DPair{eplb, Arr.DPair{hw, etf}}}
-          PS.recode(j, xs, klb, kex, kg, base, x, m0,
+          PS.recode(j, xs, klb, kex, kg, base, x, m0, d,
             P.ins_go(f, 2, k, klb, kex, kg, base, v, 0, 0, (a1, w)),
             P.ins_go(1n+f, 1, k, klb, kex, kg, base, plb, pex, pg, (a, v)),
             Equal.sym(Array<U32>,
@@ -6895,14 +6908,14 @@ def PS.p2_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
          {dec == PS.tgt_b(T{plb, v, w}, T{klb, kex, kg}) : Bool} ->
          {Nat.is_le(PS.sneed(P3{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P3{}, k, klb, kex, kg, base, plb, v, 0, (b, w), j, xs, x,
-           m0))) ->
+           m0, d))) ->
   PS.GenS(1n+f, P2{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x,
-    m0):
+    m0, d):
   match kn:
     case 0n:
       Empty.absurd(
         PS.GenS(1n+f, P2{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j,
-          xs, x, m0),
+          xs, x, m0, d),
         Logic.Proof.false_ne_true(hpos))
     case 1n+kp:
       Arr.DPair{+evm, +r1} = inv
@@ -6948,7 +6961,7 @@ def PS.p2_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
           PS.need_lt(kn, 29n, 30n, {==}), hb)
       TW.TW.read_use(
         q => PS.GenS(1n+f, P2{}, k, klb, kex, kg, base, plb, pex, pg, (a, v),
-          j, xs, x, m0),
+          j, xs, x, m0, d),
         a, i2, m, evm,
         a1 => wv => e01 => ev1 => ew1 =>
           +w : U32 = wv
@@ -6967,7 +6980,7 @@ def PS.p2_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                   PS.nth(kp, PS.tris(m, base, 1n+j)), prev, en)))
           +inv3 : PS.InsInv(P3{}, 1n+kp, xs, m, a1, w, plb, v, 0, T{klb, kex, kg}, base, m0, j) =
             Arr.DPair{ev1, Arr.DPair{eplb, Arr.DPair{epex, Arr.DPair{hw, etf}}}}
-          PS.recode(j, xs, klb, kex, kg, base, x, m0,
+          PS.recode(j, xs, klb, kex, kg, base, x, m0, d,
             P.ins_go(f, 3, k, klb, kex, kg, base, plb, v, 0, (a1, w)),
             P.ins_go(1n+f, 2, k, klb, kex, kg, base, plb, pex, pg, (a, v)),
             Equal.sym(Array<U32>,
@@ -7150,7 +7163,7 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
          {Nat.is_lt(0n, PS.kpred(kn)) == True{} : Bool} ->
          {Nat.is_le(PS.sneed(P1{}, PS.kpred(kn)), f) == True{} : Bool} ->
          PS.GenS(f, P1{}, U32.sub(k, 1), klb, kex, kg, base, 0, 0, 0, (b, w), j,
-           xs, x, m0)),
+           xs, x, m0, d)),
     c5: (@b: Array<U32> -> @w: U32 ->
          {EV.EV.vget(PS.vset3(m, U32.add(base, U32.mul(k, 3)), T{plb, pex, pg}),
                      x) == EV.EV.vget(m0, x) : U32} ->
@@ -7175,14 +7188,14 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
          {Nat.is_lt(PS.kpred(kn), 1n+j) == True{} : Bool} ->
          {Nat.is_le(PS.sneed(P5{}, PS.kpred(kn)), f) == True{} : Bool} ->
          PS.GenS(f, P5{}, U32.sub(k, 1), klb, kex, kg, base, 0, 0, 0, (b, w), j,
-           xs, x, m0))) ->
+           xs, x, m0, d))) ->
   PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x,
-    m0):
+    m0, d):
   match kn:
     case 0n:
       Empty.absurd(
         PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j,
-          xs, x, m0),
+          xs, x, m0, d),
         Logic.Proof.false_ne_true(hpos))
     case 1n+kp:
       match kp:
@@ -7309,15 +7322,15 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
       +ek2 : {k2 == U32.from_nat(kp) : U32} = PS.sub_one_of(k, kp, hk)
       +i4 : U32 = U32.add(base, U32.mul(U32.sub(k2, 1), 3))
                   TW.TW.set_use(
-                    q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0),
+                    q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d),
                     a, dst, plb, m, evm,
                     b1 => e1 => ev1 =>
                       TW.TW.set_use(
-                        q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0),
+                        q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d),
                         b1, U32.inc(dst), pex, EV.EV.vset(m, dst, plb), ev1,
                         b2 => e2 => ev2 =>
                           TW.TW.set_use(
-                            q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0),
+                            q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d),
                             b2, U32.inc(U32.inc(dst)), pg,
                             EV.EV.vset(EV.EV.vset(m, dst, plb), U32.inc(dst), pex),
                             ev2,
@@ -7361,7 +7374,7 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                     Equal.trans(U32, EV.EV.vget(PS.vset3(m, dst, T{plb, pex, pg}), x),
                       EV.EV.vget(m, x), EV.EV.vget(m0, x), hf3, fr)
                   TW.TW.read_use(
-                    q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0),
+                    q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d),
                     b3, i4, PS.vset3(m, dst, T{plb, pex, pg}), ev3,
                     a5 => w5 => e04 => ev5 => ew5 =>
                       +hl0 : {PS.le_all(T{klb, kex, kg},
@@ -7401,7 +7414,7 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                         {==}
                       +hkx0 : {Nat.is_lt(PS.kpred(kn), 1n+j) == True{}
                                 : Bool} = {==}
-                                        PS.recode(j, xs, klb, kex, kg, base, x, m0,
+                                        PS.recode(j, xs, klb, kex, kg, base, x, m0, d,
                     P.ins_go(f, 5, k2, klb, kex, kg, base, 0, 0, 0, (a5, w5)),
                     P.ins_go(1n+f, 4, k, klb, kex, kg, base, plb, pex, pg, (a, v)),
                     Equal.sym(Array<U32>,
@@ -7541,15 +7554,15 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
       +ek2 : {k2 == U32.from_nat(kp) : U32} = PS.sub_one_of(k, kp, hk)
       +i4 : U32 = U32.add(base, U32.mul(U32.sub(k2, 1), 3))
                   TW.TW.set_use(
-                    q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0),
+                    q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d),
                     a, dst, plb, m, evm,
                     b1 => e1 => ev1 =>
                       TW.TW.set_use(
-                        q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0),
+                        q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d),
                         b1, U32.inc(dst), pex, EV.EV.vset(m, dst, plb), ev1,
                         b2 => e2 => ev2 =>
                           TW.TW.set_use(
-                            q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0),
+                            q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d),
                             b2, U32.inc(U32.inc(dst)), pg,
                             EV.EV.vset(EV.EV.vset(m, dst, plb), U32.inc(dst), pex),
                             ev2,
@@ -7618,7 +7631,7 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                       NatProof.Nat.is_le_of_lt(1n+kq, 1n+kp,
                         NatProof.Nat.is_lt_succ_self(1n+kq)))
                   TW.TW.read_use(
-                    q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0),
+                    q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d),
                     b3, i4, PS.vset3(m, dst, T{plb, pex, pg}), ev3,
                     a5 => w5 => e04 => ev5 => ew5 =>
                       +e1r : {w5 == EV.EV.vget(PS.vset3(m, dst, T{plb, pex, pg}), i4v) : U32} =
@@ -7716,7 +7729,7 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                                 == True{} : Bool} =
                         NatProof.Nat.le_fuel(PS.sneed(P1{}, PS.kpred(kn)),
                           PS.sneed(P4{}, kn), f, PS.need_shift(kp), hb)
-                                        PS.recode(j, xs, klb, kex, kg, base, x, m0,
+                                        PS.recode(j, xs, klb, kex, kg, base, x, m0, d,
                     P.ins_go(f, 1, k2, klb, kex, kg, base, 0, 0, 0, (a5, w5)),
                     P.ins_go(1n+f, 4, k, klb, kex, kg, base, plb, pex, pg, (a, v)),
                     Equal.sym(Array<U32>,
@@ -7797,11 +7810,11 @@ def PS.ins_gen(+fuel: Nat, +ph: PS.Ph, +k: U32, +klb: U32, +kex: U32,
     +sh: PS.Shift(ph, klb, kex, kg, plb, pex, pg),
     +hb: {Nat.is_le(PS.sneed(ph, kn), fuel) == True{} : Bool},
     inv: PS.InsInv(ph, kn, xs, m, a, v, plb, pex, pg, T{klb, kex, kg}, base, m0, j)) ->
-  PS.GenS(fuel, ph, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0):
+  PS.GenS(fuel, ph, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0, d):
   match fuel:
     case 0n:
       PS.ins_halt(ph, k, klb, kex, kg, base, plb, pex, pg, a, v, j, xs, x, m0,
-        kn, hb)
+        kn, hb, d)
     case 1n+f:
       match ph:
         case P0{}:
@@ -8952,3 +8965,25 @@ def PS.s0_cont(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
         +inv1 : PS.SrtInv(S1{}, jn, count, m, m0, base, x, a1, w, 0, 0, 0) =
           Arr.DPair{ev1, Arr.DPair{etl, Arr.DPair{eta, Arr.DPair{hw, efr}}}}
         c1(a1, w, inv1, hb1)))
+
+# ---------------------------------------------------------------------------
+# The depth of the view through one insertion
+# ---------------------------------------------------------------------------
+#
+# The loop's turns write the buffer, so the depth fact of the view has to
+# survive an insertion: every write keeps the shape of the tree
+# (`EV.tdepth_vset`), and a read keeps the array. The lemma below is the same
+# unfolding of `P.ins_go` the machine does, so the phase is a parameter and the
+# read phases go through a continuation.
+
+def PS.read_dp(+d: Nat, a: Array<U32>, +i: U32, +m: EV.EV.Tr,
+    +evm: {EV.EV.view(a) == m : EV.EV.Tr}, hd: EV.EV.TDepth(d, m)) ->
+  EV.EV.TDepth(d,
+    EV.EV.view(Arr.Arr.fst(Array<U32>, U32, Array.get(U32, a, i)))):
+  TW.TW.read_use(
+    q => EV.EV.TDepth(d, EV.EV.view(Arr.Arr.fst(Array<U32>, U32, q))),
+    a, i, m, evm,
+    a3 => w => e0 => ev3 => ew3 =>
+      %Equal.sym(EV.EV.Tr, EV.EV.view(a3), m, ev3) : EV.EV.TDepth(d, _)
+      hd)
+
