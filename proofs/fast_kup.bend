@@ -3513,3 +3513,685 @@ def KU.exact1_no_green(+u: Nat, +l: Nat, +w: +List<Nat>, +s: +List<Nat>,
     hu, hus, hl, hgc0, hwu, hws_ne, hng1)
 
 
+
+
+# ---------------------------------------------------------------------------
+# Section 2c: Slot updates, cover extension, and per-letter tuple covers
+# ---------------------------------------------------------------------------
+
+def KU.mem_nat(+x: Nat, +xs: +List<Nat>) -> Bool:
+  match xs:
+    case Nil{}:
+      False{}
+    case Con{+h, +t}:
+      Bool.or(Nat.is_eq(x, h), KU.mem_nat(x, t))
+
+def KU.nat_nodup(+xs: +List<Nat>) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case Con{+h, +t}:
+      Bool.and(Bool.not(KU.mem_nat(h, t)), KU.nat_nodup(t))
+
+def KU.all_lt5(+xs: +List<Nat>) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case Con{+h, +t}:
+      Bool.and(Nat.is_lt(h, 5n), KU.all_lt5(t))
+
+def KU.all_len5(+S: +List<+List<Nat>>) -> Bool:
+  match S:
+    case Nil{}:
+      True{}
+    case Con{+s, +t}:
+      Bool.and(Nat.is_eq(List.length(&2, Nat, s), 5n), KU.all_len5(t))
+
+def KU.all_len5_of_all_word5(+S: +List<+List<Nat>>,
+    +h: {KU.all_word5(S) == True{} : Bool}) ->
+  {KU.all_len5(S) == True{} : Bool}:
+  match S:
+    case Nil{}:
+      {==}
+    case Con{+s, +t}:
+      +hs = Logic.Proof.and_true_l(KU.word5_ok(s), KU.all_word5(t), h)
+      +ht = Logic.Proof.and_true_r(KU.word5_ok(s), KU.all_word5(t), h)
+      +el = KU.word5_len(s, hs)
+      Logic.Proof.and_intro(
+        Nat.is_eq(List.length(&2, Nat, s), 5n),
+        KU.all_len5(t),
+        Equal.cong(Nat, Bool, z => Nat.is_eq(z, 5n), List.length(&2, Nat, s), 5n, el),
+        KU.all_len5_of_all_word5(t, ht))
+
+def KU.len5_of_mem(+s: +List<Nat>, +S: +List<+List<Nat>>,
+    +hS: {KU.all_len5(S) == True{} : Bool},
+    +hm: {KU.mem_word(s, S) == True{} : Bool}) ->
+  {List.length(&2, Nat, s) == 5n : Nat}:
+  match S:
+    case Nil{}:
+      Empty.absurd({List.length(&2, Nat, s) == 5n : Nat},
+        Logic.Proof.false_ne_true(hm))
+    case Con{+h, +t}:
+      +hlh = Logic.Proof.and_true_l(Nat.is_eq(List.length(&2, Nat, h), 5n),
+               KU.all_len5(t), hS)
+      +hlt = Logic.Proof.and_true_r(Nat.is_eq(List.length(&2, Nat, h), 5n),
+               KU.all_len5(t), hS)
+      KU.or_elim({List.length(&2, Nat, s) == 5n : Nat},
+        Feedback.word_eq(s, h), KU.mem_word(s, t), hm,
+        hsh =>
+          +esh = CoverList.Cover.word_eq_true(s, h, hsh)
+          Equal.trans(Nat, List.length(&2, Nat, s), List.length(&2, Nat, h), 5n,
+            Equal.cong(+List<Nat>, Nat, z => List.length(&2, Nat, z), s, h, esh),
+            NatProof.NatPrf.is_eq_true(List.length(&2, Nat, h), 5n, hlh)),
+        ht => KU.len5_of_mem(s, t, hlt, ht))
+
+# Replace position `i` of a feedback list with color `c`.
+def KU.set_pos(+i: Nat, +c: Feedback.Color, +fb: +List<Feedback.Color>) ->
+  +List<Feedback.Color>:
+  match i fb:
+    case 0n Con{_, t}:
+      c <> t
+    case 1n+p Con{h, t}:
+      h <> KU.set_pos(p, c, t)
+    case _ Nil{}:
+      Nil{}
+
+def KU.set_pos_len(+i: Nat, +c: Feedback.Color, +fb: +List<Feedback.Color>) ->
+  {List.length(&2, Feedback.Color, KU.set_pos(i, c, fb))
+   == List.length(&2, Feedback.Color, fb) : Nat}:
+  match i fb:
+    case 0n Con{_, _}:
+      {==}
+    case 1n+p Con{_, +t}:
+      Equal.cong(Nat, Nat, z => 1n+z,
+        List.length(&2, Feedback.Color, KU.set_pos(p, c, t)),
+        List.length(&2, Feedback.Color, t),
+        KU.set_pos_len(p, c, t))
+    case 0n Nil{}:
+      {==}
+    case 1n+_ Nil{}:
+      {==}
+
+def KU.nth_col_set_pos_same(+i: Nat, +c: Feedback.Color, +fb: +List<Feedback.Color>,
+    +hi: {Nat.is_lt(i, List.length(&2, Feedback.Color, fb)) == True{} : Bool}) ->
+  {KU.nth_col(i, KU.set_pos(i, c, fb)) == c : Feedback.Color}:
+  match i fb:
+    case 0n Con{_, _}:
+      {==}
+    case 1n+p Con{_, +t}:
+      KU.nth_col_set_pos_same(p, c, t, hi)
+    case _ Nil{}:
+      Empty.absurd({KU.nth_col(i, KU.set_pos(i, c, Nil{})) == c : Feedback.Color},
+        Logic.Proof.false_ne_true(
+          Equal.trans(Bool, False{}, Nat.is_lt(i, 0n), True{},
+            Equal.sym(Bool, Nat.is_lt(i, 0n), False{}, KU.nat_lt_zero_false(i)), hi)))
+
+def KU.nth_col_set_pos_diff(+i: Nat, +j: Nat, +c: Feedback.Color,
+    +fb: +List<Feedback.Color>,
+    +hne: {Nat.is_eq(j, i) == False{} : Bool}) ->
+  {KU.nth_col(j, KU.set_pos(i, c, fb)) == KU.nth_col(j, fb) : Feedback.Color}:
+  match i j fb:
+    case 0n 0n _:
+      Empty.absurd({KU.nth_col(0n, KU.set_pos(0n, c, fb)) == KU.nth_col(0n, fb) : Feedback.Color},
+        Logic.Proof.true_ne_false(hne))
+    case 0n 1n+_ Con{_, _}:
+      {==}
+    case 1n+_ 0n Con{_, _}:
+      {==}
+    case 1n+ip 1n+jp Con{_, +t}:
+      KU.nth_col_set_pos_diff(ip, jp, c, t, hne)
+    case 0n 1n+_ Nil{}:
+      {==}
+    case 1n+_ 0n Nil{}:
+      {==}
+    case 1n+_ 1n+_ Nil{}:
+      {==}
+
+def KU.apply_assign(+ps: +List<Nat>, +cs: +List<Feedback.Color>,
+    +fb: +List<Feedback.Color>) -> +List<Feedback.Color>:
+  match ps cs:
+    case Con{i, pt} Con{c, ct}:
+      KU.apply_assign(pt, ct, KU.set_pos(i, c, fb))
+    case _ _:
+      fb
+
+def KU.apply_assign_len(+ps: +List<Nat>, +cs: +List<Feedback.Color>,
+    +fb: +List<Feedback.Color>) ->
+  {List.length(&2, Feedback.Color, KU.apply_assign(ps, cs, fb))
+   == List.length(&2, Feedback.Color, fb) : Nat}:
+  match ps cs:
+    case Con{+i, +pt} Con{+c, +ct}:
+      Equal.trans(Nat,
+        List.length(&2, Feedback.Color, KU.apply_assign(pt, ct, KU.set_pos(i, c, fb))),
+        List.length(&2, Feedback.Color, KU.set_pos(i, c, fb)),
+        List.length(&2, Feedback.Color, fb),
+        KU.apply_assign_len(pt, ct, KU.set_pos(i, c, fb)),
+        KU.set_pos_len(i, c, fb))
+    case Nil{} _:
+      {==}
+    case Con{_, _} Nil{}:
+      {==}
+
+def KU.apply_assign_outside(+ps: +List<Nat>, +cs: +List<Feedback.Color>,
+    +fb: +List<Feedback.Color>, +j: Nat,
+    +hnot: {KU.mem_nat(j, ps) == False{} : Bool}) ->
+  {KU.nth_col(j, KU.apply_assign(ps, cs, fb)) == KU.nth_col(j, fb) : Feedback.Color}:
+  match ps cs:
+    case Con{+i, +pt} Con{+c, +ct}:
+      +hne = KU.or_false_l(Nat.is_eq(j, i), KU.mem_nat(j, pt), hnot)
+      +hnt = KU.or_false_r(Nat.is_eq(j, i), KU.mem_nat(j, pt), hnot)
+      Equal.trans(Feedback.Color,
+        KU.nth_col(j, KU.apply_assign(pt, ct, KU.set_pos(i, c, fb))),
+        KU.nth_col(j, KU.set_pos(i, c, fb)),
+        KU.nth_col(j, fb),
+        KU.apply_assign_outside(pt, ct, KU.set_pos(i, c, fb), j, hnt),
+        KU.nth_col_set_pos_diff(i, j, c, fb, hne))
+    case Nil{} _:
+      {==}
+    case Con{_, _} Nil{}:
+      {==}
+
+# Extract the colors at positions `ps` from `fb`.
+def KU.extract_cols(+ps: +List<Nat>, +fb: +List<Feedback.Color>) ->
+  +List<Feedback.Color>:
+  match ps:
+    case Nil{}:
+      Nil{}
+    case Con{+i, +pt}:
+      KU.nth_col(i, fb) <> KU.extract_cols(pt, fb)
+
+def KU.apply_extract_inside_go(+i: Nat, +pt: +List<Nat>,
+    +fb_ref: +List<Feedback.Color>, +fb: +List<Feedback.Color>, +j: Nat, b: Bool,
+    +eb: {b == Nat.is_eq(j, i) : Bool},
+    +hni: {KU.mem_nat(i, pt) == False{} : Bool},
+    +hi: {Nat.is_lt(i, List.length(&2, Feedback.Color, fb)) == True{} : Bool},
+    +hm: {Bool.or(Nat.is_eq(j, i), KU.mem_nat(j, pt)) == True{} : Bool},
+    ih: {KU.mem_nat(j, pt) == True{} : Bool} ->
+        {KU.nth_col(j, KU.apply_assign(pt, KU.extract_cols(pt, fb_ref),
+           KU.set_pos(i, KU.nth_col(i, fb_ref), fb)))
+         == KU.nth_col(j, fb_ref) : Feedback.Color}) ->
+  {KU.nth_col(j, KU.apply_assign(pt, KU.extract_cols(pt, fb_ref),
+     KU.set_pos(i, KU.nth_col(i, fb_ref), fb)))
+   == KU.nth_col(j, fb_ref) : Feedback.Color}:
+  match b:
+    case True{}:
+      +eji : {j == i : Nat} =
+        NatProof.NatPrf.is_eq_true(j, i, Equal.sym(Bool, True{}, Nat.is_eq(j, i), eb))
+      +hnj : {KU.mem_nat(j, pt) == False{} : Bool} =
+        Equal.trans(Bool, KU.mem_nat(j, pt), KU.mem_nat(i, pt), False{},
+          Equal.cong(Nat, Bool, z => KU.mem_nat(z, pt), j, i, eji), hni)
+      Equal.trans(Feedback.Color,
+        KU.nth_col(j, KU.apply_assign(pt, KU.extract_cols(pt, fb_ref),
+          KU.set_pos(i, KU.nth_col(i, fb_ref), fb))),
+        KU.nth_col(j, KU.set_pos(i, KU.nth_col(i, fb_ref), fb)),
+        KU.nth_col(j, fb_ref),
+        KU.apply_assign_outside(pt, KU.extract_cols(pt, fb_ref),
+          KU.set_pos(i, KU.nth_col(i, fb_ref), fb), j, hnj),
+        Equal.trans(Feedback.Color,
+          KU.nth_col(j, KU.set_pos(i, KU.nth_col(i, fb_ref), fb)),
+          KU.nth_col(i, KU.set_pos(i, KU.nth_col(i, fb_ref), fb)),
+          KU.nth_col(j, fb_ref),
+          Equal.cong(Nat, Feedback.Color,
+            z => KU.nth_col(z, KU.set_pos(i, KU.nth_col(i, fb_ref), fb)), j, i, eji),
+          Equal.trans(Feedback.Color,
+            KU.nth_col(i, KU.set_pos(i, KU.nth_col(i, fb_ref), fb)),
+            KU.nth_col(i, fb_ref),
+            KU.nth_col(j, fb_ref),
+            KU.nth_col_set_pos_same(i, KU.nth_col(i, fb_ref), fb, hi),
+            Equal.cong(Nat, Feedback.Color, z => KU.nth_col(z, fb_ref), i, j,
+              Equal.sym(Nat, j, i, eji)))))
+    case False{}:
+      +hf : {Nat.is_eq(j, i) == False{} : Bool} =
+        Equal.sym(Bool, False{}, Nat.is_eq(j, i), eb)
+      +hmt : {KU.mem_nat(j, pt) == True{} : Bool} =
+        Equal.trans(Bool, KU.mem_nat(j, pt),
+          Bool.or(Nat.is_eq(j, i), KU.mem_nat(j, pt)), True{},
+          Equal.cong(Bool, Bool, x => Bool.or(x, KU.mem_nat(j, pt)),
+            False{}, Nat.is_eq(j, i), eb), hm)
+      ih(hmt)
+
+def KU.apply_extract_inside(+ps: +List<Nat>, +fb_ref: +List<Feedback.Color>,
+    +fb: +List<Feedback.Color>, +j: Nat,
+    +hnd: {KU.nat_nodup(ps) == True{} : Bool},
+    +hlt: {KU.all_lt5(ps) == True{} : Bool},
+    +hlen: {List.length(&2, Feedback.Color, fb) == 5n : Nat},
+    +hm: {KU.mem_nat(j, ps) == True{} : Bool}) ->
+  {KU.nth_col(j, KU.apply_assign(ps, KU.extract_cols(ps, fb_ref), fb))
+   == KU.nth_col(j, fb_ref) : Feedback.Color}:
+  match ps:
+    case Nil{}:
+      Empty.absurd(
+        {KU.nth_col(j, fb) == KU.nth_col(j, fb_ref) : Feedback.Color},
+        Logic.Proof.false_ne_true(hm))
+    case Con{+i, +pt}:
+      +hni = KU.not_true_eq_false(KU.mem_nat(i, pt),
+               Logic.Proof.and_true_l(Bool.not(KU.mem_nat(i, pt)), KU.nat_nodup(pt), hnd))
+      +hndt = Logic.Proof.and_true_r(Bool.not(KU.mem_nat(i, pt)), KU.nat_nodup(pt), hnd)
+      +hi5 = Logic.Proof.and_true_l(Nat.is_lt(i, 5n), KU.all_lt5(pt), hlt)
+      +hltt = Logic.Proof.and_true_r(Nat.is_lt(i, 5n), KU.all_lt5(pt), hlt)
+      +hi : {Nat.is_lt(i, List.length(&2, Feedback.Color, fb)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(i, List.length(&2, Feedback.Color, fb)),
+          Nat.is_lt(i, 5n), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(i, z),
+            List.length(&2, Feedback.Color, fb), 5n, hlen), hi5)
+      +hlen2 : {List.length(&2, Feedback.Color, KU.set_pos(i, KU.nth_col(i, fb_ref), fb))
+                == 5n : Nat} =
+        Equal.trans(Nat,
+          List.length(&2, Feedback.Color, KU.set_pos(i, KU.nth_col(i, fb_ref), fb)),
+          List.length(&2, Feedback.Color, fb), 5n,
+          KU.set_pos_len(i, KU.nth_col(i, fb_ref), fb), hlen)
+      KU.apply_extract_inside_go(i, pt, fb_ref, fb, j, Nat.is_eq(j, i), {==},
+        hni, hi, hm,
+        hmt => KU.apply_extract_inside(pt, fb_ref,
+                 KU.set_pos(i, KU.nth_col(i, fb_ref), fb), j, hndt, hltt, hlen2, hmt))
+
+# --- Cover extension: apply every tuple `t in T` to every `u in U` ---
+
+def KU.apply_all(+ps: +List<Nat>, +T: +List<+List<Feedback.Color>>,
+    +u: +List<Feedback.Color>) -> +List<+List<Feedback.Color>>:
+  match T:
+    case Nil{}:
+      Nil{}
+    case Con{+t, +tr}:
+      KU.apply_assign(ps, t, u) <> KU.apply_all(ps, tr, u)
+
+def KU.extend_cover(+ps: +List<Nat>, +T: +List<+List<Feedback.Color>>,
+    +U: +List<+List<Feedback.Color>>) -> +List<+List<Feedback.Color>>:
+  match U:
+    case Nil{}:
+      Nil{}
+    case Con{+u, +ur}:
+      List.append(&2, +List<Feedback.Color>,
+        KU.apply_all(ps, T, u), KU.extend_cover(ps, T, ur))
+
+def KU.apply_all_len(+ps: +List<Nat>, +T: +List<+List<Feedback.Color>>,
+    +u: +List<Feedback.Color>) ->
+  {List.length(&2, +List<Feedback.Color>, KU.apply_all(ps, T, u))
+   == List.length(&2, +List<Feedback.Color>, T) : Nat}:
+  match T:
+    case Nil{}:
+      {==}
+    case Con{+t, +tr}:
+      Equal.cong(Nat, Nat, z => 1n+z,
+        List.length(&2, +List<Feedback.Color>, KU.apply_all(ps, tr, u)),
+        List.length(&2, +List<Feedback.Color>, tr),
+        KU.apply_all_len(ps, tr, u))
+
+def KU.extend_cover_len(+ps: +List<Nat>, +T: +List<+List<Feedback.Color>>,
+    +U: +List<+List<Feedback.Color>>) ->
+  {List.length(&2, +List<Feedback.Color>, KU.extend_cover(ps, T, U))
+   == Nat.mul(List.length(&2, +List<Feedback.Color>, U),
+              List.length(&2, +List<Feedback.Color>, T)) : Nat}:
+  match U:
+    case Nil{}:
+      {==}
+    case Con{+u, +ur}:
+      Equal.trans(Nat,
+        List.length(&2, +List<Feedback.Color>,
+          List.append(&2, +List<Feedback.Color>,
+            KU.apply_all(ps, T, u), KU.extend_cover(ps, T, ur))),
+        Nat.add(List.length(&2, +List<Feedback.Color>, KU.apply_all(ps, T, u)),
+                List.length(&2, +List<Feedback.Color>, KU.extend_cover(ps, T, ur))),
+        Nat.add(List.length(&2, +List<Feedback.Color>, T),
+                Nat.mul(List.length(&2, +List<Feedback.Color>, ur),
+                        List.length(&2, +List<Feedback.Color>, T))),
+        KU.fb_len_append(KU.apply_all(ps, T, u), KU.extend_cover(ps, T, ur)),
+        Equal.trans(Nat,
+          Nat.add(List.length(&2, +List<Feedback.Color>, KU.apply_all(ps, T, u)),
+                  List.length(&2, +List<Feedback.Color>, KU.extend_cover(ps, T, ur))),
+          Nat.add(List.length(&2, +List<Feedback.Color>, T),
+                  List.length(&2, +List<Feedback.Color>, KU.extend_cover(ps, T, ur))),
+          Nat.add(List.length(&2, +List<Feedback.Color>, T),
+                  Nat.mul(List.length(&2, +List<Feedback.Color>, ur),
+                          List.length(&2, +List<Feedback.Color>, T))),
+          Equal.cong(Nat, Nat,
+            z => Nat.add(z, List.length(&2, +List<Feedback.Color>, KU.extend_cover(ps, T, ur))),
+            List.length(&2, +List<Feedback.Color>, KU.apply_all(ps, T, u)),
+            List.length(&2, +List<Feedback.Color>, T),
+            KU.apply_all_len(ps, T, u)),
+          Equal.cong(Nat, Nat,
+            z => Nat.add(List.length(&2, +List<Feedback.Color>, T), z),
+            List.length(&2, +List<Feedback.Color>, KU.extend_cover(ps, T, ur)),
+            Nat.mul(List.length(&2, +List<Feedback.Color>, ur),
+                    List.length(&2, +List<Feedback.Color>, T)),
+            KU.extend_cover_len(ps, T, ur))))
+
+def KU.mem_apply_all(+ps: +List<Nat>, +t: +List<Feedback.Color>,
+    +T: +List<+List<Feedback.Color>>, +u: +List<Feedback.Color>,
+    +ht: {KU.mem_fb(t, T) == True{} : Bool}) ->
+  {KU.mem_fb(KU.apply_assign(ps, t, u), KU.apply_all(ps, T, u)) == True{} : Bool}:
+  match T:
+    case Nil{}:
+      Empty.absurd({False{} == True{} : Bool}, Logic.Proof.false_ne_true(ht))
+    case Con{+h, +tr}:
+      KU.or_elim(
+        {Bool.or(Feedback.feedback_eq(KU.apply_assign(ps, t, u), KU.apply_assign(ps, h, u)),
+                 KU.mem_fb(KU.apply_assign(ps, t, u), KU.apply_all(ps, tr, u))) == True{} : Bool},
+        Feedback.feedback_eq(t, h), KU.mem_fb(t, tr), ht,
+        hth =>
+          +eth = KU.feedback_eq_true(t, h, hth)
+          +ea : {Feedback.feedback_eq(KU.apply_assign(ps, t, u), KU.apply_assign(ps, h, u))
+                 == True{} : Bool} =
+            Equal.trans(Bool,
+              Feedback.feedback_eq(KU.apply_assign(ps, t, u), KU.apply_assign(ps, h, u)),
+              Feedback.feedback_eq(KU.apply_assign(ps, h, u), KU.apply_assign(ps, h, u)),
+              True{},
+              Equal.cong(+List<Feedback.Color>, Bool,
+                z => Feedback.feedback_eq(KU.apply_assign(ps, z, u), KU.apply_assign(ps, h, u)),
+                t, h, eth),
+              KU.feedback_eq_refl(KU.apply_assign(ps, h, u)))
+          KU.or_l(Feedback.feedback_eq(KU.apply_assign(ps, t, u), KU.apply_assign(ps, h, u)),
+            KU.mem_fb(KU.apply_assign(ps, t, u), KU.apply_all(ps, tr, u)), ea),
+        htr =>
+          KU.or_r(Feedback.feedback_eq(KU.apply_assign(ps, t, u), KU.apply_assign(ps, h, u)),
+            KU.mem_fb(KU.apply_assign(ps, t, u), KU.apply_all(ps, tr, u)),
+            KU.mem_apply_all(ps, t, tr, u, htr)))
+
+def KU.mem_extend_cover(+ps: +List<Nat>, +t: +List<Feedback.Color>,
+    +T: +List<+List<Feedback.Color>>, +u: +List<Feedback.Color>,
+    +U: +List<+List<Feedback.Color>>,
+    +ht: {KU.mem_fb(t, T) == True{} : Bool},
+    +hu: {KU.mem_fb(u, U) == True{} : Bool}) ->
+  {KU.mem_fb(KU.apply_assign(ps, t, u), KU.extend_cover(ps, T, U)) == True{} : Bool}:
+  match U:
+    case Nil{}:
+      Empty.absurd({False{} == True{} : Bool}, Logic.Proof.false_ne_true(hu))
+    case Con{+uh, +ur}:
+      KU.or_elim(
+        {KU.mem_fb(KU.apply_assign(ps, t, u),
+           List.append(&2, +List<Feedback.Color>,
+             KU.apply_all(ps, T, uh), KU.extend_cover(ps, T, ur))) == True{} : Bool},
+        Feedback.feedback_eq(u, uh), KU.mem_fb(u, ur), hu,
+        huh =>
+          +euh = KU.feedback_eq_true(u, uh, huh)
+          +hm0 : {KU.mem_fb(KU.apply_assign(ps, t, u), KU.apply_all(ps, T, uh))
+                  == True{} : Bool} =
+            Equal.trans(Bool,
+              KU.mem_fb(KU.apply_assign(ps, t, u), KU.apply_all(ps, T, uh)),
+              KU.mem_fb(KU.apply_assign(ps, t, uh), KU.apply_all(ps, T, uh)),
+              True{},
+              Equal.cong(+List<Feedback.Color>, Bool,
+                z => KU.mem_fb(KU.apply_assign(ps, t, z), KU.apply_all(ps, T, uh)),
+                u, uh, euh),
+              KU.mem_apply_all(ps, t, T, uh, ht))
+          KU.mem_fb_append_l(KU.apply_assign(ps, t, u),
+            KU.apply_all(ps, T, uh), KU.extend_cover(ps, T, ur), hm0),
+        hur =>
+          KU.mem_fb_append_r(KU.apply_assign(ps, t, u),
+            KU.apply_all(ps, T, uh), KU.extend_cover(ps, T, ur),
+            KU.mem_extend_cover(ps, t, T, u, ur, ht, hur)))
+
+# --- Product of `KU.pfct_at` over a list of positions ---
+
+def KU.prod_pfct(+w: +List<Nat>, +ps: +List<Nat>, +S: +List<+List<Nat>>) -> Nat:
+  match ps:
+    case Nil{}:
+      1n
+    case Con{+i, +pt}:
+      Nat.mul(KU.pfct_at(w, i, S), KU.prod_pfct(w, pt, S))
+
+def KU.fac3_ge1(g: Bool, y: Bool, r: Bool) ->
+  {Nat.is_le(1n, KU.fac3(g, y, r)) == True{} : Bool}:
+  match g y r:
+    case True{} True{} True{}:
+      {==}
+    case True{} True{} False{}:
+      {==}
+    case True{} False{} True{}:
+      {==}
+    case False{} True{} True{}:
+      {==}
+    case True{} False{} False{}:
+      {==}
+    case False{} True{} False{}:
+      {==}
+    case False{} False{} True{}:
+      {==}
+    case False{} False{} False{}:
+      {==}
+
+def KU.pfct_ge1(+i: Nat, +l: Nat, +cls: KU.Cls, +S: +List<+List<Nat>>) ->
+  {Nat.is_le(1n, KU.pfct(i, l, cls, S)) == True{} : Bool}:
+  match cls:
+    case CUniq{}:
+      KU.fac3_ge1(KU.has_at(i, l, S), KU.has_else(i, l, S), KU.has_absent(l, S))
+    case CFirst{}:
+      KU.fac3_ge1(KU.has_at(i, l, S), KU.has_else(i, l, S),
+        Bool.and(KU.has_not_at(i, l, S),
+          Bool.or(KU.has_absent(l, S), KU.has_dup(l, S))))
+    case CLater{}:
+      KU.fac3_ge1(KU.has_at(i, l, S), KU.has_dup_else(i, l, S), KU.has_not_at(i, l, S))
+
+def KU.prod_pfct_ge1(+w: +List<Nat>, +ps: +List<Nat>, +S: +List<+List<Nat>>) ->
+  {Nat.is_le(1n, KU.prod_pfct(w, ps, S)) == True{} : Bool}:
+  match ps:
+    case Nil{}:
+      {==}
+    case Con{+i, +pt}:
+      +h1 = KU.pfct_ge1(i, KU.nth(i, w), KU.cls_of(w, i), S)
+      +h2 = KU.prod_pfct_ge1(w, pt, S)
+      NatProof.Nat.is_le_eq_l(
+        Nat.mul(KU.pfct_at(w, i, S), KU.prod_pfct(w, pt, S)),
+        Nat.mul(1n, 1n), 1n, {==},
+        NatProof.Nat.is_le_trans(
+          Nat.mul(1n, 1n),
+          Nat.mul(KU.pfct_at(w, i, S), 1n),
+          Nat.mul(KU.pfct_at(w, i, S), KU.prod_pfct(w, pt, S)),
+          CB.CB.is_le_mul_l(1n, KU.pfct_at(w, i, S), 1n, h1),
+          CB.CB.is_le_mul_r(1n, KU.prod_pfct(w, pt, S), KU.pfct_at(w, i, S), h2)))
+
+def KU.fac3_ge2_gy(g: Bool, y: Bool, r: Bool,
+    +hg: {g == True{} : Bool}, +hy: {y == True{} : Bool}) ->
+  {Nat.is_le(2n, KU.fac3(g, y, r)) == True{} : Bool}:
+  match g y r:
+    case True{} True{} True{}:
+      {==}
+    case True{} True{} False{}:
+      {==}
+    case False{} _ _:
+      Empty.absurd({Nat.is_le(2n, KU.fac3(False{}, y, r)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hg))
+    case True{} False{} _:
+      Empty.absurd({Nat.is_le(2n, KU.fac3(True{}, False{}, r)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hy))
+
+def KU.fac3_ge2_gr(g: Bool, y: Bool, r: Bool,
+    +hg: {g == True{} : Bool}, +hr: {r == True{} : Bool}) ->
+  {Nat.is_le(2n, KU.fac3(g, y, r)) == True{} : Bool}:
+  match g y r:
+    case True{} True{} True{}:
+      {==}
+    case True{} False{} True{}:
+      {==}
+    case False{} _ _:
+      Empty.absurd({Nat.is_le(2n, KU.fac3(False{}, y, r)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hg))
+    case True{} _ False{}:
+      Empty.absurd({Nat.is_le(2n, KU.fac3(True{}, y, False{})) == True{} : Bool},
+        Logic.Proof.false_ne_true(hr))
+
+def KU.pfct_ge2_of_at_else_notat(+i: Nat, +l: Nat, +cls: KU.Cls,
+    +S: +List<+List<Nat>>,
+    +ha: {KU.has_at(i, l, S) == True{} : Bool},
+    +he: {KU.has_else(i, l, S) == True{} : Bool},
+    +hn: {KU.has_not_at(i, l, S) == True{} : Bool}) ->
+  {Nat.is_le(2n, KU.pfct(i, l, cls, S)) == True{} : Bool}:
+  match cls:
+    case CUniq{}:
+      KU.fac3_ge2_gy(KU.has_at(i, l, S), KU.has_else(i, l, S),
+        KU.has_absent(l, S), ha, he)
+    case CFirst{}:
+      KU.fac3_ge2_gy(KU.has_at(i, l, S), KU.has_else(i, l, S),
+        Bool.and(KU.has_not_at(i, l, S),
+          Bool.or(KU.has_absent(l, S), KU.has_dup(l, S))), ha, he)
+    case CLater{}:
+      KU.fac3_ge2_gr(KU.has_at(i, l, S), KU.has_dup_else(i, l, S),
+        KU.has_not_at(i, l, S), ha, hn)
+
+# --- Cartesian product for the normal case ---
+
+def KU.cart_step(+cs: +List<Feedback.Color>, +ts: +List<+List<Feedback.Color>>) ->
+  +List<+List<Feedback.Color>>:
+  match cs:
+    case Nil{}:
+      Nil{}
+    case Con{+c, +cr}:
+      List.append(&2, +List<Feedback.Color>,
+        KU.cons_all(c, ts), KU.cart_step(cr, ts))
+
+def KU.cart_pos(+w: +List<Nat>, +ps: +List<Nat>, +S: +List<+List<Nat>>) ->
+  +List<+List<Feedback.Color>>:
+  match ps:
+    case Nil{}:
+      Nil{} <> Nil{}
+    case Con{+i, +pt}:
+      KU.cart_step(KU.pos_colors(w, i, S), KU.cart_pos(w, pt, S))
+
+def KU.cart_step_len(+cs: +List<Feedback.Color>, +ts: +List<+List<Feedback.Color>>) ->
+  {List.length(&2, +List<Feedback.Color>, KU.cart_step(cs, ts))
+   == Nat.mul(List.length(&2, Feedback.Color, cs),
+              List.length(&2, +List<Feedback.Color>, ts)) : Nat}:
+  match cs:
+    case Nil{}:
+      {==}
+    case Con{+c, +cr}:
+      Equal.trans(Nat,
+        List.length(&2, +List<Feedback.Color>,
+          List.append(&2, +List<Feedback.Color>, KU.cons_all(c, ts), KU.cart_step(cr, ts))),
+        Nat.add(List.length(&2, +List<Feedback.Color>, KU.cons_all(c, ts)),
+                List.length(&2, +List<Feedback.Color>, KU.cart_step(cr, ts))),
+        Nat.add(List.length(&2, +List<Feedback.Color>, ts),
+                Nat.mul(List.length(&2, Feedback.Color, cr),
+                        List.length(&2, +List<Feedback.Color>, ts))),
+        KU.fb_len_append(KU.cons_all(c, ts), KU.cart_step(cr, ts)),
+        Equal.trans(Nat,
+          Nat.add(List.length(&2, +List<Feedback.Color>, KU.cons_all(c, ts)),
+                  List.length(&2, +List<Feedback.Color>, KU.cart_step(cr, ts))),
+          Nat.add(List.length(&2, +List<Feedback.Color>, ts),
+                  List.length(&2, +List<Feedback.Color>, KU.cart_step(cr, ts))),
+          Nat.add(List.length(&2, +List<Feedback.Color>, ts),
+                  Nat.mul(List.length(&2, Feedback.Color, cr),
+                          List.length(&2, +List<Feedback.Color>, ts))),
+          Equal.cong(Nat, Nat,
+            z => Nat.add(z, List.length(&2, +List<Feedback.Color>, KU.cart_step(cr, ts))),
+            List.length(&2, +List<Feedback.Color>, KU.cons_all(c, ts)),
+            List.length(&2, +List<Feedback.Color>, ts),
+            KU.cons_all_len(c, ts)),
+          Equal.cong(Nat, Nat,
+            z => Nat.add(List.length(&2, +List<Feedback.Color>, ts), z),
+            List.length(&2, +List<Feedback.Color>, KU.cart_step(cr, ts)),
+            Nat.mul(List.length(&2, Feedback.Color, cr),
+                    List.length(&2, +List<Feedback.Color>, ts)),
+            KU.cart_step_len(cr, ts))))
+
+def KU.cart_pos_len_le(+w: +List<Nat>, +ps: +List<Nat>, +S: +List<+List<Nat>>) ->
+  {Nat.is_le(List.length(&2, +List<Feedback.Color>, KU.cart_pos(w, ps, S)),
+             KU.prod_pfct(w, ps, S)) == True{} : Bool}:
+  match ps:
+    case Nil{}:
+      {==}
+    case Con{+i, +pt}:
+      +h1 : {Nat.is_le(List.length(&2, Feedback.Color, KU.pos_colors(w, i, S)),
+                       KU.pfct_at(w, i, S)) == True{} : Bool} =
+        KU.pos_colors_len_le(i, KU.nth(i, w), KU.cls_of(w, i), S)
+      +h2 : {Nat.is_le(List.length(&2, +List<Feedback.Color>, KU.cart_pos(w, pt, S)),
+                       KU.prod_pfct(w, pt, S)) == True{} : Bool} =
+        KU.cart_pos_len_le(w, pt, S)
+      +hmul : {Nat.is_le(
+                 Nat.mul(List.length(&2, Feedback.Color, KU.pos_colors(w, i, S)),
+                         List.length(&2, +List<Feedback.Color>, KU.cart_pos(w, pt, S))),
+                 Nat.mul(KU.pfct_at(w, i, S), KU.prod_pfct(w, pt, S))) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(
+          Nat.mul(List.length(&2, Feedback.Color, KU.pos_colors(w, i, S)),
+                  List.length(&2, +List<Feedback.Color>, KU.cart_pos(w, pt, S))),
+          Nat.mul(KU.pfct_at(w, i, S),
+                  List.length(&2, +List<Feedback.Color>, KU.cart_pos(w, pt, S))),
+          Nat.mul(KU.pfct_at(w, i, S), KU.prod_pfct(w, pt, S)),
+          CB.CB.is_le_mul_l(
+            List.length(&2, Feedback.Color, KU.pos_colors(w, i, S)),
+            KU.pfct_at(w, i, S),
+            List.length(&2, +List<Feedback.Color>, KU.cart_pos(w, pt, S)), h1),
+          CB.CB.is_le_mul_r(
+            List.length(&2, +List<Feedback.Color>, KU.cart_pos(w, pt, S)),
+            KU.prod_pfct(w, pt, S),
+            KU.pfct_at(w, i, S), h2))
+      NatProof.Nat.is_le_eq_l(
+        Nat.mul(KU.pfct_at(w, i, S), KU.prod_pfct(w, pt, S)),
+        Nat.mul(List.length(&2, Feedback.Color, KU.pos_colors(w, i, S)),
+                List.length(&2, +List<Feedback.Color>, KU.cart_pos(w, pt, S))),
+        List.length(&2, +List<Feedback.Color>,
+          KU.cart_step(KU.pos_colors(w, i, S), KU.cart_pos(w, pt, S))),
+        Equal.sym(Nat,
+          List.length(&2, +List<Feedback.Color>,
+            KU.cart_step(KU.pos_colors(w, i, S), KU.cart_pos(w, pt, S))),
+          Nat.mul(List.length(&2, Feedback.Color, KU.pos_colors(w, i, S)),
+                  List.length(&2, +List<Feedback.Color>, KU.cart_pos(w, pt, S))),
+          KU.cart_step_len(KU.pos_colors(w, i, S), KU.cart_pos(w, pt, S))),
+        hmul)
+
+def KU.mem_cart_step(+c: Feedback.Color, +t: +List<Feedback.Color>,
+    +cs: +List<Feedback.Color>, +ts: +List<+List<Feedback.Color>>,
+    +hc: {KU.mem_col(c, cs) == True{} : Bool},
+    +ht: {KU.mem_fb(t, ts) == True{} : Bool}) ->
+  {KU.mem_fb(c <> t, KU.cart_step(cs, ts)) == True{} : Bool}:
+  match cs:
+    case Nil{}:
+      Empty.absurd({False{} == True{} : Bool}, Logic.Proof.false_ne_true(hc))
+    case Con{+ch, +cr}:
+      KU.or_elim(
+        {KU.mem_fb(c <> t, List.append(&2, +List<Feedback.Color>,
+           KU.cons_all(ch, ts), KU.cart_step(cr, ts))) == True{} : Bool},
+        Feedback.Color.eq(c, ch), KU.mem_col(c, cr), hc,
+        hch =>
+          +ech = KU.color_eq_true(c, ch, hch)
+          +hm0 : {KU.mem_fb(c <> t, KU.cons_all(ch, ts)) == True{} : Bool} =
+            Equal.trans(Bool,
+              KU.mem_fb(c <> t, KU.cons_all(ch, ts)),
+              KU.mem_fb(ch <> t, KU.cons_all(ch, ts)),
+              True{},
+              Equal.cong(Feedback.Color, Bool, z => KU.mem_fb(z <> t, KU.cons_all(ch, ts)),
+                c, ch, ech),
+              KU.mem_cons_all(ch, t, ts, ht))
+          KU.mem_fb_append_l(c <> t, KU.cons_all(ch, ts), KU.cart_step(cr, ts), hm0),
+        hcr =>
+          KU.mem_fb_append_r(c <> t, KU.cons_all(ch, ts), KU.cart_step(cr, ts),
+            KU.mem_cart_step(c, t, cr, ts, hcr, ht)))
+
+def KU.all_cls_norm(+w: +List<Nat>, +ps: +List<Nat>, +S: +List<+List<Nat>>) -> Bool:
+  match ps:
+    case Nil{}:
+      True{}
+    case Con{+i, +pt}:
+      Bool.and(KU.cls_norm(KU.cls_of(w, i), KU.nth(i, w), S),
+               KU.all_cls_norm(w, pt, S))
+
+def KU.extract_in_cart_pos(+w: +List<Nat>, +ps: +List<Nat>, +s: +List<Nat>,
+    +S: +List<+List<Nat>>,
+    +hw: {List.length(&2, Nat, w) == 5n : Nat},
+    +hs: {List.length(&2, Nat, s) == 5n : Nat},
+    +hlt: {KU.all_lt5(ps) == True{} : Bool},
+    +hm: {KU.mem_word(s, S) == True{} : Bool},
+    +hnorm: {KU.all_cls_norm(w, ps, S) == True{} : Bool}) ->
+  {KU.mem_fb(KU.extract_cols(ps, Feedback.feedback(w, s)),
+             KU.cart_pos(w, ps, S)) == True{} : Bool}:
+  match ps:
+    case Nil{}:
+      {==}
+    case Con{+i, +pt}:
+      +hi5 = Logic.Proof.and_true_l(Nat.is_lt(i, 5n), KU.all_lt5(pt), hlt)
+      +hltt = Logic.Proof.and_true_r(Nat.is_lt(i, 5n), KU.all_lt5(pt), hlt)
+      +hn0 = Logic.Proof.and_true_l(KU.cls_norm(KU.cls_of(w, i), KU.nth(i, w), S),
+               KU.all_cls_norm(w, pt, S), hnorm)
+      +hnt = Logic.Proof.and_true_r(KU.cls_norm(KU.cls_of(w, i), KU.nth(i, w), S),
+               KU.all_cls_norm(w, pt, S), hnorm)
+      +hiw : {Nat.is_lt(i, List.length(&2, Nat, w)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(i, List.length(&2, Nat, w)), Nat.is_lt(i, 5n), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(i, z), List.length(&2, Nat, w), 5n, hw), hi5)
+      +hl : {List.length(&2, Nat, w) == List.length(&2, Nat, s) : Nat} =
+        Equal.trans(Nat, List.length(&2, Nat, w), 5n, List.length(&2, Nat, s),
+          hw, Equal.sym(Nat, List.length(&2, Nat, s), 5n, hs))
+      +hc = KU.nth_fb_in_pos_colors(i, w, s, S, hiw, hl, hm, hn0)
+      +ht = KU.extract_in_cart_pos(w, pt, s, S, hw, hs, hltt, hm, hnt)
+      KU.mem_cart_step(KU.nth_col(i, Feedback.feedback(w, s)),
+        KU.extract_cols(pt, Feedback.feedback(w, s)),
+        KU.pos_colors(w, i, S), KU.cart_pos(w, pt, S), hc, ht)
