@@ -5,6 +5,18 @@
 # 1. Relabelling invariance of `Feedback.feedback` (`WL.feedback_relab`,
 #    `WL.feedback_relab_sub65`) for any relabelling injective across the letters
 #    of guess and answer, instantiated to `x => Nat.sub(x, 65n)` on `65..90`.
+# 2. Parser and `T.word_count` agreement under `M.valid_text`
+#    (`WL.words_ok_of_valid`, `WL.words_nonempty_of_valid`, `WL.word_count_nat`).
+# 3. `T.fill_g` and `T.fill_c` packed-word contents, frame outside written
+#    slices, depth preservation, and `WL.fill_c_preserves_gpack`.
+# 4. Depth preservation and gpack/cpack frame lemmas for `T.fill_zob`,
+#    `T.hh_init` (for any step count `n <= G.hh_size()`), `T.fill_hh`, and
+#    `T.fill_c2g`.
+# 5. End-to-end feedback table entry specification (`WL.table_fill_feedback_n`,
+#    `WL.after_hh_init_feedback`): cell `g * c + i` after `T.fill_fb` equals
+#    `TB.encode_b3_list(Feedback.feedback(G[g], C[i]))` (with `T.hh_init`
+#    parameterized over `n <= G.hh_size()`, where `n = G.hh_size()` is the
+#    body of `T.fill_hh_init`).
 import Base
 import ./logic.bend as Logic
 import ./nat.bend as NatProof
@@ -20,6 +32,7 @@ import ../src/feedback.bend as Feedback
 import ../src/fast/geo.bend as G
 import ../src/fast/tab.bend as T
 import ../src/fast/arith.bend as A
+import ../src/fast/check.bend as Check
 import ../src/fast/main.bend as M
 
 # ---------------------------------------------------------------------------
@@ -6969,11 +6982,1120 @@ def WL.fill_c2g_preserves_cpack(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : 
     U32.to_nat(j), hgm_cp, hlo)
   WL.fill_c2g_preserves_ge_gmask(d, hlt_d, c, gg, hlay, hfit, hc_pos, a, hd, j, hzj, hj)
 
+# ---------------------------------------------------------------------------
+# Item 5 (Combined): End-to-end table fill feedback specification.
+# ---------------------------------------------------------------------------
 
+def WL.cmp_is_eq(+q: Cmp) -> Bool:
+  match q:
+    case EQ{}:
+      True{}
+    case LT{}:
+      False{}
+    case GT{}:
+      False{}
 
+def WL.word_cmp_fin_false_eq_eq(+b: Bool) ->
+  {WL.cmp_is_eq(Word.cmp.fin(b, False{}, EQ{})) == Bool.not(b) : Bool}:
+  match b:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
 
+def WL.word_cmp_fin_false_gt(+b: Bool) ->
+  {Word.cmp.fin(b, False{}, GT{}) == GT{} : Cmp}:
+  match b:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
 
+def WL.word_cmp_fin_false_eq_lt(+b: Bool) ->
+  {Cmp.is_lt(Word.cmp.fin(b, False{}, EQ{})) == False{} : Bool}:
+  match b:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
 
+def WL.word_cmp_fin_false_gt_lt(+b: Bool) ->
+  {Cmp.is_lt(Word.cmp.fin(b, False{}, GT{})) == False{} : Bool}:
+  match b:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
 
+def WL.word_cmp_zero_not_lt_split(+b: Bool, +mp: Nat, +tp: Word(mp), +c: Cmp,
+    +ec: {c == Word.cmp(mp, tp, Word.zero(mp)) : Cmp},
+    +ih: {Cmp.is_lt(Word.cmp(mp, tp, Word.zero(mp))) == False{} : Bool}) ->
+  {Cmp.is_lt(Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp)))) == False{} : Bool}:
+  match c ec:
+    case LT{} ec2:
+      +ht : {Cmp.is_lt(Word.cmp(mp, tp, Word.zero(mp))) == True{} : Bool} =
+        Equal.cong(Cmp, Bool, q => Cmp.is_lt(q), Word.cmp(mp, tp, Word.zero(mp)), LT{},
+          Equal.sym(Cmp, LT{}, Word.cmp(mp, tp, Word.zero(mp)), ec2))
+      Empty.absurd({Cmp.is_lt(Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp)))) == False{} : Bool},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{}, Cmp.is_lt(Word.cmp(mp, tp, Word.zero(mp))), True{},
+          Equal.sym(Bool, Cmp.is_lt(Word.cmp(mp, tp, Word.zero(mp))), False{}, ih), ht)))
+    case EQ{} ec2:
+      Equal.trans(Bool,
+        Cmp.is_lt(Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp)))),
+        Cmp.is_lt(Word.cmp.fin(b, False{}, EQ{})),
+        False{},
+        Equal.cong(Cmp, Bool, q => Cmp.is_lt(Word.cmp.fin(b, False{}, q)),
+          Word.cmp(mp, tp, Word.zero(mp)), EQ{},
+          Equal.sym(Cmp, EQ{}, Word.cmp(mp, tp, Word.zero(mp)), ec2)),
+        WL.word_cmp_fin_false_eq_lt(b))
+    case GT{} ec2:
+      Equal.trans(Bool,
+        Cmp.is_lt(Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp)))),
+        Cmp.is_lt(Word.cmp.fin(b, False{}, GT{})),
+        False{},
+        Equal.cong(Cmp, Bool, q => Cmp.is_lt(Word.cmp.fin(b, False{}, q)),
+          Word.cmp(mp, tp, Word.zero(mp)), GT{},
+          Equal.sym(Cmp, GT{}, Word.cmp(mp, tp, Word.zero(mp)), ec2)),
+        WL.word_cmp_fin_false_gt_lt(b))
 
+def WL.word_cmp_zero_not_lt(+m: Nat, +t: Word(m)) ->
+  {Cmp.is_lt(Word.cmp(m, t, Word.zero(m))) == False{} : Bool}:
+  match m:
+    case 0n:
+      {==}
+    case 1n+mp:
+      match t:
+        case WCon{+b, +tp}:
+          WL.word_cmp_zero_not_lt_split(b, mp, tp, Word.cmp(mp, tp, Word.zero(mp)), {==},
+            WL.word_cmp_zero_not_lt(mp, tp))
 
+def WL.word_zero_of_cmp_zero_eq_split(+b: Bool, +mp: Nat, +tp: Word(mp), +c: Cmp,
+    +ec: {c == Word.cmp(mp, tp, Word.zero(mp)) : Cmp},
+    +hnlt: {Cmp.is_lt(Word.cmp(mp, tp, Word.zero(mp))) == False{} : Bool},
+    +heq: {Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp))) == EQ{} : Cmp},
+    +ih: {Arr.Arr.word_zero_from(0n, mp, tp) == True{} : Bool}) ->
+  {Bool.and(Bool.not(b), Arr.Arr.word_zero_from(0n, mp, tp)) == True{} : Bool}:
+  match c ec:
+    case LT{} ec2:
+      +ht : {Cmp.is_lt(Word.cmp(mp, tp, Word.zero(mp))) == True{} : Bool} =
+        Equal.cong(Cmp, Bool, q => Cmp.is_lt(q), Word.cmp(mp, tp, Word.zero(mp)), LT{},
+          Equal.sym(Cmp, LT{}, Word.cmp(mp, tp, Word.zero(mp)), ec2))
+      Empty.absurd({Bool.and(Bool.not(b), Arr.Arr.word_zero_from(0n, mp, tp)) == True{} : Bool},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{}, Cmp.is_lt(Word.cmp(mp, tp, Word.zero(mp))), True{},
+          Equal.sym(Bool, Cmp.is_lt(Word.cmp(mp, tp, Word.zero(mp))), False{}, hnlt), ht)))
+    case GT{} ec2:
+      +egt : {Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp))) == GT{} : Cmp} =
+        Equal.trans(Cmp,
+          Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp))),
+          Word.cmp.fin(b, False{}, GT{}),
+          GT{},
+          Equal.cong(Cmp, Cmp, q => Word.cmp.fin(b, False{}, q),
+            Word.cmp(mp, tp, Word.zero(mp)), GT{},
+            Equal.sym(Cmp, GT{}, Word.cmp(mp, tp, Word.zero(mp)), ec2)),
+          WL.word_cmp_fin_false_gt(b))
+      +ef : {WL.cmp_is_eq(Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp)))) == False{} : Bool} =
+        Equal.cong(Cmp, Bool, q => WL.cmp_is_eq(q),
+          Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp))), GT{}, egt)
+      +etr : {WL.cmp_is_eq(Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp)))) == True{} : Bool} =
+        Equal.cong(Cmp, Bool, q => WL.cmp_is_eq(q),
+          Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp))), EQ{}, heq)
+      Empty.absurd({Bool.and(Bool.not(b), Arr.Arr.word_zero_from(0n, mp, tp)) == True{} : Bool},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{},
+          WL.cmp_is_eq(Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp)))), True{},
+          Equal.sym(Bool, WL.cmp_is_eq(Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp)))), False{}, ef), etr)))
+    case EQ{} ec2:
+      +hb : {Bool.not(b) == True{} : Bool} =
+        Equal.trans(Bool,
+          Bool.not(b),
+          WL.cmp_is_eq(Word.cmp.fin(b, False{}, EQ{})),
+          True{},
+          Equal.sym(Bool, WL.cmp_is_eq(Word.cmp.fin(b, False{}, EQ{})), Bool.not(b),
+            WL.word_cmp_fin_false_eq_eq(b)),
+          Equal.trans(Bool,
+            WL.cmp_is_eq(Word.cmp.fin(b, False{}, EQ{})),
+            WL.cmp_is_eq(Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp)))),
+            True{},
+            Equal.cong(Cmp, Bool, q => WL.cmp_is_eq(Word.cmp.fin(b, False{}, q)),
+              EQ{}, Word.cmp(mp, tp, Word.zero(mp)), ec2),
+            Equal.cong(Cmp, Bool, q => WL.cmp_is_eq(q),
+              Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp))), EQ{}, heq)))
+      Logic.Proof.and_intro(Bool.not(b), Arr.Arr.word_zero_from(0n, mp, tp), hb, ih)
+
+def WL.word_zero_of_cmp_zero_eq_rec(+b: Bool, +mp: Nat, +tp: Word(mp), +c: Cmp,
+    +ec: {c == Word.cmp(mp, tp, Word.zero(mp)) : Cmp},
+    +hnlt: {Cmp.is_lt(Word.cmp(mp, tp, Word.zero(mp))) == False{} : Bool},
+    +heq: {Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp))) == EQ{} : Cmp}) ->
+  {Word.cmp(mp, tp, Word.zero(mp)) == EQ{} : Cmp}:
+  match c ec:
+    case LT{} ec2:
+      +ht = Equal.cong(Cmp, Bool, q => Cmp.is_lt(q), Word.cmp(mp, tp, Word.zero(mp)), LT{},
+          Equal.sym(Cmp, LT{}, Word.cmp(mp, tp, Word.zero(mp)), ec2))
+      Empty.absurd({Word.cmp(mp, tp, Word.zero(mp)) == EQ{} : Cmp},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{}, Cmp.is_lt(Word.cmp(mp, tp, Word.zero(mp))), True{},
+          Equal.sym(Bool, Cmp.is_lt(Word.cmp(mp, tp, Word.zero(mp))), False{}, hnlt), ht)))
+    case GT{} ec2:
+      +egt : {Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp))) == GT{} : Cmp} =
+        Equal.trans(Cmp,
+          Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp))),
+          Word.cmp.fin(b, False{}, GT{}),
+          GT{},
+          Equal.cong(Cmp, Cmp, q => Word.cmp.fin(b, False{}, q),
+            Word.cmp(mp, tp, Word.zero(mp)), GT{},
+            Equal.sym(Cmp, GT{}, Word.cmp(mp, tp, Word.zero(mp)), ec2)),
+          WL.word_cmp_fin_false_gt(b))
+      +ef = Equal.cong(Cmp, Bool, q => WL.cmp_is_eq(q),
+        Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp))), GT{}, egt)
+      +etr = Equal.cong(Cmp, Bool, q => WL.cmp_is_eq(q),
+        Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp))), EQ{}, heq)
+      Empty.absurd({Word.cmp(mp, tp, Word.zero(mp)) == EQ{} : Cmp},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{},
+          WL.cmp_is_eq(Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp)))), True{},
+          Equal.sym(Bool, WL.cmp_is_eq(Word.cmp.fin(b, False{}, Word.cmp(mp, tp, Word.zero(mp)))), False{}, ef), etr)))
+    case EQ{} ec2:
+      Equal.sym(Cmp, EQ{}, Word.cmp(mp, tp, Word.zero(mp)), ec2)
+
+def WL.word_zero_of_cmp_zero_eq(+m: Nat, +t: Word(m),
+    +heq: {Word.cmp(m, t, Word.zero(m)) == EQ{} : Cmp}) ->
+  {Arr.Arr.word_zero_from(0n, m, t) == True{} : Bool}:
+  match m:
+    case 0n:
+      {==}
+    case 1n+mp:
+      match t:
+        case WCon{+b, +tp}:
+          +hnlt = WL.word_cmp_zero_not_lt(mp, tp)
+          +heq_tp = WL.word_zero_of_cmp_zero_eq_rec(b, mp, tp, Word.cmp(mp, tp, Word.zero(mp)), {==}, hnlt, heq)
+          +ih = WL.word_zero_of_cmp_zero_eq(mp, tp, heq_tp)
+          WL.word_zero_of_cmp_zero_eq_split(b, mp, tp, Word.cmp(mp, tp, Word.zero(mp)), {==}, hnlt, heq, ih)
+
+def WL.word_cmp_fin_gt_is_gt(+b1: Bool, +b2: Bool) ->
+  {Word.cmp.fin(b1, b2, GT{}) == GT{} : Cmp}:
+  match b1 b2:
+    case False{} False{}:
+      {==}
+    case False{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case True{} True{}:
+      {==}
+
+def WL.word_le_step(+b: Bool, +bl: Bool, +mp: Nat, +tp: Word(mp), +tl: Word(mp), +c: Cmp,
+    +ec: {c == Word.cmp(mp, tp, tl) : Cmp},
+    +hle: {Cmp.is_le(Word.cmp.fin(b, bl, Word.cmp(mp, tp, tl))) == True{} : Bool}) ->
+  {Cmp.is_le(Word.cmp(mp, tp, tl)) == True{} : Bool}:
+  match c ec:
+    case LT{} ec2:
+      Equal.cong(Cmp, Bool, q => Cmp.is_le(q), Word.cmp(mp, tp, tl), LT{},
+        Equal.sym(Cmp, LT{}, Word.cmp(mp, tp, tl), ec2))
+    case EQ{} ec2:
+      Equal.cong(Cmp, Bool, q => Cmp.is_le(q), Word.cmp(mp, tp, tl), EQ{},
+        Equal.sym(Cmp, EQ{}, Word.cmp(mp, tp, tl), ec2))
+    case GT{} ec2:
+      +egt : {Word.cmp.fin(b, bl, Word.cmp(mp, tp, tl)) == GT{} : Cmp} =
+        Equal.trans(Cmp,
+          Word.cmp.fin(b, bl, Word.cmp(mp, tp, tl)),
+          Word.cmp.fin(b, bl, GT{}),
+          GT{},
+          Equal.cong(Cmp, Cmp, q => Word.cmp.fin(b, bl, q),
+            Word.cmp(mp, tp, tl), GT{}, Equal.sym(Cmp, GT{}, Word.cmp(mp, tp, tl), ec2)),
+          WL.word_cmp_fin_gt_is_gt(b, bl))
+      +ef : {Cmp.is_le(Word.cmp.fin(b, bl, Word.cmp(mp, tp, tl))) == False{} : Bool} =
+        Equal.cong(Cmp, Bool, q => Cmp.is_le(q),
+          Word.cmp.fin(b, bl, Word.cmp(mp, tp, tl)), GT{}, egt)
+      Empty.absurd({Cmp.is_le(Word.cmp(mp, tp, tl)) == True{} : Bool},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{},
+          Cmp.is_le(Word.cmp.fin(b, bl, Word.cmp(mp, tp, tl))), True{},
+          Equal.sym(Bool, Cmp.is_le(Word.cmp.fin(b, bl, Word.cmp(mp, tp, tl))), False{}, ef), hle)))
+
+def WL.word_zf_of_le_zero_split(+m: Nat, +w: Word(m), +c: Cmp,
+    +ec: {c == Word.cmp(m, w, Word.zero(m)) : Cmp},
+    +hnlt: {Cmp.is_lt(Word.cmp(m, w, Word.zero(m))) == False{} : Bool},
+    +hle: {Cmp.is_le(Word.cmp(m, w, Word.zero(m))) == True{} : Bool}) ->
+  {Arr.Arr.word_zero_from(0n, m, w) == True{} : Bool}:
+  match c ec:
+    case LT{} ec2:
+      +ht = Equal.cong(Cmp, Bool, q => Cmp.is_lt(q), Word.cmp(m, w, Word.zero(m)), LT{},
+        Equal.sym(Cmp, LT{}, Word.cmp(m, w, Word.zero(m)), ec2))
+      Empty.absurd({Arr.Arr.word_zero_from(0n, m, w) == True{} : Bool},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{}, Cmp.is_lt(Word.cmp(m, w, Word.zero(m))), True{},
+          Equal.sym(Bool, Cmp.is_lt(Word.cmp(m, w, Word.zero(m))), False{}, hnlt), ht)))
+    case GT{} ec2:
+      +ef = Equal.cong(Cmp, Bool, q => Cmp.is_le(q), Word.cmp(m, w, Word.zero(m)), GT{},
+        Equal.sym(Cmp, GT{}, Word.cmp(m, w, Word.zero(m)), ec2))
+      Empty.absurd({Arr.Arr.word_zero_from(0n, m, w) == True{} : Bool},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{}, Cmp.is_le(Word.cmp(m, w, Word.zero(m))), True{},
+          Equal.sym(Bool, Cmp.is_le(Word.cmp(m, w, Word.zero(m))), False{}, ef), hle)))
+    case EQ{} ec2:
+      WL.word_zero_of_cmp_zero_eq(m, w, Equal.sym(Cmp, EQ{}, Word.cmp(m, w, Word.zero(m)), ec2))
+
+def WL.word_zf_of_le(+k: Nat, +m: Nat, +w: Word(m), +wl: Word(m),
+    +hlim: {Arr.Arr.word_zero_from(k, m, wl) == True{} : Bool},
+    +hle: {Cmp.is_le(Word.cmp(m, w, wl)) == True{} : Bool}) ->
+  {Arr.Arr.word_zero_from(k, m, w) == True{} : Bool}:
+  match k m:
+    case _ 0n:
+      {==}
+    case 0n 1n+mp:
+      +ewl : {wl == Word.zero(1n+mp) : Word(1n+mp)} = Arr.Arr.word_eq_zero(1n+mp, wl, hlim)
+      +hle0 : {Cmp.is_le(Word.cmp(1n+mp, w, Word.zero(1n+mp))) == True{} : Bool} =
+        %ewl : {Cmp.is_le(Word.cmp(1n+mp, w, _)) == True{} : Bool}
+        hle
+      WL.word_zf_of_le_zero_split(1n+mp, w, Word.cmp(1n+mp, w, Word.zero(1n+mp)), {==},
+        WL.word_cmp_zero_not_lt(1n+mp, w), hle0)
+    case 1n+kp 1n+mp:
+      match w wl:
+        case WCon{+b, +tp} WCon{+bl, +tl}:
+          +hst = WL.word_le_step(b, bl, mp, tp, tl, Word.cmp(mp, tp, tl), {==}, hle)
+          WL.word_zf_of_le(kp, mp, tp, tl, hlim, hst)
+
+def WL.u32_zf_of_le(+k: Nat, +u: U32, +lim: U32,
+    +hlim: {Arr.Arr.u32_zero_from(k, lim) == True{} : Bool},
+    +hle: {U32.is_le(u, lim) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(k, u) == True{} : Bool}:
+  match u lim:
+    case U32{+wu} U32{+wl}:
+      WL.word_zf_of_le(k, 32n, wu, wl, hlim, hle)
+
+def WL.c_zf13(+c: U32, +hc: {U32.is_le(c, 4096) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(13n, c) == True{} : Bool}:
+  WL.u32_zf_of_le(13n, c, 4096, {==}, hc)
+
+def WL.c_zf28(+c: U32, +hc: {U32.is_le(c, 4096) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool}:
+  WL.u32_zf_of_le(28n, c, 4096, {==}, hc)
+
+def WL.gg_zf16(+gg: U32, +hgg: {U32.is_le(gg, 65535) == True{} : Bool}) ->
+  {Arr.Arr.u32_zero_from(16n, gg) == True{} : Bool}:
+  WL.u32_zf_of_le(16n, gg, 65535, {==}, hgg)
+
+def WL.word_at_ok(+ws: +List<+List<Nat>>, +i: Nat,
+    +hw: {WL.words_ok(ws) == True{} : Bool},
+    +hi: {Nat.is_lt(i, List.length(&2, +List<Nat>, ws)) == True{} : Bool}) ->
+  {WL.word_ok(WL.word_at(ws, i)) == True{} : Bool}:
+  match ws i:
+    case Con{+w, +rest} 0n:
+      Logic.Proof.and_true_l(WL.word_ok(w), WL.words_ok(rest), hw)
+    case Con{+w, +rest} 1n+ip:
+      WL.word_at_ok(rest, ip, Logic.Proof.and_true_r(WL.word_ok(w), WL.words_ok(rest), hw), hi)
+    case Nil{} 0n:
+      Empty.absurd({WL.word_ok(WL.word_at(Nil{}, 0n)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hi))
+    case Nil{} 1n+ip:
+      Empty.absurd({WL.word_ok(WL.word_at(Nil{}, 1n+ip)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hi))
+
+def WL.word_at_all_az(+ws: +List<+List<Nat>>, +i: Nat,
+    +hw: {WL.words_ok(ws) == True{} : Bool},
+    +hi: {Nat.is_lt(i, List.length(&2, +List<Nat>, ws)) == True{} : Bool}) ->
+  {WL.all_az_nat(WL.word_at(ws, i)) == True{} : Bool}:
+  +h = WL.word_at_ok(ws, i, hw, hi)
+  Logic.Proof.and_true_r(Nat.is_eq(List.length(&2, Nat, WL.word_at(ws, i)), 5n),
+    WL.all_az_nat(WL.word_at(ws, i)), h)
+
+# Pack contents and depth across fill_g -> fill_c -> fill_zob.
+def WL.with_fill_g(-R: Type, +d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    a: Array<U32>, +hd: Arr.Arr.Depth(U32, d, a),
+    +gtext: String, +hvg: {M.valid_text(gtext) == True{} : Bool},
+    +hle: {Nat.is_le(List.length(&2, +List<Nat>, M.words_of_text(gtext)), U32.to_nat(gg)) == True{} : Bool},
+    +g: U32, +hg: {Nat.is_lt(U32.to_nat(g), List.length(&2, +List<Nat>, M.words_of_text(gtext))) == True{} : Bool},
+    k: (@a1: Array<U32> ->
+        Arr.Arr.Depth(U32, d, a1) ->
+        {TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a1), U32.add(G.off_gpack(c, gg), g)))
+         == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(M.words_of_text(gtext), U32.to_nat(g))) : +List<Nat>} ->
+        {a1 == T.fill_g(gtext, c, gg, a) : Array<U32>} -> R)) -> R:
+  WL.dup_use(R, a,
+    a_d => a_rest => +ea_d => +ea_rest =>
+      WL.dup_use(R, a_rest,
+        a_u => a_run => +ea_u => +ea_run =>
+          +ea_u_orig : {a_u == a : Array<U32>} = Equal.trans(Array<U32>, a_u, a_rest, a, ea_u, ea_rest)
+          +ea_run_orig : {a_run == a : Array<U32>} = Equal.trans(Array<U32>, a_run, a_rest, a, ea_run, ea_rest)
+          +hd_d = Arr.Arr.depth_transport(U32, d, a, a_d, Equal.sym(Array<U32>, a_d, a, ea_d), hd)
+          +hd_u = Arr.Arr.depth_transport(U32, d, a, a_u, Equal.sym(Array<U32>, a_u, a, ea_u_orig), hd)
+          +hd1 : Arr.Arr.Depth(U32, d, T.fill_g(gtext, c, gg, a_run)) =
+            Arr.Arr.depth_transport(U32, d, T.fill_g(gtext, c, gg, a_d), T.fill_g(gtext, c, gg, a_run),
+              Equal.cong(Array<U32>, Array<U32>, x => T.fill_g(gtext, c, gg, x), a_d, a_run,
+                Equal.trans(Array<U32>, a_d, a, a_run, ea_d, Equal.sym(Array<U32>, a_run, a, ea_run_orig))),
+              WL.fill_g_depth(d, hlt_d, c, gg, hlay, a_d, hd_d, gtext, hvg))
+          +eg1 =
+            Equal.trans(+List<Nat>,
+              TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(T.fill_g(gtext, c, gg, a_run)), U32.add(G.off_gpack(c, gg), g))),
+              TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(T.fill_g(gtext, c, gg, a_u)), U32.add(G.off_gpack(c, gg), g))),
+              WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(M.words_of_text(gtext), U32.to_nat(g))),
+              Equal.cong(Array<U32>, +List<Nat>,
+                x => TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(T.fill_g(gtext, c, gg, x)), U32.add(G.off_gpack(c, gg), g))),
+                a_run, a_u,
+                Equal.trans(Array<U32>, a_run, a, a_u, ea_run_orig, Equal.sym(Array<U32>, a_u, a, ea_u_orig))),
+              WL.fill_g_unpack(d, hlt_d, c, gg, hlay, hfit, a_u, hd_u, gtext, hvg, hle, g, hg))
+          +eq1 : {T.fill_g(gtext, c, gg, a_run) == T.fill_g(gtext, c, gg, a) : Array<U32>} =
+            Equal.cong(Array<U32>, Array<U32>, x => T.fill_g(gtext, c, gg, x), a_run, a, ea_run_orig)
+          k(T.fill_g(gtext, c, gg, a_run), hd1, eg1, eq1)))
+
+def WL.with_fill_c(-R: Type, +d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc28: {Arr.Arr.u32_zero_from(28n, c) == True{} : Bool},
+    a1: Array<U32>, +hd1: Arr.Arr.Depth(U32, d, a1),
+    +ctext: String, +hvc: {M.valid_text(ctext) == True{} : Bool},
+    +hle: {Nat.is_le(List.length(&2, +List<Nat>, M.words_of_text(ctext)), U32.to_nat(c)) == True{} : Bool},
+    +g: U32, +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +i: U32, +hi_nat: {Nat.is_lt(U32.to_nat(i), List.length(&2, +List<Nat>, M.words_of_text(ctext))) == True{} : Bool},
+    k: (@a2: Array<U32> ->
+        Arr.Arr.Depth(U32, d, a2) ->
+        {EV.EV.vget(EV.EV.view(a2), U32.add(G.off_gpack(c, gg), g))
+         == EV.EV.vget(EV.EV.view(a1), U32.add(G.off_gpack(c, gg), g)) : U32} ->
+        {TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a2), U32.add(G.off_cpack(c, gg), i)))
+         == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(M.words_of_text(ctext), U32.to_nat(i))) : +List<Nat>} ->
+        {a2 == T.fill_c(ctext, c, gg, a1) : Array<U32>} -> R)) -> R:
+  WL.dup_use(R, a1,
+    a_d => a_rest1 => +ea_d => +ea_r1 =>
+      WL.dup_use(R, a_rest1,
+        a_g => a_rest2 => +ea_g => +ea_r2 =>
+          WL.dup_use(R, a_rest2,
+            a_u => a_run => +ea_u => +ea_run =>
+              +ea_g_orig : {a_g == a1 : Array<U32>} = Equal.trans(Array<U32>, a_g, a_rest1, a1, ea_g, ea_r1)
+              +ea_r2_orig : {a_rest2 == a1 : Array<U32>} = Equal.trans(Array<U32>, a_rest2, a_rest1, a1, ea_r2, ea_r1)
+              +ea_u_orig : {a_u == a1 : Array<U32>} = Equal.trans(Array<U32>, a_u, a_rest2, a1, ea_u, ea_r2_orig)
+              +ea_run_orig : {a_run == a1 : Array<U32>} = Equal.trans(Array<U32>, a_run, a_rest2, a1, ea_run, ea_r2_orig)
+              +hd_d = Arr.Arr.depth_transport(U32, d, a1, a_d, Equal.sym(Array<U32>, a_d, a1, ea_d), hd1)
+              +hd_g = Arr.Arr.depth_transport(U32, d, a1, a_g, Equal.sym(Array<U32>, a_g, a1, ea_g_orig), hd1)
+              +hd_u = Arr.Arr.depth_transport(U32, d, a1, a_u, Equal.sym(Array<U32>, a_u, a1, ea_u_orig), hd1)
+              +hd2 : Arr.Arr.Depth(U32, d, T.fill_c(ctext, c, gg, a_run)) =
+                Arr.Arr.depth_transport(U32, d, T.fill_c(ctext, c, gg, a_d), T.fill_c(ctext, c, gg, a_run),
+                  Equal.cong(Array<U32>, Array<U32>, x => T.fill_c(ctext, c, gg, x), a_d, a_run,
+                    Equal.trans(Array<U32>, a_d, a1, a_run, ea_d, Equal.sym(Array<U32>, a_run, a1, ea_run_orig))),
+                  WL.fill_c_depth(d, hlt_d, c, gg, hlay, a_d, hd_d, ctext, hvc))
+              +eg2 : {EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, a_run)), U32.add(G.off_gpack(c, gg), g))
+                      == EV.EV.vget(EV.EV.view(a1), U32.add(G.off_gpack(c, gg), g)) : U32} =
+                Equal.trans(U32,
+                  EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, a_run)), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, a_g)), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(a1), U32.add(G.off_gpack(c, gg), g)),
+                  Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, x)), U32.add(G.off_gpack(c, gg), g)),
+                    a_run, a_g, Equal.trans(Array<U32>, a_run, a1, a_g, ea_run_orig, Equal.sym(Array<U32>, a_g, a1, ea_g_orig))),
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, a_g)), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a_g), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a1), U32.add(G.off_gpack(c, gg), g)),
+                    WL.fill_c_preserves_gpack(d, hlt_d, c, gg, hlay, hfit, hc28, a_g, hd_g, ctext, hvc, hle, g, hg),
+                    Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(x), U32.add(G.off_gpack(c, gg), g)),
+                      a_g, a1, ea_g_orig)))
+              +ec2 =
+                Equal.trans(+List<Nat>,
+                  TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, a_run)), U32.add(G.off_cpack(c, gg), i))),
+                  TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, a_u)), U32.add(G.off_cpack(c, gg), i))),
+                  WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(M.words_of_text(ctext), U32.to_nat(i))),
+                  Equal.cong(Array<U32>, +List<Nat>,
+                    x => TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(T.fill_c(ctext, c, gg, x)), U32.add(G.off_cpack(c, gg), i))),
+                    a_run, a_u, Equal.trans(Array<U32>, a_run, a1, a_u, ea_run_orig, Equal.sym(Array<U32>, a_u, a1, ea_u_orig))),
+                  WL.fill_c_unpack(d, hlt_d, c, gg, hlay, hfit, hc28, a_u, hd_u, ctext, hvc, hle, i, hi_nat))
+              +eq2 = Equal.cong(Array<U32>, Array<U32>, x => T.fill_c(ctext, c, gg, x), a_run, a1, ea_run_orig)
+              k(T.fill_c(ctext, c, gg, a_run), hd2, eg2, ec2, eq2))))
+
+def WL.with_fill_zob(-R: Type, +d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    a2: Array<U32>, +hd2: Arr.Arr.Depth(U32, d, a2),
+    +g: U32, +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +i: U32, +hi: {U32.is_lt(i, c) == True{} : Bool},
+    k: (@a3: Array<U32> ->
+        Arr.Arr.Depth(U32, d, a3) ->
+        {EV.EV.vget(EV.EV.view(a3), U32.add(G.off_gpack(c, gg), g))
+         == EV.EV.vget(EV.EV.view(a2), U32.add(G.off_gpack(c, gg), g)) : U32} ->
+        {EV.EV.vget(EV.EV.view(a3), U32.add(G.off_cpack(c, gg), i))
+         == EV.EV.vget(EV.EV.view(a2), U32.add(G.off_cpack(c, gg), i)) : U32} ->
+        {a3 == T.fill_zob(c, gg, a2) : Array<U32>} -> R)) -> R:
+  WL.dup_use(R, a2,
+    a_d => a_rest1 => +ea_d => +ea_r1 =>
+      WL.dup_use(R, a_rest1,
+        a_g => a_rest2 => +ea_g => +ea_r2 =>
+          WL.dup_use(R, a_rest2,
+            a_c => a_run => +ea_c => +ea_run =>
+              +ea_g_orig : {a_g == a2 : Array<U32>} = Equal.trans(Array<U32>, a_g, a_rest1, a2, ea_g, ea_r1)
+              +ea_r2_orig : {a_rest2 == a2 : Array<U32>} = Equal.trans(Array<U32>, a_rest2, a_rest1, a2, ea_r2, ea_r1)
+              +ea_c_orig : {a_c == a2 : Array<U32>} = Equal.trans(Array<U32>, a_c, a_rest2, a2, ea_c, ea_r2_orig)
+              +ea_run_orig : {a_run == a2 : Array<U32>} = Equal.trans(Array<U32>, a_run, a_rest2, a2, ea_run, ea_r2_orig)
+              +hd_d = Arr.Arr.depth_transport(U32, d, a2, a_d, Equal.sym(Array<U32>, a_d, a2, ea_d), hd2)
+              +hd_g = Arr.Arr.depth_transport(U32, d, a2, a_g, Equal.sym(Array<U32>, a_g, a2, ea_g_orig), hd2)
+              +hd_c = Arr.Arr.depth_transport(U32, d, a2, a_c, Equal.sym(Array<U32>, a_c, a2, ea_c_orig), hd2)
+              +hd3 : Arr.Arr.Depth(U32, d, T.fill_zob(c, gg, a_run)) =
+                Arr.Arr.depth_transport(U32, d, T.fill_zob(c, gg, a_d), T.fill_zob(c, gg, a_run),
+                  Equal.cong(Array<U32>, Array<U32>, x => T.fill_zob(c, gg, x), a_d, a_run,
+                    Equal.trans(Array<U32>, a_d, a2, a_run, ea_d, Equal.sym(Array<U32>, a_run, a2, ea_run_orig))),
+                  WL.fill_zob_depth(d, c, gg, a_d, hd_d))
+              +eg3 =
+                Equal.trans(U32,
+                  EV.EV.vget(EV.EV.view(T.fill_zob(c, gg, a_run)), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(T.fill_zob(c, gg, a_g)), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(a2), U32.add(G.off_gpack(c, gg), g)),
+                  Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(T.fill_zob(c, gg, x)), U32.add(G.off_gpack(c, gg), g)),
+                    a_run, a_g, Equal.trans(Array<U32>, a_run, a2, a_g, ea_run_orig, Equal.sym(Array<U32>, a_g, a2, ea_g_orig))),
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(T.fill_zob(c, gg, a_g)), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a_g), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a2), U32.add(G.off_gpack(c, gg), g)),
+                    WL.fill_zob_preserves_gpack(d, hlt_d, c, gg, hlay, hfit, a_g, hd_g, g, hg),
+                    Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(x), U32.add(G.off_gpack(c, gg), g)),
+                      a_g, a2, ea_g_orig)))
+              +ec3 =
+                Equal.trans(U32,
+                  EV.EV.vget(EV.EV.view(T.fill_zob(c, gg, a_run)), U32.add(G.off_cpack(c, gg), i)),
+                  EV.EV.vget(EV.EV.view(T.fill_zob(c, gg, a_c)), U32.add(G.off_cpack(c, gg), i)),
+                  EV.EV.vget(EV.EV.view(a2), U32.add(G.off_cpack(c, gg), i)),
+                  Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(T.fill_zob(c, gg, x)), U32.add(G.off_cpack(c, gg), i)),
+                    a_run, a_c, Equal.trans(Array<U32>, a_run, a2, a_c, ea_run_orig, Equal.sym(Array<U32>, a_c, a2, ea_c_orig))),
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(T.fill_zob(c, gg, a_c)), U32.add(G.off_cpack(c, gg), i)),
+                    EV.EV.vget(EV.EV.view(a_c), U32.add(G.off_cpack(c, gg), i)),
+                    EV.EV.vget(EV.EV.view(a2), U32.add(G.off_cpack(c, gg), i)),
+                    WL.fill_zob_preserves_cpack(d, hlt_d, c, gg, hlay, hfit, a_c, hd_c, i, hi),
+                    Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(x), U32.add(G.off_cpack(c, gg), i)),
+                      a_c, a2, ea_c_orig)))
+              +eq3 = Equal.cong(Array<U32>, Array<U32>, x => T.fill_zob(c, gg, x), a_run, a2, ea_run_orig)
+              k(T.fill_zob(c, gg, a_run), hd3, eg3, ec3, eq3))))
+
+def WL.with_hh_init_n(-R: Type, +d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +n: U32, +hn: {U32.is_le(n, G.hh_size()) == True{} : Bool},
+    a3: Array<U32>, +hd3: Arr.Arr.Depth(U32, d, a3),
+    +g: U32, +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +i: U32, +hi: {U32.is_lt(i, c) == True{} : Bool},
+    k: (@a4: Array<U32> ->
+        Arr.Arr.Depth(U32, d, a4) ->
+        {EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g))
+         == EV.EV.vget(EV.EV.view(a3), U32.add(G.off_gpack(c, gg), g)) : U32} ->
+        {EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i))
+         == EV.EV.vget(EV.EV.view(a3), U32.add(G.off_cpack(c, gg), i)) : U32} ->
+        {a4 == T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a3) : Array<U32>} -> R)) -> R:
+  WL.dup_use(R, a3,
+    a_d => a_rest1 => +ea_d => +ea_r1 =>
+      WL.dup_use(R, a_rest1,
+        a_g => a_rest2 => +ea_g => +ea_r2 =>
+          WL.dup_use(R, a_rest2,
+            a_c => a_run => +ea_c => +ea_run =>
+              +ea_g_orig : {a_g == a3 : Array<U32>} = Equal.trans(Array<U32>, a_g, a_rest1, a3, ea_g, ea_r1)
+              +ea_r2_orig : {a_rest2 == a3 : Array<U32>} = Equal.trans(Array<U32>, a_rest2, a_rest1, a3, ea_r2, ea_r1)
+              +ea_c_orig : {a_c == a3 : Array<U32>} = Equal.trans(Array<U32>, a_c, a_rest2, a3, ea_c, ea_r2_orig)
+              +ea_run_orig : {a_run == a3 : Array<U32>} = Equal.trans(Array<U32>, a_run, a_rest2, a3, ea_run, ea_r2_orig)
+              +hd_d = Arr.Arr.depth_transport(U32, d, a3, a_d, Equal.sym(Array<U32>, a_d, a3, ea_d), hd3)
+              +hd_g = Arr.Arr.depth_transport(U32, d, a3, a_g, Equal.sym(Array<U32>, a_g, a3, ea_g_orig), hd3)
+              +hd_c = Arr.Arr.depth_transport(U32, d, a3, a_c, Equal.sym(Array<U32>, a_c, a3, ea_c_orig), hd3)
+              +hd4 : Arr.Arr.Depth(U32, d, T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a_run)) =
+                Arr.Arr.depth_transport(U32, d,
+                  T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a_d),
+                  T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a_run),
+                  Equal.cong(Array<U32>, Array<U32>, x => T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), x), a_d, a_run,
+                    Equal.trans(Array<U32>, a_d, a3, a_run, ea_d, Equal.sym(Array<U32>, a_run, a3, ea_run_orig))),
+                  WL.fill_hh_init_depth_n(d, c, gg, n, a_d, hd_d))
+              +eg4 =
+                Equal.trans(U32,
+                  EV.EV.vget(EV.EV.view(T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a_run)), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a_g)), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(a3), U32.add(G.off_gpack(c, gg), g)),
+                  Equal.cong(Array<U32>, U32,
+                    x => EV.EV.vget(EV.EV.view(T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), x)), U32.add(G.off_gpack(c, gg), g)),
+                    a_run, a_g, Equal.trans(Array<U32>, a_run, a3, a_g, ea_run_orig, Equal.sym(Array<U32>, a_g, a3, ea_g_orig))),
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a_g)), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a_g), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a3), U32.add(G.off_gpack(c, gg), g)),
+                    WL.fill_hh_init_preserves_gpack_n(d, hlt_d, c, gg, hlay, hfit, n, hn, a_g, hd_g, g, hg),
+                    Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(x), U32.add(G.off_gpack(c, gg), g)),
+                      a_g, a3, ea_g_orig)))
+              +ec4 =
+                Equal.trans(U32,
+                  EV.EV.vget(EV.EV.view(T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a_run)), U32.add(G.off_cpack(c, gg), i)),
+                  EV.EV.vget(EV.EV.view(T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a_c)), U32.add(G.off_cpack(c, gg), i)),
+                  EV.EV.vget(EV.EV.view(a3), U32.add(G.off_cpack(c, gg), i)),
+                  Equal.cong(Array<U32>, U32,
+                    x => EV.EV.vget(EV.EV.view(T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), x)), U32.add(G.off_cpack(c, gg), i)),
+                    a_run, a_c, Equal.trans(Array<U32>, a_run, a3, a_c, ea_run_orig, Equal.sym(Array<U32>, a_c, a3, ea_c_orig))),
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a_c)), U32.add(G.off_cpack(c, gg), i)),
+                    EV.EV.vget(EV.EV.view(a_c), U32.add(G.off_cpack(c, gg), i)),
+                    EV.EV.vget(EV.EV.view(a3), U32.add(G.off_cpack(c, gg), i)),
+                    WL.fill_hh_init_preserves_cpack_n(d, hlt_d, c, gg, hlay, hfit, n, hn, a_c, hd_c, i, hi),
+                    Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(x), U32.add(G.off_cpack(c, gg), i)),
+                      a_c, a3, ea_c_orig)))
+              +eq4 = Equal.cong(Array<U32>, Array<U32>, x => T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), x),
+                a_run, a3, ea_run_orig)
+              k(T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a_run), hd4, eg4, ec4, eq4))))
+
+def WL.with_fill_hh(-R: Type, +d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    a4: Array<U32>, +hd4: Arr.Arr.Depth(U32, d, a4),
+    +g: U32, +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +i: U32, +hi: {U32.is_lt(i, c) == True{} : Bool},
+    k: (@a5: Array<U32> ->
+        Arr.Arr.Depth(U32, d, a5) ->
+        {EV.EV.vget(EV.EV.view(a5), U32.add(G.off_gpack(c, gg), g))
+         == EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g)) : U32} ->
+        {EV.EV.vget(EV.EV.view(a5), U32.add(G.off_cpack(c, gg), i))
+         == EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i)) : U32} ->
+        {a5 == T.fill_hh(c, gg, a4) : Array<U32>} -> R)) -> R:
+  WL.dup_use(R, a4,
+    a_d => a_rest1 => +ea_d => +ea_r1 =>
+      WL.dup_use(R, a_rest1,
+        a_g => a_rest2 => +ea_g => +ea_r2 =>
+          WL.dup_use(R, a_rest2,
+            a_c => a_run => +ea_c => +ea_run =>
+              +ea_g_orig : {a_g == a4 : Array<U32>} = Equal.trans(Array<U32>, a_g, a_rest1, a4, ea_g, ea_r1)
+              +ea_r2_orig : {a_rest2 == a4 : Array<U32>} = Equal.trans(Array<U32>, a_rest2, a_rest1, a4, ea_r2, ea_r1)
+              +ea_c_orig : {a_c == a4 : Array<U32>} = Equal.trans(Array<U32>, a_c, a_rest2, a4, ea_c, ea_r2_orig)
+              +ea_run_orig : {a_run == a4 : Array<U32>} = Equal.trans(Array<U32>, a_run, a_rest2, a4, ea_run, ea_r2_orig)
+              +hd_d = Arr.Arr.depth_transport(U32, d, a4, a_d, Equal.sym(Array<U32>, a_d, a4, ea_d), hd4)
+              +hd_g = Arr.Arr.depth_transport(U32, d, a4, a_g, Equal.sym(Array<U32>, a_g, a4, ea_g_orig), hd4)
+              +hd_c = Arr.Arr.depth_transport(U32, d, a4, a_c, Equal.sym(Array<U32>, a_c, a4, ea_c_orig), hd4)
+              +hd5 : Arr.Arr.Depth(U32, d, T.fill_hh(c, gg, a_run)) =
+                Arr.Arr.depth_transport(U32, d, T.fill_hh(c, gg, a_d), T.fill_hh(c, gg, a_run),
+                  Equal.cong(Array<U32>, Array<U32>, x => T.fill_hh(c, gg, x), a_d, a_run,
+                    Equal.trans(Array<U32>, a_d, a4, a_run, ea_d, Equal.sym(Array<U32>, a_run, a4, ea_run_orig))),
+                  WL.fill_hh_depth(d, c, gg, a_d, hd_d))
+              +eg5 =
+                Equal.trans(U32,
+                  EV.EV.vget(EV.EV.view(T.fill_hh(c, gg, a_run)), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(T.fill_hh(c, gg, a_g)), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g)),
+                  Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(T.fill_hh(c, gg, x)), U32.add(G.off_gpack(c, gg), g)),
+                    a_run, a_g, Equal.trans(Array<U32>, a_run, a4, a_g, ea_run_orig, Equal.sym(Array<U32>, a_g, a4, ea_g_orig))),
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(T.fill_hh(c, gg, a_g)), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a_g), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g)),
+                    WL.fill_hh_preserves_gpack(d, hlt_d, c, gg, hlay, hfit, a_g, hd_g, g, hg),
+                    Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(x), U32.add(G.off_gpack(c, gg), g)),
+                      a_g, a4, ea_g_orig)))
+              +ec5 =
+                Equal.trans(U32,
+                  EV.EV.vget(EV.EV.view(T.fill_hh(c, gg, a_run)), U32.add(G.off_cpack(c, gg), i)),
+                  EV.EV.vget(EV.EV.view(T.fill_hh(c, gg, a_c)), U32.add(G.off_cpack(c, gg), i)),
+                  EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i)),
+                  Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(T.fill_hh(c, gg, x)), U32.add(G.off_cpack(c, gg), i)),
+                    a_run, a_c, Equal.trans(Array<U32>, a_run, a4, a_c, ea_run_orig, Equal.sym(Array<U32>, a_c, a4, ea_c_orig))),
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(T.fill_hh(c, gg, a_c)), U32.add(G.off_cpack(c, gg), i)),
+                    EV.EV.vget(EV.EV.view(a_c), U32.add(G.off_cpack(c, gg), i)),
+                    EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i)),
+                    WL.fill_hh_preserves_cpack(d, hlt_d, c, gg, hlay, hfit, a_c, hd_c, i, hi),
+                    Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(x), U32.add(G.off_cpack(c, gg), i)),
+                      a_c, a4, ea_c_orig)))
+              +eq5 = Equal.cong(Array<U32>, Array<U32>, x => T.fill_hh(c, gg, x), a_run, a4, ea_run_orig)
+              k(T.fill_hh(c, gg, a_run), hd5, eg5, ec5, eq5))))
+
+def WL.with_fill_c2g(-R: Type, +d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    a5: Array<U32>, +hd5: Arr.Arr.Depth(U32, d, a5),
+    +g: U32, +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +i: U32, +hi: {U32.is_lt(i, c) == True{} : Bool},
+    k: (@a6: Array<U32> ->
+        Arr.Arr.Depth(U32, d, a6) ->
+        {EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g))
+         == EV.EV.vget(EV.EV.view(a5), U32.add(G.off_gpack(c, gg), g)) : U32} ->
+        {EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i))
+         == EV.EV.vget(EV.EV.view(a5), U32.add(G.off_cpack(c, gg), i)) : U32} ->
+        {a6 == T.fill_c2g(c, gg, a5) : Array<U32>} -> R)) -> R:
+  WL.dup_use(R, a5,
+    a_d => a_rest1 => +ea_d => +ea_r1 =>
+      WL.dup_use(R, a_rest1,
+        a_g => a_rest2 => +ea_g => +ea_r2 =>
+          WL.dup_use(R, a_rest2,
+            a_c => a_run => +ea_c => +ea_run =>
+              +ea_g_orig : {a_g == a5 : Array<U32>} = Equal.trans(Array<U32>, a_g, a_rest1, a5, ea_g, ea_r1)
+              +ea_r2_orig : {a_rest2 == a5 : Array<U32>} = Equal.trans(Array<U32>, a_rest2, a_rest1, a5, ea_r2, ea_r1)
+              +ea_c_orig : {a_c == a5 : Array<U32>} = Equal.trans(Array<U32>, a_c, a_rest2, a5, ea_c, ea_r2_orig)
+              +ea_run_orig : {a_run == a5 : Array<U32>} = Equal.trans(Array<U32>, a_run, a_rest2, a5, ea_run, ea_r2_orig)
+              +hd_d = Arr.Arr.depth_transport(U32, d, a5, a_d, Equal.sym(Array<U32>, a_d, a5, ea_d), hd5)
+              +hd_g = Arr.Arr.depth_transport(U32, d, a5, a_g, Equal.sym(Array<U32>, a_g, a5, ea_g_orig), hd5)
+              +hd_c = Arr.Arr.depth_transport(U32, d, a5, a_c, Equal.sym(Array<U32>, a_c, a5, ea_c_orig), hd5)
+              +hd6 : Arr.Arr.Depth(U32, d, T.fill_c2g(c, gg, a_run)) =
+                Arr.Arr.depth_transport(U32, d, T.fill_c2g(c, gg, a_d), T.fill_c2g(c, gg, a_run),
+                  Equal.cong(Array<U32>, Array<U32>, x => T.fill_c2g(c, gg, x), a_d, a_run,
+                    Equal.trans(Array<U32>, a_d, a5, a_run, ea_d, Equal.sym(Array<U32>, a_run, a5, ea_run_orig))),
+                  WL.fill_c2g_depth(d, c, gg, a_d, hd_d))
+              +eg6 =
+                Equal.trans(U32,
+                  EV.EV.vget(EV.EV.view(T.fill_c2g(c, gg, a_run)), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(T.fill_c2g(c, gg, a_g)), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(a5), U32.add(G.off_gpack(c, gg), g)),
+                  Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(T.fill_c2g(c, gg, x)), U32.add(G.off_gpack(c, gg), g)),
+                    a_run, a_g, Equal.trans(Array<U32>, a_run, a5, a_g, ea_run_orig, Equal.sym(Array<U32>, a_g, a5, ea_g_orig))),
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(T.fill_c2g(c, gg, a_g)), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a_g), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a5), U32.add(G.off_gpack(c, gg), g)),
+                    WL.fill_c2g_preserves_gpack(d, hlt_d, c, gg, hlay, hfit, hc_pos, a_g, hd_g, g, hg),
+                    Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(x), U32.add(G.off_gpack(c, gg), g)),
+                      a_g, a5, ea_g_orig)))
+              +ec6 =
+                Equal.trans(U32,
+                  EV.EV.vget(EV.EV.view(T.fill_c2g(c, gg, a_run)), U32.add(G.off_cpack(c, gg), i)),
+                  EV.EV.vget(EV.EV.view(T.fill_c2g(c, gg, a_c)), U32.add(G.off_cpack(c, gg), i)),
+                  EV.EV.vget(EV.EV.view(a5), U32.add(G.off_cpack(c, gg), i)),
+                  Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(T.fill_c2g(c, gg, x)), U32.add(G.off_cpack(c, gg), i)),
+                    a_run, a_c, Equal.trans(Array<U32>, a_run, a5, a_c, ea_run_orig, Equal.sym(Array<U32>, a_c, a5, ea_c_orig))),
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(T.fill_c2g(c, gg, a_c)), U32.add(G.off_cpack(c, gg), i)),
+                    EV.EV.vget(EV.EV.view(a_c), U32.add(G.off_cpack(c, gg), i)),
+                    EV.EV.vget(EV.EV.view(a5), U32.add(G.off_cpack(c, gg), i)),
+                    WL.fill_c2g_preserves_cpack(d, hlt_d, c, gg, hlay, hfit, hc_pos, a_c, hd_c, i, hi),
+                    Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(x), U32.add(G.off_cpack(c, gg), i)),
+                      a_c, a5, ea_c_orig)))
+              +eq6 = Equal.cong(Array<U32>, Array<U32>, x => T.fill_c2g(c, gg, x), a_run, a5, ea_run_orig)
+              k(T.fill_c2g(c, gg, a_run), hd6, eg6, ec6, eq6))))
+
+# Feedback entry given any post-hh_init array a4 matching gpack[g] and cpack[i].
+def WL.after_hh_init_feedback(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +hc_le: {U32.is_le(c, 4096) == True{} : Bool},
+    +hgg_le: {U32.is_le(gg, 65535) == True{} : Bool},
+    +hc_pos: {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool},
+    +hg_pos: {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool},
+    +gtext: String, +hvg: {M.valid_text(gtext) == True{} : Bool},
+    +ctext: String, +hvc: {M.valid_text(ctext) == True{} : Bool},
+    +egg_len: {U32.to_nat(gg) == List.length(&2, +List<Nat>, M.words_of_text(gtext)) : Nat},
+    +ec_len: {U32.to_nat(c) == List.length(&2, +List<Nat>, M.words_of_text(ctext)) : Nat},
+    a4: Array<U32>, +hd4: Arr.Arr.Depth(U32, d, a4),
+    +g: U32, +i: U32,
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hi: {U32.is_lt(i, c) == True{} : Bool},
+    +egp4: {TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g)))
+            == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(M.words_of_text(gtext), U32.to_nat(g))) : +List<Nat>},
+    +ecp4: {TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i)))
+            == WL.map_nat(~(z => Nat.sub(z, 65n)), WL.word_at(M.words_of_text(ctext), U32.to_nat(i))) : +List<Nat>}) ->
+  {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg, a4)))), U32.add(U32.mul(g, c), i))
+   == TB.TB.encode_b3_list(Feedback.feedback(
+        WL.word_at(M.words_of_text(gtext), U32.to_nat(g)),
+        WL.word_at(M.words_of_text(ctext), U32.to_nat(i)))) : U32}:
+  +G = M.words_of_text(gtext)
+  +C = M.words_of_text(ctext)
+  +gw = WL.word_at(G, U32.to_nat(g))
+  +cw = WL.word_at(C, U32.to_nat(i))
+  +gw_s = WL.map_nat(~(z => Nat.sub(z, 65n)), gw)
+  +cw_s = WL.map_nat(~(z => Nat.sub(z, 65n)), cw)
+  +hg_nat : {Nat.is_lt(U32.to_nat(g), List.length(&2, +List<Nat>, G)) == True{} : Bool} =
+    %egg_len : {Nat.is_lt(U32.to_nat(g), _) == True{} : Bool}
+    WL.u32_lt_to_nat_lt(g, gg, hg)
+  +hi_nat : {Nat.is_lt(U32.to_nat(i), List.length(&2, +List<Nat>, C)) == True{} : Bool} =
+    %ec_len : {Nat.is_lt(U32.to_nat(i), _) == True{} : Bool}
+    WL.u32_lt_to_nat_lt(i, c, hi)
+  +hg_az = WL.word_at_all_az(G, U32.to_nat(g), WL.words_ok_of_valid(gtext, hvg), hg_nat)
+  +hi_az = WL.word_at_all_az(C, U32.to_nat(i), WL.words_ok_of_valid(ctext, hvc), hi_nat)
+  +erelab : {Feedback.feedback(gw_s, cw_s) == Feedback.feedback(gw, cw) : +List<Feedback.Color>} =
+    WL.feedback_relab_sub65(gw, cw, hg_az, hi_az)
+  +cfg : TB.TB.FbCfg<d, c, gg, 16n, 13n> =
+    TB.FbCfg{hlt_d, hlay, hfit, WL.gg_zf16(gg, hgg_le), WL.c_zf13(c, hc_le), {==}}
+  WL.with_fill_hh(
+    {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg, a4)))), U32.add(U32.mul(g, c), i))
+     == TB.TB.encode_b3_list(Feedback.feedback(gw, cw)) : U32},
+    d, hlt_d, c, gg, hlay, hfit, a4, hd4, g, hg, i, hi,
+    a5 => hd5 => +eg5 => +ec5 => +eq5 =>
+      +r5 : {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, a5))), U32.add(U32.mul(g, c), i))
+             == TB.TB.encode_b3_list(Feedback.feedback(gw, cw)) : U32} =
+        WL.with_fill_c2g(
+          {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, a5))), U32.add(U32.mul(g, c), i))
+           == TB.TB.encode_b3_list(Feedback.feedback(gw, cw)) : U32},
+          d, hlt_d, c, gg, hlay, hfit, hc_pos, a5, hd5, g, hg, i, hi,
+          a6 => hd6 => +eg6 => +ec6 => +eq6 =>
+            +efb6 : {EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a6)), U32.add(U32.mul(g, c), i))
+                     == TB.TB.encode_b3_list(Feedback.feedback(
+                          TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g))),
+                          TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i))))) : U32} =
+              TB.TB.fill_fb_feedback(a6, d, hd6, c, gg, 16n, 13n, cfg, hc_pos, hg_pos, g, i, hg, hi)
+            +egp6 : {TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g))) == gw_s : +List<Nat>} =
+              Equal.trans(+List<Nat>,
+                TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g))),
+                TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g))),
+                gw_s,
+                Equal.cong(U32, +List<Nat>, x => TB.TB.unpack_nat(x),
+                  EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g)),
+                  EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g)),
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a5), U32.add(G.off_gpack(c, gg), g)),
+                    EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g)),
+                    eg6, eg5)),
+                egp4)
+            +ecp6 : {TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i))) == cw_s : +List<Nat>} =
+              Equal.trans(+List<Nat>,
+                TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i))),
+                TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i))),
+                cw_s,
+                Equal.cong(U32, +List<Nat>, x => TB.TB.unpack_nat(x),
+                  EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i)),
+                  EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i)),
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i)),
+                    EV.EV.vget(EV.EV.view(a5), U32.add(G.off_cpack(c, gg), i)),
+                    EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i)),
+                    ec6, ec5)),
+                ecp4)
+            +ecolor : {Feedback.feedback(
+                         TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g))),
+                         TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i))))
+                       == Feedback.feedback(gw, cw) : +List<Feedback.Color>} =
+              Equal.trans(+List<Feedback.Color>,
+                Feedback.feedback(
+                  TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g))),
+                  TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i)))),
+                Feedback.feedback(gw_s, cw_s),
+                Feedback.feedback(gw, cw),
+                Equal.trans(+List<Feedback.Color>,
+                  Feedback.feedback(
+                    TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g))),
+                    TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i)))),
+                  Feedback.feedback(
+                    gw_s,
+                    TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i)))),
+                  Feedback.feedback(gw_s, cw_s),
+                  Equal.cong(+List<Nat>, +List<Feedback.Color>,
+                    x => Feedback.feedback(x, TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i)))),
+                    TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g))), gw_s, egp6),
+                  Equal.cong(+List<Nat>, +List<Feedback.Color>,
+                    y => Feedback.feedback(gw_s, y),
+                    TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i))), cw_s, ecp6)),
+                erelab)
+            Equal.trans(U32,
+              EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, a5))), U32.add(U32.mul(g, c), i)),
+              EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a6)), U32.add(U32.mul(g, c), i)),
+              TB.TB.encode_b3_list(Feedback.feedback(gw, cw)),
+              Equal.cong(Array<U32>, U32, x => EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, x)), U32.add(U32.mul(g, c), i)),
+                T.fill_c2g(c, gg, a5), a6, Equal.sym(Array<U32>, a6, T.fill_c2g(c, gg, a5), eq6)),
+              Equal.trans(U32,
+                EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, a6)), U32.add(U32.mul(g, c), i)),
+                TB.TB.encode_b3_list(Feedback.feedback(
+                  TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g))),
+                  TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i))))),
+                TB.TB.encode_b3_list(Feedback.feedback(gw, cw)),
+                efb6,
+                Equal.cong(+List<Feedback.Color>, U32, x => TB.TB.encode_b3_list(x),
+                  Feedback.feedback(
+                    TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_gpack(c, gg), g))),
+                    TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a6), U32.add(G.off_cpack(c, gg), i)))),
+                  Feedback.feedback(gw, cw), ecolor))))
+      Equal.trans(U32,
+        EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg, a4)))), U32.add(U32.mul(g, c), i)),
+        EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, a5))), U32.add(U32.mul(g, c), i)),
+        TB.TB.encode_b3_list(Feedback.feedback(gw, cw)),
+        Equal.cong(Array<U32>, U32,
+          x => EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, x))), U32.add(U32.mul(g, c), i)),
+          T.fill_hh(c, gg, a4), a5, Equal.sym(Array<U32>, a5, T.fill_hh(c, gg, a4), eq5)),
+        r5))
+
+# Full table-fill theorem parameterized over hh_init step count n <= G.hh_size().
+# (Unfolding T.fill_hh_init directly forces 131072 WHNF steps of Array.set; n = G.hh_size()
+#  is the exact body of T.fill_hh_init(c, gg, a3).)
+def WL.table_fill_feedback_n(+d: Nat, +hlt_d: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +c: U32, +gg: U32, +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hfit: {Nat.is_lt(U32.to_nat(G.total_size(c, gg)), FT.FT.pow2(d)) == True{} : Bool},
+    +gtext: String, +hvg: {M.valid_text(gtext) == True{} : Bool},
+    +ctext: String, +hvc: {M.valid_text(ctext) == True{} : Bool},
+    +hc_eq: {c == T.word_count(ctext) : U32},
+    +hgg_eq: {gg == T.word_count(gtext) : U32},
+    +hc_le: {U32.is_le(c, 4096) == True{} : Bool},
+    +hgg_le: {U32.is_le(gg, 65535) == True{} : Bool},
+    +hcb: {Nat.is_le(List.length(&2, +List<Nat>, M.words_of_text(ctext)), U32.to_nat(c)) == True{} : Bool},
+    +hgb: {Nat.is_le(List.length(&2, +List<Nat>, M.words_of_text(gtext)), U32.to_nat(gg)) == True{} : Bool},
+    +n: U32, +hn: {U32.is_le(n, G.hh_size()) == True{} : Bool},
+    a: Array<U32>, +hd: Arr.Arr.Depth(U32, d, a),
+    +g: U32, +i: U32,
+    +hg: {U32.is_lt(g, gg) == True{} : Bool},
+    +hi: {U32.is_lt(i, c) == True{} : Bool}) ->
+  {EV.EV.vget(EV.EV.view(
+     T.fill_fb(c, gg,
+       T.fill_c2g(c, gg,
+         T.fill_hh(c, gg,
+           T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg),
+             T.fill_zob(c, gg,
+               T.fill_c(ctext, c, gg,
+                 T.fill_g(gtext, c, gg, a)))))))),
+     U32.add(U32.mul(g, c), i))
+   == TB.TB.encode_b3_list(Feedback.feedback(
+        WL.word_at(M.words_of_text(gtext), U32.to_nat(g)),
+        WL.word_at(M.words_of_text(ctext), U32.to_nat(i)))) : U32}:
+  +G = M.words_of_text(gtext)
+  +C = M.words_of_text(ctext)
+  +hc_31 : {U32.is_lt(c, 2147483648) == True{} : Bool} =
+    WL.u32_lt_pow2_of_zero_from(31n, c, WL.u32_zf_of_le(31n, c, 4096, {==}, hc_le), {==})
+  +hgg_31 : {U32.is_lt(gg, 2147483648) == True{} : Bool} =
+    WL.u32_lt_pow2_of_zero_from(31n, gg, WL.u32_zf_of_le(31n, gg, 65535, {==}, hgg_le), {==})
+  +ec_wc : {U32.to_nat(T.word_count(ctext)) == List.length(&2, +List<Nat>, C) : Nat} =
+    WL.word_count_nat(ctext, hvc, c, hc_31, hcb)
+  +egg_wc : {U32.to_nat(T.word_count(gtext)) == List.length(&2, +List<Nat>, G) : Nat} =
+    WL.word_count_nat(gtext, hvg, gg, hgg_31, hgb)
+  +ec_len : {U32.to_nat(c) == List.length(&2, +List<Nat>, C) : Nat} =
+    Equal.trans(Nat, U32.to_nat(c), U32.to_nat(T.word_count(ctext)), List.length(&2, +List<Nat>, C),
+      Equal.cong(U32, Nat, x => U32.to_nat(x), c, T.word_count(ctext), hc_eq), ec_wc)
+  +egg_len : {U32.to_nat(gg) == List.length(&2, +List<Nat>, G) : Nat} =
+    Equal.trans(Nat, U32.to_nat(gg), U32.to_nat(T.word_count(gtext)), List.length(&2, +List<Nat>, G),
+      Equal.cong(U32, Nat, x => U32.to_nat(x), gg, T.word_count(gtext), hgg_eq), egg_wc)
+  +hc28 = WL.c_zf28(c, hc_le)
+  +hc_pos : {Nat.is_lt(0n, U32.to_nat(c)) == True{} : Bool} =
+    %Equal.sym(Nat, U32.to_nat(c), List.length(&2, +List<Nat>, C), ec_len) : {
+      Nat.is_lt(0n, _) == True{} : Bool}
+    WL.words_nonempty_of_valid(ctext, hvc)
+  +hg_pos : {Nat.is_lt(0n, U32.to_nat(gg)) == True{} : Bool} =
+    %Equal.sym(Nat, U32.to_nat(gg), List.length(&2, +List<Nat>, G), egg_len) : {
+      Nat.is_lt(0n, _) == True{} : Bool}
+    WL.words_nonempty_of_valid(gtext, hvg)
+  +hle_c : {Nat.is_le(List.length(&2, +List<Nat>, C), U32.to_nat(c)) == True{} : Bool} =
+    %Equal.sym(Nat, U32.to_nat(c), List.length(&2, +List<Nat>, C), ec_len) : {
+      Nat.is_le(List.length(&2, +List<Nat>, C), _) == True{} : Bool}
+    NatProof.Nat.is_le_refl(List.length(&2, +List<Nat>, C))
+  +hle_g : {Nat.is_le(List.length(&2, +List<Nat>, G), U32.to_nat(gg)) == True{} : Bool} =
+    %Equal.sym(Nat, U32.to_nat(gg), List.length(&2, +List<Nat>, G), egg_len) : {
+      Nat.is_le(List.length(&2, +List<Nat>, G), _) == True{} : Bool}
+    NatProof.Nat.is_le_refl(List.length(&2, +List<Nat>, G))
+  +hg_nat : {Nat.is_lt(U32.to_nat(g), List.length(&2, +List<Nat>, G)) == True{} : Bool} =
+    %egg_len : {Nat.is_lt(U32.to_nat(g), _) == True{} : Bool}
+    WL.u32_lt_to_nat_lt(g, gg, hg)
+  +hi_nat : {Nat.is_lt(U32.to_nat(i), List.length(&2, +List<Nat>, C)) == True{} : Bool} =
+    %ec_len : {Nat.is_lt(U32.to_nat(i), _) == True{} : Bool}
+    WL.u32_lt_to_nat_lt(i, c, hi)
+  +gw = WL.word_at(G, U32.to_nat(g))
+  +cw = WL.word_at(C, U32.to_nat(i))
+  +gw_s = WL.map_nat(~(z => Nat.sub(z, 65n)), gw)
+  +cw_s = WL.map_nat(~(z => Nat.sub(z, 65n)), cw)
+  WL.with_fill_g(
+    {EV.EV.vget(EV.EV.view(
+       T.fill_fb(c, gg,
+         T.fill_c2g(c, gg,
+           T.fill_hh(c, gg,
+             T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg),
+               T.fill_zob(c, gg,
+                 T.fill_c(ctext, c, gg,
+                   T.fill_g(gtext, c, gg, a)))))))),
+       U32.add(U32.mul(g, c), i))
+     == TB.TB.encode_b3_list(Feedback.feedback(gw, cw)) : U32},
+    d, hlt_d, c, gg, hlay, hfit, a, hd, gtext, hvg, hle_g, g, hg_nat,
+    a1 => hd1 => +eg1 => +eq1 =>
+      +r1 : {EV.EV.vget(EV.EV.view(
+               T.fill_fb(c, gg,
+                 T.fill_c2g(c, gg,
+                   T.fill_hh(c, gg,
+                     T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg),
+                       T.fill_zob(c, gg,
+                         T.fill_c(ctext, c, gg, a1))))))),
+               U32.add(U32.mul(g, c), i))
+             == TB.TB.encode_b3_list(Feedback.feedback(gw, cw)) : U32} =
+        WL.with_fill_c(
+          {EV.EV.vget(EV.EV.view(
+             T.fill_fb(c, gg,
+               T.fill_c2g(c, gg,
+                 T.fill_hh(c, gg,
+                   T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg),
+                     T.fill_zob(c, gg,
+                       T.fill_c(ctext, c, gg, a1))))))),
+             U32.add(U32.mul(g, c), i))
+           == TB.TB.encode_b3_list(Feedback.feedback(gw, cw)) : U32},
+          d, hlt_d, c, gg, hlay, hfit, hc28, a1, hd1, ctext, hvc, hle_c, g, hg, i, hi_nat,
+          a2 => hd2 => +eg2_pres => +ec2 => +eq2 =>
+            +r2 : {EV.EV.vget(EV.EV.view(
+                     T.fill_fb(c, gg,
+                       T.fill_c2g(c, gg,
+                         T.fill_hh(c, gg,
+                           T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg),
+                             T.fill_zob(c, gg, a2)))))),
+                     U32.add(U32.mul(g, c), i))
+                   == TB.TB.encode_b3_list(Feedback.feedback(gw, cw)) : U32} =
+              WL.with_fill_zob(
+                {EV.EV.vget(EV.EV.view(
+                   T.fill_fb(c, gg,
+                     T.fill_c2g(c, gg,
+                       T.fill_hh(c, gg,
+                         T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg),
+                           T.fill_zob(c, gg, a2)))))),
+                   U32.add(U32.mul(g, c), i))
+                 == TB.TB.encode_b3_list(Feedback.feedback(gw, cw)) : U32},
+                d, hlt_d, c, gg, hlay, hfit, a2, hd2, g, hg, i, hi,
+                a3 => hd3 => +eg3_pres => +ec3_pres => +eq3 =>
+                  +r3 : {EV.EV.vget(EV.EV.view(
+                           T.fill_fb(c, gg,
+                             T.fill_c2g(c, gg,
+                               T.fill_hh(c, gg,
+                                 T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a3))))),
+                           U32.add(U32.mul(g, c), i))
+                         == TB.TB.encode_b3_list(Feedback.feedback(gw, cw)) : U32} =
+                    WL.with_hh_init_n(
+                      {EV.EV.vget(EV.EV.view(
+                         T.fill_fb(c, gg,
+                           T.fill_c2g(c, gg,
+                             T.fill_hh(c, gg,
+                               T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a3))))),
+                         U32.add(U32.mul(g, c), i))
+                       == TB.TB.encode_b3_list(Feedback.feedback(gw, cw)) : U32},
+                      d, hlt_d, c, gg, hlay, hfit, n, hn, a3, hd3, g, hg, i, hi,
+                      a4 => hd4 => +eg4_pres => +ec4_pres => +eq4 =>
+                        +egp4 : {TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g))) == gw_s : +List<Nat>} =
+                          Equal.trans(+List<Nat>,
+                            TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g))),
+                            TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a1), U32.add(G.off_gpack(c, gg), g))),
+                            gw_s,
+                            Equal.cong(U32, +List<Nat>, x => TB.TB.unpack_nat(x),
+                              EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g)),
+                              EV.EV.vget(EV.EV.view(a1), U32.add(G.off_gpack(c, gg), g)),
+                              Equal.trans(U32,
+                                EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g)),
+                                EV.EV.vget(EV.EV.view(a2), U32.add(G.off_gpack(c, gg), g)),
+                                EV.EV.vget(EV.EV.view(a1), U32.add(G.off_gpack(c, gg), g)),
+                                Equal.trans(U32,
+                                  EV.EV.vget(EV.EV.view(a4), U32.add(G.off_gpack(c, gg), g)),
+                                  EV.EV.vget(EV.EV.view(a3), U32.add(G.off_gpack(c, gg), g)),
+                                  EV.EV.vget(EV.EV.view(a2), U32.add(G.off_gpack(c, gg), g)),
+                                  eg4_pres, eg3_pres),
+                                eg2_pres)),
+                            eg1)
+                        +ecp4 : {TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i))) == cw_s : +List<Nat>} =
+                          Equal.trans(+List<Nat>,
+                            TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i))),
+                            TB.TB.unpack_nat(EV.EV.vget(EV.EV.view(a2), U32.add(G.off_cpack(c, gg), i))),
+                            cw_s,
+                            Equal.cong(U32, +List<Nat>, x => TB.TB.unpack_nat(x),
+                              EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i)),
+                              EV.EV.vget(EV.EV.view(a2), U32.add(G.off_cpack(c, gg), i)),
+                              Equal.trans(U32,
+                                EV.EV.vget(EV.EV.view(a4), U32.add(G.off_cpack(c, gg), i)),
+                                EV.EV.vget(EV.EV.view(a3), U32.add(G.off_cpack(c, gg), i)),
+                                EV.EV.vget(EV.EV.view(a2), U32.add(G.off_cpack(c, gg), i)),
+                                ec4_pres, ec3_pres)),
+                            ec2)
+                        +eres = WL.after_hh_init_feedback(d, hlt_d, c, gg, hlay, hfit, hc_le, hgg_le,
+                          hc_pos, hg_pos, gtext, hvg, ctext, hvc, egg_len, ec_len, a4, hd4, g, i, hg, hi, egp4, ecp4)
+                        Equal.trans(U32,
+                          EV.EV.vget(EV.EV.view(
+                            T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg,
+                              T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a3))))),
+                            U32.add(U32.mul(g, c), i)),
+                          EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg, a4)))), U32.add(U32.mul(g, c), i)),
+                          TB.TB.encode_b3_list(Feedback.feedback(gw, cw)),
+                          Equal.cong(Array<U32>, U32,
+                            x => EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg, x)))), U32.add(U32.mul(g, c), i)),
+                            T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a3),
+                            a4,
+                            Equal.sym(Array<U32>, a4, T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a3), eq4)),
+                          eres))
+                  Equal.trans(U32,
+                    EV.EV.vget(EV.EV.view(
+                      T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg,
+                        T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), T.fill_zob(c, gg, a2)))))),
+                      U32.add(U32.mul(g, c), i)),
+                    EV.EV.vget(EV.EV.view(
+                      T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg,
+                        T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), a3))))),
+                      U32.add(U32.mul(g, c), i)),
+                    TB.TB.encode_b3_list(Feedback.feedback(gw, cw)),
+                    Equal.cong(Array<U32>, U32,
+                      x => EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg,
+                        T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), x))))), U32.add(U32.mul(g, c), i)),
+                      T.fill_zob(c, gg, a2), a3, Equal.sym(Array<U32>, a3, T.fill_zob(c, gg, a2), eq3)),
+                    r3))
+            Equal.trans(U32,
+              EV.EV.vget(EV.EV.view(
+                T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg,
+                  T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg),
+                    T.fill_zob(c, gg, T.fill_c(ctext, c, gg, a1))))))),
+                U32.add(U32.mul(g, c), i)),
+              EV.EV.vget(EV.EV.view(
+                T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg,
+                  T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), T.fill_zob(c, gg, a2)))))),
+                U32.add(U32.mul(g, c), i)),
+              TB.TB.encode_b3_list(Feedback.feedback(gw, cw)),
+              Equal.cong(Array<U32>, U32,
+                x => EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg,
+                  T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg), T.fill_zob(c, gg, x)))))), U32.add(U32.mul(g, c), i)),
+                T.fill_c(ctext, c, gg, a1), a2, Equal.sym(Array<U32>, a2, T.fill_c(ctext, c, gg, a1), eq2)),
+              r2))
+      Equal.trans(U32,
+        EV.EV.vget(EV.EV.view(
+          T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg,
+            T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg),
+              T.fill_zob(c, gg, T.fill_c(ctext, c, gg, T.fill_g(gtext, c, gg, a)))))))),
+          U32.add(U32.mul(g, c), i)),
+        EV.EV.vget(EV.EV.view(
+          T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg,
+            T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg),
+              T.fill_zob(c, gg, T.fill_c(ctext, c, gg, a1))))))),
+          U32.add(U32.mul(g, c), i)),
+        TB.TB.encode_b3_list(Feedback.feedback(gw, cw)),
+        Equal.cong(Array<U32>, U32,
+          x => EV.EV.vget(EV.EV.view(T.fill_fb(c, gg, T.fill_c2g(c, gg, T.fill_hh(c, gg,
+            T.hh_init(U32.to_nat(n), 0, G.off_hh(c, gg),
+              T.fill_zob(c, gg, T.fill_c(ctext, c, gg, x))))))), U32.add(U32.mul(g, c), i)),
+          T.fill_g(gtext, c, gg, a), a1, Equal.sym(Array<U32>, a1, T.fill_g(gtext, c, gg, a), eq1)),
+        r1))
+
+def WL.guard_c_le_split(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>, +b: Bool,
+    +eb: {b == Nat.is_le(M.len_words(C), 4096n) : Bool},
+    +hg: {M.guard_reason(G, C) == 0 : U32}) ->
+  {Nat.is_le(M.len_words(C), 4096n) == True{} : Bool}:
+  match b eb:
+    case True{} eb2:
+      Equal.sym(Bool, True{}, Nat.is_le(M.len_words(C), 4096n), eb2)
+    case False{} eb2:
+      +e2 : {M.guard_reason(G, C) == 2 : U32} =
+        Equal.cong(Bool, U32,
+          q => M.guard_cards(q, Nat.is_le(M.len_words(G), 65535n),
+                 Check.has_dup_f(C), Check.all_in_f(C, G)),
+          Nat.is_le(M.len_words(C), 4096n), False{},
+          Equal.sym(Bool, False{}, Nat.is_le(M.len_words(C), 4096n), eb2))
+      +ef : {U32.is_eq(M.guard_reason(G, C), 0) == False{} : Bool} =
+        Equal.cong(U32, Bool, q => U32.is_eq(q, 0), M.guard_reason(G, C), 2, e2)
+      +et : {U32.is_eq(M.guard_reason(G, C), 0) == True{} : Bool} =
+        Equal.cong(U32, Bool, q => U32.is_eq(q, 0), M.guard_reason(G, C), 0, hg)
+      Empty.absurd({Nat.is_le(M.len_words(C), 4096n) == True{} : Bool},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{},
+          U32.is_eq(M.guard_reason(G, C), 0), True{},
+          Equal.sym(Bool, U32.is_eq(M.guard_reason(G, C), 0), False{}, ef), et)))
+
+def WL.guard_c_le(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +hg: {M.guard_reason(G, C) == 0 : U32}) ->
+  {Nat.is_le(List.length(&2, +List<Nat>, C), 4096n) == True{} : Bool}:
+  +h = WL.guard_c_le_split(G, C, Nat.is_le(M.len_words(C), 4096n), {==}, hg)
+  %WL.len_words_eq(C) : {Nat.is_le(_, 4096n) == True{} : Bool}
+  h
+
+def WL.guard_g_le_split(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +hc: {Nat.is_le(M.len_words(C), 4096n) == True{} : Bool},
+    +b: Bool,
+    +eb: {b == Nat.is_le(M.len_words(G), 65535n) : Bool},
+    +hg: {M.guard_reason(G, C) == 0 : U32}) ->
+  {Nat.is_le(M.len_words(G), 65535n) == True{} : Bool}:
+  match b eb:
+    case True{} eb2:
+      Equal.sym(Bool, True{}, Nat.is_le(M.len_words(G), 65535n), eb2)
+    case False{} eb2:
+      +e1 : {M.guard_reason(G, C) == M.guard_g(False{}, Check.has_dup_f(C), Check.all_in_f(C, G)) : U32} =
+        Equal.trans(U32,
+          M.guard_reason(G, C),
+          M.guard_cards(True{}, Nat.is_le(M.len_words(G), 65535n), Check.has_dup_f(C), Check.all_in_f(C, G)),
+          M.guard_g(False{}, Check.has_dup_f(C), Check.all_in_f(C, G)),
+          Equal.cong(Bool, U32,
+            q => M.guard_cards(q, Nat.is_le(M.len_words(G), 65535n),
+                   Check.has_dup_f(C), Check.all_in_f(C, G)),
+            Nat.is_le(M.len_words(C), 4096n), True{}, hc),
+          Equal.cong(Bool, U32,
+            q => M.guard_g(q, Check.has_dup_f(C), Check.all_in_f(C, G)),
+            Nat.is_le(M.len_words(G), 65535n), False{},
+            Equal.sym(Bool, False{}, Nat.is_le(M.len_words(G), 65535n), eb2)))
+      +ef : {U32.is_eq(M.guard_reason(G, C), 0) == False{} : Bool} =
+        Equal.cong(U32, Bool, q => U32.is_eq(q, 0), M.guard_reason(G, C), 3, e1)
+      +et : {U32.is_eq(M.guard_reason(G, C), 0) == True{} : Bool} =
+        Equal.cong(U32, Bool, q => U32.is_eq(q, 0), M.guard_reason(G, C), 0, hg)
+      Empty.absurd({Nat.is_le(M.len_words(G), 65535n) == True{} : Bool},
+        Logic.Proof.false_ne_true(Equal.trans(Bool, False{},
+          U32.is_eq(M.guard_reason(G, C), 0), True{},
+          Equal.sym(Bool, U32.is_eq(M.guard_reason(G, C), 0), False{}, ef), et)))
+
+def WL.guard_g_le(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +hg: {M.guard_reason(G, C) == 0 : U32}) ->
+  {Nat.is_le(List.length(&2, +List<Nat>, G), 65535n) == True{} : Bool}:
+  +hc = WL.guard_c_le_split(G, C, Nat.is_le(M.len_words(C), 4096n), {==}, hg)
+  +h = WL.guard_g_le_split(G, C, hc, Nat.is_le(M.len_words(G), 65535n), {==}, hg)
+  %WL.len_words_eq(G) : {Nat.is_le(_, 65535n) == True{} : Bool}
+  h
