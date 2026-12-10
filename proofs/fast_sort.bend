@@ -3475,3 +3475,93 @@ def PS.mul3_gap(+k: Nat, +j: Nat,
     FT.FT.nat_lt_add_l(2n, 3n, Nat.mul(k, 3n), {==})
   NatProof.Nat.is_lt_le_trans(Nat.add(Nat.mul(k, 3n), 2n),
     Nat.add(Nat.mul(k, 3n), 3n), Nat.mul(j, 3n), hlt23, hml2)
+
+# The literal one and two are below `2^30`.
+def PS.lt30_1() -> {U32.is_lt(1, 1073741824) == True{} : Bool}:
+  {==}
+
+def PS.lt30_2() -> {U32.is_lt(2, 1073741824) == True{} : Bool}:
+  {==}
+
+# The value of a slot's first cell, `base + 3j`, on the Nat side. The product
+# `3j` is the 32-bit multiplication of the code; it stays below `2^30` by the
+# bound the caller carries.
+def PS.slot_val(+d: Nat, +base: U32, +j: U32, +p: Nat,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
+    +hj: {Nat.is_lt(U32.to_nat(j), FT.FT.pow2(p)) == True{} : Bool},
+    +hp: {Nat.is_le(Nat.add(p, 2n), 31n) == True{} : Bool},
+    +hm: {Nat.is_lt(Nat.mul(U32.to_nat(j), 3n), FT.FT.pow2(d)) == True{}
+         : Bool}) ->
+  {U32.to_nat(U32.add(base, U32.mul(j, 3)))
+   == Nat.add(U32.to_nat(base), Nat.mul(U32.to_nat(j), 3n)) : Nat}:
+  +hzj : {Arr.Arr.u32_zero_from(p, j) == True{} : Bool} =
+    FT.FT.u32_zero_from_of_to_nat_lt(p, j, hj)
+  +em : {U32.to_nat(U32.mul(j, 3))
+         == Nat.mul(U32.to_nat(j), 3n) : Nat} =
+    Equal.trans(Nat, U32.to_nat(U32.mul(j, 3)),
+      Nat.mul(U32.to_nat(j), U32.to_nat(3)),
+      Nat.mul(U32.to_nat(j), 3n),
+      FM.FM.u32_mul_nat(j, 3, p, 2n, hzj, PS.zf3(), hp),
+      Equal.cong(Nat, Nat, z => Nat.mul(U32.to_nat(j), z),
+        U32.to_nat(3), 3n, {==}))
+  +hm2 : {Nat.is_lt(U32.to_nat(U32.mul(j, 3)), FT.FT.pow2(d))
+          == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(U32.to_nat(U32.mul(j, 3)), FT.FT.pow2(d)),
+      Nat.is_lt(Nat.mul(U32.to_nat(j), 3n), FT.FT.pow2(d)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(z, FT.FT.pow2(d)),
+        U32.to_nat(U32.mul(j, 3)), Nat.mul(U32.to_nat(j), 3n), em),
+      hm)
+  +hzm : {Arr.Arr.u32_zero_from(d, U32.mul(j, 3)) == True{} : Bool} =
+    FT.FT.u32_zero_from_of_to_nat_lt(d, U32.mul(j, 3), hm2)
+  Equal.trans(Nat, U32.to_nat(U32.add(base, U32.mul(j, 3))),
+    Nat.add(U32.to_nat(base), U32.to_nat(U32.mul(j, 3))),
+    Nat.add(U32.to_nat(base), Nat.mul(U32.to_nat(j), 3n)),
+    GL.GL.add_nat(base, U32.mul(j, 3),
+      PS.lt30_zf(d, base, hd30, hd, hzb),
+      PS.lt30_zf(d, U32.mul(j, 3), hd30, hd, hzm)),
+    Equal.cong(Nat, Nat, z => Nat.add(U32.to_nat(base), z),
+      U32.to_nat(U32.mul(j, 3)), Nat.mul(U32.to_nat(j), 3n), em))
+
+# The next cell of a counter.
+def PS.slot_inc(+d: Nat, +x: U32, +k: Nat,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hz: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +ex: {U32.to_nat(x) == k : Nat}) ->
+  {U32.to_nat(U32.inc(x)) == Nat.add(1n, k) : Nat}:
+  Equal.trans(Nat, U32.to_nat(U32.inc(x)), Nat.add(1n, U32.to_nat(x)),
+    Nat.add(1n, k), FT.FT.u32_inc_to_nat(d, x, hd, hz),
+    Equal.cong(Nat, Nat, z => Nat.add(1n, z), U32.to_nat(x), k, ex))
+
+# The cell one to the right of a slot cell.
+def PS.slot_add1(+d: Nat, +x: U32, +k: Nat,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hz: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +ex: {U32.to_nat(x) == k : Nat}) ->
+  {U32.to_nat(U32.add(x, 1)) == Nat.add(k, 1n) : Nat}:
+  Equal.trans(Nat, U32.to_nat(U32.add(x, 1)),
+    Nat.add(U32.to_nat(x), U32.to_nat(1)), Nat.add(k, 1n),
+    GL.GL.add_nat(x, 1, PS.lt30_zf(d, x, hd30, hd, hz), PS.lt30_1()),
+    Equal.trans(Nat, Nat.add(U32.to_nat(x), U32.to_nat(1)),
+      Nat.add(k, U32.to_nat(1)), Nat.add(k, 1n),
+      Equal.cong(Nat, Nat, z => Nat.add(z, U32.to_nat(1)), U32.to_nat(x), k,
+        ex),
+      Equal.cong(Nat, Nat, z => Nat.add(k, z), U32.to_nat(1), 1n, {==})))
+
+# The cell two to the right of a slot cell.
+def PS.slot_add2(+d: Nat, +x: U32, +k: Nat,
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hz: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +ex: {U32.to_nat(x) == k : Nat}) ->
+  {U32.to_nat(U32.add(x, 2)) == Nat.add(k, 2n) : Nat}:
+  Equal.trans(Nat, U32.to_nat(U32.add(x, 2)),
+    Nat.add(U32.to_nat(x), U32.to_nat(2)), Nat.add(k, 2n),
+    GL.GL.add_nat(x, 2, PS.lt30_zf(d, x, hd30, hd, hz), PS.lt30_2()),
+    Equal.trans(Nat, Nat.add(U32.to_nat(x), U32.to_nat(2)),
+      Nat.add(k, U32.to_nat(2)), Nat.add(k, 2n),
+      Equal.cong(Nat, Nat, z => Nat.add(z, U32.to_nat(2)), U32.to_nat(x), k,
+        ex),
+      Equal.cong(Nat, Nat, z => Nat.add(k, z), U32.to_nat(2), 2n, {==})))
