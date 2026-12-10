@@ -12979,3 +12979,152 @@ def KU.hneed_done(+R: +List<KU.Entry>, +f: Nat,
       Empty.absurd({Nat.is_le(KU.need(F9{}, Nil{}), f) == True{} : Bool},
         NatProof.NatPrf.zero_ne_succ(KU.elent(t1),
           Equal.sym(Nat, 1n+KU.elent(t1), 0n, hz)))
+
+# The part of a profile row that is still to be written when cell `k` (and the
+# cells after it) remain. `Array.set` applies its first write first, so the
+# remaining writes nest to the right and each of these is its own term.
+def KU.rest1(a: Array<U32>, +c: U32, +gg: U32, +i: U32, +pr: KU.Pr) ->
+  Array<U32>:
+  Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32,
+    Array.set(U32, a, P.pcell(c, gg, i, 1), KU.wq(1, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 2), KU.wq(2, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 3), KU.wq(3, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 4), KU.wq(4, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 5), KU.wq(5, pr, U32.to_nat(i)))
+
+def KU.rest2(a: Array<U32>, +c: U32, +gg: U32, +i: U32, +pr: KU.Pr) ->
+  Array<U32>:
+  Array.set(U32, Array.set(U32, Array.set(U32,
+    Array.set(U32, a, P.pcell(c, gg, i, 2), KU.wq(2, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 3), KU.wq(3, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 4), KU.wq(4, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 5), KU.wq(5, pr, U32.to_nat(i)))
+
+def KU.rest3(a: Array<U32>, +c: U32, +gg: U32, +i: U32, +pr: KU.Pr) ->
+  Array<U32>:
+  Array.set(U32, Array.set(U32,
+    Array.set(U32, a, P.pcell(c, gg, i, 3), KU.wq(3, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 4), KU.wq(4, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 5), KU.wq(5, pr, U32.to_nat(i)))
+
+def KU.rest4(a: Array<U32>, +c: U32, +gg: U32, +i: U32, +pr: KU.Pr) ->
+  Array<U32>:
+  Array.set(U32,
+    Array.set(U32, a, P.pcell(c, gg, i, 4), KU.wq(4, pr, U32.to_nat(i))),
+    P.pcell(c, gg, i, 5), KU.wq(5, pr, U32.to_nat(i)))
+
+def KU.rest5(a: Array<U32>, +c: U32, +gg: U32, +i: U32, +pr: KU.Pr) ->
+  Array<U32>:
+  Array.set(U32, a, P.pcell(c, gg, i, 5), KU.wq(5, pr, U32.to_nat(i)))
+
+# One whole profile row, the array the six `set_use` calls build.
+def KU.rowArr(a: Array<U32>, +c: U32, +gg: U32, +i: U32, +pr: KU.Pr) ->
+  Array<U32>:
+  KU.rest1(Array.set(U32, a, P.pcell(c, gg, i, 0),
+    KU.wq(0, pr, U32.to_nat(i))), c, gg, i, pr)
+
+# The six row writes followed by the re-read of cell 0. The goal is the loop
+# goal at the next phase with the read pair; the continuation receives the
+# array after the row and its view, which is `KU.rowSet(m, ...)`.
+def KU.row_read_use(+t: EV.EV.Tr, +S: +List<+List<Nat>>, +c: U32, +gg: U32,
+    +kn: U32, +fuel: Nat, +ph: U32, +j: U32, +o: U32, s: KU.St,
+    a: Array<U32>, +i: U32, +pr: KU.Pr, +m: EV.EV.Tr,
+    +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    k: @b: Array<U32> -> @w: U32 ->
+       {EV.EV.view(b) == KU.rowSet(m, c, gg, i, pr) : EV.EV.Tr} ->
+       KU.G(t, S, c, gg, kn, fuel, ph, j, o, s, (b, w))) ->
+  KU.G(t, S, c, gg, kn, fuel, ph, j, o, s,
+    Array.get(U32, KU.rowArr(a, c, gg, i, pr), 0)):
+  TW.TW.set_use(
+    b => KU.G(t, S, c, gg, kn, fuel, ph, j, o, s,
+      Array.get(U32, KU.rest1(b, c, gg, i, pr), 0)),
+    a, P.pcell(c, gg, i, 0), KU.wq(0, pr, U32.to_nat(i)), m, evm,
+    b0 => e0 => ev0 =>
+      TW.TW.set_use(
+        b => KU.G(t, S, c, gg, kn, fuel, ph, j, o, s,
+          Array.get(U32, KU.rest2(b, c, gg, i, pr), 0)),
+        b0, P.pcell(c, gg, i, 1), KU.wq(1, pr, U32.to_nat(i)),
+        EV.EV.vset(m, P.pcell(c, gg, i, 0), KU.wq(0, pr, U32.to_nat(i))),
+        ev0,
+        b1 => e1 => ev1 =>
+          TW.TW.set_use(
+            b => KU.G(t, S, c, gg, kn, fuel, ph, j, o, s,
+              Array.get(U32, KU.rest3(b, c, gg, i, pr), 0)),
+            b1, P.pcell(c, gg, i, 2), KU.wq(2, pr, U32.to_nat(i)),
+            EV.EV.vset(
+              EV.EV.vset(m, P.pcell(c, gg, i, 0), KU.wq(0, pr, U32.to_nat(i))),
+              P.pcell(c, gg, i, 1), KU.wq(1, pr, U32.to_nat(i))),
+            ev1,
+            b2 => e2 => ev2 =>
+              TW.TW.set_use(
+                b => KU.G(t, S, c, gg, kn, fuel, ph, j, o, s,
+                  Array.get(U32, KU.rest4(b, c, gg, i, pr), 0)),
+                b2, P.pcell(c, gg, i, 3), KU.wq(3, pr, U32.to_nat(i)),
+                EV.EV.vset(
+                  EV.EV.vset(
+                    EV.EV.vset(m, P.pcell(c, gg, i, 0),
+                      KU.wq(0, pr, U32.to_nat(i))),
+                    P.pcell(c, gg, i, 1), KU.wq(1, pr, U32.to_nat(i))),
+                  P.pcell(c, gg, i, 2), KU.wq(2, pr, U32.to_nat(i))),
+                ev2,
+                b3 => e3 => ev3 =>
+                  TW.TW.set_use(
+                    b => KU.G(t, S, c, gg, kn, fuel, ph, j, o, s,
+                      Array.get(U32, KU.rest5(b, c, gg, i, pr), 0)),
+                    b3, P.pcell(c, gg, i, 4), KU.wq(4, pr, U32.to_nat(i)),
+                    EV.EV.vset(
+                      EV.EV.vset(
+                        EV.EV.vset(
+                          EV.EV.vset(m, P.pcell(c, gg, i, 0),
+                            KU.wq(0, pr, U32.to_nat(i))),
+                          P.pcell(c, gg, i, 1), KU.wq(1, pr, U32.to_nat(i))),
+                        P.pcell(c, gg, i, 2), KU.wq(2, pr, U32.to_nat(i))),
+                      P.pcell(c, gg, i, 3), KU.wq(3, pr, U32.to_nat(i))),
+                    ev3,
+                    b4 => e4 => ev4 =>
+                      TW.TW.set_use(
+                        b => KU.G(t, S, c, gg, kn, fuel, ph, j, o, s,
+                          Array.get(U32, b, 0)),
+                        b4, P.pcell(c, gg, i, 5), KU.wq(5, pr, U32.to_nat(i)),
+                        EV.EV.vset(
+                          EV.EV.vset(
+                            EV.EV.vset(
+                              EV.EV.vset(
+                                EV.EV.vset(m, P.pcell(c, gg, i, 0),
+                                  KU.wq(0, pr, U32.to_nat(i))),
+                                P.pcell(c, gg, i, 1),
+                                KU.wq(1, pr, U32.to_nat(i))),
+                              P.pcell(c, gg, i, 2),
+                              KU.wq(2, pr, U32.to_nat(i))),
+                            P.pcell(c, gg, i, 3), KU.wq(3, pr, U32.to_nat(i))),
+                          P.pcell(c, gg, i, 4), KU.wq(4, pr, U32.to_nat(i))),
+                        ev4,
+                        b5 => e5 => ev5 =>
+                          TW.TW.read_use(
+                            q => KU.G(t, S, c, gg, kn, fuel, ph, j, o, s, q),
+                            b5, 0,
+                            EV.EV.vset(
+                              EV.EV.vset(
+                                EV.EV.vset(
+                                  EV.EV.vset(
+                                    EV.EV.vset(
+                                      EV.EV.vset(m, P.pcell(c, gg, i, 0),
+                                        KU.wq(0, pr, U32.to_nat(i))),
+                                      P.pcell(c, gg, i, 1),
+                                      KU.wq(1, pr, U32.to_nat(i))),
+                                    P.pcell(c, gg, i, 2),
+                                    KU.wq(2, pr, U32.to_nat(i))),
+                                  P.pcell(c, gg, i, 3),
+                                  KU.wq(3, pr, U32.to_nat(i))),
+                                P.pcell(c, gg, i, 4),
+                                KU.wq(4, pr, U32.to_nat(i))),
+                              P.pcell(c, gg, i, 5), KU.wq(5, pr, U32.to_nat(i))),
+                            ev5,
+                            b6 => +w6 => e6 => ev6 => ew6 => k(b6, w6, ev6))))))))
+
+def KU.tbl_pos(+t: EV.EV.Tr, +p1: U32, +p2: U32, +c: U32, +gg: U32,
+    +R: +List<KU.Entry>, +h: {p1 == p2 : U32},
+    +e: KU.TblOk(t, p1, c, gg, R)) -> KU.TblOk(t, p2, c, gg, R):
+  %h : KU.TblOk(t, _, c, gg, R)
+  e
+
