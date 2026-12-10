@@ -8099,3 +8099,257 @@ def WL.guard_g_le(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
   +h = WL.guard_g_le_split(G, C, hc, Nat.is_le(M.len_words(G), 32767n), {==}, hg)
   %WL.len_words_eq(G) : {Nat.is_le(_, 32767n) == True{} : Bool}
   h
+
+# From a passing `guard_all` on valid text, the layout Bool is the layout
+# conjunction (after unfolding the text guard).
+def WL.guard_all_layout(+G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +c: U32, +gg: U32, +bnd: Bool,
+    +ebnd: {bnd == Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)) : Bool},
+    +h: {M.guard_all(True{}, G, C, c, gg) == 0 : U32}) ->
+  {M.guard_layout(M.guard_reason(G, C), bnd) == 0 : U32}:
+  Equal.trans(U32,
+    M.guard_layout(M.guard_reason(G, C), bnd),
+    M.guard_layout(M.guard_reason(G, C),
+      Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768))),
+    0,
+    Equal.cong(Bool, U32, q => M.guard_layout(M.guard_reason(G, C), q),
+      bnd, Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)), ebnd),
+    h)
+
+# A layout test that returns 0 with a nonzero reason is impossible.
+def WL.guard_layout_ne(+k: U32, +bnd: Bool,
+    +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +er: {M.guard_reason(G, C) == k : U32},
+    +eh: {M.guard_layout(M.guard_reason(G, C), bnd) == 0 : U32},
+    +hk: {U32.is_eq(k, 0) == False{} : Bool},
+    +hgk: {M.guard_layout(k, bnd) == k : U32}) -> Empty:
+  +ehk : {M.guard_layout(k, bnd) == 0 : U32} =
+    Equal.trans(U32, M.guard_layout(k, bnd),
+      M.guard_layout(M.guard_reason(G, C), bnd), 0,
+      Equal.cong(U32, U32, q => M.guard_layout(q, bnd), k,
+        M.guard_reason(G, C),
+        Equal.sym(U32, M.guard_reason(G, C), k, er)),
+      eh)
+  +ek0 : {k == 0 : U32} =
+    Equal.trans(U32, k, M.guard_layout(k, bnd), 0,
+      Equal.sym(U32, M.guard_layout(k, bnd), k, hgk), ehk)
+  +ef : {False{} == True{} : Bool} =
+    Equal.trans(Bool, False{}, U32.is_eq(k, 0), U32.is_eq(0, 0),
+      Equal.sym(Bool, U32.is_eq(k, 0), False{}, hk),
+      Equal.cong(U32, Bool, q => U32.is_eq(q, 0), k, 0, ek0))
+  Logic.Proof.false_ne_true(ef)
+
+# `guard_all` returns 0 only when the text guard, the layout guard and the
+# guess-count guard all hold. The guard-card Booleans and the layout
+# conjunction are passed with their equations so each branch reduces.
+def WL.guard_all_and(+tok: Bool, +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +c: U32, +gg: U32,
+    +b1: Bool, +e1: {b1 == Nat.is_le(M.len_words(C), 4096n) : Bool},
+    +b2: Bool, +e2: {b2 == Nat.is_le(M.len_words(G), 32767n) : Bool},
+    +b3: Bool, +e3: {b3 == Check.has_dup_f(C) : Bool},
+    +b4: Bool, +e4: {b4 == Check.all_in_f(C, G) : Bool},
+    +bnd: Bool, +ebnd: {bnd == Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)) : Bool},
+    +h: {M.guard_all(tok, G, C, c, gg) == 0 : U32}) ->
+  {Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)) == True{} : Bool}:
+  match tok:
+    case False{}:
+      +ef : {False{} == True{} : Bool} =
+        Equal.cong(U32, Bool, q => U32.is_eq(q, 0), 6, 0, h)
+      Empty.absurd({Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)) == True{} : Bool},
+        Logic.Proof.false_ne_true(ef))
+    case True{}:
+      match b1 e1:
+        case False{} e1b:
+          +ec1 : {Nat.is_le(M.len_words(C), 4096n) == False{} : Bool} =
+            Equal.sym(Bool, False{}, Nat.is_le(M.len_words(C), 4096n), e1b)
+          +er : {M.guard_reason(G, C) == 2 : U32} =
+            Equal.cong(Bool, U32,
+              q => M.guard_cards(q, Nat.is_le(M.len_words(G), 32767n),
+                     Check.has_dup_f(C), Check.all_in_f(C, G)),
+              Nat.is_le(M.len_words(C), 4096n), False{}, ec1)
+          +eh = WL.guard_all_layout(G, C, c, gg, bnd, ebnd, h)
+          Empty.absurd({Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)) == True{} : Bool},
+            WL.guard_layout_ne(2, bnd, G, C, er, eh, {==}, {==}))
+        case True{} e1b:
+          match b2 e2:
+            case False{} e2b:
+              +hc : {Nat.is_le(M.len_words(C), 4096n) == True{} : Bool} =
+                Equal.sym(Bool, True{}, Nat.is_le(M.len_words(C), 4096n), e1b)
+              +eg : {Nat.is_le(M.len_words(G), 32767n) == False{} : Bool} =
+                Equal.sym(Bool, False{}, Nat.is_le(M.len_words(G), 32767n), e2b)
+              +er : {M.guard_reason(G, C) == 3 : U32} =
+                Equal.trans(U32,
+                  M.guard_reason(G, C),
+                  M.guard_cards(True{}, Nat.is_le(M.len_words(G), 32767n),
+                    Check.has_dup_f(C), Check.all_in_f(C, G)),
+                  M.guard_g(False{}, Check.has_dup_f(C), Check.all_in_f(C, G)),
+                  Equal.cong(Bool, U32,
+                    q => M.guard_cards(q, Nat.is_le(M.len_words(G), 32767n),
+                           Check.has_dup_f(C), Check.all_in_f(C, G)),
+                    Nat.is_le(M.len_words(C), 4096n), True{}, hc),
+                  Equal.cong(Bool, U32,
+                    q => M.guard_g(q, Check.has_dup_f(C), Check.all_in_f(C, G)),
+                    Nat.is_le(M.len_words(G), 32767n), False{}, eg))
+              +eh = WL.guard_all_layout(G, C, c, gg, bnd, ebnd, h)
+              Empty.absurd({Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)) == True{} : Bool},
+                WL.guard_layout_ne(3, bnd, G, C, er, eh, {==}, {==}))
+            case True{} e2b:
+              match b3 e3:
+                case True{} e3b:
+                  +hc : {Nat.is_le(M.len_words(C), 4096n) == True{} : Bool} =
+                    Equal.sym(Bool, True{}, Nat.is_le(M.len_words(C), 4096n), e1b)
+                  +hg : {Nat.is_le(M.len_words(G), 32767n) == True{} : Bool} =
+                    Equal.sym(Bool, True{}, Nat.is_le(M.len_words(G), 32767n), e2b)
+                  +ed : {Check.has_dup_f(C) == True{} : Bool} =
+                    Equal.sym(Bool, True{}, Check.has_dup_f(C), e3b)
+                  +er1 : {M.guard_reason(G, C) ==
+                          M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)) : U32} =
+                    Equal.trans(U32,
+                      M.guard_reason(G, C),
+                      M.guard_cards(True{}, Nat.is_le(M.len_words(G), 32767n),
+                        Check.has_dup_f(C), Check.all_in_f(C, G)),
+                      M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)),
+                      Equal.cong(Bool, U32,
+                        q => M.guard_cards(q, Nat.is_le(M.len_words(G), 32767n),
+                               Check.has_dup_f(C), Check.all_in_f(C, G)),
+                        Nat.is_le(M.len_words(C), 4096n), True{}, hc),
+                      Equal.cong(Bool, U32,
+                        q => M.guard_g(q, Check.has_dup_f(C), Check.all_in_f(C, G)),
+                        Nat.is_le(M.len_words(G), 32767n), True{}, hg))
+                  +er2 : {M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)) ==
+                          M.guard_d(True{}, Check.all_in_f(C, G)) : U32} =
+                    Equal.cong(Bool, U32,
+                      q => M.guard_d(q, Check.all_in_f(C, G)),
+                      Check.has_dup_f(C), True{}, ed)
+                  +er : {M.guard_reason(G, C) == 1 : U32} =
+                    Equal.trans(U32, M.guard_reason(G, C),
+                      M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)),
+                      1, er1, er2)
+                  +eh = WL.guard_all_layout(G, C, c, gg, bnd, ebnd, h)
+                  Empty.absurd({Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)) == True{} : Bool},
+                    WL.guard_layout_ne(1, bnd, G, C, er, eh, {==}, {==}))
+                case False{} e3b:
+                  match b4 e4:
+                    case True{} e4b:
+                      match bnd ebnd:
+                        case True{} ebnd2:
+                          Equal.sym(Bool, True{},
+                            Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)), ebnd2)
+                        case False{} ebnd2:
+                          +hc : {Nat.is_le(M.len_words(C), 4096n) == True{} : Bool} =
+                            Equal.sym(Bool, True{}, Nat.is_le(M.len_words(C), 4096n), e1b)
+                          +hg : {Nat.is_le(M.len_words(G), 32767n) == True{} : Bool} =
+                            Equal.sym(Bool, True{}, Nat.is_le(M.len_words(G), 32767n), e2b)
+                          +ed : {Check.has_dup_f(C) == False{} : Bool} =
+                            Equal.sym(Bool, False{}, Check.has_dup_f(C), e3b)
+                          +em : {Check.all_in_f(C, G) == True{} : Bool} =
+                            Equal.sym(Bool, True{}, Check.all_in_f(C, G), e4b)
+                          +er1 : {M.guard_reason(G, C) ==
+                                  M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)) : U32} =
+                            Equal.trans(U32,
+                              M.guard_reason(G, C),
+                              M.guard_cards(True{}, Nat.is_le(M.len_words(G), 32767n),
+                                Check.has_dup_f(C), Check.all_in_f(C, G)),
+                              M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)),
+                              Equal.cong(Bool, U32,
+                                q => M.guard_cards(q, Nat.is_le(M.len_words(G), 32767n),
+                                       Check.has_dup_f(C), Check.all_in_f(C, G)),
+                                Nat.is_le(M.len_words(C), 4096n), True{}, hc),
+                              Equal.cong(Bool, U32,
+                                q => M.guard_g(q, Check.has_dup_f(C), Check.all_in_f(C, G)),
+                                Nat.is_le(M.len_words(G), 32767n), True{}, hg))
+                          +er2 : {M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)) ==
+                                  M.guard_d(False{}, Check.all_in_f(C, G)) : U32} =
+                            Equal.cong(Bool, U32,
+                              q => M.guard_d(q, Check.all_in_f(C, G)),
+                              Check.has_dup_f(C), False{}, ed)
+                          +er3 : {M.guard_d(False{}, Check.all_in_f(C, G)) ==
+                                  M.guard_m(True{}) : U32} =
+                            Equal.cong(Bool, U32, q => M.guard_m(q),
+                              Check.all_in_f(C, G), True{}, em)
+                          +er : {M.guard_reason(G, C) == 0 : U32} =
+                            Equal.trans(U32, M.guard_reason(G, C),
+                              M.guard_d(False{}, Check.all_in_f(C, G)), 0,
+                              Equal.trans(U32, M.guard_reason(G, C),
+                                M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)),
+                                M.guard_d(False{}, Check.all_in_f(C, G)), er1, er2),
+                              er3)
+                          +eh0b : {M.guard_layout(0, bnd) == 0 : U32} =
+                            Equal.trans(U32, M.guard_layout(0, bnd),
+                              M.guard_layout(M.guard_reason(G, C), bnd), 0,
+                              Equal.cong(U32, U32, q => M.guard_layout(q, bnd), 0,
+                                M.guard_reason(G, C),
+                                Equal.sym(U32, M.guard_reason(G, C), 0, er)),
+                              WL.guard_all_layout(G, C, c, gg, bnd, ebnd, h))
+                          +ef : {False{} == True{} : Bool} =
+                            Equal.cong(U32, Bool, q => U32.is_eq(q, 0), 5, 0, eh0b)
+                          Empty.absurd({Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)) == True{} : Bool},
+                            Logic.Proof.false_ne_true(ef))
+                    case False{} e4b:
+                      +hc : {Nat.is_le(M.len_words(C), 4096n) == True{} : Bool} =
+                        Equal.sym(Bool, True{}, Nat.is_le(M.len_words(C), 4096n), e1b)
+                      +hg : {Nat.is_le(M.len_words(G), 32767n) == True{} : Bool} =
+                        Equal.sym(Bool, True{}, Nat.is_le(M.len_words(G), 32767n), e2b)
+                      +ed : {Check.has_dup_f(C) == False{} : Bool} =
+                        Equal.sym(Bool, False{}, Check.has_dup_f(C), e3b)
+                      +em : {Check.all_in_f(C, G) == False{} : Bool} =
+                        Equal.sym(Bool, False{}, Check.all_in_f(C, G), e4b)
+                      +er1 : {M.guard_reason(G, C) ==
+                              M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)) : U32} =
+                        Equal.trans(U32,
+                          M.guard_reason(G, C),
+                          M.guard_cards(True{}, Nat.is_le(M.len_words(G), 32767n),
+                            Check.has_dup_f(C), Check.all_in_f(C, G)),
+                          M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)),
+                          Equal.cong(Bool, U32,
+                            q => M.guard_cards(q, Nat.is_le(M.len_words(G), 32767n),
+                                   Check.has_dup_f(C), Check.all_in_f(C, G)),
+                            Nat.is_le(M.len_words(C), 4096n), True{}, hc),
+                          Equal.cong(Bool, U32,
+                            q => M.guard_g(q, Check.has_dup_f(C), Check.all_in_f(C, G)),
+                            Nat.is_le(M.len_words(G), 32767n), True{}, hg))
+                      +er2 : {M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)) ==
+                              M.guard_d(False{}, Check.all_in_f(C, G)) : U32} =
+                        Equal.cong(Bool, U32,
+                          q => M.guard_d(q, Check.all_in_f(C, G)),
+                          Check.has_dup_f(C), False{}, ed)
+                      +er3 : {M.guard_d(False{}, Check.all_in_f(C, G)) ==
+                              M.guard_m(False{}) : U32} =
+                        Equal.cong(Bool, U32, q => M.guard_m(q),
+                          Check.all_in_f(C, G), False{}, em)
+                      +er : {M.guard_reason(G, C) == 4 : U32} =
+                        Equal.trans(U32, M.guard_reason(G, C),
+                          M.guard_d(False{}, Check.all_in_f(C, G)), 4,
+                          Equal.trans(U32, M.guard_reason(G, C),
+                            M.guard_g(True{}, Check.has_dup_f(C), Check.all_in_f(C, G)),
+                            M.guard_d(False{}, Check.all_in_f(C, G)), er1, er2),
+                          er3)
+                      +eh = WL.guard_all_layout(G, C, c, gg, bnd, ebnd, h)
+                      Empty.absurd({Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)) == True{} : Bool},
+                        WL.guard_layout_ne(4, bnd, G, C, er, eh, {==}, {==}))
+
+def WL.guard_gg_lt32768(+tok: Bool, +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +c: U32, +gg: U32,
+    +b1: Bool, +e1: {b1 == Nat.is_le(M.len_words(C), 4096n) : Bool},
+    +b2: Bool, +e2: {b2 == Nat.is_le(M.len_words(G), 32767n) : Bool},
+    +b3: Bool, +e3: {b3 == Check.has_dup_f(C) : Bool},
+    +b4: Bool, +e4: {b4 == Check.all_in_f(C, G) : Bool},
+    +bnd: Bool, +ebnd: {bnd == Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)) : Bool},
+    +h: {M.guard_all(tok, G, C, c, gg) == 0 : U32}) ->
+  {U32.is_lt(gg, 32768) == True{} : Bool}:
+  +ea = WL.guard_all_and(tok, G, C, c, gg, b1, e1, b2, e2, b3, e3, b4, e4,
+    bnd, ebnd, h)
+  Logic.Proof.and_true_r(G.layout_ok(c, gg), U32.is_lt(gg, 32768), ea)
+
+def WL.guard_layout_ok(+tok: Bool, +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
+    +c: U32, +gg: U32,
+    +b1: Bool, +e1: {b1 == Nat.is_le(M.len_words(C), 4096n) : Bool},
+    +b2: Bool, +e2: {b2 == Nat.is_le(M.len_words(G), 32767n) : Bool},
+    +b3: Bool, +e3: {b3 == Check.has_dup_f(C) : Bool},
+    +b4: Bool, +e4: {b4 == Check.all_in_f(C, G) : Bool},
+    +bnd: Bool, +ebnd: {bnd == Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)) : Bool},
+    +h: {M.guard_all(tok, G, C, c, gg) == 0 : U32}) ->
+  {G.layout_ok(c, gg) == True{} : Bool}:
+  +ea = WL.guard_all_and(tok, G, C, c, gg, b1, e1, b2, e2, b3, e3, b4, e4,
+    bnd, ebnd, h)
+  Logic.Proof.and_true_l(G.layout_ok(c, gg), U32.is_lt(gg, 32768), ea)

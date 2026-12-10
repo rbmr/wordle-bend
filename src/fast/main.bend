@@ -430,7 +430,8 @@ def guard_all(tok: Bool, +G: +List<+List<Nat>>, +C: +List<+List<Nat>>,
               +c: U32, +gg: U32) -> U32:
   match tok:
     case True{}:
-      guard_layout(guard_reason(G, C), G.layout_ok(c, gg))
+      guard_layout(guard_reason(G, C),
+        Bool.and(G.layout_ok(c, gg), U32.is_lt(gg, 32768)))
     case False{}:
       6
 
