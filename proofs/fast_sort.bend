@@ -5695,3 +5695,77 @@ def PS.ins_p5(+d: Nat, +m: EV.EV.Tr, +hd: EV.EV.TDepth(d, m),
             EV.EV.vget(m, x), EV.EV.vget(m0, x), nf, fr))
       res = PS.mkInsRes(j, xs, klb, kex, kg, base, x, m0, b3, el2, ef)
       res)
+
+# The result type of a read: the array pair together with the insertion result.
+def PS.InsPR(+j: Nat, +xs: +List<PS.Tri>, +klb: U32, +kex: U32, +kg: U32,
+    +base: U32, +x: U32, +m0: EV.EV.Tr) -> (Array<U32> & U32) -> Type:
+  q => PS.InsSigma(j, xs, klb, kex, kg, base, x, m0)
+
+# A position below the written one is unchanged by `PS.upd`.
+def PS.nth_upd_lt(k: Nat, xs: +List<PS.Tri>, +y: PS.Tri, i: Nat,
+    +hi: {Nat.is_lt(i, k) == True{} : Bool}) ->
+  {PS.nth(i, PS.upd(k, y, xs)) == PS.nth(i, xs) : PS.Tri}:
+  match k xs:
+    case 0n _:
+      Empty.absurd({PS.nth(i, PS.upd(0n, y, xs)) == PS.nth(i, xs) : PS.Tri},
+        PS.lt_zero(i, hi))
+    case 1n++kp Nil{}:
+      {==}
+    case 1n++kp Con{+h, +t}:
+      match i:
+        case 0n:
+          {==}
+        case 1n++ip:
+          PS.nth_upd_lt(kp, t, y, ip, hi)
+
+# The bounds of the predecessor slot.
+def PS.hknp_pred(+kp: Nat, +p: Nat,
+    +h: {Nat.is_lt(1n+kp, FT.FT.pow2(p)) == True{} : Bool},
+    +hd: {Nat.is_lt(p, 32n) == True{} : Bool}) ->
+  {Nat.is_lt(kp, FT.FT.pow2(p)) == True{} : Bool}:
+  NatProof.Nat.is_lt_le_trans(kp, 1n+kp, FT.FT.pow2(p),
+    NatProof.Nat.is_lt_succ_self(kp),
+    NatProof.Nat.is_le_of_lt(1n+kp, FT.FT.pow2(p), h))
+
+def PS.hk3_pred(+kp: Nat, +d: Nat,
+    +h: {Nat.is_lt(Nat.mul(1n+kp, 3n), FT.FT.pow2(d)) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.mul(kp, 3n), FT.FT.pow2(d)) == True{} : Bool}:
+  NatProof.Nat.is_le_lt_trans(Nat.mul(kp, 3n), Nat.mul(1n+kp, 3n),
+    FT.FT.pow2(d),
+    CB.CB.is_le_mul_l(kp, 1n+kp, 3n,
+      NatProof.Nat.is_le_of_lt(kp, 1n+kp,
+        NatProof.Nat.is_lt_succ_self(kp))), h)
+
+def PS.hkb_pred(+kp: Nat, +base: U32, +d: Nat,
+    +h: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(1n+kp, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(kp, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool}:
+  +hle : {Nat.is_le(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(kp, 3n)), 2n),
+      Nat.add(Nat.add(U32.to_nat(base), Nat.mul(1n+kp, 3n)), 2n))
+          == True{} : Bool} =
+    NatProof.Nat.is_le_add_r(Nat.add(U32.to_nat(base), Nat.mul(kp, 3n)),
+      Nat.add(U32.to_nat(base), Nat.mul(1n+kp, 3n)), 2n,
+      NatProof.Nat.is_le_add_l(Nat.mul(kp, 3n), Nat.mul(1n+kp, 3n),
+        U32.to_nat(base),
+        CB.CB.is_le_mul_l(kp, 1n+kp, 3n,
+          NatProof.Nat.is_le_of_lt(kp, 1n+kp,
+            NatProof.Nat.is_lt_succ_self(kp)))))
+  NatProof.Nat.is_le_lt_trans(
+    Nat.add(Nat.add(U32.to_nat(base), Nat.mul(kp, 3n)), 2n),
+    Nat.add(Nat.add(U32.to_nat(base), Nat.mul(1n+kp, 3n)), 2n),
+    FT.FT.pow2(d), hle, h)
+
+# The fuel after four phases: the bound weakens to the predecessor.
+def PS.hb_rec(+kp: Nat, +fuel: Nat,
+    +h: {Nat.is_le(Nat.add(Nat.mul(1n+kp, 8n), 20n), fuel) == True{}
+         : Bool}) ->
+  {Nat.is_le(Nat.add(Nat.mul(kp, 8n), 20n), fuel) == True{} : Bool}:
+  +hle : {Nat.is_le(Nat.add(Nat.mul(kp, 8n), 20n),
+      Nat.add(Nat.mul(1n+kp, 8n), 20n)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_r(Nat.mul(kp, 8n), Nat.mul(1n+kp, 8n), 20n,
+      CB.CB.is_le_mul_l(kp, 1n+kp, 8n,
+        NatProof.Nat.is_le_of_lt(kp, 1n+kp,
+          NatProof.Nat.is_lt_succ_self(kp))))
+  NatProof.Nat.is_le_trans(Nat.add(Nat.mul(kp, 8n), 20n),
+    Nat.add(Nat.mul(1n+kp, 8n), 20n), fuel, hle, h)
