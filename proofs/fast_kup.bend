@@ -9554,3 +9554,29 @@ def KU.le_min(+c: Nat, +a: Nat, +b: Nat,
     case 1n+cp 1n+ap 1n+bp:
       NatProof.Nat.is_le_succ(cp, Nat.min(ap, bp),
         KU.le_min(cp, ap, bp, hca, hcb))
+
+# The reference class count is below the product of the five code factors.
+def KU.classes_le_p5(+w: +List<Nat>, +S: +List<+List<Nat>>,
+    +hw: {KU.word5_ok(w) == True{} : Bool},
+    +hSa: {KU.all_lt32(S) == True{} : Bool},
+    +hSl: {KU.all_len5(S) == True{} : Bool}) ->
+  {Nat.is_le(KU.classes(w, S),
+     U32.to_nat(
+       U32.mul(U32.mul(U32.mul(U32.mul(
+         KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),KU.prof_bu(S),KU.prof_cd(S)),
+         KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),KU.prof_bu(S),KU.prof_cd(S))),
+         KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),KU.prof_bu(S),KU.prof_cd(S))),
+         KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),KU.prof_bu(S),KU.prof_cd(S))),
+         KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),KU.prof_bu(S),KU.prof_cd(S)))))
+     == True{} : Bool}:
+  +hp = KU.classes_le_pfct_prod(w, S, KU.word5_len(w, hw), hSl)
+  +hq = KU.pfct_prod_le_p5(w, S, hw, hSa)
+  NatProof.Nat.is_le_trans(KU.classes(w, S), KU.pfct_prod(w, S),
+    U32.to_nat(
+      U32.mul(U32.mul(U32.mul(U32.mul(
+        KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),KU.prof_bu(S),KU.prof_cd(S)),
+        KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),KU.prof_bu(S),KU.prof_cd(S))),
+        KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),KU.prof_bu(S),KU.prof_cd(S))),
+        KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),KU.prof_bu(S),KU.prof_cd(S))),
+        KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),KU.prof_bu(S),KU.prof_cd(S)))),
+    hp, hq)
