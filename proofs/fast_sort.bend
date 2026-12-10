@@ -8199,6 +8199,106 @@ def PS.need2_pos(p: PS.SPh, +r: Nat) ->
     case S9{}:
       {==}
 
+# The facts a run of the sort carries: the array is the view `m`, the prefix of
+# `jn` tuples is the pure sort of the original list's prefix, the tuple at slot
+# `jn` is that list's next tuple, the cells the code read so far are that
+# tuple's, and the outside cell is unchanged.
+def PS.SrtInv(p: PS.SPh, +jn: Nat, +count: Nat, +m: EV.EV.Tr, +m0: EV.EV.Tr,
+    +base: U32,
+    +x: U32, -a: Array<U32>, +v: U32, +klb: U32, +kex: U32, +kg: U32) -> Data:
+  match p:
+    case S0{}:
+      Arr.Arr.DPair<{EV.EV.view(a) == m : EV.EV.Tr},
+        Arr.Arr.DPair<{PS.tris(m, base, jn) == PS.isort(PS.tak(jn, PS.tris(m0, base, count)))
+         : +List<PS.Tri>},
+        Arr.Arr.DPair<{PS.tri_at(m, base, U32.from_nat(jn))
+         == PS.nth(jn, PS.tris(m0, base, count)) : PS.Tri},
+        {EV.EV.vget(m, x) == EV.EV.vget(m0, x) : U32}>>>
+    case S1{}:
+      Arr.Arr.DPair<{EV.EV.view(a) == m : EV.EV.Tr},
+        Arr.Arr.DPair<{PS.tris(m, base, jn) == PS.isort(PS.tak(jn, PS.tris(m0, base, count)))
+         : +List<PS.Tri>},
+        Arr.Arr.DPair<{PS.tri_at(m, base, U32.from_nat(jn))
+         == PS.nth(jn, PS.tris(m0, base, count)) : PS.Tri},
+        Arr.Arr.DPair<{v == PS.lb(PS.nth(jn, PS.tris(m0, base, count))) : U32},
+        {EV.EV.vget(m, x) == EV.EV.vget(m0, x) : U32}>>>>
+    case S2{}:
+      Arr.Arr.DPair<{EV.EV.view(a) == m : EV.EV.Tr},
+        Arr.Arr.DPair<{PS.tris(m, base, jn) == PS.isort(PS.tak(jn, PS.tris(m0, base, count)))
+         : +List<PS.Tri>},
+        Arr.Arr.DPair<{PS.tri_at(m, base, U32.from_nat(jn))
+         == PS.nth(jn, PS.tris(m0, base, count)) : PS.Tri},
+        Arr.Arr.DPair<{klb == PS.lb(PS.nth(jn, PS.tris(m0, base, count))) : U32},
+        Arr.Arr.DPair<{v == PS.xp(PS.nth(jn, PS.tris(m0, base, count))) : U32},
+        {EV.EV.vget(m, x) == EV.EV.vget(m0, x) : U32}>>>>>
+    case S3{}:
+      Arr.Arr.DPair<{EV.EV.view(a) == m : EV.EV.Tr},
+        Arr.Arr.DPair<{PS.tris(m, base, jn) == PS.isort(PS.tak(jn, PS.tris(m0, base, count)))
+         : +List<PS.Tri>},
+        Arr.Arr.DPair<{PS.tri_at(m, base, U32.from_nat(jn))
+         == PS.nth(jn, PS.tris(m0, base, count)) : PS.Tri},
+        Arr.Arr.DPair<{klb == PS.lb(PS.nth(jn, PS.tris(m0, base, count))) : U32},
+        Arr.Arr.DPair<{kex == PS.xp(PS.nth(jn, PS.tris(m0, base, count))) : U32},
+        Arr.Arr.DPair<{v == PS.gi(PS.nth(jn, PS.tris(m0, base, count))) : U32},
+        {EV.EV.vget(m, x) == EV.EV.vget(m0, x) : U32}>>>>>>
+    case S4{}:
+      Arr.Arr.DPair<{EV.EV.view(a) == m : EV.EV.Tr},
+        Arr.Arr.DPair<{PS.tris(m, base, jn) == PS.isort(PS.tak(jn, PS.tris(m0, base, count)))
+         : +List<PS.Tri>},
+        Arr.Arr.DPair<{PS.tri_at(m, base, U32.from_nat(jn))
+         == PS.nth(jn, PS.tris(m0, base, count)) : PS.Tri},
+        Arr.Arr.DPair<{klb == PS.lb(PS.nth(jn, PS.tris(m0, base, count))) : U32},
+        Arr.Arr.DPair<{kex == PS.xp(PS.nth(jn, PS.tris(m0, base, count))) : U32},
+        Arr.Arr.DPair<{kg == PS.gi(PS.nth(jn, PS.tris(m0, base, count))) : U32},
+        {EV.EV.vget(m, x) == EV.EV.vget(m0, x) : U32}>>>>>>
+    case S9{}:
+      Arr.Arr.DPair<{EV.EV.view(a) == m : EV.EV.Tr},
+        Arr.Arr.DPair<{PS.tris(m, base, count) == PS.isort(PS.tris(m0, base, count))
+         : +List<PS.Tri>},
+        {EV.EV.vget(m, x) == EV.EV.vget(m0, x) : U32}>>
+
+# What a run of the sort hands back: the whole region's tuple list is the pure
+# sort of the list it started with, and the outside cell is unchanged.
+def PS.SrtRes(+count: Nat, +m0: EV.EV.Tr, +base: U32, +x: U32,
+    r: Array<U32>) -> Type:
+  {PS.tris(EV.EV.view(r), base, count) == PS.isort(PS.tris(m0, base, count))
+   : +List<PS.Tri>} &
+  {EV.EV.vget(EV.EV.view(r), x) == EV.EV.vget(m0, x) : U32}
+
+# The code's call and the result, in the shape the step lemmas hand over.
+def PS.SrtG(+fuel: Nat, +p: PS.SPh, +k: U32, +cnt: U32, +count: Nat,
+    +m0: EV.EV.Tr, +base: U32, +x: U32, klb: U32, kex: U32, kg: U32,
+    -rp: Array<U32> & U32, r: Array<U32>) -> Type:
+  {r == P.sort_go(fuel, PS.sph(p), k, cnt, base, klb, kex, kg, rp)
+   : Array<U32>} &
+  PS.SrtRes(count, m0, base, x, r)
+
+def PS.SrtSigma(+fuel: Nat, +p: PS.SPh, +k: U32, +cnt: U32, +count: Nat,
+    +m0: EV.EV.Tr, +base: U32, +x: U32, klb: U32, kex: U32, kg: U32,
+    rp: Array<U32> & U32) -> Type:
+  Sigma<&1, &1, Array<U32>, r =>
+    PS.SrtG(fuel, p, k, cnt, count, m0, base, x, klb, kex, kg, rp, r)>
+
+# Fuel 0: the loop hands its array back untouched, and no phase of the loop can
+# be reached with the fuel its bound asks for.
+def PS.sort_halt(+p: PS.SPh, +k: U32, +cnt: U32, +count: Nat, +m0: EV.EV.Tr,
+    +base: U32, +x: U32, a: Array<U32>, +v: U32, +klb: U32, +kex: U32,
+    +kg: U32, +r: Nat,
+    +hb: {Nat.is_le(PS.sneed2(p, r), 0n) == True{} : Bool}) ->
+  PS.SrtSigma(0n, p, k, cnt, count, m0, base, x, klb, kex, kg, (a, v)):
+  +e0 : {PS.sneed2(p, r) == 0n : Nat} =
+    NatProof.Nat.eq_zero_of_le_zero(PS.sneed2(p, r), hb)
+  +hp : {Nat.is_lt(0n, PS.sneed2(p, r)) == True{} : Bool} =
+    PS.need2_pos(p, r)
+  +hz : {Nat.is_lt(0n, 0n) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_lt(0n, 0n), Nat.is_lt(0n, PS.sneed2(p, r)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_lt(0n, z), 0n, PS.sneed2(p, r),
+        Equal.sym(Nat, PS.sneed2(p, r), 0n, e0)),
+      hp)
+  Empty.absurd(
+    PS.SrtSigma(0n, p, k, cnt, count, m0, base, x, klb, kex, kg, (a, v)),
+    Logic.Proof.false_ne_true(hz))
+
 # ---------------------------------------------------------------------------
 # The sort loop's prefix
 # ---------------------------------------------------------------------------
