@@ -2526,6 +2526,102 @@ def PS.le_succ_absurd(a: Nat, b: Nat,
     case 1n+ap 1n+bp:
       PS.le_succ_absurd(ap, bp, h1, h2)
 
+# An or with a true left disjunct.
+def PS.bool_or_l(+a: Bool, +b: Bool, +ha: {a == True{} : Bool}) ->
+  {Bool.or(a, b) == True{} : Bool}:
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      Empty.absurd({Bool.or(False{}, b) == True{} : Bool},
+        Logic.Proof.false_ne_true(ha))
+
+# The read cursor stays outside the written range in both layouts of the copy:
+# with `dst + m <= src` it is beyond it, with `src + m <= dst` it is below it
+# (the engine copies the phase-1 tuples up into the phase-2 region). Either way
+# the pending read is untouched and the cell is a different cell.
+def PS.cpt_away(+dst: U32, +m: U32, +src: U32, +n: Nat, +x2: U32, +dnf: U32,
+    +hdisj: {Bool.or(
+        Nat.is_le(Nat.add(U32.to_nat(dst), U32.to_nat(m)), U32.to_nat(src)),
+        Nat.is_le(Nat.add(U32.to_nat(src), U32.to_nat(m)), U32.to_nat(dst)))
+      == True{} : Bool},
+    +hnm: {Nat.is_lt(n, U32.to_nat(m)) == True{} : Bool},
+    +h1m: {Nat.is_lt(1n+n, U32.to_nat(m)) == True{} : Bool},
+    +hxn: {U32.to_nat(x2) == Nat.add(U32.to_nat(src), 1n+n) : Nat},
+    +hden: {U32.to_nat(dnf) == Nat.add(U32.to_nat(dst), n) : Nat}) ->
+  Arr.Arr.DPair<
+    {Bool.or(Nat.is_lt(U32.to_nat(x2), U32.to_nat(dst)),
+             Nat.is_le(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2))) == True{}
+     : Bool},
+    {U32.is_eq(dnf, x2) == False{} : Bool}>:
+  PS.or_elim(
+    Arr.Arr.DPair<
+      {Bool.or(Nat.is_lt(U32.to_nat(x2), U32.to_nat(dst)),
+               Nat.is_le(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2)))
+       == True{} : Bool},
+      {U32.is_eq(dnf, x2) == False{} : Bool}>,
+    Nat.is_le(Nat.add(U32.to_nat(dst), U32.to_nat(m)), U32.to_nat(src)),
+    Nat.is_le(Nat.add(U32.to_nat(src), U32.to_nat(m)), U32.to_nat(dst)),
+    hdisj,
+    hd =>
+      +hlt : {Nat.is_lt(Nat.add(U32.to_nat(dst), n),
+          Nat.add(U32.to_nat(dst), U32.to_nat(m))) == True{} : Bool} =
+        FT.FT.nat_lt_add_l(n, U32.to_nat(m), U32.to_nat(dst), hnm)
+      +hsrc_le : {Nat.is_le(U32.to_nat(src), U32.to_nat(x2)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(U32.to_nat(src), U32.to_nat(x2)),
+          Nat.is_le(U32.to_nat(src), Nat.add(U32.to_nat(src), 1n+n)), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_le(U32.to_nat(src), z),
+            U32.to_nat(x2), Nat.add(U32.to_nat(src), 1n+n), hxn),
+          PS.le_add_r(U32.to_nat(src), 1n+n))
+      +hm_le : {Nat.is_le(Nat.add(U32.to_nat(dst), U32.to_nat(m)),
+          U32.to_nat(x2)) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(dst), U32.to_nat(m)),
+          U32.to_nat(src), U32.to_nat(x2), hd, hsrc_le)
+      +hltx : {Nat.is_lt(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2))
+               == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(dst), n),
+          Nat.add(U32.to_nat(dst), U32.to_nat(m)), U32.to_nat(x2), hlt, hm_le)
+      +hle : {Nat.is_le(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2))
+              == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2),
+          hltx)
+      +hdn_lt : {Nat.is_lt(U32.to_nat(dnf), U32.to_nat(x2)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(U32.to_nat(dnf), U32.to_nat(x2)),
+          Nat.is_lt(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2)), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(x2)),
+            U32.to_nat(dnf), Nat.add(U32.to_nat(dst), n), hden),
+          hltx)
+      Arr.DPair{
+        FT.FT.bool_or_r(Nat.is_lt(U32.to_nat(x2), U32.to_nat(dst)),
+          Nat.is_le(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2)), hle),
+        PS.u32_ne_of_lt(dnf, x2, hdn_lt)},
+    hu =>
+      +hlt : {Nat.is_lt(Nat.add(U32.to_nat(src), 1n+n),
+          Nat.add(U32.to_nat(src), U32.to_nat(m))) == True{} : Bool} =
+        FT.FT.nat_lt_add_l(1n+n, U32.to_nat(m), U32.to_nat(src), h1m)
+      +hx_lt_dst : {Nat.is_lt(U32.to_nat(x2), U32.to_nat(dst)) == True{}
+                   : Bool} =
+        Equal.trans(Bool, Nat.is_lt(U32.to_nat(x2), U32.to_nat(dst)),
+          Nat.is_lt(Nat.add(U32.to_nat(src), 1n+n), U32.to_nat(dst)), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(dst)),
+            U32.to_nat(x2), Nat.add(U32.to_nat(src), 1n+n), hxn),
+          NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(src), 1n+n),
+            Nat.add(U32.to_nat(src), U32.to_nat(m)), U32.to_nat(dst), hlt, hu))
+      +hdst_le : {Nat.is_le(U32.to_nat(dst), U32.to_nat(dnf)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(U32.to_nat(dst), U32.to_nat(dnf)),
+          Nat.is_le(U32.to_nat(dst), Nat.add(U32.to_nat(dst), n)), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_le(U32.to_nat(dst), z),
+            U32.to_nat(dnf), Nat.add(U32.to_nat(dst), n), hden),
+          PS.le_add_r(U32.to_nat(dst), n))
+      +hx_lt_dnf : {Nat.is_lt(U32.to_nat(x2), U32.to_nat(dnf)) == True{}
+                   : Bool} =
+        NatProof.Nat.is_lt_le_trans(U32.to_nat(x2), U32.to_nat(dst),
+          U32.to_nat(dnf), hx_lt_dst, hdst_le)
+      Arr.DPair{
+        PS.bool_or_l(Nat.is_lt(U32.to_nat(x2), U32.to_nat(dst)),
+          Nat.is_le(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2)), hx_lt_dst),
+        PS.u32_ne_of_gt(dnf, x2, hx_lt_dnf)})
+
 # The loop's state: the copied prefix, the counter, the source cell in hand and
 # the two `2^31` bounds the 32-bit comparisons need.
 def PS.cpt_inv(+i: U32, +src: U32, +dst: U32, +n: Nat, +m0: EV.EV.Tr,
@@ -2550,8 +2646,10 @@ def PS.cpt_pos(+j: Nat, +i: U32, +m: U32, +src: U32, +dst: U32, +n: Nat,
              == True{} : Bool},
     +hspow: {Nat.is_lt(Nat.add(U32.to_nat(src), U32.to_nat(m)), FT.FT.pow2(d))
              == True{} : Bool},
-    +hdisj: {Nat.is_le(Nat.add(U32.to_nat(dst), U32.to_nat(m)), U32.to_nat(src))
-             == True{} : Bool},
+    +hdisj: {Bool.or(
+        Nat.is_le(Nat.add(U32.to_nat(dst), U32.to_nat(m)), U32.to_nat(src)),
+        Nat.is_le(Nat.add(U32.to_nat(src), U32.to_nat(m)), U32.to_nat(dst)))
+      == True{} : Bool},
     +hnk: {Nat.add(n, 1n+j) == U32.to_nat(m) : Nat},
     +hnpow: {Nat.is_lt(n, FT.FT.pow2(d)) == True{} : Bool},
     a2: Array<U32>, +v: U32, b: Bool,
@@ -2805,45 +2903,31 @@ def PS.cpt_pos(+j: Nat, +i: U32, +m: U32, +src: U32, +dst: U32, +n: Nat,
             PS.zf_idx(d, src, 1n+n, hlt, hzs, h1n_pow, hsum_s)
           +hxn : {U32.to_nat(x2) == Nat.add(U32.to_nat(src), 1n+n) : Nat} =
             PS.idx_nat(d, src, 1n+n, hlt, hzs, h1n_pow, hsum_s)
-          +hdn : {Nat.is_lt(Nat.add(U32.to_nat(dst), n), U32.to_nat(src))
-                  == True{} : Bool} =
-            NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(dst), n),
-              Nat.add(U32.to_nat(dst), U32.to_nat(m)), U32.to_nat(src),
-              FT.FT.nat_lt_add_l(n, U32.to_nat(m), U32.to_nat(dst), hnm_lt),
-              hdisj)
           +hden : {U32.to_nat(dnf) == Nat.add(U32.to_nat(dst), n) : Nat} =
             PS.idx_nat(d, dst, n, hlt, hzd, hnpow, hnd)
           +hdnz : {Arr.Arr.u32_zero_from(d, dnf) == True{} : Bool} =
             PS.zf_idx(d, dst, n, hlt, hzd, hnpow, hnd)
-          +hsrc_le_x : {Nat.is_le(U32.to_nat(src), U32.to_nat(x2))
-                        == True{} : Bool} =
-            NatProof.Nat.is_le_eq_r(U32.to_nat(src),
-              Nat.add(U32.to_nat(src), 1n+n), U32.to_nat(x2),
-              Equal.sym(Nat, U32.to_nat(x2), Nat.add(U32.to_nat(src), 1n+n),
-                hxn),
-              PS.nle_add_l(U32.to_nat(src), 1n+n))
-          +hxle : {Nat.is_le(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2))
-                   == True{} : Bool} =
-            NatProof.Nat.is_le_trans(Nat.add(U32.to_nat(dst), n),
-              U32.to_nat(src), U32.to_nat(x2),
-              NatProof.Nat.is_le_of_lt(Nat.add(U32.to_nat(dst), n),
-                U32.to_nat(src), hdn), hsrc_le_x)
+          +eaw : Arr.Arr.DPair<
+              {Bool.or(Nat.is_lt(U32.to_nat(x2), U32.to_nat(dst)),
+                       Nat.is_le(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2)))
+               == True{} : Bool},
+              {U32.is_eq(dnf, x2) == False{} : Bool}> =
+            PS.cpt_away(dst, m, src, n, x2, dnf, hdisj, hnm_lt, ehltn, hxn,
+              hden)
           +hor : {Bool.or(Nat.is_lt(U32.to_nat(x2), U32.to_nat(dst)),
-                          Nat.is_le(Nat.add(U32.to_nat(dst), n),
-                            U32.to_nat(x2))) == True{} : Bool} =
-            FT.FT.bool_or_r(Nat.is_lt(U32.to_nat(x2), U32.to_nat(dst)),
-              Nat.is_le(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2)), hxle)
-          +hnx : {Nat.is_lt(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2))
+                          Nat.is_le(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2)))
                   == True{} : Bool} =
-            NatProof.Nat.is_lt_le_trans(Nat.add(U32.to_nat(dst), n),
-              U32.to_nat(src), U32.to_nat(x2), hdn, hsrc_le_x)
+            Arr.Arr.dpair_l(
+              {Bool.or(Nat.is_lt(U32.to_nat(x2), U32.to_nat(dst)),
+                       Nat.is_le(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2)))
+               == True{} : Bool},
+              {U32.is_eq(dnf, x2) == False{} : Bool}, eaw)
           +hne : {U32.is_eq(dnf, x2) == False{} : Bool} =
-            PS.u32_ne_of_lt(dnf, x2,
-              Equal.trans(Bool, Nat.is_lt(U32.to_nat(dnf), U32.to_nat(x2)),
-                Nat.is_lt(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2)), True{},
-                Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(x2)),
-                  U32.to_nat(dnf), Nat.add(U32.to_nat(dst), n), hden),
-                hnx))
+            Arr.Arr.dpair_r(
+              {Bool.or(Nat.is_lt(U32.to_nat(x2), U32.to_nat(dst)),
+                       Nat.is_le(Nat.add(U32.to_nat(dst), n), U32.to_nat(x2)))
+               == True{} : Bool},
+              {U32.is_eq(dnf, x2) == False{} : Bool}, eaw)
           +evd : {EV.EV.vget(EV.EV.vset(mv, dnf, v), x2) == EV.EV.vget(mv, x2)
                   : U32} =
             EV.EV.vget_vset_diff(d, mv, dnf, x2, v,
@@ -2913,8 +2997,10 @@ def PS.cpt_go_all(+K: Nat, +i: U32, +m: U32, +src: U32, +dst: U32, +n: Nat,
              == True{} : Bool},
     +hspow: {Nat.is_lt(Nat.add(U32.to_nat(src), U32.to_nat(m)), FT.FT.pow2(d))
              == True{} : Bool},
-    +hdisj: {Nat.is_le(Nat.add(U32.to_nat(dst), U32.to_nat(m)), U32.to_nat(src))
-             == True{} : Bool},
+    +hdisj: {Bool.or(
+        Nat.is_le(Nat.add(U32.to_nat(dst), U32.to_nat(m)), U32.to_nat(src)),
+        Nat.is_le(Nat.add(U32.to_nat(src), U32.to_nat(m)), U32.to_nat(dst)))
+      == True{} : Bool},
     +hnk: {Nat.add(n, K) == U32.to_nat(m) : Nat},
     +hnpow: {Nat.is_lt(n, FT.FT.pow2(d)) == True{} : Bool},
     a2: Array<U32>, +v: U32, b: Bool,
@@ -2977,7 +3063,60 @@ def PS.cpt_ok(a: Array<U32>, +src: U32, +dst: U32, +m: U32, +d: Nat,
       +hnpow0 : {Nat.is_lt(0n, FT.FT.pow2(d)) == True{} : Bool} =
         PS.nlt_zero_of_pos(FT.FT.pow2(d), FT.FT.pow2_pos(d))
       PS.cpt_go_all(U32.to_nat(m), 0, m, src, dst, 0n, d, m0, hdm, hlt, hd30,
-        hzd, hzs, hdpow, hspow, hdisj, hnk0, hnpow0, a2, w,
+        hzd, hzs, hdpow, hspow,
+        PS.bool_or_l(Nat.is_le(Nat.add(U32.to_nat(dst), U32.to_nat(m)),
+            U32.to_nat(src)),
+          Nat.is_le(Nat.add(U32.to_nat(src), U32.to_nat(m)), U32.to_nat(dst)),
+          hdisj),
+        hnk0, hnpow0, a2, w,
+        U32.is_ge(U32.inc(0), m), {==}, inv0))
+
+# The same copy when the destination lies above the source, the direction the
+# engine uses when it moves the phase-1 tuples into the phase-2 region: every
+# write lands above every pending read, so the copy still walks one cell at a
+# time.
+def PS.cpt_ok_up(a: Array<U32>, +src: U32, +dst: U32, +m: U32, +d: Nat,
+    +m0: EV.EV.Tr, +hdm: EV.EV.TDepth(d, m0),
+    +hev: {EV.EV.view(a) == m0 : EV.EV.Tr},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hzd: {Arr.Arr.u32_zero_from(d, dst) == True{} : Bool},
+    +hzs: {Arr.Arr.u32_zero_from(d, src) == True{} : Bool},
+    +hdpow: {Nat.is_lt(Nat.add(U32.to_nat(dst), U32.to_nat(m)), FT.FT.pow2(d))
+             == True{} : Bool},
+    +hspow: {Nat.is_lt(Nat.add(U32.to_nat(src), U32.to_nat(m)), FT.FT.pow2(d))
+             == True{} : Bool},
+    +hdisj: {Nat.is_le(Nat.add(U32.to_nat(src), U32.to_nat(m)), U32.to_nat(dst))
+             == True{} : Bool}) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    {EV.EV.view(r) == PS.cpy(m0, m0, src, dst, U32.to_nat(m)) : EV.EV.Tr}>:
+  TW.TW.read_use(
+    q => Sigma<&1, &1, Array<U32>, r =>
+      {EV.EV.view(r) == PS.cpy(m0, m0, src, dst, U32.to_nat(m)) : EV.EV.Tr}>,
+    a, src, m0, hev,
+    a2 => w => e0 => evw => ew =>
+      +ev0 : {EV.EV.view(a2) == PS.cpy(m0, m0, src, dst, 0n) : EV.EV.Tr} =
+        Equal.trans(EV.EV.Tr, EV.EV.view(a2), m0, PS.cpy(m0, m0, src, dst, 0n),
+          evw, {==})
+      +ev1 : {w == EV.EV.vget(m0, U32.add(src, U32.from_nat(0n))) : U32} =
+        Equal.trans(U32, w, EV.EV.vget(m0, src),
+          EV.EV.vget(m0, U32.add(src, U32.from_nat(0n))), ew,
+          Equal.cong(U32, U32, z => EV.EV.vget(m0, z), src,
+            U32.add(src, U32.from_nat(0n)),
+            Equal.sym(U32, U32.add(src, U32.from_nat(0n)), src,
+              PS.add_zero_r(src))))
+      +inv0 : PS.cpt_inv(0, src, dst, 0n, m0, a2, w) =
+        Arr.DPair{ev0, Arr.DPair{{==}, Arr.DPair{ev1, Arr.DPair{{==}, {==}}}}}
+      +hnk0 : {Nat.add(0n, U32.to_nat(m)) == U32.to_nat(m) : Nat} = {==}
+      +hnpow0 : {Nat.is_lt(0n, FT.FT.pow2(d)) == True{} : Bool} =
+        PS.nlt_zero_of_pos(FT.FT.pow2(d), FT.FT.pow2_pos(d))
+      PS.cpt_go_all(U32.to_nat(m), 0, m, src, dst, 0n, d, m0, hdm, hlt, hd30,
+        hzd, hzs, hdpow, hspow,
+        FT.FT.bool_or_r(Nat.is_le(Nat.add(U32.to_nat(dst), U32.to_nat(m)),
+            U32.to_nat(src)),
+          Nat.is_le(Nat.add(U32.to_nat(src), U32.to_nat(m)), U32.to_nat(dst)),
+          hdisj),
+        hnk0, hnpow0, a2, w,
         U32.is_ge(U32.inc(0), m), {==}, inv0))
 
 # ---------------------------------------------------------------------------
