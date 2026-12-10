@@ -11383,29 +11383,7 @@ def KU.ScanInv(+ph: U32, +j: U32, +o: U32, +k: U32, +c: U32, +gg: U32,
               KU.HeadFacts(t, U32.add(o, j), c, gg, id, w),
               KU.TblOk(t, U32.inc(U32.add(o, j)), c, gg, R)>>>>>>
 
-# Work left from a scan phase: `r` candidates follow the current one.
-def KU.need(+ph: U32, +r: Nat) -> Nat:
-  match ph:
-    case 0:
-      Nat.add(Nat.mul(9n, r), 14n)
-    case 1:
-      Nat.add(Nat.mul(9n, r), 13n)
-    case 2:
-      Nat.add(Nat.mul(9n, r), 12n)
-    case 3:
-      Nat.add(Nat.mul(9n, r), 11n)
-    case 4:
-      Nat.add(Nat.mul(9n, r), 10n)
-    case 5:
-      Nat.add(Nat.mul(9n, r), 9n)
-    case 6:
-      Nat.add(Nat.mul(9n, r), 8n)
-    case 7:
-      Nat.add(Nat.mul(9n, r), 7n)
-    case 8:
-      Nat.add(Nat.mul(9n, r), 6n)
-    case _:
-      5n
+# Work left from a scan phase, as a phase index: see `KU.need` in Section 17.
 
 # ---------------------------------------------------------------------------
 # Section 15: the six profile masks each post-scan phase writes
@@ -11628,3 +11606,218 @@ def KU.k_upper_sound_of_result(+w: +List<Nat>, +S: +List<+List<Nat>>, +k: U32,
   +res : U32 = EV.EV.vget(EV.EV.view(K.k_upper(a, o, k, c, gg)),
     K.kcell(c, gg))
   KU.classes_le_of_res(w, S, k, res, hw, hSa, hSl, hk, hres)
+
+# ---------------------------------------------------------------------------
+# Section 17: the phase index of the loop, its fuel measure, and the invariant
+# ---------------------------------------------------------------------------
+#
+# `k_upper` runs `kup` through the scan phases 0..8, the finish phases 9 and
+# 17..20, and returns at phase 11. The phase is a `U32` inside the code, so the
+# checker cannot open the recursion at a variable phase. The proofs therefore
+# thread the phase as this enumeration; `KU.sph` is the `U32` the code passes,
+# and a known constructor lets every step of the loop reduce by computation.
+
+type KU.SPh is Data:
+  K0{}
+  K1{}
+  K2{}
+  K3{}
+  K4{}
+  K5{}
+  K6{}
+  K7{}
+  K8{}
+  F9{}
+  F17{}
+  F18{}
+  F19{}
+  F20{}
+  FE{}
+
+def KU.sph(p: KU.SPh) -> U32:
+  match p:
+    case K0{}:
+      0
+    case K1{}:
+      1
+    case K2{}:
+      2
+    case K3{}:
+      3
+    case K4{}:
+      4
+    case K5{}:
+      5
+    case K6{}:
+      6
+    case K7{}:
+      7
+    case K8{}:
+      8
+    case F9{}:
+      9
+    case F17{}:
+      17
+    case F18{}:
+      18
+    case F19{}:
+      19
+    case F20{}:
+      20
+    case FE{}:
+      11
+
+# Fuel still needed at phase `p` when `n` candidates follow the current one:
+# `9 - ph` steps for the current candidate, nine per following candidate five
+# steps for the finish (and `0 - ph` counts down through the finish as well).
+def KU.needc(p: KU.SPh) -> Nat:
+  match p:
+    case K0{}:
+      14n
+    case K1{}:
+      13n
+    case K2{}:
+      12n
+    case K3{}:
+      11n
+    case K4{}:
+      10n
+    case K5{}:
+      9n
+    case K6{}:
+      8n
+    case K7{}:
+      7n
+    case K8{}:
+      6n
+    case F9{}:
+      5n
+    case F17{}:
+      4n
+    case F18{}:
+      3n
+    case F19{}:
+      2n
+    case F20{}:
+      1n
+    case FE{}:
+      0n
+
+# Nine per candidate, without multiplication (Nats are unary).
+def KU.need9(+n: Nat) -> Nat:
+  match n:
+    case 0n:
+      0n
+    case 1n+r:
+      Nat.add(9n, KU.need9(r))
+
+def KU.need(p: KU.SPh, +R: +List<KU.Entry>) -> Nat:
+  Nat.add(KU.needc(p), KU.need9(KU.elent(R)))
+
+# `needc p <= need p R`.
+def KU.needc_le_need(+p: KU.SPh, +R: +List<KU.Entry>) ->
+  {Nat.is_le(KU.needc(p), KU.need(p, R)) == True{} : Bool}:
+  NatProof.Nat.is_le_eq_r(KU.needc(p),
+    Nat.add(KU.need9(KU.elent(R)), KU.needc(p)),
+    KU.need(p, R),
+    Equal.sym(Nat, Nat.add(KU.needc(p), KU.need9(KU.elent(R))),
+      Nat.add(KU.need9(KU.elent(R)), KU.needc(p)),
+      NatProof.NatPrf.add_comm(KU.needc(p), KU.need9(KU.elent(R)))),
+    NatProof.Nat.is_le_add_self_l(KU.need9(KU.elent(R)), KU.needc(p)))
+
+# Fuel 0 is impossible.
+def KU.need_zero_absurd(+p: KU.SPh, +R: +List<KU.Entry>,
+    +h: {Nat.is_le(KU.need(p, R), 0n) == True{} : Bool},
+    +nz: {Nat.is_le(1n, KU.needc(p)) == True{} : Bool}) -> Empty:
+  +h1 : {Nat.is_le(KU.needc(p), 0n) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(KU.needc(p), KU.need(p, R), 0n,
+      KU.needc_le_need(p, R), h)
+  +h2 : {Nat.is_le(1n, 0n) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, KU.needc(p), 0n, nz, h1)
+  Logic.Proof.false_ne_true(h2)
+
+# The prefix extended by the candidate being read.
+def KU.pQ(+P: +List<+List<Nat>>, +w: +List<Nat>) -> +List<+List<Nat>>:
+  List.append(&2, +List<Nat>, P, w <> Nil{})
+
+# The profile record each phase has reached. The scan phases fold in the
+# positions of `Q = P ++ [w]` in order; from phase 9 on the record is the
+# whole candidate list's profile.
+def KU.ProfS(p: KU.SPh, +P: +List<+List<Nat>>, +w: +List<Nat>,
+    +S: +List<+List<Nat>>) -> KU.Pr:
+  match p:
+    case F9{}:
+      KU.PrOf(S)
+    case F17{}:
+      KU.PrOf(S)
+    case F18{}:
+      KU.PrOf(S)
+    case F19{}:
+      KU.PrOf(S)
+    case F20{}:
+      KU.PrOf(S)
+    case FE{}:
+      KU.PrOf(S)
+    case _:
+      KU.PrScan(KU.sph(p), P, KU.pQ(P, w))
+
+# The three non-profile fields the scan carries between phases.
+def KU.eCand(s: KU.St) -> U32:
+  match s:
+    case St{cand, m, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      cand
+
+def KU.eM(s: KU.St) -> U32:
+  match s:
+    case St{cand, m, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      m
+
+def KU.eDup(s: KU.St) -> U32:
+  match s:
+    case St{cand, m, dup, cm, ca, cd, a0, a1, a2, a3, a4,
+            e0, e1, e2, e3, e4, d0, d1, d2, d3, d4}:
+      dup
+
+# The post-scan view after phase 9, 17, 18, 19 and 20 have written their rows.
+# Each is `KU.postView`'s nesting truncated after the rows written so far, kept
+# as one term so that unfolding it does not walk a chain of defs.
+def KU.fv0(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +kn: U32) -> EV.EV.Tr:
+  KU.rowSet(EV.EV.vset(t, K.kcell(c, gg), KU.resPr(pr, kn)), c, gg, 0, pr)
+
+def KU.fv1(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +kn: U32) -> EV.EV.Tr:
+  KU.rowSet(KU.rowSet(EV.EV.vset(t, K.kcell(c, gg), KU.resPr(pr, kn)),
+    c, gg, 0, pr), c, gg, 1, pr)
+
+def KU.fv2(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +kn: U32) -> EV.EV.Tr:
+  KU.rowSet(KU.rowSet(KU.rowSet(EV.EV.vset(t, K.kcell(c, gg), KU.resPr(pr, kn)),
+    c, gg, 0, pr), c, gg, 1, pr), c, gg, 2, pr)
+
+def KU.fv3(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +kn: U32) -> EV.EV.Tr:
+  KU.rowSet(KU.rowSet(KU.rowSet(KU.rowSet(
+    EV.EV.vset(t, K.kcell(c, gg), KU.resPr(pr, kn)),
+    c, gg, 0, pr), c, gg, 1, pr), c, gg, 2, pr), c, gg, 3, pr)
+
+def KU.fv4(+t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32, +kn: U32) -> EV.EV.Tr:
+  KU.rowSet(KU.rowSet(KU.rowSet(KU.rowSet(KU.rowSet(
+    EV.EV.vset(t, K.kcell(c, gg), KU.resPr(pr, kn)),
+    c, gg, 0, pr), c, gg, 1, pr), c, gg, 2, pr), c, gg, 3, pr), c, gg, 4, pr)
+
+# The view read on entering each phase, from the view `t` on entering the loop.
+def KU.VAt(p: KU.SPh, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
+    +kn: U32) -> EV.EV.Tr:
+  match p:
+    case F17{}:
+      KU.fv0(t, pr, c, gg, kn)
+    case F18{}:
+      KU.fv1(t, pr, c, gg, kn)
+    case F19{}:
+      KU.fv2(t, pr, c, gg, kn)
+    case F20{}:
+      KU.fv3(t, pr, c, gg, kn)
+    case FE{}:
+      KU.fv4(t, pr, c, gg, kn)
+    case _:
+      t
+
