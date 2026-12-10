@@ -10870,3 +10870,59 @@ def PS.s4_ins(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
         hcnt_ins, h3d, hbd, h3n, hbn, hknp, hk3, hkb, hout, eklb, ekex, ekg,
         etl, eta, r, er1, el, ef, et, ht, dp, dp3, dp2, c0)
 
+
+# The slot one position past the turn's insertion still holds the original
+# tuple: the turn's suffix equality covers it, and both views read it at the
+# same place in `PS.tris`.
+def PS.tri_at_succ_cong(+m: EV.EV.Tr, +m0: EV.EV.Tr, +base: U32, +jn: Nat,
+    +count: Nat, +h1jl: {Nat.is_lt(Nat.add(1n, jn), count) == True{} : Bool},
+    +suf: {PS.drp(jn, PS.tris(m, base, count))
+          == PS.drp(jn, PS.tris(m0, base, count)) : +List<PS.Tri>}) ->
+  {PS.tri_at(m, base, U32.from_nat(Nat.add(1n, jn)))
+   == PS.tri_at(m0, base, U32.from_nat(Nat.add(1n, jn))) : PS.Tri}:
+  Equal.trans(PS.Tri,
+    PS.tri_at(m, base, U32.from_nat(Nat.add(1n, jn))),
+    PS.nth(Nat.add(1n, jn), PS.tris(m, base, count)),
+    PS.tri_at(m0, base, U32.from_nat(Nat.add(1n, jn))),
+    Equal.sym(PS.Tri,
+      PS.nth(Nat.add(1n, jn), PS.tris(m, base, count)),
+      PS.tri_at(m, base, U32.from_nat(Nat.add(1n, jn))),
+      PS.nth_tris(m, base, count, Nat.add(1n, jn), h1jl)),
+    Equal.trans(PS.Tri,
+      PS.nth(Nat.add(1n, jn), PS.tris(m, base, count)),
+      PS.nth(1n, PS.drp(jn, PS.tris(m, base, count))),
+      PS.tri_at(m0, base, U32.from_nat(Nat.add(1n, jn))),
+      PS.nth1_drp(jn, PS.tris(m, base, count)),
+      Equal.trans(PS.Tri,
+        PS.nth(1n, PS.drp(jn, PS.tris(m, base, count))),
+        PS.nth(1n, PS.drp(jn, PS.tris(m0, base, count))),
+        PS.tri_at(m0, base, U32.from_nat(Nat.add(1n, jn))),
+        Equal.cong(+List<PS.Tri>, PS.Tri, z => PS.nth(1n, z),
+          PS.drp(jn, PS.tris(m, base, count)),
+          PS.drp(jn, PS.tris(m0, base, count)), suf),
+        Equal.trans(PS.Tri,
+          PS.nth(1n, PS.drp(jn, PS.tris(m0, base, count))),
+          PS.nth(Nat.add(1n, jn), PS.tris(m0, base, count)),
+          PS.tri_at(m0, base, U32.from_nat(Nat.add(1n, jn))),
+          Equal.sym(PS.Tri,
+            PS.nth(Nat.add(1n, jn), PS.tris(m0, base, count)),
+            PS.nth(1n, PS.drp(jn, PS.tris(m0, base, count))),
+            PS.nth1_drp(jn, PS.tris(m0, base, count))),
+          PS.nth_tris(m0, base, count, Nat.add(1n, jn), h1jl)))))
+
+# The tuple a run's insertion left at that slot, stated as the next turn's
+# invariant wants it.
+def PS.eta_next(+m: EV.EV.Tr, +m0: EV.EV.Tr, +base: U32, +jn: Nat,
+    +count: Nat, +h1jl: {Nat.is_lt(Nat.add(1n, jn), count) == True{} : Bool},
+    +et: {PS.tri_at(m, base, U32.from_nat(Nat.add(1n, jn)))
+         == PS.tri_at(m0, base, U32.from_nat(Nat.add(1n, jn))) : PS.Tri}) ->
+  {PS.tri_at(m, base, U32.from_nat(Nat.add(1n, jn)))
+   == PS.nth(Nat.add(1n, jn), PS.tris(m0, base, count)) : PS.Tri}:
+  Equal.trans(PS.Tri,
+    PS.tri_at(m, base, U32.from_nat(Nat.add(1n, jn))),
+    PS.tri_at(m0, base, U32.from_nat(Nat.add(1n, jn))),
+    PS.nth(Nat.add(1n, jn), PS.tris(m0, base, count)), et,
+    Equal.sym(PS.Tri,
+      PS.nth(Nat.add(1n, jn), PS.tris(m0, base, count)),
+      PS.tri_at(m0, base, U32.from_nat(Nat.add(1n, jn))),
+      PS.nth_tris(m0, base, count, Nat.add(1n, jn), h1jl)))
