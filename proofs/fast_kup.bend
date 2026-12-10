@@ -14909,9 +14909,9 @@ def KU.res_read(+d: Nat, +t: EV.EV.Tr, +pr: KU.Pr, +c: U32, +gg: U32,
 #
 # `k_upper` starts `kup` at phase 0 with zeroed registers, the intersection
 # cell at all ones, and the read pair `Array.get(a, o)`. One table segment at
-# `o` gives the nine table facts of the head entry, its word check and the
-# table check of the tail, so `KU.kup_go` applies at `K0` with
-# `need(K0, R0) = 15 + 9 * elent(R0)`.
+# `o` gives the nine table facts of the head entry and the table check of the
+# tail, so `KU.kup_go` applies at `K0` with `need(K0, R0) = 15 + 9 * elent(R0)`
+# against the fuel `12 * k + 64`.
 
 # Nine per candidate is nine times the number of remaining candidates.
 def KU.need9_mul(+e: Nat) -> {KU.need9(e) == Nat.mul(e, 9n) : Nat}:
