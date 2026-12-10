@@ -9233,3 +9233,31 @@ def KU.fctm_le3(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32) ->
           == True{} : Bool} =
     FT.FT.u32_to_nat_zero_from(2n, KU.fctm(a, e, du, bu, cd), hz)
   NatProof.Nat.is_le_of_lt_succ(U32.to_nat(KU.fctm(a, e, du, bu, cd)), 3n, hlt)
+
+# Products of these one-digit factors stay below the next power of two.
+def KU.mul_le9(+a: Nat, +b: Nat,
+    +ha: {Nat.is_le(a, 3n) == True{} : Bool},
+    +hb: {Nat.is_le(b, 3n) == True{} : Bool}) ->
+  {Nat.is_le(Nat.mul(a, b), 9n) == True{} : Bool}:
+  +h1 = CB.CB.is_le_mul_l(a, 3n, b, ha)
+  +h2 = CB.CB.is_le_mul_r(b, 3n, 3n, hb)
+  NatProof.Nat.is_le_eq_r(Nat.mul(a, b), Nat.mul(3n, 3n), 9n, {==},
+    NatProof.Nat.is_le_trans(Nat.mul(a, b), Nat.mul(3n, b), Nat.mul(3n, 3n), h1, h2))
+
+def KU.mul_le27(+a: Nat, +b: Nat,
+    +ha: {Nat.is_le(a, 9n) == True{} : Bool},
+    +hb: {Nat.is_le(b, 3n) == True{} : Bool}) ->
+  {Nat.is_le(Nat.mul(a, b), 27n) == True{} : Bool}:
+  +h1 = CB.CB.is_le_mul_l(a, 9n, b, ha)
+  +h2 = CB.CB.is_le_mul_r(b, 3n, 9n, hb)
+  NatProof.Nat.is_le_eq_r(Nat.mul(a, b), Nat.mul(9n, 3n), 27n, {==},
+    NatProof.Nat.is_le_trans(Nat.mul(a, b), Nat.mul(9n, b), Nat.mul(9n, 3n), h1, h2))
+
+def KU.mul_le81(+a: Nat, +b: Nat,
+    +ha: {Nat.is_le(a, 27n) == True{} : Bool},
+    +hb: {Nat.is_le(b, 3n) == True{} : Bool}) ->
+  {Nat.is_le(Nat.mul(a, b), 81n) == True{} : Bool}:
+  +h1 = CB.CB.is_le_mul_l(a, 27n, b, ha)
+  +h2 = CB.CB.is_le_mul_r(b, 3n, 27n, hb)
+  NatProof.Nat.is_le_eq_r(Nat.mul(a, b), Nat.mul(27n, 3n), 81n, {==},
+    NatProof.Nat.is_le_trans(Nat.mul(a, b), Nat.mul(27n, b), Nat.mul(27n, 3n), h1, h2))
