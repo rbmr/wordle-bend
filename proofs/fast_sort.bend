@@ -8078,6 +8078,127 @@ def PS.ins_content(+m: EV.EV.Tr, +base: U32, +jn: Nat) ->
           <> PS.drp(jn, PS.tris(m, base, jn))),
         e3, e4)))
 
+# The sort's phases: the five of a turn and the halt.
+type PS.SPh is Data:
+  S0{}
+  S1{}
+  S2{}
+  S3{}
+  S4{}
+  S9{}
+
+def PS.sph(p: PS.SPh) -> U32:
+  match p:
+    case S0{}:
+      0
+    case S1{}:
+      1
+    case S2{}:
+      2
+    case S3{}:
+      3
+    case S4{}:
+      4
+    case S9{}:
+      9
+
+# The fuel a run of the sort needs from a phase with `r` turns left: a turn is
+# five phases, and the halt needs one.
+def PS.sneed2(p: PS.SPh, r: Nat) -> Nat:
+  match p:
+    case S0{}:
+      Nat.add(Nat.mul(r, 5n), 32n)
+    case S1{}:
+      Nat.add(Nat.mul(r, 5n), 31n)
+    case S2{}:
+      Nat.add(Nat.mul(r, 5n), 30n)
+    case S3{}:
+      Nat.add(Nat.mul(r, 5n), 29n)
+    case S4{}:
+      Nat.add(Nat.mul(r, 5n), 28n)
+    case S9{}:
+      1n
+
+# One phase later at the same turn: the fuel drops by one.
+def PS.need2_lt(+r: Nat, +a: Nat, +b: Nat,
+    +h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(Nat.mul(r, 5n), a), Nat.add(Nat.mul(r, 5n), b))
+   == True{} : Bool}:
+  FT.FT.nat_lt_add_l(a, b, Nat.mul(r, 5n), h)
+
+# The turn's last phase hands the loop back to phase 0 one turn nearer the end.
+def PS.need2_turn(+r: Nat, +hpos: {Nat.is_lt(0n, r) == True{} : Bool}) ->
+  {Nat.is_lt(Nat.add(Nat.mul(PS.kpred(r), 5n), 32n),
+             Nat.add(Nat.mul(r, 5n), 28n)) == True{} : Bool}:
+  match r:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_lt(Nat.add(Nat.mul(PS.kpred(0n), 5n), 32n),
+                   Nat.add(Nat.mul(0n, 5n), 28n)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hpos))
+    case 1n+rp:
+      +em : {Nat.mul(1n+rp, 5n) == Nat.add(5n, Nat.mul(rp, 5n)) : Nat} =
+        FT.FT.nat_mul_succ(rp, 5n)
+      +e : {Nat.add(Nat.mul(1n+rp, 5n), 28n)
+            == Nat.add(Nat.mul(rp, 5n), 33n) : Nat} =
+        Equal.trans(Nat, Nat.add(Nat.mul(1n+rp, 5n), 28n),
+          Nat.add(Nat.add(5n, Nat.mul(rp, 5n)), 28n),
+          Nat.add(Nat.mul(rp, 5n), 33n),
+          Equal.cong(Nat, Nat, z => Nat.add(z, 28n), Nat.mul(1n+rp, 5n),
+            Nat.add(5n, Nat.mul(rp, 5n)), em),
+          Equal.trans(Nat, Nat.add(Nat.add(5n, Nat.mul(rp, 5n)), 28n),
+            Nat.add(5n, Nat.add(Nat.mul(rp, 5n), 28n)),
+            Nat.add(Nat.mul(rp, 5n), 33n),
+            NatProof.NatPrf.add_assoc(5n, Nat.mul(rp, 5n), 28n),
+            Equal.trans(Nat, Nat.add(5n, Nat.add(Nat.mul(rp, 5n), 28n)),
+              Nat.add(5n, Nat.add(28n, Nat.mul(rp, 5n))),
+              Nat.add(Nat.mul(rp, 5n), 33n),
+              Equal.cong(Nat, Nat, z => Nat.add(5n, z),
+                Nat.add(Nat.mul(rp, 5n), 28n), Nat.add(28n, Nat.mul(rp, 5n)),
+                NatProof.NatPrf.add_comm(Nat.mul(rp, 5n), 28n)),
+              Equal.trans(Nat, Nat.add(5n, Nat.add(28n, Nat.mul(rp, 5n))),
+                Nat.add(Nat.add(5n, 28n), Nat.mul(rp, 5n)),
+                Nat.add(Nat.mul(rp, 5n), 33n),
+                Equal.sym(Nat, Nat.add(Nat.add(5n, 28n), Nat.mul(rp, 5n)),
+                  Nat.add(5n, Nat.add(28n, Nat.mul(rp, 5n))),
+                  NatProof.NatPrf.add_assoc(5n, 28n, Nat.mul(rp, 5n))),
+                NatProof.NatPrf.add_comm(Nat.add(5n, 28n),
+                  Nat.mul(rp, 5n))))))
+      Equal.trans(Bool,
+        Nat.is_lt(Nat.add(Nat.mul(PS.kpred(r), 5n), 32n),
+          Nat.add(Nat.mul(r, 5n), 28n)),
+        Nat.is_lt(Nat.add(Nat.mul(rp, 5n), 32n),
+          Nat.add(Nat.mul(rp, 5n), 33n)), True{},
+        Equal.cong(Nat, Bool,
+          z => Nat.is_lt(Nat.add(Nat.mul(rp, 5n), 32n), z),
+          Nat.add(Nat.mul(r, 5n), 28n), Nat.add(Nat.mul(rp, 5n), 33n), e),
+        PS.need2_lt(rp, 32n, 33n, {==}))
+
+# Each phase's bound is at least one Nat of fuel.
+def PS.pos2_add(+r: Nat, +m: Nat, +c: Nat,
+    +hc: {Nat.is_le(1n, c) == True{} : Bool}) ->
+  {Nat.is_lt(0n, Nat.add(Nat.mul(r, m), c)) == True{} : Bool}:
+  +h1 : {Nat.is_le(1n, Nat.add(Nat.mul(r, m), c)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, c, Nat.add(Nat.mul(r, m), c), hc,
+      NatProof.Nat.is_le_add_self_l(Nat.mul(r, m), c))
+  NatProof.Nat.is_lt_le_trans(0n, 1n, Nat.add(Nat.mul(r, m), c), {==}, h1)
+
+def PS.need2_pos(p: PS.SPh, +r: Nat) ->
+  {Nat.is_lt(0n, PS.sneed2(p, r)) == True{} : Bool}:
+  match p:
+    case S0{}:
+      PS.pos2_add(r, 5n, 32n, {==})
+    case S1{}:
+      PS.pos2_add(r, 5n, 31n, {==})
+    case S2{}:
+      PS.pos2_add(r, 5n, 30n, {==})
+    case S3{}:
+      PS.pos2_add(r, 5n, 29n, {==})
+    case S4{}:
+      PS.pos2_add(r, 5n, 28n, {==})
+    case S9{}:
+      {==}
+
 # ---------------------------------------------------------------------------
 # The sort loop's prefix
 # ---------------------------------------------------------------------------
