@@ -11309,3 +11309,58 @@ def PS.s4_dup(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
       NatProof.Nat.is_lt_succ_self(jn), hout, hzxs, hzkey, hzx, hjpos, True{},
       Unit{}, Unit{}, hb_ins, Arr.DPair{ev1, {==}}),
     c0)
+
+def PS.s4_step(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
+    +m0: EV.EV.Tr, +base: U32, +x: U32,
+    a: Array<U32>, +v: U32, +m: EV.EV.Tr, +klb: U32, +kex: U32, +kg: U32,
+    +d: Nat, +hd: EV.EV.TDepth(d, m),
+    +hk: {k == U32.from_nat(jn) : U32},
+    +hcnt: {cnt == U32.from_nat(count) : U32},
+    +hjn: {Nat.is_le(jn, count) == True{} : Bool},
+    +hgf: {U32.is_ge(k, cnt) == False{} : Bool},
+    +hk31: {U32.is_lt(k, 2147483648) == True{} : Bool},
+    +hc31: {U32.is_lt(cnt, 2147483648) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hcd: {Nat.is_lt(count, FT.FT.pow2(d)) == True{} : Bool},
+    +hd2: {Nat.is_le(Nat.add(d, 2n), 31n) == True{} : Bool},
+    +hbuf: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
+    +hzo: {PS.outside(x, base, count) == True{} : Bool},
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hz0: {PS.zfall(d, PS.tris(m0, base, count)) == True{} : Bool},
+    +hjpos: {Nat.is_lt(0n, jn) == True{} : Bool},
+    +hrr: {Nat.is_lt(0n, rr) == True{} : Bool},
+    +suf: {PS.drp(jn, PS.tris(m, base, count))
+           == PS.drp(jn, PS.tris(m0, base, count)) : +List<PS.Tri>},
+    +d2: Bool, +ed2: {d2 == U32.is_ge(U32.inc(k), cnt) : Bool},
+    +hb: {Nat.is_le(PS.sneed2(S4{}, rr), 1n+f) == True{} : Bool},
+    inv: PS.SrtInv(S4{}, jn, count, m, m0, base, x, a, v, klb, kex, kg),
+    c0: (@b: Array<U32> -> @nw: U32 -> @mm: EV.EV.Tr ->
+         EV.EV.TDepth(d, mm) ->
+         PS.SrtInv(S0{}, Nat.add(1n, jn), count, mm, m0, base, x, b, nw, 0, 0, 0) ->
+         {PS.drp(Nat.add(1n, jn), PS.tris(mm, base, count))
+          == PS.drp(Nat.add(1n, jn), PS.tris(m0, base, count)) : +List<PS.Tri>} ->
+         {U32.inc(k) == U32.from_nat(Nat.add(1n, jn)) : U32} ->
+         {Nat.is_le(Nat.add(1n, jn), count) == True{} : Bool} ->
+         {U32.is_lt(U32.inc(k), 2147483648) == True{} : Bool} ->
+         {Nat.is_le(PS.sneed2(S0{}, PS.kpred(rr)), f) == True{} : Bool} ->
+         PS.SrtSigma(f, S0{}, U32.inc(k), cnt, count, m0, base, x, 0, 0, 0,
+           (b, nw)))) ->
+  PS.SrtSigma(1n+f, S4{}, k, cnt, count, m0, base, x, klb, kex, kg, (a, v)):
+  Arr.DPair{+ev, +r1} = inv
+  Arr.DPair{+etl, +r2} = r1
+  Arr.DPair{+eta, +r3} = r2
+  Arr.DPair{+eklb, +r4} = r3
+  Arr.DPair{+ekex, +r5} = r4
+  Arr.DPair{+ekg, +efr} = r5
+  TW.TW.read_use(
+    q => PS.SrtSigma(1n+f, S4{}, k, cnt, count, m0, base, x, klb, kex, kg,
+      (a, v)),
+    a, U32.add(base, U32.mul(k, 3)), m, ev,
+    a3 => w => e0 => ev3 => ew3 =>
+      PS.s4_dup(f, k, cnt, jn, count, rr, m0, base, x, a3, w, m, klb, kex, kg, d,
+        hd, a, v, hk, hcnt, hjn, hgf, hk31, hc31, hlt, hd30, hcd, hd2, hbuf,
+        hzb, hzo, hzx, hz0, hjpos, hrr, suf, d2, ed2, hb, ev3, e0, etl, eta,
+        eklb, ekex, ekg, efr, Arr.Arr.dup(U32, a3), c0))
