@@ -5857,10 +5857,13 @@ def PS.kpred(kn: Nat) -> Nat:
     case 1n+kp:
       kp
 
-# The facts the loop carries at each phase: the array is the view `m`, and the
-# values the code read so far are the keys of the tuple before the hole.
+# The facts the loop carries at each phase: the array is the view `m`, the
+# values the code read so far are the keys of the tuple before the hole, and at
+# the write the tuples before the hole are at most the key (derived there from
+# the sorted list and the comparison that stopped the loop).
 def PS.InsInv(p: PS.Ph, +kn: Nat, +xs: +List<PS.Tri>, +m: EV.EV.Tr,
-    -a: Array<U32>, +v: U32, +plb: U32, +pex: U32, +pg: U32) -> Data:
+    -a: Array<U32>, +v: U32, +plb: U32, +pex: U32, +pg: U32,
+    +key: PS.Tri) -> Data:
   match p:
     case P0{}:
       {EV.EV.view(a) == m : EV.EV.Tr}
@@ -5882,7 +5885,8 @@ def PS.InsInv(p: PS.Ph, +kn: Nat, +xs: +List<PS.Tri>, +m: EV.EV.Tr,
           Arr.Arr.DPair<{pex == PS.xp(PS.nth(PS.kpred(kn), xs)) : U32},
             {pg == PS.gi(PS.nth(PS.kpred(kn), xs)) : U32}>>>
     case P5{}:
-      {EV.EV.view(a) == m : EV.EV.Tr}
+      Arr.Arr.DPair<{EV.EV.view(a) == m : EV.EV.Tr},
+        {PS.le_all(key, PS.tak(kn, xs)) == True{} : Bool}>
 
 # ---------------------------------------------------------------------------
 # The fuel of one phase
@@ -6049,9 +6053,10 @@ def PS.frame3(+d: Nat, +m: EV.EV.Tr, +i: U32, +y: PS.Tri, +x: U32,
 def PS.p5_code(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
     +base: U32, +plb: U32, +pex: U32, +pg: U32, a: Array<U32>, +v: U32,
     +d: Nat, +m: EV.EV.Tr, +hd: EV.EV.TDepth(d, m),
-    +ev: {EV.EV.view(a) == m : EV.EV.Tr}, +x: U32, +m0: EV.EV.Tr,
+    +x: U32, +m0: EV.EV.Tr,
     +fr: {EV.EV.vget(m, x) == EV.EV.vget(m0, x) : U32},
     +j: Nat, +xs: +List<PS.Tri>, +ht: PS.Tri, +kn: Nat,
+    inv: PS.InsInv(P5{}, kn, xs, m, a, v, plb, pex, pg, T{klb, kex, kg}),
     +hk: {k == U32.from_nat(kn) : U32},
     +hlen: {PS.len(xs) == j : Nat},
     +hknj: {Nat.is_le(kn, j) == True{} : Bool},
@@ -6059,7 +6064,6 @@ def PS.p5_code(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
                 == PS.app(PS.tak(kn, xs), ht <> PS.drp(kn, xs))
                 : +List<PS.Tri>},
     +hg: {PS.gt_all(T{klb, kex, kg}, PS.drp(kn, xs)) == True{} : Bool},
-    +hl: {PS.le_all(T{klb, kex, kg}, PS.tak(kn, xs)) == True{} : Bool},
     +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
     +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
     +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
@@ -6077,6 +6081,7 @@ def PS.p5_code(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
     +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool}) ->
   PS.GenS(1n+f, P5{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x,
     m0):
+  Arr.DPair{+ev, +hl} = inv
   +key : PS.Tri = T{klb, kex, kg}
   +dst : U32 = U32.add(base, U32.mul(k, 3))
   +dstn : U32 = U32.add(base, U32.mul(U32.from_nat(kn), 3))
@@ -6244,20 +6249,21 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
     +hknj: {Nat.is_le(kn, j) == True{} : Bool},
     +hzxs: {PS.zfall(d, xs) == True{} : Bool},
     +hzkey: {PS.zf3d(d, T{klb, kex, kg}) == True{} : Bool},
+    +hs: {PS.Sorted(xs) == True{} : Bool},
     +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
     +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
     +edec: {dec == PS.tgt_b(T{plb, pex, v}, T{klb, kex, kg}) : Bool},
     +hpos: {Nat.is_lt(0n, kn) == True{} : Bool},
     +hb: {Nat.is_le(PS.sneed(P3{}, kn), 1n+f) == True{} : Bool},
-    inv: PS.InsInv(P3{}, kn, xs, m, a, v, plb, pex, pg),
+    inv: PS.InsInv(P3{}, kn, xs, m, a, v, plb, pex, pg, T{klb, kex, kg}),
     c4: (@b: Array<U32> -> @w: U32 ->
          {PS.tgt_b(T{plb, pex, v}, T{klb, kex, kg}) == True{} : Bool} ->
-         PS.InsInv(P4{}, kn, xs, m, b, w, plb, pex, v) ->
+         PS.InsInv(P4{}, kn, xs, m, b, w, plb, pex, v, T{klb, kex, kg}) ->
          {Nat.is_le(PS.sneed(P4{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P4{}, k, klb, kex, kg, base, plb, pex, v, (b, w), j, xs,
            x, m0)),
     c5: (@b: Array<U32> -> @w: U32 ->
-         PS.InsInv(P5{}, kn, xs, m, b, w, plb, pex, v) ->
+         PS.InsInv(P5{}, kn, xs, m, b, w, plb, pex, v, T{klb, kex, kg}) ->
          {Nat.is_le(PS.sneed(P5{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P5{}, k, klb, kex, kg, base, plb, pex, v, (b, w), j, xs,
            x, m0))) ->
@@ -6341,7 +6347,7 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
             a, idx, m, evm,
             a4 => w3 => e03 => ev4 => ew4 =>
               +inv4 : PS.InsInv(P4{}, 1n+kp, xs, m, a4, w3, plb, pex,
-                v) = Arr.DPair{ev4, Arr.DPair{eplb, Arr.DPair{epex, epg}}}
+                v, T{klb, kex, kg}) = Arr.DPair{ev4, Arr.DPair{eplb, Arr.DPair{epex, epg}}}
               PS.recode(j, xs, klb, kex, kg, base, x, m0,
                 P.ins_go(f, 4, k, klb, kex, kg, base, plb, pex, v, (a4, w3)),
                 P.ins_go(1n+f, 3, k, klb, kex, kg, base, plb, pex, pg, (a, v)),
@@ -6430,8 +6436,36 @@ def PS.p3_step(dec: Bool, +f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32,
               (a, v), j, xs, x, m0),
             a, idx, m, evm,
             a4 => w3 => e03 => ev4 => ew4 =>
+              +eprev : {T{plb, pex, v} == prev : PS.Tri} =
+                Equal.trans(PS.Tri, T{plb, pex, v},
+                  T{PS.lb(prev), PS.xp(prev), PS.gi(prev)}, prev,
+                  Equal.trans(PS.Tri, T{plb, pex, v}, T{PS.lb(prev), pex, v},
+                    T{PS.lb(prev), PS.xp(prev), PS.gi(prev)},
+                    Equal.cong(U32, PS.Tri, z => T{z, pex, v}, plb,
+                      PS.lb(prev), eplb),
+                    Equal.trans(PS.Tri, T{PS.lb(prev), pex, v},
+                      T{PS.lb(prev), PS.xp(prev), v},
+                      T{PS.lb(prev), PS.xp(prev), PS.gi(prev)},
+                      Equal.cong(U32, PS.Tri, z => T{PS.lb(prev), z, v}, pex,
+                        PS.xp(prev), epex),
+                      Equal.cong(U32, PS.Tri,
+                        z => T{PS.lb(prev), PS.xp(prev), z}, v, PS.gi(prev),
+                        epg))),
+                  PS.tri_eta(prev))
+              +hle5 : {PS.le(prev, T{klb, kex, kg}) == True{} : Bool} =
+                Equal.trans(Bool, PS.le(prev, T{klb, kex, kg}),
+                  PS.le(T{plb, pex, v}, T{klb, kex, kg}), True{},
+                  Equal.cong(PS.Tri, Bool, z => PS.le(z, T{klb, kex, kg}),
+                    prev, T{plb, pex, v}, Equal.sym(PS.Tri, T{plb, pex, v},
+                      prev, eprev)),
+                  PS.le_of_not_gt(
+                    PS.llex(PS.keys(T{plb, pex, v}), PS.keys(T{klb, kex, kg})),
+                    dF))
+              +hl5 : {PS.le_all(T{klb, kex, kg}, PS.tak(1n+kp, xs))
+                      == True{} : Bool} =
+                PS.le_all_tak_succ(kp, xs, T{klb, kex, kg}, hs, hkplen, hle5)
               +inv5 : PS.InsInv(P5{}, 1n+kp, xs, m, a4, w3, plb, pex,
-                v) = ev4
+                v, T{klb, kex, kg}) = Arr.DPair{ev4, hl5}
               PS.recode(j, xs, klb, kex, kg, base, x, m0,
                 P.ins_go(f, 5, k, klb, kex, kg, base, plb, pex, v, (a4, w3)),
                 P.ins_go(1n+f, 3, k, klb, kex, kg, base, plb, pex, pg, (a, v)),
@@ -6466,9 +6500,9 @@ def PS.p0_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
     +p: Nat, +hp: {Nat.is_le(Nat.add(p, 2n), 31n) == True{} : Bool},
     +hknp: {Nat.is_lt(kn, FT.FT.pow2(p)) == True{} : Bool},
     +hb: {Nat.is_le(PS.sneed(P0{}, kn), 1n+f) == True{} : Bool},
-    inv: PS.InsInv(P0{}, kn, xs, m, a, v, plb, pex, pg),
+    inv: PS.InsInv(P0{}, kn, xs, m, a, v, plb, pex, pg, T{klb, kex, kg}),
     c1: (@b: Array<U32> -> @w: U32 ->
-         PS.InsInv(P1{}, kn, xs, m, b, w, 0, 0, 0) ->
+         PS.InsInv(P1{}, kn, xs, m, b, w, 0, 0, 0, T{klb, kex, kg}) ->
          {Nat.is_le(PS.sneed(P1{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P1{}, k, klb, kex, kg, base, 0, 0, 0, (b, w), j, xs, x,
            m0))) ->
@@ -6539,7 +6573,7 @@ def PS.p0_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                     PS.lb(prev), e2,
                     Equal.cong(PS.Tri, U32, PS.lb,
                       PS.nth(kp, PS.tris(m, base, 1n+j)), prev, en)))
-              +inv1 : PS.InsInv(P1{}, 1n+kp, xs, m, a1, w, 0, 0, 0) =
+              +inv1 : PS.InsInv(P1{}, 1n+kp, xs, m, a1, w, 0, 0, 0, T{klb, kex, kg}) =
                 Arr.DPair{ev1, hw}
               PS.recode(j, xs, klb, kex, kg, base, x, m0,
                 P.ins_go(f, 1, k, klb, kex, kg, base, 0, 0, 0, (a1, w)),
@@ -6564,9 +6598,9 @@ def PS.p1_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                 : +List<PS.Tri>},
     +hpos: {Nat.is_lt(0n, kn) == True{} : Bool},
     +hb: {Nat.is_le(PS.sneed(P1{}, kn), 1n+f) == True{} : Bool},
-    inv: PS.InsInv(P1{}, kn, xs, m, a, v, plb, pex, pg),
+    inv: PS.InsInv(P1{}, kn, xs, m, a, v, plb, pex, pg, T{klb, kex, kg}),
     c2: (@b: Array<U32> -> @w: U32 ->
-         PS.InsInv(P2{}, kn, xs, m, b, w, v, 0, 0) ->
+         PS.InsInv(P2{}, kn, xs, m, b, w, v, 0, 0, T{klb, kex, kg}) ->
          {Nat.is_le(PS.sneed(P2{}, kn), f) == True{} : Bool} ->
          PS.GenS(f, P2{}, k, klb, kex, kg, base, v, 0, 0, (b, w), j, xs, x,
            m0))) ->
@@ -6635,7 +6669,7 @@ def PS.p1_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                 e2,
                 Equal.cong(PS.Tri, U32, PS.xp,
                   PS.nth(kp, PS.tris(m, base, 1n+j)), prev, en)))
-          +inv2 : PS.InsInv(P2{}, 1n+kp, xs, m, a1, w, v, 0, 0) =
+          +inv2 : PS.InsInv(P2{}, 1n+kp, xs, m, a1, w, v, 0, 0, T{klb, kex, kg}) =
             Arr.DPair{ev1, Arr.DPair{eplb, hw}}
           PS.recode(j, xs, klb, kex, kg, base, x, m0,
             P.ins_go(f, 2, k, klb, kex, kg, base, v, 0, 0, (a1, w)),
@@ -6659,9 +6693,9 @@ def PS.p2_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                 : +List<PS.Tri>},
     +hpos: {Nat.is_lt(0n, kn) == True{} : Bool},
     +hb: {Nat.is_le(PS.sneed(P2{}, kn), 1n+f) == True{} : Bool},
-    inv: PS.InsInv(P2{}, kn, xs, m, a, v, plb, pex, pg),
+    inv: PS.InsInv(P2{}, kn, xs, m, a, v, plb, pex, pg, T{klb, kex, kg}),
     c3: (@b: Array<U32> -> @w: U32 ->
-         PS.InsInv(P3{}, kn, xs, m, b, w, plb, v, 0) ->
+         PS.InsInv(P3{}, kn, xs, m, b, w, plb, v, 0, T{klb, kex, kg}) ->
          @dec: Bool ->
          {dec == PS.tgt_b(T{plb, v, w}, T{klb, kex, kg}) : Bool} ->
          {Nat.is_le(PS.sneed(P3{}, kn), f) == True{} : Bool} ->
@@ -6735,7 +6769,7 @@ def PS.p2_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                 e2,
                 Equal.cong(PS.Tri, U32, PS.gi,
                   PS.nth(kp, PS.tris(m, base, 1n+j)), prev, en)))
-          +inv3 : PS.InsInv(P3{}, 1n+kp, xs, m, a1, w, plb, v, 0) =
+          +inv3 : PS.InsInv(P3{}, 1n+kp, xs, m, a1, w, plb, v, 0, T{klb, kex, kg}) =
             Arr.DPair{ev1, Arr.DPair{eplb, Arr.DPair{epex, hw}}}
           PS.recode(j, xs, klb, kex, kg, base, x, m0,
             P.ins_go(f, 3, k, klb, kex, kg, base, plb, v, 0, (a1, w)),
@@ -6898,13 +6932,13 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
     +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
     +hpos: {Nat.is_lt(0n, kn) == True{} : Bool},
     +hb: {Nat.is_le(PS.sneed(P4{}, kn), 1n+f) == True{} : Bool},
-    inv: PS.InsInv(P4{}, kn, xs, m, a, v, plb, pex, pg),
+    inv: PS.InsInv(P4{}, kn, xs, m, a, v, plb, pex, pg, T{klb, kex, kg}),
     c1: (@b: Array<U32> -> @w: U32 ->
          {EV.EV.vget(PS.vset3(m, U32.add(base, U32.mul(k, 3)), T{plb, pex, pg}),
                      x) == EV.EV.vget(m0, x) : U32} ->
          PS.InsInv(P1{}, PS.kpred(kn), xs,
            PS.vset3(m, U32.add(base, U32.mul(k, 3)), T{plb, pex, pg}), b, w, 0,
-           0, 0) ->
+           0, 0, T{klb, kex, kg}) ->
          {Nat.is_le(PS.kpred(kn), j) == True{} : Bool} ->
          {U32.sub(k, 1) == U32.from_nat(PS.kpred(kn)) : U32} ->
          {PS.gt_all(T{klb, kex, kg}, PS.drp(PS.kpred(kn), xs)) == True{}
@@ -6923,7 +6957,7 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                      x) == EV.EV.vget(m0, x) : U32} ->
          PS.InsInv(P5{}, PS.kpred(kn), xs,
            PS.vset3(m, U32.add(base, U32.mul(k, 3)), T{plb, pex, pg}), b, w, 0,
-           0, 0) ->
+           0, 0, T{klb, kex, kg}) ->
          {U32.sub(k, 1) == U32.from_nat(PS.kpred(kn)) : U32} ->
          {Nat.is_le(PS.kpred(kn), j) == True{} : Bool} ->
          {PS.gt_all(T{klb, kex, kg}, PS.drp(PS.kpred(kn), xs)) == True{}
@@ -6933,8 +6967,6 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
            == PS.app(PS.tak(PS.kpred(kn), xs),
                 PS.nth(PS.kpred(kn), xs) <> PS.drp(PS.kpred(kn), xs))
            : +List<PS.Tri>} ->
-         {PS.le_all(T{klb, kex, kg}, PS.tak(PS.kpred(kn), xs)) == True{}
-           : Bool} ->
          {Nat.is_lt(PS.kpred(kn), FT.FT.pow2(p)) == True{} : Bool} ->
          {Nat.is_lt(Nat.mul(PS.kpred(kn), 3n), FT.FT.pow2(d)) == True{}
            : Bool} ->
@@ -7132,8 +7164,11 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                     q => PS.GenS(1n+f, P4{}, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0),
                     b3, i4, PS.vset3(m, dst, T{plb, pex, pg}), ev3,
                     a5 => w5 => e04 => ev5 => ew5 =>
+                      +hl0 : {PS.le_all(T{klb, kex, kg},
+                                PS.tak(PS.kpred(kn), xs)) == True{} : Bool} =
+                        {==}
                       +inv5 : PS.InsInv(P5{}, PS.kpred(kn), xs, PS.vset3(m, dst, T{plb, pex, pg}), a5, w5, 0,
-                        0, 0) = ev5
+                        0, 0, T{klb, kex, kg}) = Arr.DPair{ev5, hl0}
                       +kz : {k2 == 0 : U32} =
                         Equal.trans(U32, k2, U32.from_nat(kp), 0, ek2, {==})
                       +esel : {A.sel(A.eq01(k2, 0), 5, 1) == 5 : U32} =
@@ -7169,7 +7204,7 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                           e04,
                           Equal.cong(Array<U32>, Array<U32> & U32,
                             z => Array.get(U32, z, i4), b3, Array.set(U32, Array.set(U32, Array.set(U32, a, dst, plb), U32.inc(dst), pex), U32.inc(U32.inc(dst)), pg), earr)))),
-                    c5(a5, w5, hfr5, inv5, ek2, hknj0, hg3, econt, hl0, PS.pow2_pos(p), PS.pow2_pos(d), PS.hkb_zero(kn, base, d, hkb), hkx0, hd50))))))
+                    c5(a5, w5, hfr5, inv5, ek2, hknj0, hg3, econt, PS.pow2_pos(p), PS.pow2_pos(d), PS.hkb_zero(kn, base, d, hkb), hkx0, hd50))))))
         case 1n+kq:
       Arr.DPair{+evm, +r1} = inv
       Arr.DPair{+eplb, +r2} = r1
@@ -7439,7 +7474,7 @@ def PS.p4_step(+f: Nat, +k: U32, +klb: U32, +kex: U32, +kg: U32, +base: U32,
                                 PS.tris(PS.vset3(m, dst, T{plb, pex, pg}),
                                   base, 1n+j)), PS.nth(kq, xs), en4)))
                       +inv5 : PS.InsInv(P1{}, PS.kpred(kn), xs, PS.vset3(m, dst, T{plb, pex, pg}), a5, w5, 0,
-                        0, 0) = Arr.DPair{ev5, hw5}
+                        0, 0, T{klb, kex, kg}) = Arr.DPair{ev5, hw5}
                       +ezero : {A.eq01(k2, 0) == 0 : U32} =
                         PS.eq01_pos(p, 1n+kq, k2, PS.p_lt32(p, hp),
                           PS.hknp_pred(kp, p, hknp, PS.p_lt32(p, hp)), ek2b,
@@ -7506,7 +7541,6 @@ def PS.ins_gen(+fuel: Nat, +ph: PS.Ph, +k: U32, +klb: U32, +kex: U32,
     +hknj: {Nat.is_le(kn, j) == True{} : Bool},
     +hs: {PS.Sorted(xs) == True{} : Bool},
     +hg: {PS.gt_all(T{klb, kex, kg}, PS.drp(kn, xs)) == True{} : Bool},
-    +hl: {PS.le_all(T{klb, kex, kg}, PS.tak(kn, xs)) == True{} : Bool},
     +hcontent: {PS.tris(m, base, 1n+j)
                 == PS.app(PS.tak(kn, xs), ht <> PS.drp(kn, xs))
                 : +List<PS.Tri>},
@@ -7532,7 +7566,7 @@ def PS.ins_gen(+fuel: Nat, +ph: PS.Ph, +k: U32, +klb: U32, +kex: U32,
     +edec: PS.Dec(ph, dec, klb, kex, kg, plb, pex, pg, v),
     +sh: PS.Shift(ph, klb, kex, kg, plb, pex, pg),
     +hb: {Nat.is_le(PS.sneed(ph, kn), fuel) == True{} : Bool},
-    inv: PS.InsInv(ph, kn, xs, m, a, v, plb, pex, pg)) ->
+    inv: PS.InsInv(ph, kn, xs, m, a, v, plb, pex, pg, T{klb, kex, kg})) ->
   PS.GenS(fuel, ph, k, klb, kex, kg, base, plb, pex, pg, (a, v), j, xs, x, m0):
   match fuel:
     case 0n:
@@ -7548,7 +7582,7 @@ def PS.ins_gen(+fuel: Nat, +ph: PS.Ph, +k: U32, +klb: U32, +kex: U32,
               +w : U32 = w
               PS.ins_gen(f, P1{}, k, klb, kex, kg, base, 0, 0, 0, b, w,
                 d, m, hd, x, m0, fr, j, xs, ht, kn, hk, hlen, hknj,
-                hs, hg, hl, hcontent, hlt, hd30, hzb, p, hp, hcnt, h3d, hbd,
+                hs, hg, hcontent, hlt, hd30, hzb, p, hp, hcnt, h3d, hbd,
                 hknp, hk3, hkb, hknx, hout, hzxs, hzkey, hzx, hpos,
                 PS.tgt_b(T{0, 0, w}, T{klb, kex, kg}), Unit{}, Unit{}, hb1, inv1))
         case P1{}:
@@ -7558,7 +7592,7 @@ def PS.ins_gen(+fuel: Nat, +ph: PS.Ph, +k: U32, +klb: U32, +kex: U32,
               +w : U32 = w
               PS.ins_gen(f, P2{}, k, klb, kex, kg, base, v, 0, 0, b, w,
                 d, m, hd, x, m0, fr, j, xs, ht, kn, hk, hlen, hknj,
-                hs, hg, hl, hcontent, hlt, hd30, hzb, p, hp, hcnt, h3d, hbd,
+                hs, hg, hcontent, hlt, hd30, hzb, p, hp, hcnt, h3d, hbd,
                 hknp, hk3, hkb, hknx, hout, hzxs, hzkey, hzx, hpos,
                 PS.tgt_b(T{v, 0, w}, T{klb, kex, kg}), Unit{}, Unit{}, hb2, inv2))
         case P2{}:
@@ -7568,25 +7602,25 @@ def PS.ins_gen(+fuel: Nat, +ph: PS.Ph, +k: U32, +klb: U32, +kex: U32,
               +w : U32 = w
               PS.ins_gen(f, P3{}, k, klb, kex, kg, base, plb, v, 0, b, w,
                 d, m, hd, x, m0, fr, j, xs, ht, kn, hk, hlen, hknj,
-                hs, hg, hl, hcontent, hlt, hd30, hzb, p, hp, hcnt, h3d, hbd,
+                hs, hg, hcontent, hlt, hd30, hzb, p, hp, hcnt, h3d, hbd,
                 hknp, hk3, hkb, hknx, hout, hzxs, hzkey, hzx, hpos,
                 dec3, edec3, Unit{}, hb3, inv3))
         case P3{}:
           PS.p3_step(dec, f, k, klb, kex, kg, base, plb, pex, pg, a, v, d, m, x,
-            m0, j, xs, kn, hk, hlen, hknj, hzxs, hzkey, hlt, hd30, edec, hpos,
+            m0, j, xs, kn, hk, hlen, hknj, hzxs, hzkey, hs, hlt, hd30, edec, hpos,
             hb, inv,
             b => w => hgt4 => inv4 => hb4 =>
               +w : U32 = w
               PS.ins_gen(f, P4{}, k, klb, kex, kg, base, plb, pex, v, b, w,
                 d, m, hd, x, m0, fr, j, xs, ht, kn, hk, hlen, hknj,
-                hs, hg, hl, hcontent, hlt, hd30, hzb, p, hp, hcnt, h3d, hbd,
+                hs, hg, hcontent, hlt, hd30, hzb, p, hp, hcnt, h3d, hbd,
                 hknp, hk3, hkb, hknx, hout, hzxs, hzkey, hzx, hpos,
                 PS.tgt_b(T{plb, pex, v}, T{klb, kex, kg}), Unit{}, hgt4, hb4, inv4),
             b => w => inv5 => hb5 =>
               +w : U32 = w
               PS.ins_gen(f, P5{}, k, klb, kex, kg, base, plb, pex, v, b, w,
                 d, m, hd, x, m0, fr, j, xs, ht, kn, hk, hlen, hknj,
-                hs, hg, hl, hcontent, hlt, hd30, hzb, p, hp, hcnt, h3d, hbd,
+                hs, hg, hcontent, hlt, hd30, hzb, p, hp, hcnt, h3d, hbd,
                 hknp, hk3, hkb, hknx, hout, hzxs, hzkey, hzx, Unit{},
                 PS.tgt_b(T{plb, pex, v}, T{klb, kex, kg}), Unit{}, Unit{}, hb5, inv5))
         case P4{}:
@@ -7647,27 +7681,6 @@ def PS.ins_gen(+fuel: Nat, +ph: PS.Ph, +k: U32, +klb: U32, +kex: U32,
                     Nat.add(1n, PS.kpred(kn)),
                     Equal.sym(Nat, Nat.add(1n, PS.kpred(kn)), kn, esk)),
                   PS.tak_snoc(PS.kpred(kn), xs, hkplen))
-              +hl2 : {PS.le_all(T{klb, kex, kg},
-                          PS.app(PS.tak(PS.kpred(kn), xs),
-                            PS.nth(PS.kpred(kn), xs) <> Nil{})) == True{}
-                       : Bool} =
-                Equal.trans(Bool,
-                  PS.le_all(T{klb, kex, kg},
-                    PS.app(PS.tak(PS.kpred(kn), xs),
-                      PS.nth(PS.kpred(kn), xs) <> Nil{})),
-                  PS.le_all(T{klb, kex, kg}, PS.tak(kn, xs)), True{},
-                  Equal.cong(+List<PS.Tri>, Bool,
-                    z => PS.le_all(T{klb, kex, kg}, z),
-                    PS.app(PS.tak(PS.kpred(kn), xs),
-                      PS.nth(PS.kpred(kn), xs) <> Nil{}), PS.tak(kn, xs),
-                    Equal.sym(+List<PS.Tri>, PS.tak(kn, xs),
-                      PS.app(PS.tak(PS.kpred(kn), xs),
-                        PS.nth(PS.kpred(kn), xs) <> Nil{}), etak)),
-                  hl)
-              +hl1 : {PS.le_all(T{klb, kex, kg}, PS.tak(PS.kpred(kn), xs)) == True{}
-                       : Bool} =
-                PS.le_all_prefix(T{klb, kex, kg}, PS.tak(PS.kpred(kn), xs),
-                  PS.nth(PS.kpred(kn), xs) <> Nil{}, hl2)
               +hknxp : {Nat.is_lt(PS.kpred(kn), 1n+j) == True{} : Bool} =
                 NatProof.Nat.is_lt_le_trans(PS.kpred(kn), kn, 1n+j,
                   PS.lt_kpred(kn, hp0),
@@ -7675,22 +7688,22 @@ def PS.ins_gen(+fuel: Nat, +ph: PS.Ph, +k: U32, +klb: U32, +kex: U32,
               +hdp : {Nat.is_lt(p, 32n) == True{} : Bool} = PS.p_lt32(p, hp)
               PS.ins_gen(f, P1{}, U32.sub(k, 1), klb, kex, kg, base,
                   0, 0, 0, b, w, d, PS.vset3(m, U32.add(base, U32.mul(k, 3)), T{plb, pex, pg}), PS.vset3_depth(d, m, U32.add(base, U32.mul(k, 3)), T{plb, pex, pg}, hd), x, m0, hfr1, j, xs,
-                  PS.nth(PS.kpred(kn), xs), PS.kpred(kn), hk1, hlen, hnj1, hs, hg1, hl1, hc1, hlt,
+                  PS.nth(PS.kpred(kn), xs), PS.kpred(kn), hk1, hlen, hnj1, hs, hg1, hc1, hlt,
                   hd30, hzb, p, hp, hcnt, h3d, hbd, PS.hknp_pred(PS.kpred(kn), p, hknp1, hdp), PS.hk3_pred(PS.kpred(kn), d, hk31), PS.hkb_pred(PS.kpred(kn), base, d, hkb1),
                   hknxp, hout, hzxs, hzkey, hzx, hp1, PS.tgt_b(T{0, 0, w}, T{klb, kex, kg}), Unit{}, Unit{},
                   hb1, inv1),
-            b => w => hfr5 => inv5 => hk5 => hnj5 => hg5 => hc5 => hl5 =>
+            b => w => hfr5 => inv5 => hk5 => hnj5 => hg5 => hc5 =>
               hnp5 => hk35 => hkb5 => hkx5 => hb5 =>
               +w : U32 = w
               PS.ins_gen(f, P5{}, U32.sub(k, 1), klb, kex, kg, base,
                   0, 0, 0, b, w, d, PS.vset3(m, U32.add(base, U32.mul(k, 3)), T{plb, pex, pg}), PS.vset3_depth(d, m, U32.add(base, U32.mul(k, 3)), T{plb, pex, pg}, hd), x, m0, hfr5, j, xs,
-                  PS.nth(PS.kpred(kn), xs), PS.kpred(kn), hk5, hlen, hnj5, hs, hg5, hl5, hc5, hlt,
+                  PS.nth(PS.kpred(kn), xs), PS.kpred(kn), hk5, hlen, hnj5, hs, hg5, hc5, hlt,
                   hd30, hzb, p, hp, hcnt, h3d, hbd, hnp5, hk35, hkb5,
                   hkx5, hout, hzxs, hzkey, hzx, Unit{}, PS.tgt_b(T{0, 0, w}, T{klb, kex, kg}), Unit{}, Unit{},
                   hb5, inv5))
         case P5{}:
-          PS.p5_code(f, k, klb, kex, kg, base, plb, pex, pg, a, v, d, m, hd, inv,
-            x, m0, fr, j, xs, ht, kn, hk, hlen, hknj, hcontent, hg, hl, hlt,
+          PS.p5_code(f, k, klb, kex, kg, base, plb, pex, pg, a, v, d, m, hd,
+            x, m0, fr, j, xs, ht, kn, inv, hk, hlen, hknj, hcontent, hg, hlt,
             hd30, hzb, p, hp, hcnt, h3d, hbd, hknp, hk3, hkb, hknx, hout, hzx)
 
 # ---------------------------------------------------------------------------
