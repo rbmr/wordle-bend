@@ -10405,3 +10405,61 @@ def KU.prof_cd_snoc(+S: +List<+List<Nat>>, +w: +List<Nat>) ->
           KU.prof_cd(List.append(&2, +List<Nat>, t, w <> Nil{})),
           U32.or(A, C), ih),
         KU.or_swap3(A, B, C))
+
+# ---------------------------------------------------------------------------
+# Section 9: The value `kup` writes to the result cell, as a pure function
+# ---------------------------------------------------------------------------
+
+def KU.resPr(pr: KU.Pr, +k: U32) -> U32:
+  match pr:
+    case Pr{+cm, +ca, +cd, +a0, +a1, +a2, +a3, +a4,
+            +e0, +e1, +e2, +e3, +e4, +d0, +d1, +d2, +d3, +d4}:
+      +bu = U32.xor(ca, K.maxu())
+      U32.min(U32.min(U32.mul(U32.mul(U32.mul(U32.mul(
+        KU.fctm(a0, e0, d0, bu, cd),
+        KU.fctm(a1, e1, d1, bu, cd)),
+        KU.fctm(a2, e2, d2, bu, cd)),
+        KU.fctm(a3, e3, d3, bu, cd)),
+        KU.fctm(a4, e4, d4, bu, cd)),
+        k), 243)
+
+def KU.resOfSt(s: KU.St, +k: U32) -> U32:
+  match s:
+    case St{cand, m, dup, +cm, +ca, +cd, +a0, +a1, +a2, +a3, +a4,
+            +e0, +e1, +e2, +e3, +e4, +d0, +d1, +d2, +d3, +d4}:
+      +bu = U32.xor(ca, K.maxu())
+      U32.min(U32.min(U32.mul(U32.mul(U32.mul(U32.mul(
+        KU.fctm(a0, e0, d0, bu, cd),
+        KU.fctm(a1, e1, d1, bu, cd)),
+        KU.fctm(a2, e2, d2, bu, cd)),
+        KU.fctm(a3, e3, d3, bu, cd)),
+        KU.fctm(a4, e4, d4, bu, cd)),
+        k), 243)
+
+def KU.resOfSt_eq(+s: KU.St, +k: U32) ->
+  {KU.resOfSt(s, k) == KU.resPr(KU.prj(s), k) : U32}:
+  match s:
+    case St{cand, m, dup, +cm, +ca, +cd, +a0, +a1, +a2, +a3, +a4,
+            +e0, +e1, +e2, +e3, +e4, +d0, +d1, +d2, +d3, +d4}:
+      {==}
+
+# The same expression in the shape `classes_le_code_min` uses.
+def KU.resPrOf(+S: +List<+List<Nat>>, +k: U32) -> U32:
+  KU.resPr(KU.PrOf(S), k)
+
+def KU.resPrOf_unfold(+S: +List<+List<Nat>>, +k: U32) ->
+  {KU.resPrOf(S, k)
+   == U32.min(U32.min(
+        U32.mul(U32.mul(U32.mul(U32.mul(
+          KU.fctm(KU.prof_a(0n,S),KU.prof_e(0n,S),KU.prof_d(0n,S),
+            KU.prof_bu(S),KU.prof_cd(S)),
+          KU.fctm(KU.prof_a(1n,S),KU.prof_e(1n,S),KU.prof_d(1n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(2n,S),KU.prof_e(2n,S),KU.prof_d(2n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(3n,S),KU.prof_e(3n,S),KU.prof_d(3n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+          KU.fctm(KU.prof_a(4n,S),KU.prof_e(4n,S),KU.prof_d(4n,S),
+            KU.prof_bu(S),KU.prof_cd(S))),
+        k), 243) : U32}:
+  {==}
