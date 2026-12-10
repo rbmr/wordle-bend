@@ -9193,3 +9193,34 @@ def KU.pfct_le_fct(+i: Nat, +l: Nat, +cls: KU.Cls,
         KU.has_not_at(i, l, S),
         KU.ubit_prof_a(i, l, S, hl), KU.ubit_prof_d(i, l, S, hl),
         h => KU.brmask_of_not_at(i, l, S, hl, hS, h))
+
+def KU.pick321_zf2(q3: Bool, q2: Bool) ->
+  {Arr.Arr.u32_zero_from(2n, FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1)))
+   == True{} : Bool}:
+  match q3 q2:
+    case True{} True{}:
+      {==}
+    case True{} False{}:
+      {==}
+    case False{} True{}:
+      {==}
+    case False{} False{}:
+      {==}
+
+# `fctm` is at most 3, so its top 30 bits are zero (`2` bits suffice).
+def KU.fctm_zf2(+a: U32, +e: U32, +du: U32, +bu: U32, +cd: U32) ->
+  {Arr.Arr.u32_zero_from(2n, KU.fctm(a, e, du, bu, cd)) == True{} : Bool}:
+  +q3 = Bool.not(U32.is_eq(KU.eq3m(a, e, du, bu, cd), 0))
+  +q2 = Bool.not(U32.is_eq(KU.ge2m(a, e, du, bu, cd), 0))
+  +ef : {KU.fctm(a, e, du, bu, cd)
+         == FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1)) : U32} =
+    KU.fctm_rewrite(a, e, du, bu, cd)
+  +ec : {Arr.Arr.u32_zero_from(2n, KU.fctm(a, e, du, bu, cd))
+         == Arr.Arr.u32_zero_from(2n, FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1)))
+         : Bool} =
+    Equal.cong(U32, Bool, z => Arr.Arr.u32_zero_from(2n, z),
+      KU.fctm(a, e, du, bu, cd),
+      FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1)), ef)
+  Equal.trans(Bool, Arr.Arr.u32_zero_from(2n, KU.fctm(a, e, du, bu, cd)),
+    Arr.Arr.u32_zero_from(2n, FA.FA.pick(q3, 3, FA.FA.pick(q2, 2, 1))),
+    True{}, ec, KU.pick321_zf2(q3, q2))
