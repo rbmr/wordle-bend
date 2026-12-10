@@ -10077,8 +10077,6 @@ def PS.s4_ins9(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
     +ed2: {True{} == U32.is_ge(U32.inc(k), cnt) : Bool},
     +hb: {Nat.is_le(PS.sneed2(S4{}, rr), 1n+f) == True{} : Bool},
     +ev1: {EV.EV.view(a1) == m : EV.EV.Tr},
-    -a: Array<U32>, +ev2: {EV.EV.view(a) == m : EV.EV.Tr},
-    +ea: {a == a1 : Array<U32>},
     +epq: {(a1, w) == Array.get(U32, a0, U32.add(base, U32.mul(k, 3)))
            : Array<U32> & U32},
     +efr: {EV.EV.vget(m, x) == EV.EV.vget(m0, x) : U32},
@@ -10126,8 +10124,6 @@ def PS.s4_ins9(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
         {c1 == r : Array<U32>} & {c2 == c1 : Array<U32>},
     dp3: &c1: Array<U32> -> &c2: Array<U32> ->
         {c1 == a1 : Array<U32>} & {c2 == c1 : Array<U32>},
-    dp2: &c1: Array<U32> -> &c2: Array<U32> ->
-        {c1 == a : Array<U32>} & {c2 == c1 : Array<U32>},
     c0: (@b: Array<U32> -> @nw: U32 -> @mm: EV.EV.Tr ->
          EV.EV.TDepth(d, mm) ->
          PS.SrtInv(S0{}, Nat.add(1n, jn), count, mm, m0, base, x, b, nw, 0, 0, 0) ->
@@ -10454,8 +10450,6 @@ def PS.s4_ins0(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
     +ed2: {False{} == U32.is_ge(U32.inc(k), cnt) : Bool},
     +hb: {Nat.is_le(PS.sneed2(S4{}, rr), 1n+f) == True{} : Bool},
     +ev1: {EV.EV.view(a1) == m : EV.EV.Tr},
-    -a: Array<U32>, +ev2: {EV.EV.view(a) == m : EV.EV.Tr},
-    +ea: {a == a1 : Array<U32>},
     +epq: {(a1, w) == Array.get(U32, a0, U32.add(base, U32.mul(k, 3)))
            : Array<U32> & U32},
     +efr: {EV.EV.vget(m, x) == EV.EV.vget(m0, x) : U32},
@@ -10505,8 +10499,6 @@ def PS.s4_ins0(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
         {c1 == r : Array<U32>} & {c2 == c1 : Array<U32>},
     dp3: &c1: Array<U32> -> &c2: Array<U32> ->
         {c1 == a1 : Array<U32>} & {c2 == c1 : Array<U32>},
-    dp2: &c1: Array<U32> -> &c2: Array<U32> ->
-        {c1 == a : Array<U32>} & {c2 == c1 : Array<U32>},
     c0: (@b: Array<U32> -> @nw: U32 -> @mm: EV.EV.Tr ->
          EV.EV.TDepth(d, mm) ->
          PS.SrtInv(S0{}, Nat.add(1n, jn), count, mm, m0, base, x, b, nw, 0, 0, 0) ->
@@ -10826,8 +10818,6 @@ def PS.s4_ins(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
     +d2: Bool, +ed2: {d2 == U32.is_ge(U32.inc(k), cnt) : Bool},
     +hb: {Nat.is_le(PS.sneed2(S4{}, rr), 1n+f) == True{} : Bool},
     +ev1: {EV.EV.view(a1) == m : EV.EV.Tr},
-    -a: Array<U32>, +ev2: {EV.EV.view(a) == m : EV.EV.Tr},
-    +ea: {a == a1 : Array<U32>},
     +epq: {(a1, w) == Array.get(U32, a0, U32.add(base, U32.mul(k, 3)))
            : Array<U32> & U32},
     +efr: {EV.EV.vget(m, x) == EV.EV.vget(m0, x) : U32},
@@ -10877,8 +10867,6 @@ def PS.s4_ins(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
         {c1 == r : Array<U32>} & {c2 == c1 : Array<U32>},
     dp3: &c1: Array<U32> -> &c2: Array<U32> ->
         {c1 == a1 : Array<U32>} & {c2 == c1 : Array<U32>},
-    dp2: &c1: Array<U32> -> &c2: Array<U32> ->
-        {c1 == a : Array<U32>} & {c2 == c1 : Array<U32>},
     c0: (@b: Array<U32> -> @nw: U32 -> @mm: EV.EV.Tr ->
          EV.EV.TDepth(d, mm) ->
          PS.SrtInv(S0{}, Nat.add(1n, jn), count, mm, m0, base, x, b, nw, 0, 0, 0) ->
@@ -10895,17 +10883,17 @@ def PS.s4_ins(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
     case True{}:
       PS.s4_ins9(f, k, cnt, jn, count, rr, m0, base, x, a1, w, m, klb, kex, kg, d,
         hd, a0, v, hk, hcnt, hjn, hgf, hk31, hc31, hlt, hd30, hcd,
-        hd2, hbuf, hzb, hzo, hzx, hz0, hjpos, hrr, suf, ed2, hb, ev1, a, ev2,
-        ea, epq, efr, hc, hjlt, hlen, hs, hg, hcontent, hzxs, hzkey,
+        hd2, hbuf, hzb, hzo, hzx, hz0, hjpos, hrr, suf, ed2, hb, ev1,
+        epq, efr, hc, hjlt, hlen, hs, hg, hcontent, hzxs, hzkey,
         hcnt_ins, h3d, hbd, h3n, hbn, hknp, hk3, hkb, hout, eklb, ekex, ekg,
-        etl, eta, r, er1, el, ef, ht, dp, dp3, dp2, c0)
+        etl, eta, r, er1, el, ef, ht, dp, dp3, c0)
     case False{}:
       PS.s4_ins0(f, k, cnt, jn, count, rr, m0, base, x, a1, w, m, klb, kex, kg, d,
         hd, a0, v, hk, hcnt, hjn, hgf, hk31, hc31, hlt, hd30, hcd,
-        hd2, hbuf, hzb, hzo, hzx, hz0, hjpos, hrr, suf, ed2, hb, ev1, a, ev2,
-        ea, epq, efr, hc, hjlt, hlen, hs, hg, hcontent, hzxs, hzkey,
+        hd2, hbuf, hzb, hzo, hzx, hz0, hjpos, hrr, suf, ed2, hb, ev1,
+        epq, efr, hc, hjlt, hlen, hs, hg, hcontent, hzxs, hzkey,
         hcnt_ins, h3d, hbd, h3n, hbn, hknp, hk3, hkb, hout, eklb, ekex, ekg,
-        etl, eta, r, er1, el, ef, et0, ht, dp, dp3, dp2, c0)
+        etl, eta, r, er1, el, ef, et0, ht, dp, dp3, c0)
 
 
 # The tuple a run's insertion left at that slot, stated as the next turn's
