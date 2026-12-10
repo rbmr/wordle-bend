@@ -1285,3 +1285,106 @@ def PS.sel_tgt(+x: PS.Tri, +y: PS.Tri,
       FA.FA.b01(PS.tgt_b(x, y)),
       PS.tgt_b_code(x, y, ha1, ha2, ha3, hb1, hb2, hb3)),
     FA.FA.sel_b01(PS.tgt_b(x, y), 4, 5))
+
+# ---------------------------------------------------------------------------
+# The insertion point
+# ---------------------------------------------------------------------------
+#
+# `ins_go` stops when the tuple before the current slot is at most the key, so
+# the pure insertion of a list that is sorted up to that point is a split:
+# the prefix, the key, then the shifted suffix.
+
+def PS.app(xs: +List<PS.Tri>, ys: +List<PS.Tri>) -> +List<PS.Tri>:
+  match xs:
+    case Nil{}:
+      ys
+    case Con{h, t}:
+      h <> PS.app(t, ys)
+
+def PS.tak(k: Nat, xs: +List<PS.Tri>) -> +List<PS.Tri>:
+  match k xs:
+    case 0n _:
+      Nil{}
+    case 1n++j Nil{}:
+      Nil{}
+    case 1n++j Con{h, t}:
+      h <> PS.tak(j, t)
+
+def PS.drp(k: Nat, xs: +List<PS.Tri>) -> +List<PS.Tri>:
+  match k xs:
+    case 0n _:
+      xs
+    case 1n++j Nil{}:
+      Nil{}
+    case 1n++j Con{h, t}:
+      PS.drp(j, t)
+
+# Every tuple of the list is at most x.
+def PS.le_all(+x: PS.Tri, xs: +List<PS.Tri>) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case Con{h, t}:
+      Bool.and(PS.le(h, x), PS.le_all(x, t))
+
+# Every tuple of the list is greater than x.
+def PS.gt_all(+x: PS.Tri, xs: +List<PS.Tri>) -> Bool:
+  match xs:
+    case Nil{}:
+      True{}
+    case Con{h, t}:
+      Bool.and(PS.tgt_b(h, x), PS.gt_all(x, t))
+
+def PS.ins_at(+xs: +List<PS.Tri>, +x: PS.Tri, k: Nat,
+    c: Bool, +ec: {PS.gt_hd(xs, x) == c : Bool},
+    +hl: {PS.le_all(x, PS.tak(k, xs)) == True{} : Bool},
+    +hg: {PS.gt_all(x, PS.drp(k, xs)) == True{} : Bool}) ->
+  {PS.ins(x, xs) == PS.app(PS.tak(k, xs), x <> PS.drp(k, xs))
+   : +List<PS.Tri>}:
+  match xs k:
+    case Nil{} 0n:
+      {==}
+    case Nil{} 1n++j:
+      {==}
+    case Con{+h, +t} 0n:
+      match c:
+        case True{}:
+          Equal.cong(List<&2, PS.Tri>, List<&2, PS.Tri>, z => z,
+            PS.ins(x, Con{h, t}),
+            PS.ifl(x <> (h <> t), True{}, h <> PS.ins(x, t)),
+            PS.ins_step(x, h, t, True{}, ec))
+        case False{}:
+          Empty.absurd(
+            {PS.ins(x, Con{h, t})
+             == PS.app(PS.tak(0n, Con{h, t}), x <> PS.drp(0n, Con{h, t}))
+             : +List<PS.Tri>},
+            Logic.Proof.true_ne_false(
+              Equal.trans(Bool, True{}, PS.tgt_b(h, x), False{},
+                Equal.sym(Bool, PS.tgt_b(h, x), True{},
+                  Logic.Proof.and_true_l(PS.tgt_b(h, x), PS.gt_all(x, t), hg)),
+                ec)))
+    case Con{+h, +t} 1n++j:
+      match c:
+        case True{}:
+          Empty.absurd(
+            {PS.ins(x, Con{h, t})
+             == PS.app(PS.tak(1n+j, Con{h, t}), x <> PS.drp(1n+j, Con{h, t}))
+             : +List<PS.Tri>},
+            Logic.Proof.false_ne_true(
+              Equal.trans(Bool, False{}, PS.tgt_b(h, x), True{},
+                Equal.sym(Bool, PS.tgt_b(h, x), False{},
+                  PS.not_gt_of_le(PS.llex(PS.keys(h), PS.keys(x)),
+                    Logic.Proof.and_true_l(PS.le(h, x), PS.le_all(x, PS.tak(j, t)),
+                      hl))),
+                ec)))
+        case False{}:
+          Equal.trans(List<&2, PS.Tri>, PS.ins(x, Con{h, t}),
+            PS.ifl(x <> (h <> t), False{}, h <> PS.ins(x, t)),
+            PS.app(PS.tak(1n+j, Con{h, t}), x <> PS.drp(1n+j, Con{h, t})),
+            PS.ins_step(x, h, t, False{}, ec),
+            Equal.cong(List<&2, PS.Tri>, List<&2, PS.Tri>, z => h <> z,
+              PS.ins(x, t),
+              PS.app(PS.tak(j, t), x <> PS.drp(j, t)),
+              PS.ins_at(t, x, j, PS.gt_hd(t, x), {==},
+                Logic.Proof.and_true_r(PS.le(h, x), PS.le_all(x, PS.tak(j, t)), hl),
+                hg)))
