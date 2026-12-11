@@ -11631,3 +11631,122 @@ def PS.sneed_s0_count(+c: Nat, +h1: {Nat.is_le(1n, c) == True{} : Bool}) ->
           Nat.mul(1n+rp, Nat.mul(1n+rp, 8n)), eA, eBC)
       CB.CB.is_le_add(Nat.mul(rp, 5n), Nat.mul(1n+rp, Nat.mul(1n+rp, 8n)),
         32n, 64n, eAC, {==})
+
+# The count's Nat value reads the code's fuel as `count * (count * 8) + 64`.
+def PS.fuel_cnt(+d: Nat, +cnt: U32, +count: Nat,
+    +hcnt: {cnt == U32.from_nat(count) : U32},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hcd: {Nat.is_lt(count, FT.FT.pow2(d)) == True{} : Bool}) ->
+  {Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)), 64n)
+   == Nat.add(Nat.mul(count, Nat.mul(count, 8n)), 64n) : Nat}:
+  +ecn : {U32.to_nat(cnt) == count : Nat} =
+    Equal.trans(Nat, U32.to_nat(cnt), U32.to_nat(U32.from_nat(count)), count,
+      Equal.cong(U32, Nat, U32.to_nat, cnt, U32.from_nat(count), hcnt),
+      FT.FT.u32_to_nat_from_nat(d, count, hlt, hcd))
+  +einn : {Nat.mul(U32.to_nat(cnt), 8n) == Nat.mul(count, 8n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.mul(z, 8n), U32.to_nat(cnt), count, ecn)
+  +e1 : {Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n))
+         == Nat.mul(count, Nat.mul(U32.to_nat(cnt), 8n)) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.mul(z, Nat.mul(U32.to_nat(cnt), 8n)),
+      U32.to_nat(cnt), count, ecn)
+  +e2 : {Nat.mul(count, Nat.mul(U32.to_nat(cnt), 8n))
+         == Nat.mul(count, Nat.mul(count, 8n)) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.mul(count, z), Nat.mul(U32.to_nat(cnt), 8n),
+      Nat.mul(count, 8n), einn)
+  +emul : {Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n))
+           == Nat.mul(count, Nat.mul(count, 8n)) : Nat} =
+    Equal.trans(Nat, Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)),
+      Nat.mul(count, Nat.mul(U32.to_nat(cnt), 8n)),
+      Nat.mul(count, Nat.mul(count, 8n)), e1, e2)
+  Equal.cong(Nat, Nat, z => Nat.add(z, 64n),
+    Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)),
+    Nat.mul(count, Nat.mul(count, 8n)), emul)
+
+# The code's fuel is at least one step.
+def PS.fuel_ge1(+u: U32) ->
+  {Nat.is_le(1n, Nat.add(Nat.mul(U32.to_nat(u), Nat.mul(U32.to_nat(u), 8n)),
+                         64n)) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(1n, 64n,
+    Nat.add(Nat.mul(U32.to_nat(u), Nat.mul(U32.to_nat(u), 8n)), 64n), {==},
+    NatProof.Nat.is_le_add_self_l(
+      Nat.mul(U32.to_nat(u), Nat.mul(U32.to_nat(u), 8n)), 64n))
+
+# An impossible guard at one tuple: `not (1 >= count)` is `1 < count`.
+def PS.gt1_of_neg(+count: Nat,
+    +eg: {Nat.is_ge(1n, count) == False{} : Bool}) ->
+  {Nat.is_lt(1n, count) == True{} : Bool}:
+  match count:
+    case 0n:
+      +ht : {Nat.is_ge(1n, 0n) == True{} : Bool} = {==}
+      Empty.absurd({Nat.is_lt(1n, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(
+          Equal.trans(Bool, False{}, Nat.is_ge(1n, 0n), True{},
+            Equal.sym(Bool, Nat.is_ge(1n, 0n), False{}, eg), ht)))
+    case 1n+rp:
+      match rp:
+        case 0n:
+          +ht : {Nat.is_ge(1n, 1n) == True{} : Bool} = {==}
+          Empty.absurd({Nat.is_lt(1n, 1n) == True{} : Bool},
+            Logic.Proof.false_ne_true(
+              Equal.trans(Bool, False{}, Nat.is_ge(1n, 1n), True{},
+                Equal.sym(Bool, Nat.is_ge(1n, 1n), False{}, eg), ht)))
+        case 1n+rp2:
+          {==}
+
+# At most one tuple: phase 9 hands the array back.
+def PS.sort3_one(+d: Nat, a: Array<U32>, +base: U32, +cnt: U32, +count: Nat,
+    +x: U32, +m0: EV.EV.Tr, +evm: {EV.EV.view(a) == m0 : EV.EV.Tr},
+    +hcnt: {cnt == U32.from_nat(count) : U32},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hc31: {U32.is_lt(cnt, 2147483648) == True{} : Bool},
+    +hle1: {Nat.is_le(count, 1n) == True{} : Bool},
+    +eg1: {True{} == U32.is_ge(1, cnt) : Bool}) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    {r == P.sort3(a, base, cnt) : Array<U32>} &
+    PS.SrtRes(count, m0, base, x, r)>:
+  TW.TW.read_use(
+    q => Sigma<&1, &1, Array<U32>, r =>
+      {r == P.sort3(a, base, cnt) : Array<U32>} &
+      PS.SrtRes(count, m0, base, x, r)>,
+    a, U32.add(base, 3), m0, evm,
+    a3 => w3 => e0 => ev3 => ew3 =>
+      +hln : {Nat.is_le(PS.len(PS.tris(m0, base, count)), 1n) == True{}
+              : Bool} =
+        Equal.trans(Bool, Nat.is_le(PS.len(PS.tris(m0, base, count)), 1n),
+          Nat.is_le(count, 1n), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_le(z, 1n),
+            PS.len(PS.tris(m0, base, count)), count,
+            PS.tris_len(m0, base, count)), hle1)
+      +eis : {PS.isort(PS.tris(m0, base, count)) == PS.tris(m0, base, count)
+              : +List<PS.Tri>} =
+        PS.isort_le1(PS.tris(m0, base, count), hln)
+      +inv9 : PS.SrtInv(S9{}, 1n, count, m0, m0, base, x, a3, w3, 0, 0, 0) =
+        Arr.DPair{ev3, Arr.DPair{
+          Equal.sym(+List<PS.Tri>, PS.isort(PS.tris(m0, base, count)),
+            PS.tris(m0, base, count), eis), {==}}}
+      +h31 : {U32.is_lt(1, 2147483648) == True{} : Bool} = {==}
+      +e01 : {A.ge01(1, cnt) == 1 : U32} =
+        Equal.trans(U32, A.ge01(1, cnt), FA.FA.b01(U32.is_ge(1, cnt)), 1,
+          FA.FA.ge01_eq(1, cnt, h31, hc31),
+          Equal.cong(Bool, U32, FA.FA.b01, U32.is_ge(1, cnt), True{},
+            Equal.sym(Bool, True{}, U32.is_ge(1, cnt), eg1)))
+      +esel : {9 == A.sel(A.ge01(1, cnt), 9, 0) : U32} =
+        Equal.sym(U32, A.sel(A.ge01(1, cnt), 9, 0), 9,
+          Equal.trans(U32, A.sel(A.ge01(1, cnt), 9, 0), A.sel(1, 9, 0), 9,
+            Equal.cong(U32, U32, z => A.sel(z, 9, 0), A.ge01(1, cnt), 1, e01),
+            FA.FA.sel_true(9, 0)))
+      PS.srec(count, m0, base, x,
+        P.sort_go(
+          Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)), 64n),
+          9, 1, cnt, base, 0, 0, 0, (a3, w3)),
+        P.sort3(a, base, cnt),
+        PS.sort_next(
+          Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)), 64n),
+          1, cnt, base, 0, 0, 0, 9, A.sel(A.ge01(1, cnt), 9, 0), esel,
+          (a3, w3), Array.get(U32, a, U32.add(base, 3)),
+          Equal.sym(Array<U32> & U32, (a3, w3),
+            Array.get(U32, a, U32.add(base, 3)), e0)),
+        PS.sort_s9(
+          Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)), 64n),
+          1, cnt, count, 1n, 0n, m0, base, x, a3, w3, m0, PS.fuel_ge1(cnt),
+          inv9)))
