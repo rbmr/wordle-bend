@@ -2074,3 +2074,29 @@ def CL.group_count(+g: +List<Nat>, +S: +List<+List<Nat>>,
       Feedback.feedback(g, g) <> KU.KU.group_fbs(gs)),
     Nat.add(1n, List.length(&2, Groups.Group, gs)),
     elen, hle)
+
+# The count a node inside the list needs: at most `K-1` classes, when its
+# guess's class count is at most `K` (the win is one of them).
+def CL.groups_le_pred(+g: +List<Nat>, +S: +List<+List<Nat>>, +kp: Nat,
+    +hg5: {SolveFast.is_len5(g) == True{} : Bool},
+    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
+    +hm: {KU.KU.mem_word(g, S) == True{} : Bool},
+    +hcl: {Nat.is_le(KU.KU.classes(g, S), 1n+kp) == True{} : Bool}) ->
+  {Nat.is_le(List.length(&2, Groups.Group, Groups.groups_build(g, S, Nil{})),
+             kp) == True{} : Bool}:
+  NatProof.Nat.is_le_succ_inv(
+    List.length(&2, Groups.Group, Groups.groups_build(g, S, Nil{})), kp,
+    NatProof.Nat.is_le_trans(
+      Nat.add(1n, List.length(&2, Groups.Group, Groups.groups_build(g, S, Nil{}))),
+      KU.KU.classes(g, S), 1n+kp,
+      CL.group_count(g, S, hg5, hS5, hm), hcl))
+
+# The count a node outside the list needs: every class is proper, so the
+# guess's class count bounds the classes directly.
+def CL.groups_le(+g: +List<Nat>, +S: +List<+List<Nat>>, +K: Nat,
+    +hcl: {Nat.is_le(KU.KU.classes(g, S), K) == True{} : Bool}) ->
+  {Nat.is_le(List.length(&2, Groups.Group, Groups.groups_build(g, S, Nil{})),
+             K) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(
+    List.length(&2, Groups.Group, Groups.groups_build(g, S, Nil{})),
+    KU.KU.classes(g, S), K, KU.KU.groups_le_classes(g, S), hcl)
