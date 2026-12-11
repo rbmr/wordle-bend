@@ -5195,3 +5195,217 @@ def CL.asum_j_le(+k: Nat, +t: Nat, +j: Nat, +fuel: Nat, +pow: Nat) ->
         CL.sub_le_l(t, Nat.mul(1n, pow), Nat.mul(1n+j, pow), hm)
       CB.CB.is_le_add(Nat.sub(t, Nat.mul(1n+j, pow)), Nat.sub(t, Nat.mul(1n, pow)),
         CL.asum(k, t, 1n+j, f, pw), CL.asum(k, t, 1n, f, pw), hsub, ih)
+
+# ---------------------------------------------------------------------------
+# Padding level sums to a longer fuel
+# ---------------------------------------------------------------------------
+#
+# The class model's induction uses level sums at fuel `size + 24`. Comparing
+# the level sums of the parts with the level sum of their total needs the fact
+# that once the running power passes the total every further level term is
+# zero, so extra fuel does not change the sum. `CL.pshift(k, n, pow)` is the
+# power after `n` more levels, `CL.asum_split` splits a sum at a given level,
+# and `CL.asum_pad` drops a zero tail.
+
+# The power `k` multiplied `n` times onto `pow`.
+def CL.pshift(+k: Nat, +n: Nat, +pow: Nat) -> Nat:
+  match n:
+    case 0n:
+      pow
+    case 1n+np:
+      CL.pshift(k, np, Nat.mul(pow, k))
+
+# The product of two numbers at least one is at least one.
+def CL.one_le_mul(+a: Nat, +b: Nat,
+    +ha: {Nat.is_le(1n, a) == True{} : Bool},
+    +hb: {Nat.is_le(1n, b) == True{} : Bool}) ->
+  {Nat.is_le(1n, Nat.mul(a, b)) == True{} : Bool}:
+  +h1 : {Nat.is_le(Nat.mul(1n, b), Nat.mul(a, b)) == True{} : Bool} =
+    CB.CB.is_le_mul_l(1n, a, b, ha)
+  +h2 : {Nat.is_le(b, Nat.mul(a, b)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.mul(a, b), Nat.mul(1n, b), b,
+      CB.CB.mul_one_l(b), h1)
+  NatProof.Nat.is_le_trans(1n, b, Nat.mul(a, b), hb, h2)
+
+# The shifted power is at least the power it started from plus the number of
+# multiplications.
+def CL.pshift_lb(+k: Nat, +n: Nat, +pow: Nat,
+    +hp: {Nat.is_le(1n, pow) == True{} : Bool},
+    +hk: {Nat.is_le(2n, k) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(pow, n), CL.pshift(k, n, pow)) == True{} : Bool}:
+  match n:
+    case 0n:
+      NatProof.Nat.is_le_eq_l(pow, pow, Nat.add(pow, 0n),
+        Equal.sym(Nat, Nat.add(pow, 0n), pow, NatProof.NatPrf.add_zero(pow)),
+        NatProof.Nat.is_le_refl(pow))
+    case 1n+np:
+      +hk1 : {Nat.is_le(1n, k) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk)
+      +hp2 : {Nat.is_le(1n, Nat.mul(pow, k)) == True{} : Bool} =
+        CL.one_le_mul(pow, k, hp, hk1)
+      +P : Nat = CL.pshift(k, np, Nat.mul(pow, k))
+      +ih : {Nat.is_le(Nat.add(Nat.mul(pow, k), np), P) == True{} : Bool} =
+        CL.pshift_lb(k, np, Nat.mul(pow, k), hp2, hk)
+      +ha : {Nat.is_le(Nat.add(pow, 1n), Nat.add(pow, pow)) == True{} : Bool} =
+        NatProof.Nat.is_le_add_l(1n, pow, pow, hp)
+      +hm : {Nat.add(pow, pow) == Nat.mul(2n, pow) : Nat} =
+        Equal.sym(Nat, Nat.mul(2n, pow), Nat.add(pow, pow),
+          KU.KU.two_mul_eq_add(pow))
+      +hc : {Nat.is_le(Nat.mul(2n, pow), Nat.mul(pow, k)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.mul(2n, pow), Nat.mul(k, pow),
+          Nat.mul(pow, k), CB.CB.mul_comm(k, pow),
+          CB.CB.is_le_mul_l(2n, k, pow, hk))
+      +hbc : {Nat.is_le(Nat.add(pow, pow), Nat.mul(pow, k)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(Nat.mul(pow, k), Nat.mul(2n, pow),
+          Nat.add(pow, pow), Equal.sym(Nat, Nat.add(pow, pow), Nat.mul(2n, pow),
+            hm), hc)
+      +h1 : {Nat.is_le(Nat.add(pow, 1n), Nat.mul(pow, k)) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(Nat.add(pow, 1n), Nat.add(pow, pow),
+          Nat.mul(pow, k), ha, hbc)
+      +h2 : {Nat.is_le(Nat.add(Nat.add(pow, 1n), np),
+                       Nat.add(Nat.mul(pow, k), np)) == True{} : Bool} =
+        NatProof.Nat.is_le_add_r(Nat.add(pow, 1n), Nat.mul(pow, k), np, h1)
+      +h3 : {Nat.is_le(Nat.add(pow, 1n+np),
+                       Nat.add(Nat.add(pow, 1n), np)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.add(pow, 1n+np), Nat.add(pow, 1n+np),
+          Nat.add(Nat.add(pow, 1n), np),
+          Equal.sym(Nat, Nat.add(Nat.add(pow, 1n), np), Nat.add(pow, 1n+np),
+            NatProof.NatPrf.add_assoc(pow, 1n, np)),
+          NatProof.Nat.is_le_refl(Nat.add(pow, 1n+np)))
+      NatProof.Nat.is_le_trans(Nat.add(pow, 1n+np),
+        Nat.add(Nat.mul(pow, k), np), P,
+        NatProof.Nat.is_le_trans(Nat.add(pow, 1n+np),
+          Nat.add(Nat.add(pow, 1n), np), Nat.add(Nat.mul(pow, k), np), h3, h2),
+        ih)
+
+# A level sum splits at any level.
+def CL.asum_split(+k: Nat, +m: Nat, +j: Nat, +fuel: Nat, +e: Nat, +pow: Nat) ->
+  {CL.asum(k, m, j, Nat.add(fuel, e), pow)
+   == Nat.add(CL.asum(k, m, j, fuel, pow),
+              CL.asum(k, m, j, e, CL.pshift(k, fuel, pow))) : Nat}:
+  match fuel:
+    case 0n:
+      {==}
+    case 1n+f:
+      +head : Nat = Nat.sub(m, Nat.mul(j, pow))
+      +pw : Nat = Nat.mul(pow, k)
+      +ih : {CL.asum(k, m, j, Nat.add(f, e), pw)
+             == Nat.add(CL.asum(k, m, j, f, pw),
+                        CL.asum(k, m, j, e, CL.pshift(k, f, pw))) : Nat} =
+        CL.asum_split(k, m, j, f, e, pw)
+      +e1 : {CL.asum(k, m, j, Nat.add(1n+f, e), pow)
+             == Nat.add(head, CL.asum(k, m, j, Nat.add(f, e), pw)) : Nat} =
+        {==}
+      +e2 : {Nat.add(head, CL.asum(k, m, j, Nat.add(f, e), pw))
+             == Nat.add(head, Nat.add(CL.asum(k, m, j, f, pw),
+                                      CL.asum(k, m, j, e,
+                                        CL.pshift(k, f, pw)))) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(head, z),
+          CL.asum(k, m, j, Nat.add(f, e), pw),
+          Nat.add(CL.asum(k, m, j, f, pw),
+            CL.asum(k, m, j, e, CL.pshift(k, f, pw))), ih)
+      +e3 : {Nat.add(head, Nat.add(CL.asum(k, m, j, f, pw),
+                                   CL.asum(k, m, j, e, CL.pshift(k, f, pw))))
+             == Nat.add(Nat.add(head, CL.asum(k, m, j, f, pw)),
+                        CL.asum(k, m, j, e, CL.pshift(k, f, pw))) : Nat} =
+        Equal.sym(Nat,
+          Nat.add(Nat.add(head, CL.asum(k, m, j, f, pw)),
+            CL.asum(k, m, j, e, CL.pshift(k, f, pw))),
+          Nat.add(head, Nat.add(CL.asum(k, m, j, f, pw),
+            CL.asum(k, m, j, e, CL.pshift(k, f, pw)))),
+          NatProof.NatPrf.add_assoc(head, CL.asum(k, m, j, f, pw),
+            CL.asum(k, m, j, e, CL.pshift(k, f, pw))))
+      +e4 : {Nat.add(Nat.add(head, CL.asum(k, m, j, f, pw)),
+                     CL.asum(k, m, j, e, CL.pshift(k, f, pw)))
+             == Nat.add(CL.asum(k, m, j, 1n+f, pow),
+                        CL.asum(k, m, j, e, CL.pshift(k, 1n+f, pow))) : Nat} =
+        {==}
+      Equal.trans(Nat, CL.asum(k, m, j, Nat.add(1n+f, e), pow),
+        Nat.add(head, CL.asum(k, m, j, Nat.add(f, e), pw)),
+        Nat.add(CL.asum(k, m, j, 1n+f, pow),
+          CL.asum(k, m, j, e, CL.pshift(k, 1n+f, pow))), e1,
+        Equal.trans(Nat, Nat.add(head, CL.asum(k, m, j, Nat.add(f, e), pw)),
+          Nat.add(head, Nat.add(CL.asum(k, m, j, f, pw),
+            CL.asum(k, m, j, e, CL.pshift(k, f, pw)))),
+          Nat.add(CL.asum(k, m, j, 1n+f, pow),
+            CL.asum(k, m, j, e, CL.pshift(k, 1n+f, pow))), e2,
+          Equal.trans(Nat,
+            Nat.add(head, Nat.add(CL.asum(k, m, j, f, pw),
+              CL.asum(k, m, j, e, CL.pshift(k, f, pw)))),
+            Nat.add(Nat.add(head, CL.asum(k, m, j, f, pw)),
+              CL.asum(k, m, j, e, CL.pshift(k, f, pw))),
+            Nat.add(CL.asum(k, m, j, 1n+f, pow),
+              CL.asum(k, m, j, e, CL.pshift(k, 1n+f, pow))), e3, e4)))
+
+# Extra fuel adds zero terms once the running power passes the total.
+def CL.asum_pad(+k: Nat, +m: Nat, +j: Nat, +fuel: Nat, +e: Nat, +pow: Nat,
+    +h : {Nat.is_le(m, CL.pshift(k, fuel, pow)) == True{} : Bool},
+    +hj : {Nat.is_le(1n, j) == True{} : Bool},
+    +hk : {Nat.is_le(1n, k) == True{} : Bool}) ->
+  {CL.asum(k, m, j, Nat.add(fuel, e), pow)
+   == CL.asum(k, m, j, fuel, pow) : Nat}:
+  +P : Nat = CL.pshift(k, fuel, pow)
+  +hq : {Nat.is_le(P, Nat.mul(j, P)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.mul(j, P), Nat.mul(1n, P), P,
+      CB.CB.mul_one_l(P), CB.CB.is_le_mul_l(1n, j, P, hj))
+  +h2 : {Nat.is_le(m, Nat.mul(j, P)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(m, P, Nat.mul(j, P), h, hq)
+  +hz : {CL.asum(k, m, j, e, P) == 0n : Nat} =
+    CL.asum_zero(k, m, j, e, P, h2, hj, hk)
+  +hs : {CL.asum(k, m, j, Nat.add(fuel, e), pow)
+         == Nat.add(CL.asum(k, m, j, fuel, pow),
+                    CL.asum(k, m, j, e, P)) : Nat} =
+    CL.asum_split(k, m, j, fuel, e, pow)
+  +he : {Nat.add(CL.asum(k, m, j, fuel, pow), CL.asum(k, m, j, e, P))
+         == Nat.add(CL.asum(k, m, j, fuel, pow), 0n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(CL.asum(k, m, j, fuel, pow), z),
+      CL.asum(k, m, j, e, P), 0n, hz)
+  Equal.trans(Nat, CL.asum(k, m, j, Nat.add(fuel, e), pow),
+    Nat.add(CL.asum(k, m, j, fuel, pow), CL.asum(k, m, j, e, P)),
+    CL.asum(k, m, j, fuel, pow), hs,
+    Equal.trans(Nat,
+      Nat.add(CL.asum(k, m, j, fuel, pow), CL.asum(k, m, j, e, P)),
+      Nat.add(CL.asum(k, m, j, fuel, pow), 0n),
+      CL.asum(k, m, j, fuel, pow), he,
+      NatProof.NatPrf.add_zero(CL.asum(k, m, j, fuel, pow))))
+
+# Padding to any longer fuel, so sums of different totals meet at one fuel.
+def CL.asum_pad_to(+k: Nat, +m: Nat, +j: Nat, +fuel: Nat, +F: Nat, +pow: Nat,
+    +h : {Nat.is_le(m, CL.pshift(k, fuel, pow)) == True{} : Bool},
+    +hle : {Nat.is_le(fuel, F) == True{} : Bool},
+    +hj : {Nat.is_le(1n, j) == True{} : Bool},
+    +hk : {Nat.is_le(1n, k) == True{} : Bool}) ->
+  {CL.asum(k, m, j, F, pow) == CL.asum(k, m, j, fuel, pow) : Nat}:
+  +hd : {Nat.add(fuel, Nat.sub(F, fuel)) == F : Nat} =
+    CT.CT.nat_add_sub_of_le(F, fuel, hle)
+  +hp : {CL.asum(k, m, j, Nat.add(fuel, Nat.sub(F, fuel)), pow)
+         == CL.asum(k, m, j, fuel, pow) : Nat} =
+    CL.asum_pad(k, m, j, fuel, Nat.sub(F, fuel), pow, h, hj, hk)
+  +e : {CL.asum(k, m, j, F, pow)
+        == CL.asum(k, m, j, Nat.add(fuel, Nat.sub(F, fuel)), pow) : Nat} =
+    Equal.sym(Nat, CL.asum(k, m, j, Nat.add(fuel, Nat.sub(F, fuel)), pow),
+      CL.asum(k, m, j, F, pow),
+      Equal.cong(Nat, Nat, z => CL.asum(k, m, j, z, pow),
+        Nat.add(fuel, Nat.sub(F, fuel)), F, hd))
+  Equal.trans(Nat, CL.asum(k, m, j, F, pow),
+    CL.asum(k, m, j, Nat.add(fuel, Nat.sub(F, fuel)), pow),
+    CL.asum(k, m, j, fuel, pow), e, hp)
+
+# The shifted-power premise at the model's own fuel of `m + 24`.
+def CL.asum_shift(+k: Nat, +m: Nat,
+    +hk : {Nat.is_le(2n, k) == True{} : Bool}) ->
+  {Nat.is_le(m, CL.pshift(k, Nat.add(m, 24n), k)) == True{} : Bool}:
+  +hk1 : {Nat.is_le(1n, k) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk)
+  +hp : {Nat.is_le(Nat.add(k, Nat.add(m, 24n)),
+                   CL.pshift(k, Nat.add(m, 24n), k)) == True{} : Bool} =
+    CL.pshift_lb(k, Nat.add(m, 24n), k, hk1, hk)
+  +h1 : {Nat.is_le(m, Nat.add(m, 24n)) == True{} : Bool} =
+    CB.CB.is_le_add_self_r(m, 24n)
+  +h2 : {Nat.is_le(Nat.add(m, 24n), Nat.add(k, Nat.add(m, 24n)))
+         == True{} : Bool} =
+    NatProof.Nat.is_le_add_self_l(k, Nat.add(m, 24n))
+  NatProof.Nat.is_le_trans(m, Nat.add(k, Nat.add(m, 24n)),
+    CL.pshift(k, Nat.add(m, 24n), k),
+    NatProof.Nat.is_le_trans(m, Nat.add(m, 24n),
+      Nat.add(k, Nat.add(m, 24n)), h1, h2), hp)
