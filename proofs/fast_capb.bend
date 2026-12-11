@@ -37,6 +37,7 @@ import ./groupsdistinct.bend as GD
 import ./cover_groups.bend as CoverGroups
 import ./cover_oracle.bend as CoverOracle
 import ./kids.bend as KidsProof
+import ./cover.bend as Cover
 
 # ---------------------------------------------------------------------------
 # The pruned child list
@@ -3067,7 +3068,7 @@ def CL.finish(+k: Nat, +kp: Nat, +g: +List<Nat>, +kids: +List<Tree.Child>,
     +G: +List<+List<Nat>>, +S: +List<+List<Nat>>,
     +groups: +List<Groups.Group>,
     +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>},
-    gl: CL.GL(k, kids, groups),
+    +hms : {Nat.is_le(CL.msum(k, CBS.CB.sizes(groups)), GC.GC.Total(kids, groups)) == True{} : Bool},
     hlow: {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
                      Nat.add(List.length(&2, +List<Nat>, S),
                        CL.msum(k, CBS.CB.sizes(groups)))) == True{} : Bool},
@@ -3078,8 +3079,7 @@ def CL.finish(+k: Nat, +kp: Nat, +g: +List<Nat>, +kids: +List<Tree.Child>,
   +n : Nat = List.length(&2, +List<Nat>, S)
   +ms : Nat = CL.msum(k, CBS.CB.sizes(groups))
   +ks : Nat = NodeCost.NodeCost.kid_sum(g, kids, S)
-  +hfold : {Nat.is_le(ms, GC.GC.Total(kids, groups)) == True{} : Bool} =
-    CL.gl_fold(k, kids, groups, gl)
+  +hfold : {Nat.is_le(ms, GC.GC.Total(kids, groups)) == True{} : Bool} = hms
   +etot : {GC.GC.Total(kids, groups) == ks : Nat} =
     CL.total_at(g, kids, S, groups, eg)
   +hfk : {Nat.is_le(ms, ks) == True{} : Bool} =
@@ -3099,7 +3099,7 @@ def CL.node_nil(+k: Nat, +kp: Nat, +g: +List<Nat>,
     +kids: +List<Tree.Child>, +G: +List<+List<Nat>>,
     +S: +List<+List<Nat>>,
     +eg: {Nil{} == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>},
-    gl: CL.GL(k, kids, Nil{}),
+    +hms : {Nat.is_le(CL.msum(k, CBS.CB.sizes(Nil{})), GC.GC.Total(kids, Nil{})) == True{} : Bool},
     +hS5: {KU.KU.all_len5(S) == True{} : Bool},
     +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
     +hbk: {CL.gb(G, S, k) == True{} : Bool},
@@ -3139,7 +3139,7 @@ def CL.node_nil(+k: Nat, +kp: Nat, +g: +List<Nat>,
                 Nat.add(1n, CB.CB.sum(CBS.CB.sizes(Nil{}))), en),
               {==})),
           h1)
-      CL.finish(k, kp, g, kids, G, S, Nil{}, eg, gl,
+      CL.finish(k, kp, g, kids, G, S, Nil{}, eg, hms,
         NatProof.Nat.is_le_eq_l(
           Nat.add(List.length(&2, +List<Nat>, S),
             CL.msum(k, CBS.CB.sizes(Nil{}))),
@@ -3182,7 +3182,7 @@ def CL.node_nil(+k: Nat, +kp: Nat, +g: +List<Nat>,
                 CB.CB.sum(CBS.CB.sizes(Nil{})), en),
               {==})),
           h1)
-      CL.finish(k, kp, g, kids, G, S, Nil{}, eg, gl,
+      CL.finish(k, kp, g, kids, G, S, Nil{}, eg, hms,
         NatProof.Nat.is_le_eq_l(
           Nat.add(List.length(&2, +List<Nat>, S),
             CL.msum(k, CBS.CB.sizes(Nil{}))),
@@ -3426,7 +3426,7 @@ def CL.node_ps_nil(+k: Nat, +kp: Nat, +g: +List<Nat>,
     +S: +List<+List<Nat>>, +groups: +List<Groups.Group>,
     +ep: {Nil{} == CBS.CB.sizes(groups) : +List<Nat>},
     +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>},
-    gl: CL.GL(k, kids, groups),
+    +hms : {Nat.is_le(CL.msum(k, CBS.CB.sizes(groups)), GC.GC.Total(kids, groups)) == True{} : Bool},
     +hS5: {KU.KU.all_len5(S) == True{} : Bool},
     +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
     +hbk: {CL.gb(G, S, k) == True{} : Bool},
@@ -3459,7 +3459,7 @@ def CL.node_ps_nil(+k: Nat, +kp: Nat, +g: +List<Nat>,
                       Nat.add(List.length(&2, +List<Nat>, S),
                         CL.msum(k, Nil{}))) == True{} : Bool} =
         CL.mem_nil(k, kp, List.length(&2, +List<Nat>, S), e)
-      CL.finish(k, kp, g, kids, G, S, groups, eg, gl,
+      CL.finish(k, kp, g, kids, G, S, groups, eg, hms,
         CL.le_r(CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
           Nat.add(List.length(&2, +List<Nat>, S), CL.msum(k, Nil{})),
           Nat.add(List.length(&2, +List<Nat>, S),
@@ -3489,7 +3489,7 @@ def CL.node_ps_nil(+k: Nat, +kp: Nat, +g: +List<Nat>,
                       Nat.add(List.length(&2, +List<Nat>, S),
                         CL.msum(k, Nil{}))) == True{} : Bool} =
         CL.notmem_nil(k, kp, List.length(&2, +List<Nat>, S), e)
-      CL.finish(k, kp, g, kids, G, S, groups, eg, gl,
+      CL.finish(k, kp, g, kids, G, S, groups, eg, hms,
         CL.le_r(CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
           Nat.add(List.length(&2, +List<Nat>, S), CL.msum(k, Nil{})),
           Nat.add(List.length(&2, +List<Nat>, S),
@@ -3505,7 +3505,7 @@ def CL.node_ps_one(+k: Nat, +kp: Nat, +g: +List<Nat>,
     +S: +List<+List<Nat>>, +groups: +List<Groups.Group>, +p: Nat,
     +ep: {p <> Nil{} == CBS.CB.sizes(groups) : +List<Nat>},
     +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>},
-    gl: CL.GL(k, kids, groups),
+    +hms : {Nat.is_le(CL.msum(k, CBS.CB.sizes(groups)), GC.GC.Total(kids, groups)) == True{} : Bool},
     +hS5: {KU.KU.all_len5(S) == True{} : Bool},
     +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
     +hbk: {CL.gb(G, S, k) == True{} : Bool},
@@ -3558,7 +3558,7 @@ def CL.node_ps_one(+k: Nat, +kp: Nat, +g: +List<Nat>,
                         CL.msum(k, p <> Nil{}))) == True{} : Bool} =
         CL.mem_cons(k, kp, p, Nil{}, List.length(&2, +List<Nat>, S), en,
           hpos, hlen, hlt)
-      CL.finish(k, kp, g, kids, G, S, groups, eg, gl,
+      CL.finish(k, kp, g, kids, G, S, groups, eg, hms,
         CL.le_r(CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
           Nat.add(List.length(&2, +List<Nat>, S), CL.msum(k, p <> Nil{})),
           Nat.add(List.length(&2, +List<Nat>, S),
@@ -3595,7 +3595,7 @@ def CL.node_ps_one(+k: Nat, +kp: Nat, +g: +List<Nat>,
                       Nat.add(List.length(&2, +List<Nat>, S),
                         CL.msum(k, p <> Nil{}))) == True{} : Bool} =
         CL.notmem_one(k, kp, p, List.length(&2, +List<Nat>, S), epn)
-      CL.finish(k, kp, g, kids, G, S, groups, eg, gl,
+      CL.finish(k, kp, g, kids, G, S, groups, eg, hms,
         CL.le_r(CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
           Nat.add(List.length(&2, +List<Nat>, S), CL.msum(k, p <> Nil{})),
           Nat.add(List.length(&2, +List<Nat>, S),
@@ -3612,7 +3612,7 @@ def CL.node_ps_many(+k: Nat, +kp: Nat, +g: +List<Nat>,
     +q: Nat, +rest2: +List<Nat>,
     +ep: {p <> (q <> rest2) == CBS.CB.sizes(groups) : +List<Nat>},
     +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>},
-    gl: CL.GL(k, kids, groups),
+    +hms : {Nat.is_le(CL.msum(k, CBS.CB.sizes(groups)), GC.GC.Total(kids, groups)) == True{} : Bool},
     +hS5: {KU.KU.all_len5(S) == True{} : Bool},
     +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
     +hbk: {CL.gb(G, S, k) == True{} : Bool},
@@ -3666,7 +3666,7 @@ def CL.node_ps_many(+k: Nat, +kp: Nat, +g: +List<Nat>,
                         CL.msum(k, p <> (q <> rest2)))) == True{} : Bool} =
         CL.mem_cons(k, kp, p, q <> rest2, List.length(&2, +List<Nat>, S),
           en, hpos, hlen, hlt)
-      CL.finish(k, kp, g, kids, G, S, groups, eg, gl,
+      CL.finish(k, kp, g, kids, G, S, groups, eg, hms,
         CL.le_r(CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
           Nat.add(List.length(&2, +List<Nat>, S),
             CL.msum(k, p <> (q <> rest2))),
@@ -3726,7 +3726,7 @@ def CL.node_ps_many(+k: Nat, +kp: Nat, +g: +List<Nat>,
                         CL.msum(k, p <> (q <> rest2)))) == True{} : Bool} =
         CL.notmem_many(k, kp, p, q <> rest2, List.length(&2, +List<Nat>, S),
           hpos, hlen, hs, en, hlt)
-      CL.finish(k, kp, g, kids, G, S, groups, eg, gl,
+      CL.finish(k, kp, g, kids, G, S, groups, eg, hms,
         CL.le_r(CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
           Nat.add(List.length(&2, +List<Nat>, S),
             CL.msum(k, p <> (q <> rest2))),
@@ -3743,7 +3743,7 @@ def CL.node_gl_pos(+k: Nat, +kp: Nat, +g: +List<Nat>,
     +ps: +List<Nat>, +G: +List<+List<Nat>>, +S: +List<+List<Nat>>,
     +ep: {ps == CBS.CB.sizes(groups) : +List<Nat>},
     +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>},
-    gl: CL.GL(k, kids, groups),
+    +hms : {Nat.is_le(CL.msum(k, CBS.CB.sizes(groups)), GC.GC.Total(kids, groups)) == True{} : Bool},
     +hS5: {KU.KU.all_len5(S) == True{} : Bool},
     +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
     +hbk: {CL.gb(G, S, k) == True{} : Bool},
@@ -3755,16 +3755,16 @@ def CL.node_gl_pos(+k: Nat, +kp: Nat, +g: +List<Nat>,
              Tree.cost(Tree.Node{g, kids}, S)) == True{} : Bool}:
   match ps:
     case Nil{}:
-      CL.node_ps_nil(k, kp, g, kids, G, S, groups, ep, eg, gl, hS5, nd,
+      CL.node_ps_nil(k, kp, g, kids, G, S, groups, ep, eg, hms, hS5, nd,
         hbk, hbkr, v, hmg, b, eb)
     case Con{p, rest}:
       match rest:
         case Nil{}:
-          CL.node_ps_one(k, kp, g, kids, G, S, groups, p, ep, eg, gl, hS5,
+          CL.node_ps_one(k, kp, g, kids, G, S, groups, p, ep, eg, hms, hS5,
             nd, hbk, hbkr, v, hmg, b, eb)
         case Con{q, rest2}:
           CL.node_ps_many(k, kp, g, kids, G, S, groups, p, q, rest2, ep, eg,
-            gl, hS5, nd, hbk, hbkr, v, hmg, b, eb)
+            hms, hS5, nd, hbk, hbkr, v, hmg, b, eb)
 
 def CL.fmin_zero_kr(+n: Nat, +k: Nat) -> {CL.fmin(n, 0n, k) == 0n : Nat}:
   match n:
@@ -3778,7 +3778,7 @@ def CL.node_gl(+k: Nat, +kr: Nat, +g: +List<Nat>,
     +ps: +List<Nat>, +G: +List<+List<Nat>>, +S: +List<+List<Nat>>,
     +ep: {ps == CBS.CB.sizes(groups) : +List<Nat>},
     +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>},
-    gl: CL.GL(k, kids, groups),
+    +hms : {Nat.is_le(CL.msum(k, CBS.CB.sizes(groups)), GC.GC.Total(kids, groups)) == True{} : Bool},
     +hS5: {KU.KU.all_len5(S) == True{} : Bool},
     +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
     +hbk: {CL.gb(G, S, k) == True{} : Bool},
@@ -3796,7 +3796,7 @@ def CL.node_gl(+k: Nat, +kr: Nat, +g: +List<Nat>,
           CL.fmin_zero_kr(List.length(&2, +List<Nat>, S), k)),
         NatProof.Nat.is_le_zero_l(Tree.cost(Tree.Node{g, kids}, S)))
     case 1n+kp:
-      CL.node_gl_pos(k, kp, g, kids, groups, ps, G, S, ep, eg, gl, hS5, nd,
+      CL.node_gl_pos(k, kp, g, kids, groups, ps, G, S, ep, eg, hms, hS5, nd,
         hbk, hbkr, v, hmg, b, eb)
 
 # ---------------------------------------------------------------------------
@@ -4321,3 +4321,126 @@ def CL.gsum_go(+k: Nat, +G: +List<+List<Nat>>, +g: +List<Nat>,
             kid, sq, hgh, nf,
             CL.gsum_go(k, G, g, S, kids, rest, hS5, nd, hbk,
               hgt, kv, gkrest, sqrest, distrest))
+
+# ---------------------------------------------------------------------------
+# The node step and the tree induction
+# ---------------------------------------------------------------------------
+#
+# The node case uses the sum bound of `CL.gsum_go` and hands the model's node
+# entry `CL.node_gl` the per-class sum instead of the per-class facts. The
+# induction itself is carried by `CL.kid_all`, which builds one value per child
+# by structural recursion on the child list; `CL.fmin_lb` is then the node case
+# on the values of the node's children.
+
+# `Bool.or` is a case on its first argument.
+def CL.or_case(+b: Bool, +m: Bool) ->
+  {Bool.or(b, m) == Feedback.Bool.case(Bool, b, True{}, m) : Bool}:
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+# The tree's word membership agrees with the class-count membership.
+def CL.mem_word_tree_ku(+w: +List<Nat>, +S: +List<+List<Nat>>) ->
+  {Tree.member_word(w, S) == KU.KU.mem_word(w, S) : Bool}:
+  match S:
+    case Nil{}:
+      {==}
+    case Con{+h, +t}:
+      +ih : {Tree.member_word(w, t) == KU.KU.mem_word(w, t) : Bool} =
+        CL.mem_word_tree_ku(w, t)
+      Equal.trans(Bool,
+        Feedback.Bool.case(Bool, Feedback.word_eq(w, h), True{}, Tree.member_word(w, t)),
+        Bool.or(Feedback.word_eq(w, h), Tree.member_word(w, t)),
+        KU.KU.mem_word(w, h <> t),
+        Equal.sym(Bool, Bool.or(Feedback.word_eq(w, h), Tree.member_word(w, t)),
+          Feedback.Bool.case(Bool, Feedback.word_eq(w, h), True{}, Tree.member_word(w, t)),
+          CL.or_case(Feedback.word_eq(w, h), Tree.member_word(w, t))),
+        Equal.cong(Bool, Bool, z => Bool.or(Feedback.word_eq(w, h), z),
+          Tree.member_word(w, t), KU.KU.mem_word(w, t), ih))
+
+def CL.node_finish(+k: Nat, +kr: Nat, +g: +List<Nat>, +kids: +List<Tree.Child>,
+    +G: +List<+List<Nat>>, +S: +List<+List<Nat>>,
+    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
+    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
+    +hbk: {CL.gb(G, S, k) == True{} : Bool},
+    +hbkr: {CL.gb(G, S, kr) == True{} : Bool},
+    p: ({Nat.is_le(CL.msum(k, CBS.CB.sizes(Groups.groups_build(g, S, Nil{}))),
+              GC.GC.Total(kids, Groups.groups_build(g, S, Nil{}))) == True{} : Bool}
+        & CL.KidVal(k, CL.delm(KU.KU.group_fbs(Groups.groups_build(g, S, Nil{})), kids))),
+    v: Tree.Valid(Tree.Node{g, kids}, G, S),
+    +hmg: {KU.KU.mem_word(g, G) == True{} : Bool}) ->
+  {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), kr, k),
+             Tree.cost(Tree.Node{g, kids}, S)) == True{} : Bool}:
+  match p:
+    case Tuple{hms, kvrest}:
+      CL.node_gl(k, kr, g, kids, Groups.groups_build(g, S, Nil{}),
+        CBS.CB.sizes(Groups.groups_build(g, S, Nil{})), G, S, {==}, {==},
+        hms, hS5, nd, hbk, hbkr, v, hmg, KU.KU.mem_word(g, S), {==})
+
+def CL.node_case_v(+k: Nat, +kr: Nat, +g: +List<Nat>, +kids: +List<Tree.Child>,
+    kv: CL.KidVal(k, kids), +G: +List<+List<Nat>>, +S: +List<+List<Nat>>,
+    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
+    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
+    +hbk: {CL.gb(G, S, k) == True{} : Bool},
+    +hbkr: {CL.gb(G, S, kr) == True{} : Bool},
+    v: Tree.Valid(Tree.Node{g, kids}, G, S)) ->
+  {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), kr, k),
+             Tree.cost(Tree.Node{g, kids}, S)) == True{} : Bool}:
+  match v:
+    case Tuple{ti, ad}:
+      match ti:
+        case Tuple{hmg, kidin}:
+          +kb : {CK.Cover.kids_in_b(kids, G) == True{} : Bool} =
+            CK.Cover.kids_in_to_b(kids, G, kidin)
+          +hmgku : {KU.KU.mem_word(g, G) == True{} : Bool} =
+            Equal.trans(Bool, KU.KU.mem_word(g, G), Tree.member_word(g, G), True{},
+              Equal.sym(Bool, Tree.member_word(g, G), KU.KU.mem_word(g, G),
+                CL.mem_word_tree_ku(g, G)),
+              hmg)
+          +hmgt : {Tree.member_word(g, G) == True{} : Bool} =
+            Equal.trans(Bool, Tree.member_word(g, G), KU.KU.mem_word(g, G), True{},
+              CL.mem_word_tree_ku(g, G), hmgku)
+          Cover.Cover.depths_agd(
+            {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), kr, k),
+                       Tree.cost(Tree.Node{g, kids}, S)) == True{} : Bool},
+            g, kids, S, Nil{}, ad, Unit{},
+            agd => d2 =>
+              +neok : {CK.Cover.all_ne(Groups.groups_build(g, S, Nil{})) == True{} : Bool} =
+                CK.Cover.groups_build_ne(g, S, Nil{}, {==})
+              CK.Cover.groupkids_from(
+                {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), kr, k),
+                           Tree.cost(Tree.Node{g, kids}, S)) == True{} : Bool},
+                G, g, kids, Groups.groups_build(g, S, Nil{}), kb, neok, agd,
+                gk =>
+                  CL.node_finish(k, kr, g, kids, G, S, hS5, nd, hbk, hbkr,
+                    CL.gsum_go(k, G, g, S, kids, Groups.groups_build(g, S, Nil{}),
+                      hS5, nd, hbk, CL.gsub_groups(g, S), kv, gk,
+                      CoverGroups.Cover.all_subseq_nil(g, S),
+                      GD.GD.groups_distinct(g, S)),
+                    ((hmgt, CK.Cover.kids_in_of_b(kids, G, kb)), d2), hmgku)))
+
+def CL.node_case(+k: Nat, +kr: Nat, +g: +List<Nat>, +kids: +List<Tree.Child>,
+    kv: CL.KidVal(k, kids)) -> CL.FT(k, kr, Tree.Node{g, kids}):
+  G => S => hS5 => nd => hbk => hbkr => v =>
+    CL.node_case_v(k, kr, g, kids, kv, G, S, hS5, nd, hbk, hbkr, v)
+
+def CL.kid_all(+k: Nat, +kids: +List<Tree.Child>) -> CL.KidVal(k, kids):
+  match kids:
+    case Nil{}:
+      Unit{}
+    case Con{c, rest}:
+      match c:
+        case Tree.Child{f, t}:
+          match t:
+            case Tree.Node{g, ckids}:
+              +cs : +List<Tree.Child> = ckids
+              (CL.node_case(k, k, g, cs, CL.kid_all(k, cs)),
+               CL.kid_all(k, rest))
+
+def CL.fmin_lb(+k: Nat, +kr: Nat, t: Tree.Tree) -> CL.FT(k, kr, t):
+  match t:
+    case Tree.Node{g, kids}:
+      +ks : +List<Tree.Child> = kids
+      CL.node_case(k, kr, g, ks, CL.kid_all(k, ks))
