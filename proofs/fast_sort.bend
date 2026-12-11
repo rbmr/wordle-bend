@@ -12041,3 +12041,21 @@ def PS.sort3_perm(+cnt: U32, +count: Nat, a: Array<U32>, +base: U32,
       PS.tris(EV.EV.view(P.sort3(a, base, cnt)), base, count),
       PS.isort(PS.tris(m0, base, count)), el),
     PS.isort_cnt(PS.tris(m0, base, count), y))
+
+# The cells outside the tuple region keep their values.
+def PS.sort3_frame(+cnt: U32, +count: Nat, a: Array<U32>, +base: U32,
+    +x: U32, +m0: EV.EV.Tr,
+    s: Sigma<&1, &1, Array<U32>, r =>
+        {r == P.sort3(a, base, cnt) : Array<U32>} &
+        PS.SrtRes(count, m0, base, x, r)>) ->
+  {EV.EV.vget(EV.EV.view(P.sort3(a, base, cnt)), x) == EV.EV.vget(m0, x)
+   : U32}:
+  (r, facts) = s
+  (eq, res) = facts
+  (etl, ef) = res
+  Equal.trans(U32, EV.EV.vget(EV.EV.view(P.sort3(a, base, cnt)), x),
+    EV.EV.vget(EV.EV.view(r), x), EV.EV.vget(m0, x),
+    Equal.cong(Array<U32>, U32, z => EV.EV.vget(EV.EV.view(z), x),
+      P.sort3(a, base, cnt), r,
+      Equal.sym(Array<U32>, r, P.sort3(a, base, cnt), eq)),
+    ef)
