@@ -5037,3 +5037,82 @@ def CL.lev_pt(+t: Nat, +c: Nat, +j: Nat, +C: Nat) ->
       Nat.sub(Nat.add(A, t), J), Nat.sub(Nat.add(t, A), J), e6, h2b)
   NatProof.Nat.is_le_trans(Nat.sub(Nat.add(t, c), Nat.add(C, J)),
     Nat.sub(Nat.add(t, A), J), Nat.add(A, Nat.sub(t, J)), h2c, h3)
+
+# The level term with the multiplier one written as `1 * C`, the shape the
+# level sums unfold to.
+def CL.lev_pt2(+t: Nat, +c: Nat, +j: Nat, +C: Nat) ->
+  {Nat.is_le(Nat.sub(Nat.add(t, c), Nat.add(C, Nat.mul(j, C))),
+             Nat.add(Nat.sub(c, Nat.mul(1n, C)), Nat.sub(t, Nat.mul(j, C))))
+   == True{} : Bool}:
+  NatProof.Nat.is_le_eq_r(
+    Nat.sub(Nat.add(t, c), Nat.add(C, Nat.mul(j, C))),
+    Nat.add(Nat.sub(c, C), Nat.sub(t, Nat.mul(j, C))),
+    Nat.add(Nat.sub(c, Nat.mul(1n, C)), Nat.sub(t, Nat.mul(j, C))),
+    Equal.cong(Nat, Nat, z => Nat.add(z, Nat.sub(t, Nat.mul(j, C))),
+      Nat.sub(c, C), Nat.sub(c, Nat.mul(1n, C)),
+      Equal.cong(Nat, Nat, z => Nat.sub(c, z), C, Nat.mul(1n, C),
+        Equal.sym(Nat, Nat.mul(1n, C), C, CB.CB.mul_one_l(C)))),
+    CL.lev_pt(t, c, j, C))
+
+# The level sum of the total is below the level sums of the parts.
+def CL.asum_pt(+k: Nat, +t: Nat, +c: Nat, +j: Nat, +fuel: Nat, +pow: Nat) ->
+  {Nat.is_le(CL.asum(k, Nat.add(t, c), Nat.add(1n, j), fuel, pow),
+             Nat.add(CL.asum(k, c, 1n, fuel, pow), CL.asum(k, t, j, fuel, pow)))
+   == True{} : Bool}:
+  match fuel:
+    case 0n:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n+f:
+      +pw : Nat = Nat.mul(pow, k)
+      +jd : Nat = Nat.add(1n, j)
+      +ih : {Nat.is_le(CL.asum(k, Nat.add(t, c), jd, f, pw),
+                       Nat.add(CL.asum(k, c, 1n, f, pw), CL.asum(k, t, j, f, pw)))
+             == True{} : Bool} =
+        CL.asum_pt(k, t, c, j, f, pw)
+      +hpt : {Nat.is_le(Nat.sub(Nat.add(t, c), Nat.mul(jd, pow)),
+                        Nat.add(Nat.sub(c, Nat.mul(1n, pow)),
+                                Nat.sub(t, Nat.mul(j, pow)))) == True{} : Bool} =
+        CL.lev_pt2(t, c, j, pow)
+      +h : {Nat.is_le(
+              Nat.add(Nat.sub(Nat.add(t, c), Nat.mul(jd, pow)),
+                      CL.asum(k, Nat.add(t, c), jd, f, pw)),
+              Nat.add(Nat.add(Nat.sub(c, Nat.mul(1n, pow)),
+                              Nat.sub(t, Nat.mul(j, pow))),
+                      Nat.add(CL.asum(k, c, 1n, f, pw), CL.asum(k, t, j, f, pw))))
+            == True{} : Bool} =
+        CB.CB.is_le_add(
+          Nat.sub(Nat.add(t, c), Nat.mul(jd, pow)),
+          Nat.add(Nat.sub(c, Nat.mul(1n, pow)), Nat.sub(t, Nat.mul(j, pow))),
+          CL.asum(k, Nat.add(t, c), jd, f, pw),
+          Nat.add(CL.asum(k, c, 1n, f, pw), CL.asum(k, t, j, f, pw)), hpt, ih)
+      +e : {Nat.add(Nat.add(Nat.sub(c, Nat.mul(1n, pow)),
+                            CL.asum(k, c, 1n, f, pw)),
+                    Nat.add(Nat.sub(t, Nat.mul(j, pow)),
+                            CL.asum(k, t, j, f, pw)))
+            == Nat.add(Nat.add(Nat.sub(c, Nat.mul(1n, pow)),
+                               Nat.sub(t, Nat.mul(j, pow))),
+                       Nat.add(CL.asum(k, c, 1n, f, pw),
+                               CL.asum(k, t, j, f, pw))) : Nat} =
+        NatProof.NatPrf.add4(Nat.sub(c, Nat.mul(1n, pow)),
+          CL.asum(k, c, 1n, f, pw), Nat.sub(t, Nat.mul(j, pow)),
+          CL.asum(k, t, j, f, pw))
+      NatProof.Nat.is_le_eq_r(
+        Nat.add(Nat.sub(Nat.add(t, c), Nat.mul(jd, pow)),
+                CL.asum(k, Nat.add(t, c), jd, f, pw)),
+        Nat.add(Nat.add(Nat.sub(c, Nat.mul(1n, pow)),
+                        Nat.sub(t, Nat.mul(j, pow))),
+                Nat.add(CL.asum(k, c, 1n, f, pw), CL.asum(k, t, j, f, pw))),
+        Nat.add(Nat.add(Nat.sub(c, Nat.mul(1n, pow)),
+                        CL.asum(k, c, 1n, f, pw)),
+                Nat.add(Nat.sub(t, Nat.mul(j, pow)),
+                        CL.asum(k, t, j, f, pw))),
+        Equal.sym(Nat,
+          Nat.add(Nat.add(Nat.sub(c, Nat.mul(1n, pow)),
+                          CL.asum(k, c, 1n, f, pw)),
+                  Nat.add(Nat.sub(t, Nat.mul(j, pow)),
+                          CL.asum(k, t, j, f, pw))),
+          Nat.add(Nat.add(Nat.sub(c, Nat.mul(1n, pow)),
+                          Nat.sub(t, Nat.mul(j, pow))),
+                  Nat.add(CL.asum(k, c, 1n, f, pw),
+                          CL.asum(k, t, j, f, pw))), e),
+        h)
