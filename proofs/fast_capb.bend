@@ -2250,3 +2250,194 @@ def CL.gsub_tail(+f: +List<Feedback.Color>, +ws: +List<+List<Nat>>,
   {CL.GSub(rest, S) == True{} : Bool}:
   Logic.Proof.and_true_r(KU.KU.word_subset(ws, S), CL.GSub(rest, S), h)
 
+
+# ---------------------------------------------------------------------------
+# Multiplicity along a subsequence
+# ---------------------------------------------------------------------------
+#
+# A class built for a guess is a subsequence of the node's candidate list, so a
+# duplicate-free list hands duplicate-freeness to every class: a word can occur
+# in a subsequence no more often than in the supersequence.
+
+# A subsequence witness that propositional equality is a word equality.
+def CL.word_eq_of_eq(+h: +List<Nat>, +y: +List<Nat>,
+    e: {h == y : +List<Nat>}) ->
+  {Feedback.word_eq(h, y) == True{} : Bool}:
+  Equal.trans(Bool, Feedback.word_eq(h, y), Feedback.word_eq(h, h), True{},
+    Equal.cong(+List<Nat>, Bool, z => Feedback.word_eq(h, z), y, h,
+      Equal.sym(+List<Nat>, h, y, e)),
+    KU.KU.word_eq_refl(h))
+
+# Eliminate a pair into a continuation. The pair comes from a def, so it is
+# destructured as a parameter here rather than by a `let` pattern.
+def CL.use_pair(-R: Type, -A: Type, -B: Type, p: A & B,
+    k: A -> B -> R) -> R:
+  match p:
+    case (a, b):
+      k(a, b)
+
+# Two copies of one subsequence witness. The witness is linear, so the two
+# facts a class needs (the head's multiplicity and the tail's induction) each
+# take their own copy.
+def CL.subseq_copy_inl(+h: +List<Nat>, +t: +List<+List<Nat>>,
+    +y: +List<Nat>, +r: +List<+List<Nat>>, +e: {h == y : +List<Nat>},
+    q: CoverList.Cover.Subseq(t, r) & CoverList.Cover.Subseq(t, r)) ->
+  CoverList.Cover.Subseq(h <> t, y <> r)
+  & CoverList.Cover.Subseq(h <> t, y <> r):
+  (pa, pb) = q
+  (Inl{(e, pa)}, Inl{(e, pb)})
+
+def CL.subseq_copy_inr(+h: +List<Nat>, +t: +List<+List<Nat>>, +y: +List<Nat>,
+    +r: +List<+List<Nat>>,
+    q: CoverList.Cover.Subseq(h <> t, r) & CoverList.Cover.Subseq(h <> t, r)) ->
+  CoverList.Cover.Subseq(h <> t, y <> r)
+  & CoverList.Cover.Subseq(h <> t, y <> r):
+  (pa, pb) = q
+  (Inr{pa}, Inr{pb})
+
+def CL.subseq_copy(+xs: +List<+List<Nat>>, +ys: +List<+List<Nat>>,
+    p: CoverList.Cover.Subseq(xs, ys)) ->
+  CoverList.Cover.Subseq(xs, ys) & CoverList.Cover.Subseq(xs, ys):
+  match xs ys:
+    case Nil{} _:
+      (Unit{}, Unit{})
+    case Con{h, t} Nil{}:
+      match p:
+    case Con{h, t} Con{y, r}:
+      match p:
+        case Inl{q}:
+          (+e, pt) = q
+          CL.subseq_copy_inl(h, t, y, r, e, CL.subseq_copy(t, r, pt))
+        case Inr{q}:
+          CL.subseq_copy_inr(h, t, y, r, CL.subseq_copy(h <> t, r, q))
+
+# A word occurs no more often in a subsequence than in its supersequence.
+def CL.mult_subseq(+w: +List<Nat>, +xs: +List<+List<Nat>>,
+    +ys: +List<+List<Nat>>, p: CoverList.Cover.Subseq(xs, ys)) ->
+  {Nat.is_le(Twice.LB.mult(w, xs), Twice.LB.mult(w, ys)) == True{} : Bool}:
+  match xs ys:
+    case Nil{} _:
+      NatProof.Nat.is_le_zero_l(Twice.LB.mult(w, ys))
+    case Con{h, t} Nil{}:
+      match p:
+    case Con{h, t} Con{y, r}:
+      match p:
+        case Inl{q}:
+          (+e, pt) = q
+          +ih : {Nat.is_le(Twice.LB.mult(w, t), Twice.LB.mult(w, r)) == True{} : Bool} =
+            CL.mult_subseq(w, t, r, pt)
+          +h1 : {Nat.is_le(Nat.add(Twice.LB.hit(w, h), Twice.LB.mult(w, t)),
+                           Nat.add(Twice.LB.hit(w, h), Twice.LB.mult(w, r)))
+                 == True{} : Bool} =
+            NatProof.Nat.is_le_add_l(Twice.LB.mult(w, t), Twice.LB.mult(w, r),
+              Twice.LB.hit(w, h), ih)
+          +eh : {Twice.LB.hit(w, h) == Twice.LB.hit(w, y) : Nat} =
+            Equal.cong(+List<Nat>, Nat, z => Twice.LB.hit(w, z), h, y, e)
+          +e2 : {Nat.add(Twice.LB.hit(w, h), Twice.LB.mult(w, r))
+                 == Twice.LB.mult(w, y <> r) : Nat} =
+            Equal.trans(Nat, Nat.add(Twice.LB.hit(w, h), Twice.LB.mult(w, r)),
+              Nat.add(Twice.LB.hit(w, y), Twice.LB.mult(w, r)),
+              Twice.LB.mult(w, y <> r),
+              Equal.cong(Nat, Nat, z => Nat.add(z, Twice.LB.mult(w, r)),
+                Twice.LB.hit(w, h), Twice.LB.hit(w, y), eh),
+              {==})
+          +h2 : {Nat.is_le(Nat.add(Twice.LB.hit(w, h), Twice.LB.mult(w, t)),
+                           Twice.LB.mult(w, y <> r)) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_r(Nat.add(Twice.LB.hit(w, h), Twice.LB.mult(w, t)),
+              Nat.add(Twice.LB.hit(w, h), Twice.LB.mult(w, r)),
+              Twice.LB.mult(w, y <> r), e2, h1)
+          NatProof.Nat.is_le_eq_l(Twice.LB.mult(w, y <> r),
+            Nat.add(Twice.LB.hit(w, h), Twice.LB.mult(w, t)),
+            Twice.LB.mult(w, h <> t),
+            Equal.sym(Nat, Twice.LB.mult(w, h <> t),
+              Nat.add(Twice.LB.hit(w, h), Twice.LB.mult(w, t)), {==}), h2)
+        case Inr{q}:
+          +ih : {Nat.is_le(Twice.LB.mult(w, xs), Twice.LB.mult(w, r))
+                 == True{} : Bool} =
+            CL.mult_subseq(w, xs, r, q)
+          NatProof.Nat.is_le_trans(Twice.LB.mult(w, xs), Twice.LB.mult(w, r),
+            Twice.LB.mult(w, y <> r), ih, Part.LB.mult_le_cons(w, y, r))
+
+# Both components of the head-and-tail step, from the tail's two facts.
+def CL.maxMult_inl(+h: +List<Nat>, +t: +List<+List<Nat>>, +y: +List<Nat>,
+    +r: +List<+List<Nat>>, +e: {h == y : +List<Nat>},
+    +ihm: {Nat.is_le(Twice.LB.maxMult(t), Twice.LB.maxMult(r))
+           == True{} : Bool},
+    +ihw: {Nat.is_le(Twice.LB.mult(h, t), Twice.LB.mult(h, r))
+           == True{} : Bool}) ->
+  {Nat.is_le(Twice.LB.maxMult(h <> t), Twice.LB.maxMult(y <> r)) == True{} : Bool}:
+  +eh : {Twice.LB.hit(h, h) == Twice.LB.hit(h, y) : Nat} =
+    Equal.cong(+List<Nat>, Nat, z => Twice.LB.hit(h, z), h, y, e)
+  +eh1 : {Twice.LB.hit(h, y) == 1n : Nat} =
+    Twice.LB.hit_bool_eq(Feedback.word_eq(h, y), True{},
+      CL.word_eq_of_eq(h, y, e))
+  +mh2 : {Nat.is_le(Nat.add(1n, Twice.LB.mult(h, t)),
+                    Nat.add(1n, Twice.LB.mult(h, r))) == True{} : Bool} =
+    NatProof.Nat.is_le_succ(Twice.LB.mult(h, t), Twice.LB.mult(h, r), ihw)
+  +mh3 : {Nat.is_le(Twice.LB.mult(h, h <> t),
+                    Nat.add(1n, Twice.LB.mult(h, r))) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(1n, Twice.LB.mult(h, r)),
+      Nat.add(1n, Twice.LB.mult(h, t)), Twice.LB.mult(h, h <> t),
+      Equal.sym(Nat, Twice.LB.mult(h, h <> t),
+        Nat.add(1n, Twice.LB.mult(h, t)), Part.LB.mult_cons_self(h, t)),
+      mh2)
+  +eh2 : {Nat.add(Twice.LB.hit(h, y), Twice.LB.mult(h, r))
+          == Nat.add(1n, Twice.LB.mult(h, r)) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, Twice.LB.mult(h, r)),
+      Twice.LB.hit(h, y), 1n, eh1)
+  +eh3 : {Nat.add(Twice.LB.hit(h, y), Twice.LB.mult(h, r))
+          == Twice.LB.mult(h, y <> r) : Nat} =
+    {==}
+  +em : {Nat.add(1n, Twice.LB.mult(h, r)) == Twice.LB.mult(h, y <> r) : Nat} =
+    Equal.trans(Nat, Nat.add(1n, Twice.LB.mult(h, r)),
+      Nat.add(Twice.LB.hit(h, y), Twice.LB.mult(h, r)),
+      Twice.LB.mult(h, y <> r),
+      Equal.sym(Nat, Nat.add(Twice.LB.hit(h, y), Twice.LB.mult(h, r)),
+        Nat.add(1n, Twice.LB.mult(h, r)), eh2), eh3)
+  +mh5 : {Nat.is_le(Twice.LB.mult(h, h <> t),
+                    Twice.LB.maxMult(y <> r)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Twice.LB.mult(h, h <> t),
+      Twice.LB.mult(h, y <> r), Twice.LB.maxMult(y <> r),
+      NatProof.Nat.is_le_eq_r(Twice.LB.mult(h, h <> t),
+        Nat.add(1n, Twice.LB.mult(h, r)), Twice.LB.mult(h, y <> r), em, mh3),
+      Twice.LB.mult_le_maxMult(h, y <> r))
+  +mt : {Nat.is_le(Twice.LB.maxMult(t), Twice.LB.maxMult(y <> r))
+         == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Twice.LB.maxMult(t), Twice.LB.maxMult(r),
+      Twice.LB.maxMult(y <> r), ihm, NodupProof.LB.maxMult_tail(y, r))
+  NodupProof.LB.max_le(Twice.LB.mult(h, h <> t), Twice.LB.maxMult(t),
+    Twice.LB.maxMult(y <> r), mh5, mt)
+
+# The largest multiplicity of a subsequence is at most that of the whole.
+def CL.maxMult_subseq(+xs: +List<+List<Nat>>, +ys: +List<+List<Nat>>,
+    p: CoverList.Cover.Subseq(xs, ys)) ->
+  {Nat.is_le(Twice.LB.maxMult(xs), Twice.LB.maxMult(ys)) == True{} : Bool}:
+  match xs ys:
+    case Nil{} _:
+      NatProof.Nat.is_le_zero_l(Twice.LB.maxMult(ys))
+    case Con{h, t} Nil{}:
+      match p:
+    case Con{h, t} Con{y, r}:
+      match p:
+        case Inl{q}:
+          (+e, pt) = q
+          CL.use_pair({Nat.is_le(Twice.LB.maxMult(h <> t),
+              Twice.LB.maxMult(y <> r)) == True{} : Bool},
+            CoverList.Cover.Subseq(t, r), CoverList.Cover.Subseq(t, r),
+            CL.subseq_copy(t, r, pt),
+            s1 => s2 => CL.maxMult_inl(h, t, y, r, e,
+              CL.maxMult_subseq(t, r, s1), CL.mult_subseq(h, t, r, s2)))
+        case Inr{q}:
+          +ih : {Nat.is_le(Twice.LB.maxMult(xs), Twice.LB.maxMult(r))
+                 == True{} : Bool} =
+            CL.maxMult_subseq(xs, r, q)
+          NatProof.Nat.is_le_trans(Twice.LB.maxMult(xs), Twice.LB.maxMult(r),
+            Twice.LB.maxMult(y <> r), ih, NodupProof.LB.maxMult_tail(y, r))
+
+# Duplicate-freeness survives a subsequence.
+def CL.nodup_subseq(+xs: +List<+List<Nat>>, +ys: +List<+List<Nat>>,
+    p: CoverList.Cover.Subseq(xs, ys),
+    +nd: {Nat.is_le(Twice.LB.maxMult(ys), 1n) == True{} : Bool}) ->
+  {Nat.is_le(Twice.LB.maxMult(xs), 1n) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(Twice.LB.maxMult(xs), Twice.LB.maxMult(ys), 1n,
+    CL.maxMult_subseq(xs, ys, p), nd)
