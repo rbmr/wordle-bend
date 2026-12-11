@@ -7809,3 +7809,80 @@ def CL.fillC(+k: Nat, +n: Nat,
             Nat.mul(Nat.sub(rem3, cap3), 4n)),
           Nat.sub(Nat.mul(3n, n), k),
           s4, CL.fillC_arith2(k, n, hk1, hn)))))
+
+# `a <= b + 1` implies `a - 1 <= b`.
+def CL.pred_le_add1(+a: Nat, +b: Nat,
+    +h: {Nat.is_le(a, Nat.add(b, 1n)) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(a, 1n), b) == True{} : Bool}:
+  match a:
+    case 0n:
+      NatProof.Nat.is_le_zero_l(b)
+    case 1n+ap:
+      +h1 : {Nat.is_le(1n+ap, Nat.add(b, 1n))
+             == Nat.is_le(1n+ap, Nat.add(1n, b)) : Bool} =
+        Equal.cong(Nat, Bool, z => Nat.is_le(1n+ap, z), Nat.add(b, 1n),
+          Nat.add(1n, b), NatProof.NatPrf.add_comm(b, 1n))
+      +hs : {Nat.is_le(1n+ap, Nat.add(1n, b)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(1n+ap, Nat.add(1n, b)),
+          Nat.is_le(1n+ap, Nat.add(b, 1n)), True{},
+          Equal.sym(Bool, Nat.is_le(1n+ap, Nat.add(b, 1n)),
+            Nat.is_le(1n+ap, Nat.add(1n, b)), h1),
+          h)
+      +hp : {Nat.is_le(ap, b) == True{} : Bool} =
+        NatProof.Nat.is_le_succ_inv(ap, b, hs)
+      NatProof.Nat.is_le_eq_l(b, ap, Nat.sub(1n+ap, 1n),
+        Equal.sym(Nat, Nat.sub(1n+ap, 1n), ap, CL.sub_one(ap)), hp)
+
+# `a + d <= b + 1` implies `a - 1 <= b - d`.
+def CL.sub1_le(+a: Nat, +b: Nat, +d: Nat,
+    +h: {Nat.is_le(Nat.add(a, d), Nat.add(b, 1n)) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(a, 1n), Nat.sub(b, d)) == True{} : Bool}:
+  match b:
+    case 0n:
+      match d:
+        case 0n:
+          +h0 : {Nat.is_le(a, Nat.add(0n, 1n)) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_l(Nat.add(0n, 1n), Nat.add(a, 0n), a,
+              NatProof.NatPrf.add_zero(a), h)
+          +hp : {Nat.is_le(Nat.sub(a, 1n), 0n) == True{} : Bool} =
+            CL.pred_le_add1(a, 0n, h0)
+          NatProof.Nat.is_le_eq_r(Nat.sub(a, 1n), 0n, Nat.sub(0n, 0n),
+            {==}, hp)
+        case 1n+dp:
+          +h1 : {Nat.is_le(Nat.add(1n, Nat.add(a, dp)), 1n) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_l(1n, Nat.add(a, 1n+dp),
+              Nat.add(1n, Nat.add(a, dp)),
+              NatProof.NatPrf.add_succ(a, dp), h)
+          +h2 : {Nat.is_le(Nat.add(a, dp), 0n) == True{} : Bool} =
+            NatProof.Nat.is_le_succ_inv(Nat.add(a, dp), 0n, h1)
+          +h3 : {Nat.add(a, dp) == 0n : Nat} =
+            NatProof.Nat.eq_zero_of_le_zero(Nat.add(a, dp), h2)
+          +h4 : {Nat.is_le(a, Nat.add(a, dp)) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_r(a, Nat.add(dp, a), Nat.add(a, dp),
+              NatProof.NatPrf.add_comm(dp, a),
+              NatProof.Nat.is_le_add_self_l(dp, a))
+          +h5 : {Nat.is_le(a, 0n) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_r(a, Nat.add(a, dp), 0n, h3, h4)
+          NatProof.Nat.is_le_trans(Nat.sub(a, 1n), a, 0n,
+            CL.sub_le_self(a, 1n), h5)
+    case 1n+bp:
+      match d:
+        case 0n:
+          +h0 : {Nat.is_le(a, Nat.add(1n+bp, 1n)) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_l(Nat.add(1n+bp, 1n), Nat.add(a, 0n), a,
+              NatProof.NatPrf.add_zero(a), h)
+          +hp : {Nat.is_le(Nat.sub(a, 1n), 1n+bp) == True{} : Bool} =
+            CL.pred_le_add1(a, 1n+bp, h0)
+          NatProof.Nat.is_le_eq_r(Nat.sub(a, 1n), 1n+bp,
+            Nat.sub(1n+bp, 0n),
+            Equal.sym(Nat, Nat.sub(1n+bp, 0n), 1n+bp,
+              CL.sub_zero_r(1n+bp)), hp)
+        case 1n+dp:
+          +h1 : {Nat.is_le(Nat.add(1n, Nat.add(a, dp)),
+                           Nat.add(1n, Nat.add(bp, 1n))) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_l(Nat.add(1n, Nat.add(bp, 1n)),
+              Nat.add(a, 1n+dp), Nat.add(1n, Nat.add(a, dp)),
+              NatProof.NatPrf.add_succ(a, dp), h)
+          +h2 : {Nat.is_le(Nat.add(a, dp), Nat.add(bp, 1n)) == True{} : Bool} =
+            NatProof.Nat.is_le_succ_inv(Nat.add(a, dp), Nat.add(bp, 1n), h1)
+          CL.sub1_le(a, bp, dp, h2)
