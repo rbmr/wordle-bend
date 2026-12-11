@@ -5116,3 +5116,82 @@ def CL.asum_pt(+k: Nat, +t: Nat, +c: Nat, +j: Nat, +fuel: Nat, +pow: Nat) ->
                   Nat.add(CL.asum(k, c, 1n, f, pw),
                           CL.asum(k, t, j, f, pw))), e),
         h)
+
+# ---------------------------------------------------------------------------
+# The table facts and the multiplier monotonicity
+# ---------------------------------------------------------------------------
+#
+# The induction over the model carries one fact per table entry: the value at
+# `p` candidates is at least `2p + A(p) - 1`. `CL.ixlb` is that fact at one
+# size, `CL.tlbk` conjoins the facts of the sizes from `p` up to `p + fuel`,
+# and `CL.tlbk_get` reads the fact at any offset below the fuel. `CL.asum_j_le`
+# says that a level sum falls when the number of classes in it grows, which is
+# what turns the class bound of a node into a cost.
+
+# The table fact at one size: the model value is at least the linear bound.
+def CL.ixlb(+k: Nat, +xs: +List<Nat>, +p: Nat) -> Bool:
+  Nat.is_le(Nat.add(Nat.mul(2n, p), Nat.sub(CL.A(k, p), 1n)), CL.ix(p, xs))
+
+# The table facts from `p` up to `p + fuel`.
+def CL.tlbk(+k: Nat, +xs: +List<Nat>, +fuel: Nat, +p: Nat) -> Bool:
+  match fuel:
+    case 0n:
+      True{}
+    case 1n+f:
+      Bool.and(CL.ixlb(k, xs, p), CL.tlbk(k, xs, f, Nat.add(p, 1n)))
+
+# Read the table fact at an offset below the fuel.
+def CL.tlbk_get(+k: Nat, +xs: +List<Nat>, +fuel: Nat, +p: Nat, +j: Nat,
+    +h: {CL.tlbk(k, xs, fuel, p) == True{} : Bool},
+    +hj: {Nat.is_lt(j, fuel) == True{} : Bool}) ->
+  {CL.ixlb(k, xs, Nat.add(p, j)) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      Empty.absurd({CL.ixlb(k, xs, Nat.add(p, j)) == True{} : Bool},
+        NatProof.Nat.not_lt_zero(j, hj))
+    case 1n+f:
+      match j:
+        case 0n:
+          +hr : {CL.ixlb(k, xs, p) == True{} : Bool} =
+            Logic.Proof.and_true_l(CL.ixlb(k, xs, p),
+              CL.tlbk(k, xs, f, Nat.add(p, 1n)), h)
+          +e : {CL.ixlb(k, xs, Nat.add(p, 0n)) == CL.ixlb(k, xs, p) : Bool} =
+            Equal.cong(Nat, Bool, z => CL.ixlb(k, xs, z), Nat.add(p, 0n), p,
+              NatProof.NatPrf.add_zero(p))
+          Equal.trans(Bool, CL.ixlb(k, xs, Nat.add(p, 0n)), CL.ixlb(k, xs, p),
+            True{}, e, hr)
+        case 1n+pj:
+          +ht : {CL.tlbk(k, xs, f, Nat.add(p, 1n)) == True{} : Bool} =
+            Logic.Proof.and_true_r(CL.ixlb(k, xs, p),
+              CL.tlbk(k, xs, f, Nat.add(p, 1n)), h)
+          +ih : {CL.ixlb(k, xs, Nat.add(Nat.add(p, 1n), pj)) == True{} : Bool} =
+            CL.tlbk_get(k, xs, f, Nat.add(p, 1n), pj, ht, hj)
+          +e : {Nat.add(Nat.add(p, 1n), pj) == Nat.add(p, 1n+pj) : Nat} =
+            NatProof.NatPrf.add_assoc(p, 1n, pj)
+          Equal.trans(Bool, CL.ixlb(k, xs, Nat.add(p, 1n+pj)),
+            CL.ixlb(k, xs, Nat.add(Nat.add(p, 1n), pj)), True{},
+            Equal.cong(Nat, Bool, z => CL.ixlb(k, xs, z),
+              Nat.add(p, 1n+pj), Nat.add(Nat.add(p, 1n), pj),
+              Equal.sym(Nat, Nat.add(Nat.add(p, 1n), pj), Nat.add(p, 1n+pj), e)),
+            ih)
+
+# A level sum with more classes is below the same sum with one class.
+def CL.asum_j_le(+k: Nat, +t: Nat, +j: Nat, +fuel: Nat, +pow: Nat) ->
+  {Nat.is_le(CL.asum(k, t, Nat.add(1n, j), fuel, pow),
+             CL.asum(k, t, 1n, fuel, pow)) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n+f:
+      +pw : Nat = Nat.mul(pow, k)
+      +ih : {Nat.is_le(CL.asum(k, t, 1n+j, f, pw), CL.asum(k, t, 1n, f, pw))
+             == True{} : Bool} =
+        CL.asum_j_le(k, t, j, f, pw)
+      +hm : {Nat.is_le(Nat.mul(1n, pow), Nat.mul(1n+j, pow)) == True{} : Bool} =
+        NatProof.Nat.is_le_add_l(0n, Nat.mul(j, pow), pow,
+          NatProof.Nat.is_le_zero_l(Nat.mul(j, pow)))
+      +hsub : {Nat.is_le(Nat.sub(t, Nat.mul(1n+j, pow)), Nat.sub(t, Nat.mul(1n, pow)))
+               == True{} : Bool} =
+        CL.sub_le_l(t, Nat.mul(1n, pow), Nat.mul(1n+j, pow), hm)
+      CB.CB.is_le_add(Nat.sub(t, Nat.mul(1n+j, pow)), Nat.sub(t, Nat.mul(1n, pow)),
+        CL.asum(k, t, 1n+j, f, pw), CL.asum(k, t, 1n, f, pw), hsub, ih)
