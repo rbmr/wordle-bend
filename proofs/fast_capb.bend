@@ -8138,3 +8138,176 @@ def CL.fill_le_lin(+k: Nat, +m: Nat,
             Equal.sym(Nat, B.all_candidates_fill(m, 1n, k),
               Nat.sub(Nat.mul(3n, m), k), hfill),
             h)
+# From `a + b <= c` conclude `b <= c - a`.
+def CL.le_sub_of_add_le(+a: Nat, +b: Nat, +c: Nat,
+    +h: {Nat.is_le(Nat.add(a, b), c) == True{} : Bool}) ->
+  {Nat.is_le(b, Nat.sub(c, a)) == True{} : Bool}:
+  match a c:
+    case 0n 0n:
+      h
+    case 0n 1n+cp:
+      h
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_le(b, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+cp:
+      CL.le_sub_of_add_le(ap, b, cp, h)
+
+# The table entry at `p` is at least `p` when the table fact holds there.
+def CL.ix_ge_p(+k: Nat, +M: Nat, +p: Nat,
+    +htab: {CL.tlbk(k, CL.vals(k, M), M, 0n) == True{} : Bool},
+    +hlt: {Nat.is_lt(p, M) == True{} : Bool}) ->
+  {Nat.is_le(p, CL.ix(p, CL.vals(k, M))) == True{} : Bool}:
+  match p:
+    case 0n:
+      NatProof.Nat.is_le_zero_l(CL.ix(0n, CL.vals(k, M)))
+    case 1n+q:
+      +hix : {CL.ixlb(k, CL.vals(k, M), 1n+q) == True{} : Bool} =
+        CL.tlbk_get(k, CL.vals(k, M), M, 0n, 1n+q, htab, hlt)
+      +hp1 : {Nat.is_le(Nat.add(1n+q, 1n), Nat.add(1n+q, 1n+q))
+              == True{} : Bool} =
+        NatProof.Nat.is_le_add_l(1n, 1n+q, 1n+q, NatProof.Nat.is_le_zero_l(q))
+      +e2 : {Nat.add(1n+q, 1n+q) == Nat.mul(2n, 1n+q) : Nat} =
+        Equal.sym(Nat, Nat.mul(2n, 1n+q), Nat.add(1n+q, 1n+q),
+          KU.KU.two_mul_eq_add(1n+q))
+      +hstep : {Nat.is_le(Nat.add(1n+q, 1n), Nat.mul(2n, 1n+q))
+                == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.add(1n+q, 1n), Nat.add(1n+q, 1n+q),
+          Nat.mul(2n, 1n+q), e2, hp1)
+      +hleA : {Nat.is_le(Nat.mul(2n, 1n+q),
+                  Nat.add(Nat.mul(2n, 1n+q), CL.A(k, 1n+q))) == True{} : Bool} =
+        CB.CB.is_le_add_self_r(Nat.mul(2n, 1n+q), CL.A(k, 1n+q))
+      +h1 : {Nat.is_le(Nat.add(1n+q, 1n),
+                Nat.add(Nat.mul(2n, 1n+q), CL.A(k, 1n+q))) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(Nat.add(1n+q, 1n), Nat.mul(2n, 1n+q),
+          Nat.add(Nat.mul(2n, 1n+q), CL.A(k, 1n+q)), hstep, hleA)
+      +h1c : {Nat.is_le(Nat.add(1n, 1n+q),
+                Nat.add(Nat.mul(2n, 1n+q), CL.A(k, 1n+q))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(
+          Nat.add(Nat.mul(2n, 1n+q), CL.A(k, 1n+q)),
+          Nat.add(1n+q, 1n), Nat.add(1n, 1n+q),
+          NatProof.NatPrf.add_comm(1n+q, 1n), h1)
+      +h2 : {Nat.is_le(1n+q,
+                Nat.sub(Nat.add(Nat.mul(2n, 1n+q), CL.A(k, 1n+q)), 1n))
+             == True{} : Bool} =
+        CL.le_sub_of_add_le(1n, 1n+q,
+          Nat.add(Nat.mul(2n, 1n+q), CL.A(k, 1n+q)), h1c)
+      NatProof.Nat.is_le_trans(1n+q,
+        Nat.sub(Nat.add(Nat.mul(2n, 1n+q), CL.A(k, 1n+q)), 1n),
+        CL.ix(1n+q, CL.vals(k, M)), h2, hix)
+
+# The class minimum is at least the number of candidates it places, while the
+# table entries below the total are at least their index.
+def CL.sm_ge_n(+k: Nat, +M: Nat, +t: Nat, +j: Nat, +c: Nat,
+    +htab: {CL.tlbk(k, CL.vals(k, M), M, 0n) == True{} : Bool},
+    +hlt: {Nat.is_lt(Nat.add(t, c), M) == True{} : Bool},
+    +hj: {Nat.is_le(1n, j) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(t, c), CL.sm(CL.vals(k, M), t, j, c)) == True{} : Bool}:
+  match t:
+    case 0n:
+      CL.ix_ge_p(k, M, c, htab, hlt)
+    case 1n+tp:
+      match j:
+        case 0n:
+          Empty.absurd(
+            {Nat.is_le(Nat.add(1n+tp, c), CL.sm(CL.vals(k, M), 1n+tp, 0n, c))
+             == True{} : Bool},
+            Logic.Proof.false_ne_true(hj))
+        case 1n:
+          +esh : {Nat.add(1n+tp, c) == Nat.add(tp, Nat.add(c, 1n)) : Nat} =
+            CL.add_shift(tp, c)
+          +hlt1 : {Nat.is_lt(Nat.add(tp, Nat.add(c, 1n)), M) == True{} : Bool} =
+            CB.CB.lt_eq_l(M, Nat.add(1n+tp, c), Nat.add(tp, Nat.add(c, 1n)),
+              esh, hlt)
+          +ih : {Nat.is_le(Nat.add(tp, Nat.add(c, 1n)),
+                    CL.sm(CL.vals(k, M), tp, 1n, Nat.add(c, 1n)))
+                 == True{} : Bool} =
+            CL.sm_ge_n(k, M, tp, 1n, Nat.add(c, 1n), htab, hlt1, {==})
+          NatProof.Nat.is_le_eq_l(
+            CL.sm(CL.vals(k, M), tp, 1n, Nat.add(c, 1n)),
+            Nat.add(tp, Nat.add(c, 1n)), Nat.add(1n+tp, c),
+            Equal.sym(Nat, Nat.add(1n+tp, c),
+              Nat.add(tp, Nat.add(c, 1n)), esh), ih)
+        case 1n+1n+pp:
+          +esh : {Nat.add(1n+tp, c) == Nat.add(tp, Nat.add(c, 1n)) : Nat} =
+            CL.add_shift(tp, c)
+          +hlt1 : {Nat.is_lt(Nat.add(tp, Nat.add(c, 1n)), M) == True{} : Bool} =
+            CB.CB.lt_eq_l(M, Nat.add(1n+tp, c), Nat.add(tp, Nat.add(c, 1n)),
+              esh, hlt)
+          +ihA : {Nat.is_le(Nat.add(tp, Nat.add(c, 1n)),
+                     CL.sm(CL.vals(k, M), tp, Nat.add(2n, pp),
+                       Nat.add(c, 1n))) == True{} : Bool} =
+            CL.sm_ge_n(k, M, tp, Nat.add(2n, pp), Nat.add(c, 1n), htab,
+              hlt1, CB.CB.is_le_add_self_r(1n, 1n+pp))
+          +hA : {Nat.is_le(Nat.add(1n+tp, c),
+                    CL.sm(CL.vals(k, M), tp, Nat.add(2n, pp),
+                      Nat.add(c, 1n))) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_l(
+              CL.sm(CL.vals(k, M), tp, Nat.add(2n, pp),
+                Nat.add(c, 1n)),
+              Nat.add(tp, Nat.add(c, 1n)), Nat.add(1n+tp, c),
+              Equal.sym(Nat, Nat.add(1n+tp, c),
+                Nat.add(tp, Nat.add(c, 1n)), esh), ihA)
+          +hcle : {Nat.is_le(c, Nat.add(tp, Nat.add(c, 1n))) == True{} : Bool} =
+            NatProof.Nat.is_le_trans(c, Nat.add(tp, c),
+              Nat.add(tp, Nat.add(c, 1n)),
+              NatProof.Nat.is_le_add_self_l(tp, c),
+              NatProof.Nat.is_le_add_l(c, Nat.add(c, 1n), tp,
+                CB.CB.is_le_add_self_r(c, 1n)))
+          +hcM : {Nat.is_lt(c, M) == True{} : Bool} =
+            NatProof.Nat.is_le_lt_trans(c, Nat.add(tp, Nat.add(c, 1n)), M,
+              hcle, hlt1)
+          +hixc : {Nat.is_le(c, CL.ix(c, CL.vals(k, M))) == True{} : Bool} =
+            CL.ix_ge_p(k, M, c, htab, hcM)
+          +h1c : {Nat.is_le(1n, Nat.add(c, 1n)) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_r(1n, Nat.add(1n, c), Nat.add(c, 1n),
+              NatProof.NatPrf.add_comm(1n, c),
+              NatProof.Nat.is_le_zero_l(c))
+          +hltb : {Nat.is_lt(Nat.add(tp, 1n), M) == True{} : Bool} =
+            NatProof.Nat.is_le_lt_trans(Nat.add(tp, 1n),
+              Nat.add(tp, Nat.add(c, 1n)), M,
+              NatProof.Nat.is_le_add_l(1n, Nat.add(c, 1n), tp, h1c), hlt1)
+          +ihB : {Nat.is_le(Nat.add(tp, 1n),
+                     CL.sm(CL.vals(k, M), tp, Nat.add(1n, pp), 1n))
+                  == True{} : Bool} =
+            CL.sm_ge_n(k, M, tp, Nat.add(1n, pp), 1n, htab, hltb,
+              CB.CB.is_le_add_self_r(1n, pp))
+          +hcomb : {Nat.is_le(Nat.add(c, Nat.add(tp, 1n)),
+                       Nat.add(CL.ix(c, CL.vals(k, M)),
+                         CL.sm(CL.vals(k, M), tp, Nat.add(1n, pp), 1n)))
+                    == True{} : Bool} =
+            CB.CB.is_le_add(c, CL.ix(c, CL.vals(k, M)),
+              Nat.add(tp, 1n),
+              CL.sm(CL.vals(k, M), tp, Nat.add(1n, pp), 1n), hixc, ihB)
+          +eB : {Nat.add(1n+tp, c) == Nat.add(c, Nat.add(tp, 1n)) : Nat} =
+            Equal.trans(Nat, Nat.add(1n+tp, c),
+              Nat.add(1n, Nat.add(tp, c)), Nat.add(c, Nat.add(tp, 1n)),
+              {==},
+              Equal.trans(Nat, Nat.add(1n, Nat.add(tp, c)),
+                Nat.add(1n, Nat.add(c, tp)), Nat.add(c, Nat.add(tp, 1n)),
+                Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+                  Nat.add(tp, c), Nat.add(c, tp),
+                  NatProof.NatPrf.add_comm(tp, c)),
+                Equal.trans(Nat, Nat.add(1n, Nat.add(c, tp)),
+                  Nat.add(c, Nat.add(1n, tp)), Nat.add(c, Nat.add(tp, 1n)),
+                  Equal.sym(Nat, Nat.add(c, Nat.add(1n, tp)),
+                    Nat.add(1n, Nat.add(c, tp)),
+                    NatProof.NatPrf.add_succ(c, tp)),
+                  Equal.cong(Nat, Nat, z => Nat.add(c, z),
+                    Nat.add(1n, tp), Nat.add(tp, 1n),
+                    NatProof.NatPrf.add_comm(1n, tp)))))
+          +hB : {Nat.is_le(Nat.add(1n+tp, c),
+                    Nat.add(CL.ix(c, CL.vals(k, M)),
+                      CL.sm(CL.vals(k, M), tp, Nat.add(1n, pp), 1n)))
+                  == True{} : Bool} =
+            NatProof.Nat.is_le_eq_l(
+              Nat.add(CL.ix(c, CL.vals(k, M)),
+                CL.sm(CL.vals(k, M), tp, Nat.add(1n, pp), 1n)),
+              Nat.add(c, Nat.add(tp, 1n)), Nat.add(1n+tp, c),
+              Equal.sym(Nat, Nat.add(1n+tp, c),
+                Nat.add(c, Nat.add(tp, 1n)), eB), hcomb)
+          CL.min_ge(
+            CL.sm(CL.vals(k, M), tp, Nat.add(2n, pp), Nat.add(c, 1n)),
+            Nat.add(CL.ix(c, CL.vals(k, M)),
+              CL.sm(CL.vals(k, M), tp, Nat.add(1n, pp), 1n)),
+            Nat.add(1n+tp, c), hA, hB)
