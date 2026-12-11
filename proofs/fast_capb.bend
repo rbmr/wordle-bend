@@ -400,3 +400,70 @@ def CL.pklen(+kids: +List<Tree.Child>, +g: +List<Nat>,
   NatProof.Nat.is_le_trans(
     List.length(&2, Tree.Child, CL.pkids(kids, g, S0, rem, pre)),
     KU.KU.classes(g, S0), k, hlen, hcl)
+
+# ---------------------------------------------------------------------------
+# The exact minimum of the class-bounded model
+# ---------------------------------------------------------------------------
+#
+# The engine's capacity bound is the optimistic optimum of the model in which
+# every node splits its candidates into at most `k` feedback classes: a node
+# pays one per candidate, and each class of size `p` then pays the optimum for
+# `p` candidates. `CL.sm` computes the minimum over the partitions of a count
+# into at most `j` classes by walking the candidates one at a time and either
+# adding the candidate to the current class or closing the class; `CL.ix`
+# supplies the optimum of a class of a given size. The rounding matters: a
+# class of size `p` costs the optimum at `p`, not a continuous rate times `p`.
+
+# The `i`-th value of a table, or zero past its end.
+def CL.ix(+i: Nat, +xs: +List<Nat>) -> Nat:
+  match i xs:
+    case 0n Con{h, _}:
+      h
+    case 1n+p Con{_, t}:
+      CL.ix(p, t)
+    case _ _:
+      0n
+
+# The minimum cost of distributing `t` candidates into at most `j` classes from
+# the state where the current class holds `c` candidates. Closing a class of
+# size `p` costs `CL.ix(p, xs)`; a fresh class starts with the candidate that
+# closed the previous one.
+def CL.sm(+xs: +List<Nat>, +t: Nat, +j: Nat, +c: Nat) -> Nat:
+  match t:
+    case 0n:
+      CL.ix(c, xs)
+    case 1n+tp:
+      match j:
+        case 0n:
+          0n
+        case 1n:
+          CL.sm(xs, tp, 1n, Nat.add(c, 1n))
+        case 1n+jp:
+          Nat.min(CL.sm(xs, tp, 1n+jp, Nat.add(c, 1n)),
+                  Nat.add(CL.ix(c, xs), CL.sm(xs, tp, jp, 1n)))
+
+# The same minimum from an empty current class.
+def CL.mx(+xs: +List<Nat>, +t: Nat, +j: Nat) -> Nat:
+  match t:
+    case 0n:
+      0n
+    case 1n+tp:
+      CL.sm(xs, 1n+tp, j, 0n)
+
+# The first argument bounds the minimum.
+def CL.min_le_l(+a: Nat, +b: Nat) ->
+  {Nat.is_le(Nat.min(a, b), a) == True{} : Bool}:
+  match a b:
+    case 0n _:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n+ap 0n:
+      NatProof.Nat.is_le_zero_l(1n+ap)
+    case 1n+ap 1n+bp:
+      NatProof.Nat.is_le_succ(Nat.min(ap, bp), ap, CL.min_le_l(ap, bp))
+
+# Indexing at position zero of a table with a zero head.
+def CL.ix_add_zero(+c: Nat, +xs: +List<Nat>) ->
+  {CL.ix(Nat.add(c, 0n), xs) == CL.ix(c, xs) : Nat}:
+  Equal.cong(Nat, Nat, z => CL.ix(z, xs), Nat.add(c, 0n), c,
+    NatProof.NatPrf.add_zero(c))
+
