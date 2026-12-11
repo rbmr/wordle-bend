@@ -11426,3 +11426,160 @@ def PS.kjsucc(+jn: Nat, +rr: Nat, +count: Nat,
             Nat.add(jn, Nat.add(rp, 1n)), count, e3,
             Equal.trans(Nat, Nat.add(jn, Nat.add(rp, 1n)),
               Nat.add(jn, Nat.add(1n, rp)), count, e4, hjr))))
+
+# Phase 9 at any fuel hands the pair's array back: the loop is over.
+def PS.sort_s9(+fuel: Nat, +k: U32, +cnt: U32, +count: Nat, +jn: Nat, +rr: Nat,
+    +m0: EV.EV.Tr, +base: U32, +x: U32,
+    a: Array<U32>, +v: U32, +m: EV.EV.Tr,
+    +hb: {Nat.is_le(PS.sneed2(S9{}, rr), fuel) == True{} : Bool},
+    inv: PS.SrtInv(S9{}, jn, count, m, m0, base, x, a, v, 0, 0, 0)) ->
+  PS.SrtSigma(fuel, S9{}, k, cnt, count, m0, base, x, 0, 0, 0, (a, v)):
+  match fuel:
+    case 0n:
+      PS.sort_halt(S9{}, k, cnt, count, m0, base, x, a, v, 0, 0, 0, rr, hb)
+    case 1n+f:
+      Arr.DPair{+ev, +r1} = inv
+      Arr.DPair{+etl, +ef} = r1
+      +etr : {PS.tris(EV.EV.view(a), base, count)
+              == PS.isort(PS.tris(m0, base, count)) : +List<PS.Tri>} =
+        Equal.trans(+List<PS.Tri>, PS.tris(EV.EV.view(a), base, count),
+          PS.tris(m, base, count), PS.isort(PS.tris(m0, base, count)),
+          Equal.cong(EV.EV.Tr, +List<PS.Tri>, z => PS.tris(z, base, count),
+            EV.EV.view(a), m, ev), etl)
+      +efr2 : {EV.EV.vget(EV.EV.view(a), x) == EV.EV.vget(m0, x) : U32} =
+        Equal.trans(U32, EV.EV.vget(EV.EV.view(a), x), EV.EV.vget(m, x),
+          EV.EV.vget(m0, x),
+          Equal.cong(EV.EV.Tr, U32, z => EV.EV.vget(z, x), EV.EV.view(a), m, ev),
+          ef)
+      (a, ({==}, (etr, efr2)))
+
+# Phase 0 with the loop done: the pair is read and phase 9 hands the array back.
+def PS.sort_d0(+f: Nat, +k: U32, +cnt: U32, +count: Nat, +jn: Nat, +rr: Nat,
+    +m0: EV.EV.Tr, +base: U32, +x: U32,
+    a: Array<U32>, +v: U32, +m: EV.EV.Tr, +klb: U32, +kex: U32, +kg: U32,
+    +d: Nat, +hd: EV.EV.TDepth(d, m),
+    +hk: {k == U32.from_nat(jn) : U32},
+    +hcnt: {cnt == U32.from_nat(count) : U32},
+    +hjn: {Nat.is_le(jn, count) == True{} : Bool},
+    +hk31: {U32.is_lt(k, 2147483648) == True{} : Bool},
+    +hc31: {U32.is_lt(cnt, 2147483648) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hcd: {Nat.is_lt(count, FT.FT.pow2(d)) == True{} : Bool},
+    +hge: {U32.is_ge(k, cnt) == True{} : Bool},
+    +hb: {Nat.is_le(PS.sneed2(S0{}, rr), 1n+f) == True{} : Bool},
+    inv: PS.SrtInv(S0{}, jn, count, m, m0, base, x, a, v, klb, kex, kg)) ->
+  PS.SrtSigma(1n+f, S0{}, k, cnt, count, m0, base, x, klb, kex, kg, (a, v)):
+  PS.s0_done(f, k, cnt, jn, count, rr, m0, base, x, a, v, m, klb, kex, kg,
+    hk, hcnt, hjn, hk31, hc31, d, hlt, hcd, hd, hge, hb, inv,
+    b => nw => hd9 => inv9 => hb9 =>
+      PS.sort_s9(f, k, cnt, count, jn, rr, m0, base, x, b, nw, m, hb9, inv9))
+
+# The loop: every live phase of `P.sort_go` is one step of the phase machine,
+# and a turn moves `jn` one slot on with one fewer turn of fuel.
+def PS.sort_gen(+fuel: Nat, +p: PS.SPh, +k: U32, +cnt: U32, +count: Nat,
+    +jn: Nat, +rr: Nat, +m0: EV.EV.Tr, +base: U32, +x: U32,
+    a: Array<U32>, +v: U32, +m: EV.EV.Tr, +klb: U32, +kex: U32, +kg: U32,
+    +d: Nat, +hd: EV.EV.TDepth(d, m),
+    +hk: {k == U32.from_nat(jn) : U32},
+    +hcnt: {cnt == U32.from_nat(count) : U32},
+    +hjn: {Nat.is_le(jn, count) == True{} : Bool},
+    +hjr: {Nat.add(jn, rr) == count : Nat},
+    +hgf: {U32.is_ge(k, cnt) == False{} : Bool},
+    +hk31: {U32.is_lt(k, 2147483648) == True{} : Bool},
+    +hc31: {U32.is_lt(cnt, 2147483648) == True{} : Bool},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hcd: {Nat.is_lt(count, FT.FT.pow2(d)) == True{} : Bool},
+    +hd2: {Nat.is_le(Nat.add(d, 2n), 31n) == True{} : Bool},
+    +hbuf: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
+    +hzo: {PS.outside(x, base, count) == True{} : Bool},
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hz0: {PS.zfall(d, PS.tris(m0, base, count)) == True{} : Bool},
+    +hjpos: {Nat.is_lt(0n, jn) == True{} : Bool},
+    +suf: {PS.drp(jn, PS.tris(m, base, count))
+           == PS.drp(jn, PS.tris(m0, base, count)) : +List<PS.Tri>},
+    +hb: {Nat.is_le(PS.sneed2(p, rr), fuel) == True{} : Bool},
+    inv: PS.SrtInv(p, jn, count, m, m0, base, x, a, v, klb, kex, kg)) ->
+  PS.SrtSigma(fuel, p, k, cnt, count, m0, base, x, klb, kex, kg, (a, v)):
+  match fuel:
+    case 0n:
+      PS.sort_halt(p, k, cnt, count, m0, base, x, a, v, klb, kex, kg, rr, hb)
+    case 1n+f:
+      match p:
+        case S0{}:
+          PS.s0_cont(f, k, cnt, jn, count, rr, m0, base, x, a, v, m, klb, kex, kg,
+            hk, hcnt, hjn, hgf, hk31, hc31, d, hlt, hcd, hd, hb, inv,
+            b => w => hd1 => inv1 => hb1 =>
+              PS.sort_gen(f, S1{}, k, cnt, count, jn, rr, m0, base, x, b, w, m,
+                0, 0, 0, d, hd1, hk, hcnt, hjn, hjr, hgf, hk31, hc31, hlt,
+                hd30, hcd, hd2, hbuf, hzb, hzo, hzx, hz0, hjpos, suf, hb1, inv1))
+        case S1{}:
+          PS.s1_step(f, k, cnt, jn, count, rr, m0, base, x, a, v, m, klb, kex,
+            kg, d, hd, hk, hb, inv,
+            b => w => hd2b => inv2 => hb2 =>
+              PS.sort_gen(f, S2{}, k, cnt, count, jn, rr, m0, base, x, b, w, m,
+                v, kex, kg, d, hd2b, hk, hcnt, hjn, hjr, hgf, hk31, hc31, hlt,
+                hd30, hcd, hd2, hbuf, hzb, hzo, hzx, hz0, hjpos, suf, hb2, inv2))
+        case S2{}:
+          PS.s2_step(f, k, cnt, jn, count, rr, m0, base, x, a, v, m, klb, kex,
+            kg, d, hd, hk, hb, inv,
+            b => w => hd3b => inv3 => hb3 =>
+              PS.sort_gen(f, S3{}, k, cnt, count, jn, rr, m0, base, x, b, w, m,
+                klb, v, kg, d, hd3b, hk, hcnt, hjn, hjr, hgf, hk31, hc31, hlt,
+                hd30, hcd, hd2, hbuf, hzb, hzo, hzx, hz0, hjpos, suf, hb3, inv3))
+        case S3{}:
+          PS.s3_step(f, k, cnt, jn, count, rr, m0, base, x, a, v, m, klb, kex,
+            kg, d, hd, hk, hb, inv,
+            b => w => hd4b => inv4 => hb4 =>
+              PS.sort_gen(f, S4{}, k, cnt, count, jn, rr, m0, base, x, b, w, m,
+                klb, kex, v, d, hd4b, hk, hcnt, hjn, hjr, hgf, hk31, hc31, hlt,
+                hd30, hcd, hd2, hbuf, hzb, hzo, hzx, hz0, hjpos, suf, hb4, inv4))
+        case S4{}:
+          +ekn : {U32.to_nat(k) == jn : Nat} =
+            Equal.trans(Nat, U32.to_nat(k), U32.to_nat(U32.from_nat(jn)), jn,
+              Equal.cong(U32, Nat, U32.to_nat, k, U32.from_nat(jn), hk),
+              FT.FT.u32_to_nat_from_nat(d, jn, hlt,
+                NatProof.Nat.is_le_lt_trans(jn, count, FT.FT.pow2(d), hjn, hcd)))
+          +ecn : {U32.to_nat(cnt) == count : Nat} =
+            Equal.trans(Nat, U32.to_nat(cnt), U32.to_nat(U32.from_nat(count)),
+              count,
+              Equal.cong(U32, Nat, U32.to_nat, cnt, U32.from_nat(count), hcnt),
+              FT.FT.u32_to_nat_from_nat(d, count, hlt, hcd))
+          +hnlt : {Nat.is_lt(U32.to_nat(k), U32.to_nat(cnt)) == True{} : Bool} =
+            Equal.trans(Bool, Nat.is_lt(U32.to_nat(k), U32.to_nat(cnt)),
+              U32.is_lt(k, cnt), True{},
+              Equal.sym(Bool, U32.is_lt(k, cnt),
+                Nat.is_lt(U32.to_nat(k), U32.to_nat(cnt)),
+                FU.FU.u32_is_lt_nat(k, cnt)),
+              TW.TW.u32_not_ge_lt(k, cnt, hgf))
+          +hjlt : {Nat.is_lt(jn, count) == True{} : Bool} =
+            Equal.trans(Bool, Nat.is_lt(jn, count),
+              Nat.is_lt(U32.to_nat(k), U32.to_nat(cnt)), True{},
+              Equal.trans(Bool, Nat.is_lt(jn, count),
+                Nat.is_lt(jn, U32.to_nat(cnt)),
+                Nat.is_lt(U32.to_nat(k), U32.to_nat(cnt)),
+                Equal.cong(Nat, Bool, z => Nat.is_lt(jn, z), count,
+                  U32.to_nat(cnt), Equal.sym(Nat, U32.to_nat(cnt), count, ecn)),
+                Equal.cong(Nat, Bool, z => Nat.is_lt(z, U32.to_nat(cnt)), jn,
+                  U32.to_nat(k), Equal.sym(Nat, U32.to_nat(k), jn, ekn))),
+              hnlt)
+          +hrr : {Nat.is_lt(0n, rr) == True{} : Bool} =
+            PS.kpos(jn, rr, count, hjr, hjlt)
+          PS.s4_step(f, k, cnt, jn, count, rr, m0, base, x, a, v, m, klb, kex,
+            kg, d, hd, hk, hcnt, hjn, hgf, hk31, hc31, hlt, hd30, hcd, hd2,
+            hbuf, hzb, hzo, hzx, hz0, hjpos, hrr, suf,
+            U32.is_ge(U32.inc(k), cnt), {==}, hb, inv,
+            b => nw => mm => hd0 => inv0 => suf0 => hk2 => hc0 => hk31n =>
+            hb0 => hgf2 =>
+              +hjr2 : {Nat.add(Nat.add(1n, jn), PS.kpred(rr)) == count : Nat} =
+                PS.kjsucc(jn, rr, count, hjr, hrr)
+              +hjpos2 : {Nat.is_lt(0n, Nat.add(1n, jn)) == True{} : Bool} =
+                {==}
+              PS.sort_gen(f, S0{}, U32.inc(k), cnt, count, Nat.add(1n, jn),
+                PS.kpred(rr), m0, base, x, b, nw, mm, 0, 0, 0, d, hd0, hk2, hcnt,
+                hc0, hjr2, hgf2, hk31n, hc31, hlt, hd30, hcd, hd2, hbuf, hzb,
+                hzo, hzx, hz0, hjpos2, suf0, hb0, inv0))
+        case S9{}:
+          PS.sort_s9(1n+f, k, cnt, count, jn, rr, m0, base, x, a, v, m, hb, inv)
