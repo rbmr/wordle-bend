@@ -7886,3 +7886,53 @@ def CL.sub1_le(+a: Nat, +b: Nat, +d: Nat,
           +h2 : {Nat.is_le(Nat.add(a, dp), Nat.add(bp, 1n)) == True{} : Bool} =
             NatProof.Nat.is_le_succ_inv(Nat.add(a, dp), Nat.add(bp, 1n), h1)
           CL.sub1_le(a, bp, dp, h2)
+
+# `a <= b` false gives `b < a`.
+def CL.lt_of_le_false(a: Nat, b: Nat,
+    +e: {Nat.is_le(a, b) == False{} : Bool}) ->
+  {Nat.is_lt(b, a) == True{} : Bool}:
+  match a b:
+    case 0n _:
+      Empty.absurd({Nat.is_lt(b, 0n) == True{} : Bool},
+        Logic.Proof.true_ne_false(
+          Equal.trans(Bool, True{}, Nat.is_le(0n, b), False{},
+            Equal.sym(Bool, Nat.is_le(0n, b), True{},
+              NatProof.Nat.is_le_zero_l(b)), e)))
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      CL.lt_of_le_false(ap, bp, e)
+
+# `a < b` gives `a + 1 <= b`.
+def CL.le_succ_of_lt(+a: Nat, +b: Nat,
+    +h: {Nat.is_lt(a, b) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(a, 1n), b) == True{} : Bool}:
+  match a b:
+    case 0n 0n:
+      Empty.absurd({Nat.is_le(Nat.add(0n, 1n), 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 0n 1n+bp:
+      NatProof.Nat.is_le_zero_l(bp)
+    case 1n+ap 0n:
+      Empty.absurd({Nat.is_le(Nat.add(1n+ap, 1n), 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      CL.le_succ_of_lt(ap, bp, h)
+
+# The first level of the class sum already gives `m - k`.
+def CL.A_ge_sub(+k: Nat, +m: Nat) ->
+  {Nat.is_le(Nat.sub(m, k), CL.A(k, m)) == True{} : Bool}:
+  +hsplit : {CL.A(k, m) == Nat.add(Nat.sub(m, k),
+     CL.asum(k, m, 1n, Nat.add(m, 23n), Nat.mul(k, k))) : Nat} =
+    CL.A_split(k, m)
+  +AS : Nat = CL.asum(k, m, 1n, Nat.add(m, 23n), Nat.mul(k, k))
+  +h1 : {Nat.is_le(Nat.sub(m, k), Nat.add(AS, Nat.sub(m, k))) == True{} : Bool} =
+    NatProof.Nat.is_le_add_self_l(AS, Nat.sub(m, k))
+  +h2 : {Nat.is_le(Nat.sub(m, k), Nat.add(Nat.sub(m, k), AS))
+         == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(Nat.sub(m, k), Nat.add(AS, Nat.sub(m, k)),
+      Nat.add(Nat.sub(m, k), AS),
+      NatProof.NatPrf.add_comm(AS, Nat.sub(m, k)), h1)
+  NatProof.Nat.is_le_eq_r(Nat.sub(m, k), Nat.add(Nat.sub(m, k), AS),
+    CL.A(k, m),
+    Equal.sym(Nat, CL.A(k, m), Nat.add(Nat.sub(m, k), AS), hsplit), h2)
