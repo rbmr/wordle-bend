@@ -27,6 +27,10 @@ import ./lb_capacity_sound.bend as LBS
 import ./cover_list.bend as CoverList
 import ./fast_kup.bend as KU
 import ./fast_glue.bend as FG
+import ./fast_fb5.bend as FF5
+import ./fast_tbl.bend as FT
+import ../src/solve_fast.bend as SolveFast
+import ./groupsdistinct.bend as GD
 
 # ---------------------------------------------------------------------------
 # The pruned child list
@@ -978,11 +982,32 @@ def CL.ix_vals(+k: Nat, +n: Nat, +p: Nat,
 # (`LB.sizes_tot`), its per-class cost identity (`LB.cls_facts`) and its
 # width (`CL.pklen`), and the group partition with its class count
 # (`CB.partition`, `CB.len_split`, `KU.groups_le_classes`) and per-class
-# valid children (`Cover.GroupKid`). What remains for `CL.fmin_lb` is the
-# class-count arithmetic that turns `classes(g, S) <= k` into
-# `#classes <= k - (1 if g in S else 0)`, which needs
-# `feedback(g, g)` to be the all-green pattern and the all-green pattern to
-# force the words equal.
+# valid children (`Cover.GroupKid`).
+#
+# The numeric half is `CL.fmin_le_mx`, `CL.fmin_le_omx` and `CL.fmin_le_self`
+# above; the class-count half is `CL.group_count` below. The tree induction
+# still needs, in this order:
+#
+# 1. `Nat.is_le` arithmetic turning `1 + #groups <= classes(g,S) <= K` into
+#    `#groups <= K - 1` (`Nat.is_le_succ_inv` twice, plus `1 <= K`);
+# 2. per-class candidate facts: `Cover.all_subseq_nil` gives every class of
+#    `Groups.groups_build(g,S,Nil)` as a `Cover.Subseq` of `S`, hence
+#    `KU.word_subset_of_subseq` for `CL.gb_subset`, and a new lemma
+#    `maxMult(ws) <= maxMult(S)` along a subsequence for `nd` (the twin of
+#    `LB.maxMult_keep` for the group split);
+# 3. `Cover.GroupKids` from the node's validity (`proofs/cover_kids.bend`),
+#    then the per-class sum: sum over the groups of `Tree.cost(child, ws)` is
+#    `GC.Total(kids, groups) = NodeCost.kid_sum(g,kids,S)` (`GC.groups_build_total`),
+#    and each `Tree.cost(child,ws) >= fmin(|ws|, k, k)` is the induction
+#    hypothesis, so `CL.msum(k, sizes) <= kid_sum`;
+# 4. `CL.fmin_lb` itself, in the `LBS.CapT`/`LBS.KidVal` style but parameterized
+#    by the guess list, with the root at `kr` and every child at `k`.
+#
+# The five-letter hypotheses the engine has (every candidate and every guess
+# of `G` is a five-letter word) are what makes `CL.group_count` apply: they
+# are carried as `KU.all_len5(S)` and `SolveFast.is_len5(g)`. Without them the
+# count can fail, since `feedback(g, w)` is all green for a longer `w` that
+# starts with `g` and then shares the guess's winning class.
 
 # ---------------------------------------------------------------------------
 # The partition arithmetic of the model
@@ -1456,3 +1481,596 @@ def CL.omx_le_part(+xs: +List<Nat>, +n: Nat, +jp: Nat, +p: Nat,
               Nat.add(CL.ix(Nat.add(1n, pp), xs),
                 CL.mx(xs, Nat.sub(1n+np, Nat.add(1n, pp)), jp)),
               Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest)), h1, h2))
+
+# ---------------------------------------------------------------------------
+# The model's node bound is below a concrete class partition
+# ---------------------------------------------------------------------------
+#
+# `CL.fmin(n, K, k)` is a minimum over the class-bounded model, so it lies
+# below the cost of any concrete class partition of a node's candidates: `n`
+# guesses plus `fmin(p, k, k)` for each class of size `p`. Three shapes cover
+# a node:
+# - `CL.fmin_le_mx`: the guess is in the list, the classes of the other
+#   candidates are a positive partition of `n-1` with at most `K-1` parts;
+# - `CL.fmin_le_omx`: the guess is outside the list, the classes are a proper
+#   partition of `n` with at most `K` parts;
+# - `CL.fmin_le_self`: one class holds every candidate, and the model's
+#   one-class term `n + base(n, k)` covers it.
+
+# All parts of a list are below `n`.
+def CL.all_lt(+ps: +List<Nat>, +n: Nat) -> Bool:
+  match ps:
+    case Nil{}:
+      True{}
+    case Con{p, t}:
+      Bool.and(Nat.is_lt(p, n), CL.all_lt(t, n))
+
+# The model's values of a list of class sizes.
+def CL.msum(+k: Nat, +ps: +List<Nat>) -> Nat:
+  match ps:
+    case Nil{}:
+      0n
+    case Con{p, t}:
+      Nat.add(CL.fmin(p, k, k), CL.msum(k, t))
+
+# Below the table's length the table value is the model value.
+def CL.msum_ixs(+k: Nat, +n: Nat, +ps: +List<Nat>,
+    +hlt: {CL.all_lt(ps, n) == True{} : Bool}) ->
+  {CL.msum(k, ps) == CL.ixs(CL.vals(k, n), ps) : Nat}:
+  match ps:
+    case Nil{}:
+      {==}
+    case Con{p, t}:
+      +hp : {Nat.is_lt(p, n) == True{} : Bool} =
+        Logic.Proof.and_true_l(Nat.is_lt(p, n), CL.all_lt(t, n), hlt)
+      +ht : {CL.all_lt(t, n) == True{} : Bool} =
+        Logic.Proof.and_true_r(Nat.is_lt(p, n), CL.all_lt(t, n), hlt)
+      +eh : {CL.fmin(p, k, k) == CL.ix(p, CL.vals(k, n)) : Nat} =
+        Equal.sym(Nat, CL.ix(p, CL.vals(k, n)), CL.fmin(p, k, k),
+          CL.ix_vals(k, n, p, hp))
+      +et : {CL.msum(k, t) == CL.ixs(CL.vals(k, n), t) : Nat} =
+        CL.msum_ixs(k, n, t, ht)
+      +e1 : {Nat.add(CL.fmin(p, k, k), CL.msum(k, t))
+             == Nat.add(CL.ix(p, CL.vals(k, n)), CL.msum(k, t)) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(z, CL.msum(k, t)),
+          CL.fmin(p, k, k), CL.ix(p, CL.vals(k, n)), eh)
+      +e2 : {Nat.add(CL.ix(p, CL.vals(k, n)), CL.msum(k, t))
+             == Nat.add(CL.ix(p, CL.vals(k, n)), CL.ixs(CL.vals(k, n), t)) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(CL.ix(p, CL.vals(k, n)), z),
+          CL.msum(k, t), CL.ixs(CL.vals(k, n), t), et)
+      Equal.trans(Nat, CL.msum(k, p <> t),
+        Nat.add(CL.ix(p, CL.vals(k, n)), CL.msum(k, t)),
+        CL.ixs(CL.vals(k, n), p <> t), e1, e2)
+
+# A minimum equals its first argument when that is the smaller one.
+def CL.min_eq_l(a: Nat, b: Nat,
+    +h: {Nat.is_le(a, b) == True{} : Bool}) ->
+  {Nat.min(a, b) == a : Nat}:
+  match a b:
+    case 0n _:
+      {==}
+    case 1n+ap 0n:
+      Empty.absurd({Nat.min(1n+ap, 0n) == 1n+ap : Nat},
+        Logic.Proof.false_ne_true(h))
+    case 1n+ap 1n+bp:
+      Equal.cong(Nat, Nat, z => 1n+z, Nat.min(ap, bp), ap,
+        CL.min_eq_l(ap, bp, h))
+
+# The model's value at `k` classes equals the node entry: the one-class term
+# `n + base(n, k)` never undercuts `base(n, k)`.
+def CL.fmin_self(+k: Nat, +n: Nat) ->
+  {CL.fmin(n, k, k) == CL.base(CL.vals(k, n), n, k) : Nat}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+np:
+      +vs : +List<Nat> = CL.vals(k, 1n+np)
+      +b : Nat = CL.base(vs, 1n+np, k)
+      +h : {Nat.is_le(b, Nat.add(1n+np, b)) == True{} : Bool} =
+        NatProof.Nat.is_le_add_self_l(1n+np, b)
+      Equal.trans(Nat, CL.fmin(1n+np, k, k),
+        Nat.min(b, Nat.add(1n+np, b)), b,
+        {==}, CL.min_eq_l(b, Nat.add(1n+np, b), h))
+
+# One class holding every candidate: the one-class term covers the node.
+def CL.fmin_le_self(+k: Nat, +K: Nat, +n: Nat) ->
+  {Nat.is_le(CL.fmin(n, K, k), Nat.add(n, CL.fmin(n, k, k))) == True{} : Bool}:
+  match n:
+    case 0n:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n+np:
+      +vs : +List<Nat> = CL.vals(k, 1n+np)
+      +h : {Nat.is_le(CL.fmin(1n+np, K, k),
+                      Nat.add(1n+np, CL.base(vs, 1n+np, k))) == True{} : Bool} =
+        CL.min_le_r(CL.base(vs, 1n+np, K),
+          Nat.add(1n+np, CL.base(vs, 1n+np, k)))
+      +e : {Nat.add(1n+np, CL.base(vs, 1n+np, k))
+            == Nat.add(1n+np, CL.fmin(1n+np, k, k)) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(1n+np, z),
+          CL.base(vs, 1n+np, k), CL.fmin(1n+np, k, k),
+          Equal.sym(Nat, CL.fmin(1n+np, k, k), CL.base(vs, 1n+np, k),
+            CL.fmin_self(k, 1n+np)))
+      NatProof.Nat.is_le_eq_r(CL.fmin(1n+np, K, k),
+        Nat.add(1n+np, CL.base(vs, 1n+np, k)),
+        Nat.add(1n+np, CL.fmin(1n+np, k, k)), e, h)
+
+# The guess is in the list: the classes of the other candidates are a positive
+# partition of `n-1` into at most `K-1` classes, all below `n`.
+def CL.fmin_le_mx(+k: Nat, +kp: Nat, +p: Nat, +rest: +List<Nat>,
+    +hpos: {CL.all_pos(p <> rest) == True{} : Bool},
+    +hlen: {Nat.is_le(Nat.add(1n, List.length(&2, Nat, rest)), kp) == True{} : Bool},
+    +hlt: {CL.all_lt(p <> rest,
+             1n+ (Nat.add(p, CB.CB.sum(rest)))) == True{} : Bool}) ->
+  {Nat.is_le(CL.fmin(1n+ (Nat.add(p, CB.CB.sum(rest))), 1n+kp, k),
+             Nat.add(1n+ (Nat.add(p, CB.CB.sum(rest))),
+               CL.msum(k, p <> rest))) == True{} : Bool}:
+  +np : Nat = Nat.add(p, CB.CB.sum(rest))
+  +xs : +List<Nat> = CL.vals(k, 1n+np)
+  +h1 : {Nat.is_le(CL.fmin(1n+np, 1n+kp, k),
+                   CL.base(xs, 1n+np, 1n+kp)) == True{} : Bool} =
+    CL.min_le_l(CL.base(xs, 1n+np, 1n+kp),
+      Nat.add(1n+np, CL.base(xs, 1n+np, k)))
+  +h2 : {Nat.is_le(CL.base(xs, 1n+np, 1n+kp),
+                   Nat.add(1n+np, CL.mx(xs, np, kp))) == True{} : Bool} =
+    CL.min_le_l(Nat.add(1n+np, CL.mx(xs, np, kp)),
+      Nat.add(1n+np, CL.omx(xs, 1n+np, 1n+kp)))
+  +h3 : {Nat.is_le(CL.mx(xs, np, kp), CL.ixs(xs, p <> rest)) == True{} : Bool} =
+    CL.mx_le_ixs(xs, p, rest, kp, hpos, hlen)
+  +h4 : {Nat.is_le(CL.mx(xs, np, kp), CL.msum(k, p <> rest)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(CL.mx(xs, np, kp), CL.ixs(xs, p <> rest),
+      CL.msum(k, p <> rest),
+      Equal.sym(Nat, CL.msum(k, p <> rest), CL.ixs(xs, p <> rest),
+        CL.msum_ixs(k, 1n+np, p <> rest, hlt)),
+      h3)
+  +h5 : {Nat.is_le(Nat.add(1n+np, CL.mx(xs, np, kp)),
+                   Nat.add(1n+np, CL.msum(k, p <> rest))) == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(CL.mx(xs, np, kp), CL.msum(k, p <> rest),
+      1n+np, h4)
+  NatProof.Nat.is_le_trans(CL.fmin(1n+np, 1n+kp, k),
+    Nat.add(1n+np, CL.mx(xs, np, kp)),
+    Nat.add(1n+np, CL.msum(k, p <> rest)),
+    NatProof.Nat.is_le_trans(CL.fmin(1n+np, 1n+kp, k),
+      CL.base(xs, 1n+np, 1n+kp),
+      Nat.add(1n+np, CL.mx(xs, np, kp)), h1, h2),
+    h5)
+
+# The guess is outside the list: the classes are a proper partition of the
+# node's candidates into at most `K` classes, all below their count, at least
+# two of them.
+def CL.fmin_le_omx(+k: Nat, +kp: Nat, +pp: Nat, +rest: +List<Nat>,
+    +hpos: {CL.all_pos((1n+pp) <> rest) == True{} : Bool},
+    +hlen: {Nat.is_le(List.length(&2, Nat, rest), kp) == True{} : Bool},
+    +hs: {Nat.is_le(1n, CB.CB.sum(rest)) == True{} : Bool},
+    +hlt: {CL.all_lt((1n+pp) <> rest,
+             Nat.add(1n+pp, CB.CB.sum(rest))) == True{} : Bool}) ->
+  {Nat.is_le(CL.fmin(Nat.add(1n+pp, CB.CB.sum(rest)), 1n+kp, k),
+             Nat.add(Nat.add(1n+pp, CB.CB.sum(rest)),
+               CL.msum(k, (1n+pp) <> rest))) == True{} : Bool}:
+  +s : Nat = CB.CB.sum(rest)
+  +n : Nat = Nat.add(1n+pp, s)
+  +xs : +List<Nat> = CL.vals(k, n)
+  +hl1 : {Nat.is_le(Nat.add(1n+pp, 1n), Nat.add(1n+pp, s)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(1n, s, 1n+pp, hs)
+  +ec2 : {Nat.add(1n, 1n+pp) == Nat.add(1n+pp, 1n) : Nat} =
+    NatProof.NatPrf.add_comm(1n, 1n+pp)
+  +hl2 : {Nat.is_le(Nat.add(1n, 1n+pp), Nat.add(1n+pp, s)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(1n+pp, s), Nat.add(1n+pp, 1n),
+      Nat.add(1n, 1n+pp),
+      Equal.sym(Nat, Nat.add(1n, 1n+pp), Nat.add(1n+pp, 1n), ec2), hl1)
+  +hltp : {Nat.is_lt(1n+pp, n) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(1n+pp, Nat.add(1n, 1n+pp), n,
+      NatProof.Nat.is_lt_succ_self(1n+pp), hl2)
+  +h1 : {Nat.is_le(CL.fmin(n, 1n+kp, k), CL.base(xs, n, 1n+kp))
+         == True{} : Bool} =
+    CL.min_le_l(CL.base(xs, n, 1n+kp), Nat.add(n, CL.base(xs, n, k)))
+  +h2 : {Nat.is_le(CL.base(xs, n, 1n+kp),
+                   Nat.add(n, CL.omx(xs, n, 1n+kp))) == True{} : Bool} =
+    CL.min_le_r(Nat.add(n, CL.mx(xs, Nat.add(pp, s), kp)),
+      Nat.add(n, CL.omx(xs, n, 1n+kp)))
+  +h3 : {Nat.is_le(CL.omx(xs, n, 1n+kp),
+                   Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest))) == True{} : Bool} =
+    CL.omx_le_part(xs, n, kp, 1n+pp, rest, hpos, {==}, hltp, hlen)
+  +eh : {CL.ix(1n+pp, xs) == CL.fmin(1n+pp, k, k) : Nat} =
+    CL.ix_vals(k, n, 1n+pp, hltp)
+  +et : {CL.ixs(xs, rest) == CL.msum(k, rest) : Nat} =
+    Equal.sym(Nat, CL.msum(k, rest), CL.ixs(xs, rest),
+      CL.msum_ixs(k, n, rest,
+        Logic.Proof.and_true_r(Nat.is_lt(1n+pp, n), CL.all_lt(rest, n), hlt)))
+  +e1 : {Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest))
+         == Nat.add(CL.fmin(1n+pp, k, k), CL.ixs(xs, rest)) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, CL.ixs(xs, rest)),
+      CL.ix(1n+pp, xs), CL.fmin(1n+pp, k, k), eh)
+  +e2 : {Nat.add(CL.fmin(1n+pp, k, k), CL.ixs(xs, rest))
+         == CL.msum(k, (1n+pp) <> rest) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(CL.fmin(1n+pp, k, k), z),
+      CL.ixs(xs, rest), CL.msum(k, rest), et)
+  +h4 : {Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest))
+         == CL.msum(k, (1n+pp) <> rest) : Nat} =
+    Equal.trans(Nat, Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest)),
+      Nat.add(CL.fmin(1n+pp, k, k), CL.ixs(xs, rest)),
+      CL.msum(k, (1n+pp) <> rest), e1, e2)
+  +h5 : {Nat.is_le(CL.omx(xs, n, 1n+kp),
+                   CL.msum(k, (1n+pp) <> rest)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(CL.omx(xs, n, 1n+kp),
+      Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest)),
+      CL.msum(k, (1n+pp) <> rest), h4, h3)
+  +h6 : {Nat.is_le(Nat.add(n, CL.omx(xs, n, 1n+kp)),
+                   Nat.add(n, CL.msum(k, (1n+pp) <> rest))) == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(CL.omx(xs, n, 1n+kp),
+      CL.msum(k, (1n+pp) <> rest), n, h5)
+  NatProof.Nat.is_le_trans(CL.fmin(n, 1n+kp, k),
+    Nat.add(n, CL.omx(xs, n, 1n+kp)),
+    Nat.add(n, CL.msum(k, (1n+pp) <> rest)),
+    NatProof.Nat.is_le_trans(CL.fmin(n, 1n+kp, k), CL.base(xs, n, 1n+kp),
+      Nat.add(n, CL.omx(xs, n, 1n+kp)), h1, h2),
+    h6)
+
+# ---------------------------------------------------------------------------
+# The winning class and the class count
+# ---------------------------------------------------------------------------
+#
+# A guess inside the candidate list keeps the win as one of its classes, so the
+# other classes number at most one less than the guess's class count. That
+# needs the winning feedback (all green) to be produced by the guess alone,
+# which holds for five-letter words: `CL.all_green_word_eq` reads the all-green
+# test of `Feedback.feedback` as `Feedback.word_eq`, through the packed
+# five-letter encoder. `CL.agf` says no feedback of a list is all green;
+# `CL.agf_ga`/`CL.agf_gb` carry it through `Groups.group_add` and
+# `Groups.groups_build` (which only add feedbacks of words that differ from the
+# guess), and `CL.mem_fb_ag_false` then rules out the all-green feedback in the
+# built list. `CL.group_count` adds that feedback to the built classes and
+# applies the duplicate-free pigeonhole `KU.nodup_fb_len_le`.
+
+# All-green feedback means the words are equal, for five-letter words.
+def CL.all_green_word_eq(+g: +List<Nat>, +w: +List<Nat>,
+    +hg: {SolveFast.is_len5(g) == True{} : Bool},
+    +hw: {SolveFast.is_len5(w) == True{} : Bool}) ->
+  {FF5.FF5.all_green(Feedback.feedback(g, w)) == Feedback.word_eq(g, w) : Bool}:
+  FT.FT.is_len5_elim(
+    {FF5.FF5.all_green(Feedback.feedback(g, w)) == Feedback.word_eq(g, w) : Bool},
+    g, hg,
+    +g0 => +g1 => +g2 => +g3 => +g4 => eg =>
+      FT.FT.is_len5_elim(
+        {FF5.FF5.all_green(Feedback.feedback(g, w)) == Feedback.word_eq(g, w) : Bool},
+        w, hw,
+        +a0 => +a1 => +a2 => +a3 => +a4 => ew =>
+          %Equal.sym(+List<Nat>, g,
+             g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))), eg) :
+            {FF5.FF5.all_green(Feedback.feedback(_, w)) == Feedback.word_eq(_, w)
+             : Bool}
+          %Equal.sym(+List<Nat>, w,
+             a0 <> (a1 <> (a2 <> (a3 <> (a4 <> Nil{})))), ew) :
+            {FF5.FF5.all_green(Feedback.feedback(
+               g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))), _))
+             == Feedback.word_eq(
+               g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{})))), _) : Bool}
+          +gw : +List<Nat> = g0 <> (g1 <> (g2 <> (g3 <> (g4 <> Nil{}))))
+          +aw : +List<Nat> = a0 <> (a1 <> (a2 <> (a3 <> (a4 <> Nil{}))))
+          +fb : +List<Feedback.Color> = Feedback.feedback(gw, aw)
+          +g5 : +List<Feedback.Color> = Feedback.Green{} <> (Feedback.Green{}
+                 <> (Feedback.Green{} <> (Feedback.Green{}
+                 <> (Feedback.Green{} <> Nil{}))))
+          +h5 : {FF5.FF5.is_fb5(fb) == True{} : Bool} =
+            FF5.FF5.feedback_len5(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4)
+          +e1 : {FF5.FF5.all_green(fb) == Feedback.feedback_eq(fb, g5) : Bool} =
+            FF5.FF5.all_green_fb5_iff(fb, h5)
+          +e2 : {Feedback.feedback_eq(fb, g5)
+                 == U32.is_eq(FF5.FF5.encode_fb5_list(fb),
+                              FF5.FF5.encode_fb5_list(g5)) : Bool} =
+            Equal.sym(Bool,
+              U32.is_eq(FF5.FF5.encode_fb5_list(fb), FF5.FF5.encode_fb5_list(g5)),
+              Feedback.feedback_eq(fb, g5),
+              FF5.FF5.code_eq_iff_fb_eq(fb, g5, h5, {==}))
+          +ec : {FF5.FF5.encode_fb5_list(fb)
+                 == SolveFast.feedback_code5(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4)
+                 : U32} =
+            Equal.sym(U32,
+              SolveFast.feedback_code5(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4),
+              FF5.FF5.encode_fb5_list(fb),
+              FF5.FF5.feedback_code5_eq(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4))
+          +eg5 : {FF5.FF5.encode_fb5_list(g5) == 682 : U32} = {==}
+          +e3 : {U32.is_eq(FF5.FF5.encode_fb5_list(fb),
+                           FF5.FF5.encode_fb5_list(g5))
+                 == U32.is_eq(
+                      SolveFast.feedback_code5(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4),
+                      682) : Bool} =
+            Equal.trans(Bool,
+              U32.is_eq(FF5.FF5.encode_fb5_list(fb), FF5.FF5.encode_fb5_list(g5)),
+              U32.is_eq(
+                SolveFast.feedback_code5(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4),
+                FF5.FF5.encode_fb5_list(g5)),
+              U32.is_eq(
+                SolveFast.feedback_code5(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4),
+                682),
+              Equal.cong(U32, Bool,
+                u => U32.is_eq(u, FF5.FF5.encode_fb5_list(g5)),
+                FF5.FF5.encode_fb5_list(fb),
+                SolveFast.feedback_code5(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4),
+                ec),
+              Equal.cong(U32, Bool,
+                u => U32.is_eq(
+                  SolveFast.feedback_code5(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4),
+                  u),
+                FF5.FF5.encode_fb5_list(g5), 682, eg5))
+          +e4 : {U32.is_eq(
+                   SolveFast.feedback_code5(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4),
+                   682)
+                 == Feedback.word_eq(gw, aw) : Bool} =
+            FF5.FF5.code5_is_682_eq(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4)
+          Equal.trans(Bool, FF5.FF5.all_green(fb), Feedback.feedback_eq(fb, g5),
+            Feedback.word_eq(gw, aw), e1,
+            Equal.trans(Bool, Feedback.feedback_eq(fb, g5),
+              U32.is_eq(FF5.FF5.encode_fb5_list(fb), FF5.FF5.encode_fb5_list(g5)),
+              Feedback.word_eq(gw, aw), e2,
+              Equal.trans(Bool,
+                U32.is_eq(FF5.FF5.encode_fb5_list(fb), FF5.FF5.encode_fb5_list(g5)),
+                U32.is_eq(
+                  SolveFast.feedback_code5(g0, g1, g2, g3, g4, a0, a1, a2, a3, a4),
+                  682),
+                Feedback.word_eq(gw, aw), e3, e4)))))
+
+# A length-5 word passes the solver's structural five-letter test.
+def CL.is_len5_of_len(+w: +List<Nat>,
+    +h: {Nat.is_eq(List.length(&2, Nat, w), 5n) == True{} : Bool}) ->
+  {SolveFast.is_len5(w) == True{} : Bool}:
+  match w:
+    case Nil{}:
+      Empty.absurd({SolveFast.is_len5(Nil{}) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case Con{a0, t1}:
+      match t1:
+        case Nil{}:
+          Empty.absurd({SolveFast.is_len5(a0 <> Nil{}) == True{} : Bool},
+            Logic.Proof.false_ne_true(h))
+        case Con{a1, t2}:
+          match t2:
+            case Nil{}:
+              Empty.absurd(
+                {SolveFast.is_len5(a0 <> (a1 <> Nil{})) == True{} : Bool},
+                Logic.Proof.false_ne_true(h))
+            case Con{a2, t3}:
+              match t3:
+                case Nil{}:
+                  Empty.absurd(
+                    {SolveFast.is_len5(a0 <> (a1 <> (a2 <> Nil{}))) == True{} : Bool},
+                    Logic.Proof.false_ne_true(h))
+                case Con{a3, t4}:
+                  match t4:
+                    case Nil{}:
+                      Empty.absurd(
+                        {SolveFast.is_len5(
+                           a0 <> (a1 <> (a2 <> (a3 <> Nil{})))) == True{} : Bool},
+                        Logic.Proof.false_ne_true(h))
+                    case Con{a4, t5}:
+                      match t5:
+                        case Nil{}:
+                          {==}
+                        case Con{a5, t6}:
+                          Empty.absurd(
+                            {SolveFast.is_len5(
+                               a0 <> (a1 <> (a2 <> (a3 <> (a4 <> (a5 <> t6))))))
+                             == True{} : Bool},
+                            Logic.Proof.false_ne_true(h))
+
+# A boolean that is not true is false.
+def CL.false_of_not(b: Bool, +h: {Bool.not(b) == True{} : Bool}) ->
+  {b == False{} : Bool}:
+  match b:
+    case True{}:
+      Empty.absurd({True{} == False{} : Bool}, Logic.Proof.false_ne_true(h))
+    case False{}:
+      {==}
+
+# Every feedback of a list is not all-green.
+def CL.agf(+fbs: +List<+List<Feedback.Color>>) -> Bool:
+  match fbs:
+    case Nil{}:
+      True{}
+    case Con{f, t}:
+      Bool.and(Bool.not(FF5.FF5.all_green(f)), CL.agf(t))
+
+# Two equal feedbacks have equal all-green tests, so an all-green one cannot
+# equal a not-all-green one.
+def CL.ag_contra(+x: +List<Feedback.Color>, +y: +List<Feedback.Color>,
+    +hx: {FF5.FF5.all_green(x) == True{} : Bool},
+    +hy: {FF5.FF5.all_green(y) == False{} : Bool},
+    +e: {Feedback.feedback_eq(x, y) == True{} : Bool}) -> Empty:
+  +ee : {x == y : +List<Feedback.Color>} = KU.KU.feedback_eq_true(x, y, e)
+  +ec : {FF5.FF5.all_green(x) == FF5.FF5.all_green(y) : Bool} =
+    Equal.cong(+List<Feedback.Color>, Bool, z => FF5.FF5.all_green(z), x, y, ee)
+  +hy2 : {FF5.FF5.all_green(y) == True{} : Bool} =
+    Equal.trans(Bool, FF5.FF5.all_green(y), FF5.FF5.all_green(x), True{},
+      Equal.sym(Bool, FF5.FF5.all_green(x), FF5.FF5.all_green(y), ec), hx)
+  Logic.Proof.false_ne_true(
+    Equal.trans(Bool, False{}, FF5.FF5.all_green(y), True{},
+      Equal.sym(Bool, FF5.FF5.all_green(y), False{}, hy), hy2))
+
+# An all-green feedback is not in a list whose feedbacks are all not green.
+def CL.mem_fb_ag_false(+x: +List<Feedback.Color>,
+    +ys: +List<+List<Feedback.Color>>,
+    +hx: {FF5.FF5.all_green(x) == True{} : Bool},
+    +ha: {CL.agf(ys) == True{} : Bool}) ->
+  {KU.KU.mem_fb(x, ys) == False{} : Bool}:
+  match ys:
+    case Nil{}:
+      {==}
+    case Con{f, t}:
+      +hnf : {FF5.FF5.all_green(f) == False{} : Bool} =
+        CL.false_of_not(FF5.FF5.all_green(f),
+          Logic.Proof.and_true_l(Bool.not(FF5.FF5.all_green(f)), CL.agf(t), ha))
+      +ht : {CL.agf(t) == True{} : Bool} =
+        Logic.Proof.and_true_r(Bool.not(FF5.FF5.all_green(f)), CL.agf(t), ha)
+      +he : {Feedback.feedback_eq(x, f) == False{} : Bool} =
+        CL.false_of_not(Feedback.feedback_eq(x, f),
+          CL.not_true(Feedback.feedback_eq(x, f),
+            q => CL.ag_contra(x, f, hx, hnf, q)))
+      +ht2 : {KU.KU.mem_fb(x, t) == False{} : Bool} =
+        CL.mem_fb_ag_false(x, t, hx, ht)
+      Equal.trans(Bool,
+        Bool.or(Feedback.feedback_eq(x, f), KU.KU.mem_fb(x, t)),
+        KU.KU.mem_fb(x, t), False{},
+        Equal.cong(Bool, Bool, z => Bool.or(z, KU.KU.mem_fb(x, t)),
+          Feedback.feedback_eq(x, f), False{}, he),
+        ht2)
+
+# `group_add` adds one more not-all-green feedback.
+def CL.agf_ga_go(+w: +List<Nat>, +fb: +List<Feedback.Color>,
+    +f: +List<Feedback.Color>, +ws: +List<+List<Nat>>,
+    +rest: +List<Groups.Group>, b: Bool,
+    +eb: {b == Feedback.feedback_eq(fb, f) : Bool},
+    +hfb: {FF5.FF5.all_green(fb) == False{} : Bool},
+    +ha: {CL.agf(KU.KU.group_fbs(Groups.Group{f, ws} <> rest)) == True{} : Bool},
+    +k: {CL.agf(KU.KU.group_fbs(Groups.group_add(w, fb, rest)))
+         == True{} : Bool}) ->
+  {CL.agf(KU.KU.group_fbs(
+     Feedback.Bool.case(+List<Groups.Group>, b,
+       Groups.Group{f, List.append(&2, +List<Nat>, ws, w <> Nil{})} <> rest,
+       Groups.Group{f, ws} <> Groups.group_add(w, fb, rest)))) == True{} : Bool}:
+  match b:
+    case True{}:
+      ha
+    case False{}:
+      +hnt : {Bool.not(FF5.FF5.all_green(f)) == True{} : Bool} =
+        Logic.Proof.and_true_l(Bool.not(FF5.FF5.all_green(f)),
+          CL.agf(KU.KU.group_fbs(rest)), ha)
+      +ht : {CL.agf(KU.KU.group_fbs(rest)) == True{} : Bool} =
+        Logic.Proof.and_true_r(Bool.not(FF5.FF5.all_green(f)),
+          CL.agf(KU.KU.group_fbs(rest)), ha)
+      Logic.Proof.and_intro(Bool.not(FF5.FF5.all_green(f)),
+        CL.agf(KU.KU.group_fbs(Groups.group_add(w, fb, rest))), hnt, k)
+
+def CL.agf_ga(+w: +List<Nat>, +fb: +List<Feedback.Color>,
+    +gs: +List<Groups.Group>,
+    +hfb: {FF5.FF5.all_green(fb) == False{} : Bool},
+    +ha: {CL.agf(KU.KU.group_fbs(gs)) == True{} : Bool}) ->
+  {CL.agf(KU.KU.group_fbs(Groups.group_add(w, fb, gs))) == True{} : Bool}:
+  match gs:
+    case Nil{}:
+      Equal.cong(Bool, Bool, z => Bool.and(z, True{}),
+        Bool.not(FF5.FF5.all_green(fb)), True{},
+        CL.not_of_false(FF5.FF5.all_green(fb), hfb))
+    case Con{gp, rest}:
+      match gp:
+        case Groups.Group{f, ws}:
+          CL.agf_ga_go(w, fb, f, ws, rest, Feedback.feedback_eq(fb, f), {==},
+            hfb, ha,
+            CL.agf_ga(w, fb, rest, hfb,
+              Logic.Proof.and_true_r(Bool.not(FF5.FF5.all_green(f)),
+                CL.agf(KU.KU.group_fbs(rest)), ha)))
+
+# The feedbacks of `groups_build` are all not green.
+def CL.agf_gb_go(+g: +List<Nat>, +w: +List<Nat>, +t: +List<+List<Nat>>,
+    +acc: +List<Groups.Group>, b: Bool,
+    +eb: {b == Feedback.word_eq(g, w) : Bool},
+    +hg5: {SolveFast.is_len5(g) == True{} : Bool},
+    +hw5: {SolveFast.is_len5(w) == True{} : Bool},
+    +hacc: {CL.agf(KU.KU.group_fbs(acc)) == True{} : Bool},
+    k: @a: +List<Groups.Group> -> {CL.agf(KU.KU.group_fbs(a)) == True{} : Bool}
+       -> {CL.agf(KU.KU.group_fbs(Groups.groups_build(g, t, a))) == True{} : Bool}) ->
+  {CL.agf(KU.KU.group_fbs(
+     Feedback.Bool.case(+List<Groups.Group>, b,
+       Groups.groups_build(g, t, acc),
+       Groups.groups_build(g, t,
+         Groups.group_add(w, Feedback.feedback(g, w), acc))))) == True{} : Bool}:
+  match b:
+    case True{}:
+      k(acc, hacc)
+    case False{}:
+      +hwf : {Feedback.word_eq(g, w) == False{} : Bool} =
+        Equal.sym(Bool, False{}, Feedback.word_eq(g, w), eb)
+      +hag : {FF5.FF5.all_green(Feedback.feedback(g, w)) == False{} : Bool} =
+        Equal.trans(Bool, FF5.FF5.all_green(Feedback.feedback(g, w)),
+          Feedback.word_eq(g, w), False{},
+          CL.all_green_word_eq(g, w, hg5, hw5), hwf)
+      k(Groups.group_add(w, Feedback.feedback(g, w), acc),
+        CL.agf_ga(w, Feedback.feedback(g, w), acc, hag, hacc))
+
+def CL.agf_gb(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +acc: +List<Groups.Group>,
+    +hg5: {SolveFast.is_len5(g) == True{} : Bool},
+    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
+    +hacc: {CL.agf(KU.KU.group_fbs(acc)) == True{} : Bool}) ->
+  {CL.agf(KU.KU.group_fbs(Groups.groups_build(g, S, acc))) == True{} : Bool}:
+  match S:
+    case Nil{}:
+      hacc
+    case Con{w, t}:
+      +hl : {List.length(&2, Nat, w) == 5n : Nat} =
+        KU.KU.len5_of_mem(w, w <> t, hS5,
+          KU.KU.or_l(Feedback.word_eq(w, w), KU.KU.mem_word(w, t),
+            KU.KU.word_eq_refl(w)))
+      +hb : {Nat.is_eq(List.length(&2, Nat, w), 5n) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(List.length(&2, Nat, w), 5n),
+          Nat.is_eq(5n, 5n), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_eq(z, 5n),
+            List.length(&2, Nat, w), 5n, hl),
+          NatProof.NatPrf.is_eq_refl(5n))
+      +hw5 : {SolveFast.is_len5(w) == True{} : Bool} =
+        CL.is_len5_of_len(w, hb)
+      +ht5 : {KU.KU.all_len5(t) == True{} : Bool} =
+        Logic.Proof.and_true_r(Nat.is_eq(List.length(&2, Nat, w), 5n),
+          KU.KU.all_len5(t), hS5)
+      CL.agf_gb_go(g, w, t, acc, Feedback.word_eq(g, w), {==}, hg5, hw5, hacc,
+        a => q => CL.agf_gb(g, t, a, hg5, ht5, q))
+
+# The number of classes built from a list that contains the guess is at most
+# the guess's class count minus the winning class.
+def CL.group_count(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +hg5: {SolveFast.is_len5(g) == True{} : Bool},
+    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
+    +hm: {KU.KU.mem_word(g, S) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(1n, List.length(&2, Groups.Group,
+                  Groups.groups_build(g, S, Nil{}))), KU.KU.classes(g, S))
+   == True{} : Bool}:
+  +gs : +List<Groups.Group> = Groups.groups_build(g, S, Nil{})
+  +ha : {CL.agf(KU.KU.group_fbs(gs)) == True{} : Bool} =
+    CL.agf_gb(g, S, Nil{}, hg5, hS5, {==})
+  +hgg : {FF5.FF5.all_green(Feedback.feedback(g, g)) == True{} : Bool} =
+    Equal.trans(Bool, FF5.FF5.all_green(Feedback.feedback(g, g)),
+      Feedback.word_eq(g, g), True{},
+      CL.all_green_word_eq(g, g, hg5, hg5), KU.KU.word_eq_refl(g))
+  +hnm : {KU.KU.mem_fb(Feedback.feedback(g, g), KU.KU.group_fbs(gs))
+          == False{} : Bool} =
+    CL.mem_fb_ag_false(Feedback.feedback(g, g), KU.KU.group_fbs(gs), hgg, ha)
+  +hnd : {KU.KU.fb_nodup(KU.KU.group_fbs(gs)) == True{} : Bool} =
+    KU.KU.distinct_fb_nodup(gs, GD.GD.groups_build_distinct(g, S, Nil{}, Unit{}))
+  +hnd2 : {KU.KU.fb_nodup(Feedback.feedback(g, g) <> KU.KU.group_fbs(gs))
+           == True{} : Bool} =
+    Logic.Proof.and_intro(Bool.not(KU.KU.mem_fb(Feedback.feedback(g, g),
+        KU.KU.group_fbs(gs))), KU.KU.fb_nodup(KU.KU.group_fbs(gs)),
+      CL.not_of_false(KU.KU.mem_fb(Feedback.feedback(g, g), KU.KU.group_fbs(gs)),
+        hnm), hnd)
+  +hsub1 : {KU.KU.mem_fb(Feedback.feedback(g, g),
+              KU.KU.dedup_fb(KU.KU.map_fb(g, S))) == True{} : Bool} =
+    KU.KU.mem_dedup_of_mem(Feedback.feedback(g, g), KU.KU.map_fb(g, S),
+      KU.KU.mem_map_fb_of_mem(g, g, S, hm))
+  +hsub2 : {KU.KU.fb_subset(KU.KU.group_fbs(gs),
+              KU.KU.dedup_fb(KU.KU.map_fb(g, S))) == True{} : Bool} =
+    KU.KU.fb_subset_dedup_r(KU.KU.group_fbs(gs), KU.KU.map_fb(g, S),
+      KU.KU.groups_build_fbs_sub(g, S, Nil{}, KU.KU.map_fb(g, S),
+        KU.KU.fb_subset_refl(KU.KU.map_fb(g, S)), {==}))
+  +hsub : {KU.KU.fb_subset(Feedback.feedback(g, g) <> KU.KU.group_fbs(gs),
+             KU.KU.dedup_fb(KU.KU.map_fb(g, S))) == True{} : Bool} =
+    Logic.Proof.and_intro(
+      KU.KU.mem_fb(Feedback.feedback(g, g), KU.KU.dedup_fb(KU.KU.map_fb(g, S))),
+      KU.KU.fb_subset(KU.KU.group_fbs(gs), KU.KU.dedup_fb(KU.KU.map_fb(g, S))),
+      hsub1, hsub2)
+  +hle : {Nat.is_le(
+            List.length(&2, +List<Feedback.Color>,
+              Feedback.feedback(g, g) <> KU.KU.group_fbs(gs)),
+            List.length(&2, +List<Feedback.Color>,
+              KU.KU.dedup_fb(KU.KU.map_fb(g, S)))) == True{} : Bool} =
+    KU.KU.nodup_fb_len_le(Feedback.feedback(g, g) <> KU.KU.group_fbs(gs),
+      KU.KU.dedup_fb(KU.KU.map_fb(g, S)), hnd2, hsub)
+  +elen : {List.length(&2, +List<Feedback.Color>,
+                Feedback.feedback(g, g) <> KU.KU.group_fbs(gs))
+           == Nat.add(1n, List.length(&2, Groups.Group, gs)) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+      List.length(&2, +List<Feedback.Color>, KU.KU.group_fbs(gs)),
+      List.length(&2, Groups.Group, gs), KU.KU.group_fbs_len(gs))
+  NatProof.Nat.is_le_eq_l(
+    List.length(&2, +List<Feedback.Color>, KU.KU.dedup_fb(KU.KU.map_fb(g, S))),
+    List.length(&2, +List<Feedback.Color>,
+      Feedback.feedback(g, g) <> KU.KU.group_fbs(gs)),
+    Nat.add(1n, List.length(&2, Groups.Group, gs)),
+    elen, hle)
