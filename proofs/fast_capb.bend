@@ -1174,3 +1174,285 @@ def CL.mx_le_ixs(+xs: +List<Nat>, +p: Nat, +rest: +List<Nat>, +j: Nat,
                 CL.mx(xs, Nat.add(1n+pp, CB.CB.sum(rest)), 1n+(1n+pp2)),
                 CL.sm(xs, Nat.add(pp, CB.CB.sum(rest)), 1n+(1n+pp2), 1n),
                 Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest)), h1, h2)
+
+# ---------------------------------------------------------------------------
+# The outside-guess scan reaches every proper first part
+# ---------------------------------------------------------------------------
+#
+# `CL.omx_go` walks `p, p+1, ...` and takes the minimum: the term at an offset
+# `r` below the fuel is at least the scan's value. That gives the concrete
+# partition bound `CL.omx_le_part`: a proper partition whose first part is `p`
+# and whose remaining parts are `rest` costs at least the outside minimum.
+
+# `Nat.sub(a + b, a) = b`, by induction on `a`.
+def CL.sub_add_l(a: Nat, +b: Nat) ->
+  {Nat.sub(Nat.add(a, b), a) == b : Nat}:
+  match a:
+    case 0n:
+      LBS.LBS.sub_zero(b)
+    case 1n+ap:
+      CL.sub_add_l(ap, b)
+
+# The scan's minimum is below the term at any offset below its fuel.
+def CL.omx_go_le(+xs: +List<Nat>, +n: Nat, +j: Nat, +fuel: Nat, +p: Nat,
+    +r: Nat, +hr: {Nat.is_lt(r, fuel) == True{} : Bool}) ->
+  {Nat.is_le(CL.omx_go(xs, n, j, fuel, p),
+     Nat.add(CL.ix(Nat.add(p, r), xs),
+       CL.mx(xs, Nat.sub(n, Nat.add(p, r)), j))) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(CL.omx_go(xs, n, j, 0n, p),
+           Nat.add(CL.ix(Nat.add(p, r), xs),
+             CL.mx(xs, Nat.sub(n, Nat.add(p, r)), j))) == True{} : Bool},
+        NatProof.Nat.not_lt_zero(r, hr))
+    case 1n:
+      match r:
+        case 0n:
+          +e1 : {Nat.add(p, 0n) == p : Nat} = NatProof.NatPrf.add_zero(p)
+          +eix : {CL.ix(Nat.add(p, 0n), xs) == CL.ix(p, xs) : Nat} =
+            Equal.cong(Nat, Nat, z => CL.ix(z, xs), Nat.add(p, 0n), p, e1)
+          +esub : {Nat.sub(n, Nat.add(p, 0n)) == Nat.sub(n, p) : Nat} =
+            Equal.cong(Nat, Nat, z => Nat.sub(n, z), Nat.add(p, 0n), p, e1)
+          +emx : {CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j)
+                  == CL.mx(xs, Nat.sub(n, p), j) : Nat} =
+            Equal.cong(Nat, Nat, z => CL.mx(xs, z, j),
+              Nat.sub(n, Nat.add(p, 0n)), Nat.sub(n, p), esub)
+          +h : {Nat.is_le(CL.omx_go(xs, n, j, 1n, p),
+                 Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)))
+                == True{} : Bool} =
+            NatProof.Nat.is_le_refl(
+              Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)))
+          +e_first : {Nat.add(CL.ix(Nat.add(p, 0n), xs), CL.mx(xs, Nat.sub(n, p), j))
+                      == Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)) : Nat} =
+            Equal.cong(Nat, Nat,
+              z => Nat.add(z, CL.mx(xs, Nat.sub(n, p), j)),
+              CL.ix(Nat.add(p, 0n), xs), CL.ix(p, xs), eix)
+          +e_goal : {Nat.add(CL.ix(Nat.add(p, 0n), xs),
+                             CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j))
+                     == Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)) : Nat} =
+            Equal.trans(Nat,
+              Nat.add(CL.ix(Nat.add(p, 0n), xs),
+                CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j)),
+              Nat.add(CL.ix(Nat.add(p, 0n), xs), CL.mx(xs, Nat.sub(n, p), j)),
+              Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)),
+              Equal.cong(Nat, Nat,
+                z => Nat.add(CL.ix(Nat.add(p, 0n), xs), z),
+                CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j),
+                CL.mx(xs, Nat.sub(n, p), j), emx),
+              e_first)
+          NatProof.Nat.is_le_eq_r(CL.omx_go(xs, n, j, 1n, p),
+            Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)),
+            Nat.add(CL.ix(Nat.add(p, 0n), xs),
+              CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j)),
+            Equal.sym(Nat,
+              Nat.add(CL.ix(Nat.add(p, 0n), xs),
+                CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j)),
+              Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)), e_goal),
+            h)
+        case 1n+rp:
+          Empty.absurd(
+            {Nat.is_le(CL.omx_go(xs, n, j, 1n, p),
+               Nat.add(CL.ix(Nat.add(p, 1n+rp), xs),
+                 CL.mx(xs, Nat.sub(n, Nat.add(p, 1n+rp)), j))) == True{} : Bool},
+            NatProof.Nat.not_lt_zero(rp, hr))
+    case 1n+1n+f:
+      match r:
+        case 0n:
+          +e1 : {Nat.add(p, 0n) == p : Nat} = NatProof.NatPrf.add_zero(p)
+          +eix : {CL.ix(Nat.add(p, 0n), xs) == CL.ix(p, xs) : Nat} =
+            Equal.cong(Nat, Nat, z => CL.ix(z, xs), Nat.add(p, 0n), p, e1)
+          +esub : {Nat.sub(n, Nat.add(p, 0n)) == Nat.sub(n, p) : Nat} =
+            Equal.cong(Nat, Nat, z => Nat.sub(n, z), Nat.add(p, 0n), p, e1)
+          +emx : {CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j)
+                  == CL.mx(xs, Nat.sub(n, p), j) : Nat} =
+            Equal.cong(Nat, Nat, z => CL.mx(xs, z, j),
+              Nat.sub(n, Nat.add(p, 0n)), Nat.sub(n, p), esub)
+          +h : {Nat.is_le(CL.omx_go(xs, n, j, 1n+1n+f, p),
+                 Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)))
+                == True{} : Bool} =
+            CL.min_le_l(Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)),
+              CL.omx_go(xs, n, j, 1n+f, Nat.add(p, 1n)))
+          +e_first : {Nat.add(CL.ix(Nat.add(p, 0n), xs), CL.mx(xs, Nat.sub(n, p), j))
+                      == Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)) : Nat} =
+            Equal.cong(Nat, Nat,
+              z => Nat.add(z, CL.mx(xs, Nat.sub(n, p), j)),
+              CL.ix(Nat.add(p, 0n), xs), CL.ix(p, xs), eix)
+          +e_goal : {Nat.add(CL.ix(Nat.add(p, 0n), xs),
+                             CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j))
+                     == Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)) : Nat} =
+            Equal.trans(Nat,
+              Nat.add(CL.ix(Nat.add(p, 0n), xs),
+                CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j)),
+              Nat.add(CL.ix(Nat.add(p, 0n), xs), CL.mx(xs, Nat.sub(n, p), j)),
+              Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)),
+              Equal.cong(Nat, Nat,
+                z => Nat.add(CL.ix(Nat.add(p, 0n), xs), z),
+                CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j),
+                CL.mx(xs, Nat.sub(n, p), j), emx),
+              e_first)
+          NatProof.Nat.is_le_eq_r(CL.omx_go(xs, n, j, 1n+1n+f, p),
+            Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)),
+            Nat.add(CL.ix(Nat.add(p, 0n), xs),
+              CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j)),
+            Equal.sym(Nat,
+              Nat.add(CL.ix(Nat.add(p, 0n), xs),
+                CL.mx(xs, Nat.sub(n, Nat.add(p, 0n)), j)),
+              Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)), e_goal),
+            h)
+        case 1n+rp:
+          +hrp : {Nat.is_lt(rp, 1n+f) == True{} : Bool} = hr
+          +h1 : {Nat.is_le(CL.omx_go(xs, n, j, 1n+1n+f, p),
+                  CL.omx_go(xs, n, j, 1n+f, Nat.add(p, 1n))) == True{} : Bool} =
+            CL.min_le_r(Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)),
+              CL.omx_go(xs, n, j, 1n+f, Nat.add(p, 1n)))
+          +h2 : {Nat.is_le(CL.omx_go(xs, n, j, 1n+f, Nat.add(p, 1n)),
+                  Nat.add(CL.ix(Nat.add(Nat.add(p, 1n), rp), xs),
+                    CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j)))
+                 == True{} : Bool} =
+            CL.omx_go_le(xs, n, j, 1n+f, Nat.add(p, 1n), rp, hrp)
+          +h12 : {Nat.is_le(CL.omx_go(xs, n, j, 1n+1n+f, p),
+                   Nat.add(CL.ix(Nat.add(Nat.add(p, 1n), rp), xs),
+                     CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j)))
+                  == True{} : Bool} =
+            NatProof.Nat.is_le_trans(CL.omx_go(xs, n, j, 1n+1n+f, p),
+              CL.omx_go(xs, n, j, 1n+f, Nat.add(p, 1n)),
+              Nat.add(CL.ix(Nat.add(Nat.add(p, 1n), rp), xs),
+                CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j)),
+              h1, h2)
+          +ea : {Nat.add(Nat.add(p, 1n), rp) == Nat.add(p, 1n+rp) : Nat} =
+            NatProof.NatPrf.add_assoc(p, 1n, rp)
+          +eix : {CL.ix(Nat.add(Nat.add(p, 1n), rp), xs)
+                  == CL.ix(Nat.add(p, 1n+rp), xs) : Nat} =
+            Equal.cong(Nat, Nat, z => CL.ix(z, xs),
+              Nat.add(Nat.add(p, 1n), rp), Nat.add(p, 1n+rp), ea)
+          +esub : {Nat.sub(n, Nat.add(Nat.add(p, 1n), rp))
+                   == Nat.sub(n, Nat.add(p, 1n+rp)) : Nat} =
+            Equal.cong(Nat, Nat, z => Nat.sub(n, z),
+              Nat.add(Nat.add(p, 1n), rp), Nat.add(p, 1n+rp), ea)
+          +emx : {CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j)
+                  == CL.mx(xs, Nat.sub(n, Nat.add(p, 1n+rp)), j) : Nat} =
+            Equal.cong(Nat, Nat, z => CL.mx(xs, z, j),
+              Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)),
+              Nat.sub(n, Nat.add(p, 1n+rp)), esub)
+          +e_first : {Nat.add(CL.ix(Nat.add(Nat.add(p, 1n), rp), xs),
+                             CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j))
+                      == Nat.add(CL.ix(Nat.add(p, 1n+rp), xs),
+                           CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j))
+                      : Nat} =
+            Equal.cong(Nat, Nat,
+              z => Nat.add(z, CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j)),
+              CL.ix(Nat.add(Nat.add(p, 1n), rp), xs),
+              CL.ix(Nat.add(p, 1n+rp), xs), eix)
+          +e_goal : {Nat.add(CL.ix(Nat.add(Nat.add(p, 1n), rp), xs),
+                             CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j))
+                     == Nat.add(CL.ix(Nat.add(p, 1n+rp), xs),
+                          CL.mx(xs, Nat.sub(n, Nat.add(p, 1n+rp)), j)) : Nat} =
+            Equal.trans(Nat,
+              Nat.add(CL.ix(Nat.add(Nat.add(p, 1n), rp), xs),
+                CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j)),
+              Nat.add(CL.ix(Nat.add(p, 1n+rp), xs),
+                CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j)),
+              Nat.add(CL.ix(Nat.add(p, 1n+rp), xs),
+                CL.mx(xs, Nat.sub(n, Nat.add(p, 1n+rp)), j)),
+              e_first,
+              Equal.cong(Nat, Nat,
+                z => Nat.add(CL.ix(Nat.add(p, 1n+rp), xs), z),
+                CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j),
+                CL.mx(xs, Nat.sub(n, Nat.add(p, 1n+rp)), j), emx))
+          NatProof.Nat.is_le_eq_r(CL.omx_go(xs, n, j, 1n+1n+f, p),
+            Nat.add(CL.ix(Nat.add(Nat.add(p, 1n), rp), xs),
+              CL.mx(xs, Nat.sub(n, Nat.add(Nat.add(p, 1n), rp)), j)),
+            Nat.add(CL.ix(Nat.add(p, 1n+rp), xs),
+              CL.mx(xs, Nat.sub(n, Nat.add(p, 1n+rp)), j)),
+            e_goal, h12)
+
+# The outside recurrence's remaining-class minimum is below a concrete
+# partition of its candidates.
+def CL.mx_sum_le(+xs: +List<Nat>, +rest: +List<Nat>, +jp: Nat,
+    +hpos: {CL.all_pos(rest) == True{} : Bool},
+    +hlen: {Nat.is_le(List.length(&2, Nat, rest), jp) == True{} : Bool}) ->
+  {Nat.is_le(CL.mx(xs, CB.CB.sum(rest), jp), CL.ixs(xs, rest)) == True{} : Bool}:
+  match rest:
+    case Nil{}:
+      NatProof.Nat.is_le_refl(0n)
+    case Con{r2, rest2}:
+      CL.mx_le_ixs(xs, r2, rest2, jp, hpos, hlen)
+
+# The outside minimum is below a concrete proper partition: a first part `p`
+# with `p < n`, positive parts summing to `n`, and at most `jp` remaining
+# classes.
+def CL.omx_le_part(+xs: +List<Nat>, +n: Nat, +jp: Nat, +p: Nat,
+    +rest: +List<Nat>,
+    +hpos: {CL.all_pos(p <> rest) == True{} : Bool},
+    +hsum: {Nat.add(p, CB.CB.sum(rest)) == n : Nat},
+    +hlt: {Nat.is_lt(p, n) == True{} : Bool},
+    +hlen: {Nat.is_le(List.length(&2, Nat, rest), jp) == True{} : Bool}) ->
+  {Nat.is_le(CL.omx(xs, n, 1n+jp), Nat.add(CL.ix(p, xs), CL.ixs(xs, rest)))
+   == True{} : Bool}:
+  match n:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(CL.omx(xs, 0n, 1n+jp), Nat.add(CL.ix(p, xs), CL.ixs(xs, rest)))
+         == True{} : Bool},
+        NatProof.Nat.not_lt_zero(p, hlt))
+    case 1n+np:
+      match p:
+        case 0n:
+          +hp : {Nat.is_le(1n, 0n) == True{} : Bool} =
+            Logic.Proof.and_true_l(Nat.is_le(1n, 0n), CL.all_pos(rest), hpos)
+          Empty.absurd(
+            {Nat.is_le(CL.omx(xs, 1n+np, 1n+jp),
+               Nat.add(CL.ix(0n, xs), CL.ixs(xs, rest))) == True{} : Bool},
+            Logic.Proof.false_ne_true(hp))
+        case 1n+pp:
+          +hr : {Nat.is_lt(pp, np) == True{} : Bool} = hlt
+          +h1 : {Nat.is_le(CL.omx_go(xs, 1n+np, jp, np, 1n),
+                   Nat.add(CL.ix(Nat.add(1n, pp), xs),
+                     CL.mx(xs, Nat.sub(1n+np, Nat.add(1n, pp)), jp)))
+                  == True{} : Bool} =
+            CL.omx_go_le(xs, 1n+np, jp, np, 1n, pp, hr)
+          +ep : {Nat.add(1n, pp) == 1n+pp : Nat} = {==}
+          +esub0 : {Nat.sub(Nat.add(1n+pp, CB.CB.sum(rest)), 1n+pp)
+                    == CB.CB.sum(rest) : Nat} =
+            CL.sub_add_l(1n+pp, CB.CB.sum(rest))
+          +esub : {Nat.sub(1n+np, 1n+pp) == CB.CB.sum(rest) : Nat} =
+            Equal.trans(Nat, Nat.sub(1n+np, 1n+pp),
+              Nat.sub(Nat.add(1n+pp, CB.CB.sum(rest)), 1n+pp),
+              CB.CB.sum(rest),
+              Equal.cong(Nat, Nat, z => Nat.sub(z, 1n+pp),
+                1n+np, Nat.add(1n+pp, CB.CB.sum(rest)),
+                Equal.sym(Nat, Nat.add(1n+pp, CB.CB.sum(rest)), 1n+np, hsum)),
+              esub0)
+          +hpr : {CL.all_pos(rest) == True{} : Bool} =
+            Logic.Proof.and_true_r(Nat.is_le(1n, 1n+pp), CL.all_pos(rest), hpos)
+          +hmx : {Nat.is_le(CL.mx(xs, CB.CB.sum(rest), jp), CL.ixs(xs, rest))
+                  == True{} : Bool} =
+            CL.mx_sum_le(xs, rest, jp, hpr, hlen)
+          +emx2 : {CL.mx(xs, Nat.sub(1n+np, Nat.add(1n, pp)), jp)
+                   == CL.mx(xs, CB.CB.sum(rest), jp) : Nat} =
+            Equal.cong(Nat, Nat, z => CL.mx(xs, z, jp),
+              Nat.sub(1n+np, Nat.add(1n, pp)), CB.CB.sum(rest), esub)
+          +hmx2 : {Nat.is_le(CL.mx(xs, Nat.sub(1n+np, Nat.add(1n, pp)), jp),
+                             CL.ixs(xs, rest)) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_l(CL.ixs(xs, rest),
+              CL.mx(xs, CB.CB.sum(rest), jp),
+              CL.mx(xs, Nat.sub(1n+np, Nat.add(1n, pp)), jp),
+              Equal.sym(Nat, CL.mx(xs, Nat.sub(1n+np, Nat.add(1n, pp)), jp),
+                CL.mx(xs, CB.CB.sum(rest), jp), emx2),
+              hmx)
+          +h2 : {Nat.is_le(Nat.add(CL.ix(Nat.add(1n, pp), xs),
+                    CL.mx(xs, Nat.sub(1n+np, Nat.add(1n, pp)), jp)),
+                   Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest))) == True{} : Bool} =
+            NatProof.Nat.is_le_add_l(
+              CL.mx(xs, Nat.sub(1n+np, Nat.add(1n, pp)), jp), CL.ixs(xs, rest),
+              CL.ix(Nat.add(1n, pp), xs), hmx2)
+          NatProof.Nat.is_le_eq_l(
+            Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest)),
+            CL.omx_go(xs, 1n+np, jp, np, 1n),
+            CL.omx(xs, 1n+np, 1n+jp),
+            {==},
+            NatProof.Nat.is_le_trans(CL.omx_go(xs, 1n+np, jp, np, 1n),
+              Nat.add(CL.ix(Nat.add(1n, pp), xs),
+                CL.mx(xs, Nat.sub(1n+np, Nat.add(1n, pp)), jp)),
+              Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest)), h1, h2))
