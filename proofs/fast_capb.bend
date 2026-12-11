@@ -18,6 +18,7 @@ import ./logic.bend as Logic
 import ./nat.bend as NatProof
 import ./feedback.bend as FbProof
 import ./classbound_nat.bend as CB
+import ./classbound.bend as CBS
 import ./lb_twice.bend as Twice
 import ./lb_nodup.bend as NodupProof
 import ./lb_classes.bend as Part
@@ -25,6 +26,7 @@ import ./nodecost.bend as NodeCost
 import ./lb_capacity.bend as Cap
 import ./lb_capacity_sound.bend as LBS
 import ./cover_list.bend as CoverList
+import ./cover_kids.bend as CK
 import ./fast_kup.bend as KU
 import ./fast_glue.bend as FG
 import ./fast_fb5.bend as FF5
@@ -2441,3 +2443,292 @@ def CL.nodup_subseq(+xs: +List<+List<Nat>>, +ys: +List<+List<Nat>>,
   {Nat.is_le(Twice.LB.maxMult(xs), 1n) == True{} : Bool}:
   NatProof.Nat.is_le_trans(Twice.LB.maxMult(xs), Twice.LB.maxMult(ys), 1n,
     CL.maxMult_subseq(xs, ys, p), nd)
+
+# ---------------------------------------------------------------------------
+# The class sizes the model's node step reads
+# ---------------------------------------------------------------------------
+#
+# `CB.sizes` of the built classes is a list of positive sizes whose sum is the
+# number of non-guess candidates (`CB.partition`). With the candidate list
+# duplicate-free the guess contributes at most one candidate, so the sum is
+# exactly `n - 1` when the guess occurs and `n` when it does not. These are the
+# numeric hypotheses of the model's node step.
+
+# Zero on the left of an addition.
+def CL.add_zero_l(+a: Nat) -> {Nat.add(0n, a) == a : Nat}:
+  Equal.trans(Nat, Nat.add(0n, a), Nat.add(a, 0n), a,
+    NatProof.NatPrf.add_comm(0n, a), NatProof.NatPrf.add_zero(a))
+
+# The multiplicity of a word is the count of the candidates equal to it.
+def CL.mult_dropped_go(+g: +List<Nat>, +w: +List<Nat>,
+    +t: +List<+List<Nat>>, b: Bool,
+    +eb: {b == Feedback.word_eq(g, w) : Bool},
+    +ih: {Twice.LB.mult(g, t) == CBS.CB.dropped(g, t) : Nat}) ->
+  {Twice.LB.mult(g, w <> t) == CBS.CB.dropped(g, w <> t) : Nat}:
+  match b:
+    case True{}:
+      +ew : {Feedback.word_eq(g, w) == True{} : Bool} =
+        Equal.sym(Bool, b, Feedback.word_eq(g, w), eb)
+      +ec : {CBS.CB.dropped(g, w <> t) == Nat.add(1n, CBS.CB.dropped(g, t)) : Nat} =
+        Equal.cong(Bool, Nat,
+          x => Feedback.Bool.case(Nat, x, Nat.add(1n, CBS.CB.dropped(g, t)),
+            CBS.CB.dropped(g, t)),
+          Feedback.word_eq(g, w), True{}, ew)
+      +e1 : {Twice.LB.mult(g, w <> t)
+             == Nat.add(1n, Twice.LB.mult(g, t)) : Nat} =
+        Equal.trans(Nat, Twice.LB.mult(g, w <> t),
+          Nat.add(Twice.LB.hit(g, w), Twice.LB.mult(g, t)),
+          Nat.add(1n, Twice.LB.mult(g, t)), {==},
+          Equal.cong(Nat, Nat, z => Nat.add(z, Twice.LB.mult(g, t)),
+            Twice.LB.hit(g, w), 1n,
+            Twice.LB.hit_bool_eq(Feedback.word_eq(g, w), True{}, ew)))
+      +e2 : {Nat.add(1n, Twice.LB.mult(g, t))
+             == Nat.add(1n, CBS.CB.dropped(g, t)) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+          Twice.LB.mult(g, t), CBS.CB.dropped(g, t), ih)
+      Equal.trans(Nat, Twice.LB.mult(g, w <> t),
+        Nat.add(1n, Twice.LB.mult(g, t)), CBS.CB.dropped(g, w <> t), e1,
+        Equal.trans(Nat, Nat.add(1n, Twice.LB.mult(g, t)),
+          Nat.add(1n, CBS.CB.dropped(g, t)), CBS.CB.dropped(g, w <> t), e2,
+          Equal.sym(Nat, CBS.CB.dropped(g, w <> t),
+            Nat.add(1n, CBS.CB.dropped(g, t)), ec)))
+    case False{}:
+      +ew : {Feedback.word_eq(g, w) == False{} : Bool} =
+        Equal.sym(Bool, b, Feedback.word_eq(g, w), eb)
+      +ec : {CBS.CB.dropped(g, w <> t) == CBS.CB.dropped(g, t) : Nat} =
+        Equal.cong(Bool, Nat,
+          x => Feedback.Bool.case(Nat, x, Nat.add(1n, CBS.CB.dropped(g, t)),
+            CBS.CB.dropped(g, t)),
+          Feedback.word_eq(g, w), False{}, ew)
+      +e1 : {Twice.LB.mult(g, w <> t) == Twice.LB.mult(g, t) : Nat} =
+        Equal.trans(Nat, Twice.LB.mult(g, w <> t),
+          Nat.add(Twice.LB.hit(g, w), Twice.LB.mult(g, t)),
+          Twice.LB.mult(g, t), {==},
+          Equal.trans(Nat, Nat.add(Twice.LB.hit(g, w), Twice.LB.mult(g, t)),
+            Nat.add(0n, Twice.LB.mult(g, t)), Twice.LB.mult(g, t),
+            Equal.cong(Nat, Nat, z => Nat.add(z, Twice.LB.mult(g, t)),
+              Twice.LB.hit(g, w), 0n,
+              Twice.LB.hit_bool_eq(Feedback.word_eq(g, w), False{}, ew)),
+            CL.add_zero_l(Twice.LB.mult(g, t))))
+      Equal.trans(Nat, Twice.LB.mult(g, w <> t), Twice.LB.mult(g, t),
+        CBS.CB.dropped(g, w <> t), e1,
+        Equal.trans(Nat, Twice.LB.mult(g, t), CBS.CB.dropped(g, t),
+          CBS.CB.dropped(g, w <> t), ih,
+          Equal.sym(Nat, CBS.CB.dropped(g, w <> t), CBS.CB.dropped(g, t), ec)))
+
+def CL.mult_dropped(+g: +List<Nat>, +S: +List<+List<Nat>>) ->
+  {Twice.LB.mult(g, S) == CBS.CB.dropped(g, S) : Nat}:
+  match S:
+    case Nil{}:
+      {==}
+    case Con{w, t}:
+      CL.mult_dropped_go(g, w, t, Feedback.word_eq(g, w), {==},
+        CL.mult_dropped(g, t))
+
+# Duplicate-freeness bounds the count of the candidates equal to a word.
+def CL.dropped_le_one(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool}) ->
+  {Nat.is_le(CBS.CB.dropped(g, S), 1n) == True{} : Bool}:
+  +h : {Nat.is_le(Twice.LB.mult(g, S), 1n) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Twice.LB.mult(g, S), Twice.LB.maxMult(S), 1n,
+      Twice.LB.mult_le_maxMult(g, S), nd)
+  NatProof.Nat.is_le_eq_l(1n, Twice.LB.mult(g, S), CBS.CB.dropped(g, S),
+    CL.mult_dropped(g, S), h)
+
+# A candidate equal to the word contributes one.
+def CL.dropped_pos_go(+g: +List<Nat>, +w: +List<Nat>, +t: +List<+List<Nat>>,
+    b: Bool, +eb: {b == Feedback.word_eq(g, w) : Bool},
+    k: @q: {KU.KU.mem_word(g, t) == True{} : Bool}
+       -> {Nat.is_le(1n, CBS.CB.dropped(g, t)) == True{} : Bool},
+    +hm: {KU.KU.mem_word(g, w <> t) == True{} : Bool}) ->
+  {Nat.is_le(1n, CBS.CB.dropped(g, w <> t)) == True{} : Bool}:
+  match b:
+    case True{}:
+      +ew : {Feedback.word_eq(g, w) == True{} : Bool} =
+        Equal.sym(Bool, b, Feedback.word_eq(g, w), eb)
+      +ec : {CBS.CB.dropped(g, w <> t) == Nat.add(1n, CBS.CB.dropped(g, t)) : Nat} =
+        Equal.cong(Bool, Nat,
+          x => Feedback.Bool.case(Nat, x, Nat.add(1n, CBS.CB.dropped(g, t)),
+            CBS.CB.dropped(g, t)),
+          Feedback.word_eq(g, w), True{}, ew)
+      +h0 : {Nat.is_le(1n, Nat.add(1n, CBS.CB.dropped(g, t))) == True{} : Bool} =
+        CB.CB.is_le_add_self_r(1n, CBS.CB.dropped(g, t))
+      NatProof.Nat.is_le_eq_r(1n, Nat.add(1n, CBS.CB.dropped(g, t)),
+        CBS.CB.dropped(g, w <> t), Equal.sym(Nat, CBS.CB.dropped(g, w <> t),
+          Nat.add(1n, CBS.CB.dropped(g, t)), ec), h0)
+    case False{}:
+      +ew : {Feedback.word_eq(g, w) == False{} : Bool} =
+        Equal.sym(Bool, b, Feedback.word_eq(g, w), eb)
+      +ec : {CBS.CB.dropped(g, w <> t) == CBS.CB.dropped(g, t) : Nat} =
+        Equal.cong(Bool, Nat,
+          x => Feedback.Bool.case(Nat, x, Nat.add(1n, CBS.CB.dropped(g, t)),
+            CBS.CB.dropped(g, t)),
+          Feedback.word_eq(g, w), False{}, ew)
+      +ht : {KU.KU.mem_word(g, t) == True{} : Bool} =
+        LBS.LBS.or_elim_r(Feedback.word_eq(g, w), KU.KU.mem_word(g, t), hm, ew)
+      NatProof.Nat.is_le_eq_r(1n, CBS.CB.dropped(g, t), CBS.CB.dropped(g, w <> t),
+        Equal.sym(Nat, CBS.CB.dropped(g, w <> t), CBS.CB.dropped(g, t), ec), k(ht))
+
+def CL.dropped_pos(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +hm: {KU.KU.mem_word(g, S) == True{} : Bool}) ->
+  {Nat.is_le(1n, CBS.CB.dropped(g, S)) == True{} : Bool}:
+  match S:
+    case Nil{}:
+      Empty.absurd({Nat.is_le(1n, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(hm))
+    case Con{w, t}:
+      CL.dropped_pos_go(g, w, t, Feedback.word_eq(g, w), {==},
+        q => CL.dropped_pos(g, t, q), hm)
+
+def CL.dropped_zero_go(+g: +List<Nat>, +w: +List<Nat>, +t: +List<+List<Nat>>,
+    b: Bool, +eb: {b == Feedback.word_eq(g, w) : Bool},
+    k: @q: {KU.KU.mem_word(g, t) == False{} : Bool}
+       -> {CBS.CB.dropped(g, t) == 0n : Nat},
+    +hm: {KU.KU.mem_word(g, w <> t) == False{} : Bool}) ->
+  {CBS.CB.dropped(g, w <> t) == 0n : Nat}:
+  match b:
+    case True{}:
+      +ew : {Feedback.word_eq(g, w) == True{} : Bool} =
+        Equal.sym(Bool, b, Feedback.word_eq(g, w), eb)
+      +h1 : {Bool.or(Feedback.word_eq(g, w), KU.KU.mem_word(g, t))
+             == True{} : Bool} =
+        LBS.LBS.or_intro_l(Feedback.word_eq(g, w), KU.KU.mem_word(g, t), ew)
+      Empty.absurd({CBS.CB.dropped(g, w <> t) == 0n : Nat},
+        Logic.Proof.true_ne_false(
+          Equal.trans(Bool, True{},
+            Bool.or(Feedback.word_eq(g, w), KU.KU.mem_word(g, t)), False{},
+            Equal.sym(Bool,
+              Bool.or(Feedback.word_eq(g, w), KU.KU.mem_word(g, t)), True{}, h1),
+            hm)))
+    case False{}:
+      +ew : {Feedback.word_eq(g, w) == False{} : Bool} =
+        Equal.sym(Bool, b, Feedback.word_eq(g, w), eb)
+      +ec : {CBS.CB.dropped(g, w <> t) == CBS.CB.dropped(g, t) : Nat} =
+        Equal.cong(Bool, Nat,
+          x => Feedback.Bool.case(Nat, x, Nat.add(1n, CBS.CB.dropped(g, t)),
+            CBS.CB.dropped(g, t)),
+          Feedback.word_eq(g, w), False{}, ew)
+      +ht : {KU.KU.mem_word(g, t) == False{} : Bool} =
+        LBS.LBS.or_elim_r_false(Feedback.word_eq(g, w), KU.KU.mem_word(g, t), hm, ew)
+      Equal.trans(Nat, CBS.CB.dropped(g, w <> t), CBS.CB.dropped(g, t), 0n, ec, k(ht))
+
+def CL.dropped_zero(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +hm: {KU.KU.mem_word(g, S) == False{} : Bool}) ->
+  {CBS.CB.dropped(g, S) == 0n : Nat}:
+  match S:
+    case Nil{}:
+      {==}
+    case Con{w, t}:
+      CL.dropped_zero_go(g, w, t, Feedback.word_eq(g, w), {==},
+        q => CL.dropped_zero(g, t, q), hm)
+
+# A list with an occurrence of the guess has one candidate fewer than its
+# length outside the guess.
+def CL.keep_of_mem(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +hm: {KU.KU.mem_word(g, S) == True{} : Bool},
+    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool}) ->
+  {Nat.add(CBS.CB.keep(g, S), 1n) == List.length(&2, +List<Nat>, S) : Nat}:
+  +d1 : {Nat.is_le(1n, CBS.CB.dropped(g, S)) == True{} : Bool} =
+    CL.dropped_pos(g, S, hm)
+  +d2 : {Nat.is_le(CBS.CB.dropped(g, S), 1n) == True{} : Bool} =
+    CL.dropped_le_one(g, S, nd)
+  +d3 : {CBS.CB.dropped(g, S) == 1n : Nat} =
+    Equal.sym(Nat, 1n, CBS.CB.dropped(g, S),
+      CoverList.Cover.is_le_antisym(1n, CBS.CB.dropped(g, S), d1, d2))
+  +e1 : {List.length(&2, +List<Nat>, S)
+         == Nat.add(CBS.CB.keep(g, S), CBS.CB.dropped(g, S)) : Nat} =
+    CBS.CB.len_split(g, S)
+  +e2 : {Nat.add(CBS.CB.keep(g, S), CBS.CB.dropped(g, S))
+         == Nat.add(CBS.CB.keep(g, S), 1n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(CBS.CB.keep(g, S), z),
+      CBS.CB.dropped(g, S), 1n, d3)
+  Equal.sym(Nat, List.length(&2, +List<Nat>, S), Nat.add(CBS.CB.keep(g, S), 1n),
+    Equal.trans(Nat, List.length(&2, +List<Nat>, S),
+      Nat.add(CBS.CB.keep(g, S), CBS.CB.dropped(g, S)),
+      Nat.add(CBS.CB.keep(g, S), 1n), e1, e2))
+
+# A list without the guess keeps every candidate.
+def CL.keep_of_not_mem(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +hm: {KU.KU.mem_word(g, S) == False{} : Bool}) ->
+  {CBS.CB.keep(g, S) == List.length(&2, +List<Nat>, S) : Nat}:
+  +d0 : {CBS.CB.dropped(g, S) == 0n : Nat} = CL.dropped_zero(g, S, hm)
+  +e1 : {List.length(&2, +List<Nat>, S)
+         == Nat.add(CBS.CB.keep(g, S), CBS.CB.dropped(g, S)) : Nat} =
+    CBS.CB.len_split(g, S)
+  +e2 : {Nat.add(CBS.CB.keep(g, S), CBS.CB.dropped(g, S))
+         == Nat.add(CBS.CB.keep(g, S), 0n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(CBS.CB.keep(g, S), z),
+      CBS.CB.dropped(g, S), 0n, d0)
+  +e3 : {List.length(&2, +List<Nat>, S) == CBS.CB.keep(g, S) : Nat} =
+    Equal.trans(Nat, List.length(&2, +List<Nat>, S),
+      Nat.add(CBS.CB.keep(g, S), CBS.CB.dropped(g, S)), CBS.CB.keep(g, S), e1,
+      Equal.trans(Nat, Nat.add(CBS.CB.keep(g, S), CBS.CB.dropped(g, S)),
+        Nat.add(CBS.CB.keep(g, S), 0n), CBS.CB.keep(g, S), e2,
+        NatProof.NatPrf.add_zero(CBS.CB.keep(g, S))))
+  Equal.sym(Nat, List.length(&2, +List<Nat>, S), CBS.CB.keep(g, S), e3)
+
+# A class has a positive number of words.
+def CL.ne_pos(+ws: +List<+List<Nat>>,
+    +h: {CK.Cover.words_ne(ws) == True{} : Bool}) ->
+  {Nat.is_le(1n, Groups.len_words(ws)) == True{} : Bool}:
+  match ws:
+    case Nil{}:
+      Empty.absurd({Nat.is_le(1n, 0n) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case Con{w, t}:
+      CB.CB.is_le_add_self_r(1n, Groups.len_words(t))
+
+# Every class size of a group list without an empty class is positive.
+def CL.groups_pos(+groups: +List<Groups.Group>,
+    +h: {CK.Cover.all_ne(groups) == True{} : Bool}) ->
+  {CL.all_pos(CBS.CB.sizes(groups)) == True{} : Bool}:
+  match groups:
+    case Nil{}:
+      {==}
+    case Con{gp, rest}:
+      match gp:
+        case Groups.Group{f, ws}:
+          Logic.Proof.and_intro(Nat.is_le(1n, Groups.len_words(ws)),
+            CL.all_pos(CBS.CB.sizes(rest)),
+            CL.ne_pos(ws,
+              Logic.Proof.and_true_l(CK.Cover.words_ne(ws), CK.Cover.all_ne(rest), h)),
+            CL.groups_pos(rest,
+              Logic.Proof.and_true_r(CK.Cover.words_ne(ws), CK.Cover.all_ne(rest), h)))
+
+# The size list has one entry per class.
+def CL.gsizes_len(+groups: +List<Groups.Group>) ->
+  {List.length(&2, Nat, CBS.CB.sizes(groups))
+   == List.length(&2, Groups.Group, groups) : Nat}:
+  match groups:
+    case Nil{}:
+      {==}
+    case Con{gp, rest}:
+      match gp:
+        case Groups.Group{f, ws}:
+          Equal.cong(Nat, Nat, x => Nat.add(1n, x),
+            List.length(&2, Nat, CBS.CB.sizes(rest)),
+            List.length(&2, Groups.Group, rest), CL.gsizes_len(rest))
+
+# A word subset of a five-letter list is five letters.
+def CL.all_len5_subset(+ws: +List<+List<Nat>>, +S: +List<+List<Nat>>,
+    +hw: {KU.KU.word_subset(ws, S) == True{} : Bool},
+    +hS: {KU.KU.all_len5(S) == True{} : Bool}) ->
+  {KU.KU.all_len5(ws) == True{} : Bool}:
+  match ws:
+    case Nil{}:
+      {==}
+    case Con{w, t}:
+      +hm : {KU.KU.mem_word(w, S) == True{} : Bool} =
+        Logic.Proof.and_true_l(KU.KU.mem_word(w, S), KU.KU.word_subset(t, S), hw)
+      +ht : {KU.KU.word_subset(t, S) == True{} : Bool} =
+        Logic.Proof.and_true_r(KU.KU.mem_word(w, S), KU.KU.word_subset(t, S), hw)
+      +hl : {List.length(&2, Nat, w) == 5n : Nat} =
+        KU.KU.len5_of_mem(w, S, hS, hm)
+      +hb : {Nat.is_eq(List.length(&2, Nat, w), 5n) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(List.length(&2, Nat, w), 5n),
+          Nat.is_eq(5n, 5n), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_eq(z, 5n),
+            List.length(&2, Nat, w), 5n, hl),
+          NatProof.NatPrf.is_eq_refl(5n))
+      Logic.Proof.and_intro(Nat.is_eq(List.length(&2, Nat, w), 5n),
+        KU.KU.all_len5(t), hb, CL.all_len5_subset(t, S, ht, hS))
