@@ -5904,3 +5904,91 @@ def CL.asum_shift_sum(+k: Nat, +p: Nat, +fuel: Nat, +pow: Nat,
         CL.asum(k, p, 1n, f, Nat.mul(Nat.mul(k, pow), k)),
         CL.asum(k, Nat.sub(p, 1n), Nat.sub(k, 1n), f, Nat.mul(pow, k)),
         head, ih2)
+
+# The kink loop never raises its best value.
+def CL.fk_le(+fuel: Nat, +m: Nat, +roots: Nat, +k: Nat, +hi: Nat, +pow: Nat,
+    +best: Nat, done: Bool, cap_lt: Bool, kink_le_hi: Bool, +kink: Nat) ->
+  {Nat.is_le(B.forest_kinks(fuel, m, roots, k, hi, pow, best, done, cap_lt,
+     kink_le_hi, kink), best) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      NatProof.Nat.is_le_refl(best)
+    case 1n+f:
+      match done:
+        case True{}:
+          NatProof.Nat.is_le_refl(best)
+        case False{}:
+          match cap_lt:
+            case True{}:
+              +pow2 : Nat = Nat.mul(pow, k)
+              +coeff2 : Nat = Nat.sub(pow2, 1n)
+              +cap2 : Nat = Nat.mul(roots, Nat.mul(pow2, k))
+              +kink2 : Nat = Nat.div(Nat.sub(cap2, m), coeff2)
+              CL.fk_le(f, m, roots, k, hi, pow2, best,
+                Nat.is_le(m, Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                Nat.is_lt(cap2, m), Nat.is_le(Nat.add(kink2, 1n), hi), kink2)
+            case False{}:
+              match kink_le_hi:
+                case True{}:
+                  +b2 : Nat = B.nat_min(
+                    B.nat_min(best, B.forest_g(m, roots, k, kink)),
+                    B.forest_g(m, roots, k, Nat.add(kink, 1n)))
+                  +pow2 : Nat = Nat.mul(pow, k)
+                  +coeff2 : Nat = Nat.sub(pow2, 1n)
+                  +cap2 : Nat = Nat.mul(roots, Nat.mul(pow2, k))
+                  +kink2 : Nat = Nat.div(Nat.sub(cap2, m), coeff2)
+                  +ih : {Nat.is_le(
+                           B.forest_kinks(f, m, roots, k, hi, pow2, b2,
+                             Nat.is_le(m,
+                               Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                             Nat.is_lt(cap2, m),
+                             Nat.is_le(Nat.add(kink2, 1n), hi), kink2),
+                           b2) == True{} : Bool} =
+                    CL.fk_le(f, m, roots, k, hi, pow2, b2,
+                      Nat.is_le(m, Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                      Nat.is_lt(cap2, m),
+                      Nat.is_le(Nat.add(kink2, 1n), hi), kink2)
+                  +h1 : {Nat.is_le(b2,
+                            B.nat_min(best, B.forest_g(m, roots, k, kink)))
+                         == True{} : Bool} =
+                    CT.CT.nat_min_le_l(B.nat_min(best,
+                      B.forest_g(m, roots, k, kink)),
+                      B.forest_g(m, roots, k, Nat.add(kink, 1n)))
+                  +h2 : {Nat.is_le(
+                           B.nat_min(best, B.forest_g(m, roots, k, kink)),
+                           best) == True{} : Bool} =
+                    CT.CT.nat_min_le_l(best, B.forest_g(m, roots, k, kink))
+                  NatProof.Nat.is_le_trans(
+                    B.forest_kinks(f, m, roots, k, hi, pow2, b2,
+                      Nat.is_le(m, Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                      Nat.is_lt(cap2, m),
+                      Nat.is_le(Nat.add(kink2, 1n), hi), kink2),
+                    b2, best, ih,
+                    NatProof.Nat.is_le_trans(b2,
+                      B.nat_min(best, B.forest_g(m, roots, k, kink)), best,
+                      h1, h2))
+                case False{}:
+                  +b1 : Nat = B.nat_min(best,
+                    B.forest_g(m, roots, k, kink))
+                  +pow2 : Nat = Nat.mul(pow, k)
+                  +coeff2 : Nat = Nat.sub(pow2, 1n)
+                  +cap2 : Nat = Nat.mul(roots, Nat.mul(pow2, k))
+                  +kink2 : Nat = Nat.div(Nat.sub(cap2, m), coeff2)
+                  +ih : {Nat.is_le(
+                           B.forest_kinks(f, m, roots, k, hi, pow2, b1,
+                             Nat.is_le(m,
+                               Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                             Nat.is_lt(cap2, m),
+                             Nat.is_le(Nat.add(kink2, 1n), hi), kink2),
+                           b1) == True{} : Bool} =
+                    CL.fk_le(f, m, roots, k, hi, pow2, b1,
+                      Nat.is_le(m, Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                      Nat.is_lt(cap2, m),
+                      Nat.is_le(Nat.add(kink2, 1n), hi), kink2)
+                  NatProof.Nat.is_le_trans(
+                    B.forest_kinks(f, m, roots, k, hi, pow2, b1,
+                      Nat.is_le(m, Nat.sub(cap2, Nat.mul(coeff2, hi))),
+                      Nat.is_lt(cap2, m),
+                      Nat.is_le(Nat.add(kink2, 1n), hi), kink2),
+                    b1, best, ih,
+                    CT.CT.nat_min_le_l(best, B.forest_g(m, roots, k, kink)))
