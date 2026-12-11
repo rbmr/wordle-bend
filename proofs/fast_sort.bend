@@ -11750,3 +11750,141 @@ def PS.sort3_one(+d: Nat, a: Array<U32>, +base: U32, +cnt: U32, +count: Nat,
           Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)), 64n),
           1, cnt, count, 1n, 0n, m0, base, x, a3, w3, m0, PS.fuel_ge1(cnt),
           inv9)))
+
+# More than one tuple: the loop starts at slot 1 with `count - 1` turns to go.
+def PS.sort3_many(+d: Nat, a: Array<U32>, +base: U32, +cnt: U32, +count: Nat,
+    +x: U32, +m0: EV.EV.Tr, +evm: {EV.EV.view(a) == m0 : EV.EV.Tr},
+    +hd: EV.EV.TDepth(d, m0),
+    +hcnt: {cnt == U32.from_nat(count) : U32},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hcd: {Nat.is_lt(count, FT.FT.pow2(d)) == True{} : Bool},
+    +hd2: {Nat.is_le(Nat.add(d, 2n), 31n) == True{} : Bool},
+    +hbuf: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
+    +hzo: {PS.outside(x, base, count) == True{} : Bool},
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hz0: {PS.zfall(d, PS.tris(m0, base, count)) == True{} : Bool},
+    +hc31: {U32.is_lt(cnt, 2147483648) == True{} : Bool},
+    +hgt1: {Nat.is_lt(1n, count) == True{} : Bool},
+    +eg1: {False{} == U32.is_ge(1, cnt) : Bool}) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    {r == P.sort3(a, base, cnt) : Array<U32>} &
+    PS.SrtRes(count, m0, base, x, r)>:
+  TW.TW.read_use(
+    q => Sigma<&1, &1, Array<U32>, r =>
+      {r == P.sort3(a, base, cnt) : Array<U32>} &
+      PS.SrtRes(count, m0, base, x, r)>,
+    a, U32.add(base, 3), m0, evm,
+    a3 => w3 => e0 => ev3 => ew3 =>
+      +h1le : {Nat.is_le(1n, count) == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt(1n, count, hgt1)
+      +h0lt : {Nat.is_lt(0n, count) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(0n, 1n, count, {==}, h1le)
+      +h0len : {Nat.is_lt(0n, PS.len(PS.tris(m0, base, count))) == True{}
+                : Bool} =
+        Equal.trans(Bool, Nat.is_lt(0n, PS.len(PS.tris(m0, base, count))),
+          Nat.is_lt(0n, count), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(0n, z),
+            PS.len(PS.tris(m0, base, count)), count,
+            PS.tris_len(m0, base, count)), h0lt)
+      +estep : {PS.isort(PS.tak(1n+0n, PS.tris(m0, base, count)))
+                == PS.ins(PS.nth(0n, PS.tris(m0, base, count)),
+                     PS.isort(PS.tak(0n, PS.tris(m0, base, count))))
+                : +List<PS.Tri>} =
+        PS.isort_step(PS.tris(m0, base, count), 0n, h0len)
+      +enth : {PS.nth(0n, PS.tris(m0, base, count))
+               == PS.tri_at(m0, base, U32.from_nat(0n)) : PS.Tri} =
+        PS.nth_tris(m0, base, count, 0n, h0lt)
+      +e2 : {PS.ins(PS.nth(0n, PS.tris(m0, base, count)),
+                    PS.isort(PS.tak(0n, PS.tris(m0, base, count))))
+             == PS.tri_at(m0, base, U32.from_nat(0n)) <> Nil{}
+             : +List<PS.Tri>} =
+        Equal.trans(+List<PS.Tri>,
+          PS.ins(PS.nth(0n, PS.tris(m0, base, count)),
+            PS.isort(PS.tak(0n, PS.tris(m0, base, count)))),
+          PS.nth(0n, PS.tris(m0, base, count)) <> Nil{},
+          PS.tri_at(m0, base, U32.from_nat(0n)) <> Nil{}, {==},
+          Equal.cong(PS.Tri, +List<PS.Tri>, z => z <> Nil{},
+            PS.nth(0n, PS.tris(m0, base, count)),
+            PS.tri_at(m0, base, U32.from_nat(0n)), enth))
+      +etl0 : {PS.tris(m0, base, 1n)
+               == PS.isort(PS.tak(1n, PS.tris(m0, base, count)))
+               : +List<PS.Tri>} =
+        Equal.trans(+List<PS.Tri>, PS.tris(m0, base, 1n),
+          PS.tri_at(m0, base, U32.from_nat(0n)) <> Nil{},
+          PS.isort(PS.tak(1n, PS.tris(m0, base, count))), {==},
+          Equal.sym(+List<PS.Tri>,
+            PS.isort(PS.tak(1n, PS.tris(m0, base, count))),
+            PS.tri_at(m0, base, U32.from_nat(0n)) <> Nil{},
+            Equal.trans(+List<PS.Tri>,
+              PS.isort(PS.tak(1n, PS.tris(m0, base, count))),
+              PS.ins(PS.nth(0n, PS.tris(m0, base, count)),
+                PS.isort(PS.tak(0n, PS.tris(m0, base, count)))),
+              PS.tri_at(m0, base, U32.from_nat(0n)) <> Nil{}, estep, e2)))
+      +eta0 : {PS.tri_at(m0, base, U32.from_nat(1n))
+               == PS.nth(1n, PS.tris(m0, base, count)) : PS.Tri} =
+        Equal.sym(PS.Tri, PS.nth(1n, PS.tris(m0, base, count)),
+          PS.tri_at(m0, base, U32.from_nat(1n)),
+          PS.nth_tris(m0, base, count, 1n, hgt1))
+      +inv0 : PS.SrtInv(S0{}, 1n, count, m0, m0, base, x, a3, w3, 0, 0, 0) =
+        Arr.DPair{ev3, Arr.DPair{etl0, Arr.DPair{eta0, {==}}}}
+      +hb0 : {Nat.is_le(Nat.add(Nat.mul(PS.kpred(count), 5n), 32n),
+              Nat.add(Nat.mul(count, Nat.mul(count, 8n)), 64n)) == True{}
+              : Bool} =
+        PS.sneed_s0_count(count, h1le)
+      +hfuel : {Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)),
+                       64n)
+                == Nat.add(Nat.mul(count, Nat.mul(count, 8n)), 64n) : Nat} =
+        PS.fuel_cnt(d, cnt, count, hcnt, hlt, hcd)
+      +hb : {Nat.is_le(Nat.add(Nat.mul(PS.kpred(count), 5n), 32n),
+              Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)),
+                      64n)) == True{} : Bool} =
+        Equal.trans(Bool,
+          Nat.is_le(Nat.add(Nat.mul(PS.kpred(count), 5n), 32n),
+            Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)),
+              64n)),
+          Nat.is_le(Nat.add(Nat.mul(PS.kpred(count), 5n), 32n),
+            Nat.add(Nat.mul(count, Nat.mul(count, 8n)), 64n)), True{},
+          Equal.cong(Nat, Bool,
+            z => Nat.is_le(Nat.add(Nat.mul(PS.kpred(count), 5n), 32n), z),
+            Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)),
+              64n),
+            Nat.add(Nat.mul(count, Nat.mul(count, 8n)), 64n), hfuel),
+          hb0)
+      +hjr : {Nat.add(1n, PS.kpred(count)) == count : Nat} =
+        PS.succ_kpred(count, h0lt)
+      +hgf : {U32.is_ge(1, cnt) == False{} : Bool} =
+        Equal.sym(Bool, False{}, U32.is_ge(1, cnt), eg1)
+      +hk : {1 == U32.from_nat(1n) : U32} = {==}
+      +hk31 : {U32.is_lt(1, 2147483648) == True{} : Bool} = {==}
+      +hjpos : {Nat.is_lt(0n, 1n) == True{} : Bool} = {==}
+      +suf0 : {PS.drp(1n, PS.tris(m0, base, count))
+               == PS.drp(1n, PS.tris(m0, base, count)) : +List<PS.Tri>} = {==}
+      PS.srec(count, m0, base, x,
+        P.sort_go(
+          Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)), 64n),
+          0, 1, cnt, base, 0, 0, 0, (a3, w3)),
+        P.sort3(a, base, cnt),
+        PS.sort_next(
+            Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)),
+              64n),
+            1, cnt, base, 0, 0, 0, 0, A.sel(A.ge01(1, cnt), 9, 0),
+            Equal.trans(U32, 0, A.sel(0, 9, 0), A.sel(A.ge01(1, cnt), 9, 0),
+              Equal.sym(U32, A.sel(0, 9, 0), 0, FA.FA.sel_false(9, 0)),
+              Equal.sym(U32, A.sel(A.ge01(1, cnt), 9, 0), A.sel(0, 9, 0),
+                Equal.cong(U32, U32, z => A.sel(z, 9, 0), A.ge01(1, cnt), 0,
+                  Equal.trans(U32, A.ge01(1, cnt),
+                    FA.FA.b01(U32.is_ge(1, cnt)), 0,
+                    FA.FA.ge01_eq(1, cnt, hk31, hc31),
+                    Equal.cong(Bool, U32, FA.FA.b01, U32.is_ge(1, cnt), False{},
+                      hgf))))),
+            (a3, w3), Array.get(U32, a, U32.add(base, 3)),
+            Equal.sym(Array<U32> & U32, (a3, w3),
+              Array.get(U32, a, U32.add(base, 3)), e0)),
+        PS.sort_gen(
+          Nat.add(Nat.mul(U32.to_nat(cnt), Nat.mul(U32.to_nat(cnt), 8n)), 64n),
+          S0{}, 1, cnt, count, 1n, PS.kpred(count), m0, base, x, a3, w3, m0,
+          0, 0, 0, d, hd, hk, hcnt, h1le, hjr, hgf, hk31, hc31, hlt, hd30, hcd,
+          hd2, hbuf, hzb, hzo, hzx, hz0, hjpos, suf0, hb, inv0)))
