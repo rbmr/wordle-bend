@@ -2100,3 +2100,153 @@ def CL.groups_le(+g: +List<Nat>, +S: +List<+List<Nat>>, +K: Nat,
   NatProof.Nat.is_le_trans(
     List.length(&2, Groups.Group, Groups.groups_build(g, S, Nil{})),
     KU.KU.classes(g, S), K, KU.KU.groups_le_classes(g, S), hcl)
+
+# ---------------------------------------------------------------------------
+# The classes of a guess are word subsets of its candidate list
+# ---------------------------------------------------------------------------
+#
+# `CL.GSub` says every word of every class occurs in a fixed list. The classes
+# `Groups.groups_build` builds only hold words of the list they split (the
+# guess itself is dropped, and `group_add` appends a processed word to a class
+# or opens a new one), so `CL.gsub_groups` gives that invariant for the classes
+# of a guess. `CL.gsub_head`/`CL.gsub_tail` read it class by class, which is
+# what transfers the class bound (`CL.gb_subset`) and the duplicate-freeness
+# of the candidates to each class's own list.
+
+# Every word of every group occurs in the candidate list.
+def CL.GSub(+groups: +List<Groups.Group>, +S: +List<+List<Nat>>) -> Bool:
+  match groups:
+    case Nil{}:
+      True{}
+    case Con{gp, rest}:
+      match gp:
+        case Groups.Group{f, ws}:
+          Bool.and(KU.KU.word_subset(ws, S), CL.GSub(rest, S))
+
+# A class with one more word of `S` is still a subset of `S`.
+def CL.ws_snoc(+ws: +List<+List<Nat>>, +w: +List<Nat>, +S: +List<+List<Nat>>,
+    +hs: {KU.KU.word_subset(ws, S) == True{} : Bool},
+    +hm: {KU.KU.mem_word(w, S) == True{} : Bool}) ->
+  {KU.KU.word_subset(List.append(&2, +List<Nat>, ws, w <> Nil{}), S)
+   == True{} : Bool}:
+  match ws:
+    case Nil{}:
+      Logic.Proof.and_intro(KU.KU.mem_word(w, S), KU.KU.word_subset(Nil{}, S),
+        hm, {==})
+    case Con{h, t}:
+      +hh : {KU.KU.mem_word(h, S) == True{} : Bool} =
+        Logic.Proof.and_true_l(KU.KU.mem_word(h, S), KU.KU.word_subset(t, S), hs)
+      +ht : {KU.KU.word_subset(t, S) == True{} : Bool} =
+        Logic.Proof.and_true_r(KU.KU.mem_word(h, S), KU.KU.word_subset(t, S), hs)
+      Logic.Proof.and_intro(KU.KU.mem_word(h, S),
+        KU.KU.word_subset(List.append(&2, +List<Nat>, t, w <> Nil{}), S),
+        hh, CL.ws_snoc(t, w, S, ht, hm))
+
+# One step of `group_add` on the subset invariant.
+def CL.gsub_ga_go(+w: +List<Nat>, +fb: +List<Feedback.Color>,
+    +f: +List<Feedback.Color>, +ws: +List<+List<Nat>>,
+    +rest: +List<Groups.Group>, +S: +List<+List<Nat>>, b: Bool,
+    +eb: {b == Feedback.feedback_eq(fb, f) : Bool},
+    +hw : {KU.KU.word_subset(ws, S) == True{} : Bool},
+    +hm : {KU.KU.mem_word(w, S) == True{} : Bool},
+    +hacc: {CL.GSub(Groups.Group{f, ws} <> rest, S) == True{} : Bool},
+    +k: {CL.GSub(Groups.group_add(w, fb, rest), S) == True{} : Bool}) ->
+  {CL.GSub(Feedback.Bool.case(+List<Groups.Group>, b,
+     Groups.Group{f, List.append(&2, +List<Nat>, ws, w <> Nil{})} <> rest,
+     Groups.Group{f, ws} <> Groups.group_add(w, fb, rest)), S) == True{} : Bool}:
+  match b:
+    case True{}:
+      +hr : {CL.GSub(rest, S) == True{} : Bool} =
+        Logic.Proof.and_true_r(KU.KU.word_subset(ws, S), CL.GSub(rest, S), hacc)
+      Logic.Proof.and_intro(
+        KU.KU.word_subset(List.append(&2, +List<Nat>, ws, w <> Nil{}), S),
+        CL.GSub(rest, S), CL.ws_snoc(ws, w, S, hw, hm), hr)
+    case False{}:
+      +hr : {CL.GSub(rest, S) == True{} : Bool} =
+        Logic.Proof.and_true_r(KU.KU.word_subset(ws, S), CL.GSub(rest, S), hacc)
+      Logic.Proof.and_intro(KU.KU.word_subset(ws, S),
+        CL.GSub(Groups.group_add(w, fb, rest), S), hw, k)
+
+# `group_add` keeps the subset invariant.
+def CL.gsub_ga(+w: +List<Nat>, +fb: +List<Feedback.Color>,
+    +gs: +List<Groups.Group>, +S: +List<+List<Nat>>,
+    +hm : {KU.KU.mem_word(w, S) == True{} : Bool},
+    +hacc: {CL.GSub(gs, S) == True{} : Bool}) ->
+  {CL.GSub(Groups.group_add(w, fb, gs), S) == True{} : Bool}:
+  match gs:
+    case Nil{}:
+      Logic.Proof.and_intro(KU.KU.word_subset(w <> Nil{}, S),
+        CL.GSub(Nil{}, S),
+        Logic.Proof.and_intro(KU.KU.mem_word(w, S), KU.KU.word_subset(Nil{}, S),
+          hm, {==}),
+        {==})
+    case Con{gp, rest}:
+      match gp:
+        case Groups.Group{f, ws}:
+          +hw : {KU.KU.word_subset(ws, S) == True{} : Bool} =
+            Logic.Proof.and_true_l(KU.KU.word_subset(ws, S), CL.GSub(rest, S),
+              hacc)
+          +hr : {CL.GSub(rest, S) == True{} : Bool} =
+            Logic.Proof.and_true_r(KU.KU.word_subset(ws, S), CL.GSub(rest, S),
+              hacc)
+          CL.gsub_ga_go(w, fb, f, ws, rest, S, Feedback.feedback_eq(fb, f), {==},
+            hw, hm, hacc, CL.gsub_ga(w, fb, rest, S, hm, hr))
+
+# One step of `groups_build` on the subset invariant.
+def CL.gsub_gb_go(+g: +List<Nat>, +w: +List<Nat>, +t: +List<+List<Nat>>,
+    +S0: +List<+List<Nat>>, +acc: +List<Groups.Group>, b: Bool,
+    +eb: {b == Feedback.word_eq(g, w) : Bool},
+    +hm : {KU.KU.mem_word(w, S0) == True{} : Bool},
+    +hacc: {CL.GSub(acc, S0) == True{} : Bool},
+    k: @a: +List<Groups.Group> -> {CL.GSub(a, S0) == True{} : Bool}
+       -> {CL.GSub(Groups.groups_build(g, t, a), S0) == True{} : Bool}) ->
+  {CL.GSub(Feedback.Bool.case(+List<Groups.Group>, b,
+     Groups.groups_build(g, t, acc),
+     Groups.groups_build(g, t,
+       Groups.group_add(w, Feedback.feedback(g, w), acc))), S0)
+   == True{} : Bool}:
+  match b:
+    case True{}:
+      k(acc, hacc)
+    case False{}:
+      k(Groups.group_add(w, Feedback.feedback(g, w), acc),
+        CL.gsub_ga(w, Feedback.feedback(g, w), acc, S0, hm, hacc))
+
+# `groups_build` keeps the subset invariant with respect to a fixed list.
+def CL.gsub_gb(+g: +List<Nat>, +S0: +List<+List<Nat>>,
+    +S: +List<+List<Nat>>, +acc: +List<Groups.Group>,
+    +hsub: {KU.KU.word_subset(S, S0) == True{} : Bool},
+    +hacc: {CL.GSub(acc, S0) == True{} : Bool}) ->
+  {CL.GSub(Groups.groups_build(g, S, acc), S0) == True{} : Bool}:
+  match S:
+    case Nil{}:
+      hacc
+    case Con{w, t}:
+      +hm : {KU.KU.mem_word(w, S0) == True{} : Bool} =
+        Logic.Proof.and_true_l(KU.KU.mem_word(w, S0), KU.KU.word_subset(t, S0),
+          hsub)
+      +ht : {KU.KU.word_subset(t, S0) == True{} : Bool} =
+        Logic.Proof.and_true_r(KU.KU.mem_word(w, S0), KU.KU.word_subset(t, S0),
+          hsub)
+      CL.gsub_gb_go(g, w, t, S0, acc, Feedback.word_eq(g, w), {==}, hm, hacc,
+        a => q => CL.gsub_gb(g, S0, t, a, ht, q))
+
+# The classes built from `S` are word subsets of `S`.
+def CL.gsub_groups(+g: +List<Nat>, +S: +List<+List<Nat>>) ->
+  {CL.GSub(Groups.groups_build(g, S, Nil{}), S) == True{} : Bool}:
+  CL.gsub_gb(g, S, S, Nil{}, KU.KU.word_subset_refl(S), {==})
+
+# The head class of a subset list is a word subset.
+def CL.gsub_head(+f: +List<Feedback.Color>, +ws: +List<+List<Nat>>,
+    +rest: +List<Groups.Group>, +S: +List<+List<Nat>>,
+    +h: {CL.GSub(Groups.Group{f, ws} <> rest, S) == True{} : Bool}) ->
+  {KU.KU.word_subset(ws, S) == True{} : Bool}:
+  Logic.Proof.and_true_l(KU.KU.word_subset(ws, S), CL.GSub(rest, S), h)
+
+# The tail of a subset list is a subset list.
+def CL.gsub_tail(+f: +List<Feedback.Color>, +ws: +List<+List<Nat>>,
+    +rest: +List<Groups.Group>, +S: +List<+List<Nat>>,
+    +h: {CL.GSub(Groups.Group{f, ws} <> rest, S) == True{} : Bool}) ->
+  {CL.GSub(rest, S) == True{} : Bool}:
+  Logic.Proof.and_true_r(KU.KU.word_subset(ws, S), CL.GSub(rest, S), h)
+
