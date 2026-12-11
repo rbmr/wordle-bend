@@ -34,6 +34,9 @@ import ./fast_fb5.bend as FF5
 import ./fast_tbl.bend as FT
 import ../src/solve_fast.bend as SolveFast
 import ./groupsdistinct.bend as GD
+import ./cover_groups.bend as CoverGroups
+import ./cover_oracle.bend as CoverOracle
+import ./kids.bend as KidsProof
 
 # ---------------------------------------------------------------------------
 # The pruned child list
@@ -4014,7 +4017,7 @@ def CL.kv_head(+k: Nat, +fb: +List<Feedback.Color>, +f: +List<Feedback.Color>,
     +etrue: {Feedback.feedback_eq(fb, f) == True{} : Bool},
     kh: CL.FT(k, k, t), kt: CL.KidVal(k, rest),
     -R: Type,
-    kk: @T: Tree.Tree -> @e: {Tree.lookup(fb, Tree.Child{f, t} <> rest)
+    kk: @+T: Tree.Tree -> @+e: {Tree.lookup(fb, Tree.Child{f, t} <> rest)
                                == Some{T} : Maybe<Tree.Tree>}
         -> CL.FT(k, k, T)
         -> CL.KidVal(k, CL.del(fb, Tree.Child{f, t} <> rest)) -> R) -> R:
@@ -4042,7 +4045,7 @@ def CL.kv_b(+k: Nat, +rest: +List<Tree.Child>, +fb: +List<Feedback.Color>,
     +ok: {Maybe.is_some(&1, Tree.Tree,
             Tree.lookup(fb, Tree.Child{f, t} <> rest)) == True{} : Bool},
     -R: Type,
-    kk: @T: Tree.Tree -> @e: {Tree.lookup(fb, Tree.Child{f, t} <> rest)
+    kk: @+T: Tree.Tree -> @+e: {Tree.lookup(fb, Tree.Child{f, t} <> rest)
                                == Some{T} : Maybe<Tree.Tree>}
         -> CL.FT(k, k, T)
         -> CL.KidVal(k, CL.del(fb, Tree.Child{f, t} <> rest)) -> R) -> R:
@@ -4149,7 +4152,7 @@ def CL.kv_pop(+k: Nat, +fb: +List<Feedback.Color>, +kids: +List<Tree.Child>,
     kv: CL.KidVal(k, kids),
     +ok: {Maybe.is_some(&1, Tree.Tree, Tree.lookup(fb, kids)) == True{} : Bool},
     -R: Type,
-    kk: @T: Tree.Tree -> @e: {Tree.lookup(fb, kids) == Some{T} : Maybe<Tree.Tree>}
+    kk: @+T: Tree.Tree -> @+e: {Tree.lookup(fb, kids) == Some{T} : Maybe<Tree.Tree>}
         -> CL.FT(k, k, T) -> CL.KidVal(k, CL.del(fb, kids)) -> R) -> R:
   match kids:
     case Nil{}:
@@ -4158,3 +4161,163 @@ def CL.kv_pop(+k: Nat, +fb: +List<Feedback.Color>, +kids: +List<Tree.Child>,
       match c:
         case Tree.Child{f, t}:
           CL.kv_b(k, rest, fb, f, t, Feedback.feedback_eq(fb, f), {==}, kv, ok, R, kk)
+
+# ---------------------------------------------------------------------------
+# The class minima sum to at most the children's cost
+# ---------------------------------------------------------------------------
+#
+# The per-child bound of `CL.KidVal` is applied once per class of the node's
+# guess, in the class order of `groups_build`. The classes are processed from
+# the last one backwards, so the children of the later classes are already
+# removed when a class looks its child up; `CL.Distinct` says the feedbacks
+# differ, which is what `CL.lookup_delm_ne` needs. Each class's minimum is the
+# model value of its size, and the values add up to `CL.msum`, which is below
+# the children's cost `GC.Total`.
+
+# Transport a validity proof along an equality of trees.
+def CL.valid_transport(+t1: Tree.Tree, +t2: Tree.Tree, +G: +List<+List<Nat>>,
+    +S: +List<+List<Nat>>, +e: {t1 == t2 : Tree.Tree},
+    v: Tree.Valid(t1, G, S)) -> Tree.Valid(t2, G, S):
+  %e : Tree.Valid(_, G, S)
+  v
+
+# The class step's facts, once the child and the tail's sum are known.
+def CL.gsum_cons_do(+k: Nat, +G: +List<+List<Nat>>, +g: +List<Nat>,
+    +S: +List<+List<Nat>>, +kids: +List<Tree.Child>, +fb: +List<Feedback.Color>,
+    +ws: +List<+List<Nat>>, +rest: +List<Groups.Group>,
+    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
+    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
+    +hbk: {CL.gb(G, S, k) == True{} : Bool},
+    sq: CoverList.Cover.Subseq(ws, S),
+    +hgsub: {CL.GSub(Groups.Group{fb, ws} <> rest, S) == True{} : Bool},
+    nf: GD.GD.NotFb(fb, rest),
+    kvrest: CL.KidVal(k, CL.delm(KU.KU.group_fbs(rest), kids)),
+    +hrest: {Nat.is_le(CL.msum(k, CBS.CB.sizes(rest)),
+               GC.GC.Total(kids, rest)) == True{} : Bool},
+    kid: CoverOracle.Cover.GroupKid(G, kids, Groups.Group{fb, ws})) ->
+  ({Nat.is_le(CL.msum(k, CBS.CB.sizes(Groups.Group{fb, ws} <> rest)),
+                       GC.GC.Total(kids, Groups.Group{fb, ws} <> rest)) == True{} : Bool}
+   & CL.KidVal(k, CL.delm(KU.KU.group_fbs(Groups.Group{fb, ws} <> rest), kids))):
+  match kid:
+    case Tuple{+T, kp}:
+      (+e_lk, valid) = kp
+      +hw : {KU.KU.word_subset(ws, S) == True{} : Bool} =
+        CL.gsub_head(fb, ws, rest, S, hgsub)
+      +hne : {CL.fb_ne_all(fb, KU.KU.group_fbs(rest)) == True{} : Bool} =
+        CL.fb_ne_all_of_notfb(fb, rest, nf)
+      +einv : {Tree.lookup(fb, CL.delm(KU.KU.group_fbs(rest), kids))
+               == Tree.lookup(fb, kids) : Maybe<Tree.Tree>} =
+        CL.lookup_delm_ne(fb, KU.KU.group_fbs(rest), kids, hne)
+      +e_lkred : {Tree.lookup(fb, CL.delm(KU.KU.group_fbs(rest), kids))
+                  == Some{T} : Maybe<Tree.Tree>} =
+        Equal.trans((Maybe<Tree.Tree>),
+          Tree.lookup(fb, CL.delm(KU.KU.group_fbs(rest), kids)),
+          Tree.lookup(fb, kids), Some{T}, einv, e_lk)
+      +okd : {Maybe.is_some(&1, Tree.Tree,
+                Tree.lookup(fb, CL.delm(KU.KU.group_fbs(rest), kids)))
+              == True{} : Bool} =
+        Equal.trans(Bool,
+          Maybe.is_some(&1, Tree.Tree,
+            Tree.lookup(fb, CL.delm(KU.KU.group_fbs(rest), kids))),
+          Maybe.is_some(&1, Tree.Tree, Some{T}), True{},
+          Equal.cong((Maybe<Tree.Tree>), Bool,
+            z => Maybe.is_some(&1, Tree.Tree, z),
+            Tree.lookup(fb, CL.delm(KU.KU.group_fbs(rest), kids)),
+            Some{T}, e_lkred),
+          {==})
+      CL.kv_pop(k, fb, CL.delm(KU.KU.group_fbs(rest), kids), kvrest, okd,
+        ({Nat.is_le(CL.msum(k, CBS.CB.sizes(Groups.Group{fb, ws} <> rest)),
+                             GC.GC.Total(kids, Groups.Group{fb, ws} <> rest)) == True{} : Bool}
+         & CL.KidVal(k, CL.delm(KU.KU.group_fbs(Groups.Group{fb, ws} <> rest), kids))),
+        T2 => e2 => ft => kvnew =>
+          +eTT : {T2 == T : Tree.Tree} =
+            KidsProof.KidsProof.some_inj(T2, T,
+              Equal.trans((Maybe<Tree.Tree>), Some{T2},
+                Tree.lookup(fb, CL.delm(KU.KU.group_fbs(rest), kids)), Some{T},
+                Equal.sym((Maybe<Tree.Tree>), Tree.lookup(fb, CL.delm(KU.KU.group_fbs(rest), kids)),
+                  Some{T2}, e2), e_lkred))
+          +hS5ws : {KU.KU.all_len5(ws) == True{} : Bool} =
+            CL.all_len5_subset(ws, S, hw, hS5)
+          +ndws : {Nat.is_le(Twice.LB.maxMult(ws), 1n) == True{} : Bool} =
+            CL.nodup_subseq(ws, S, sq, nd)
+          +gbws : {CL.gb(G, ws, k) == True{} : Bool} =
+            CL.gb_subset(G, S, ws, k, hw, hbk)
+          +eft : {Nat.is_le(CL.fmin(Groups.len_words(ws), k, k),
+                    Tree.cost(T2, ws)) == True{} : Bool} =
+            ft(G, ws, hS5ws, ndws, gbws, gbws,
+              CL.valid_transport(T, T2, G, ws, Equal.sym(Tree.Tree, T2, T, eTT), valid))
+          +egc : {GC.GC.GroupCost(kids, Groups.Group{fb, ws})
+                  == Tree.cost(T, ws) : Nat} =
+            Equal.cong((Maybe<Tree.Tree>), Nat,
+              m => GC.GC.group_cost_of(kids, ws, m),
+              Tree.lookup(fb, kids), Some{T}, e_lk)
+          +ecost : {Tree.cost(T2, ws) == GC.GC.GroupCost(kids, Groups.Group{fb, ws}) : Nat} =
+            Equal.trans(Nat, Tree.cost(T2, ws), Tree.cost(T, ws),
+              GC.GC.GroupCost(kids, Groups.Group{fb, ws}),
+              Equal.cong(Tree.Tree, Nat, z => Tree.cost(z, ws), T2, T, eTT),
+              Equal.sym(Nat, GC.GC.GroupCost(kids, Groups.Group{fb, ws}),
+                Tree.cost(T, ws), egc))
+          +hfact : {Nat.is_le(CL.fmin(Groups.len_words(ws), k, k),
+                      GC.GC.GroupCost(kids, Groups.Group{fb, ws})) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_r(CL.fmin(Groups.len_words(ws), k, k),
+              Tree.cost(T2, ws), GC.GC.GroupCost(kids, Groups.Group{fb, ws}),
+              ecost, eft)
+          (CB.CB.is_le_add(CL.fmin(Groups.len_words(ws), k, k),
+             GC.GC.GroupCost(kids, Groups.Group{fb, ws}),
+             CL.msum(k, CBS.CB.sizes(rest)), GC.GC.Total(kids, rest),
+             hfact, hrest),
+           kvnew))
+
+# The class step after the tail's sum bound is available.
+def CL.gsum_cons(+k: Nat, +G: +List<+List<Nat>>, +g: +List<Nat>,
+    +S: +List<+List<Nat>>, +kids: +List<Tree.Child>, +fb: +List<Feedback.Color>,
+    +ws: +List<+List<Nat>>, +rest: +List<Groups.Group>,
+    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
+    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
+    +hbk: {CL.gb(G, S, k) == True{} : Bool},
+    kid: CoverOracle.Cover.GroupKid(G, kids, Groups.Group{fb, ws}),
+    sq: CoverList.Cover.Subseq(ws, S),
+    +hgsub: {CL.GSub(Groups.Group{fb, ws} <> rest, S) == True{} : Bool},
+    nf: GD.GD.NotFb(fb, rest),
+    p: ({Nat.is_le(CL.msum(k, CBS.CB.sizes(rest)),
+               GC.GC.Total(kids, rest)) == True{} : Bool}
+        & CL.KidVal(k, CL.delm(KU.KU.group_fbs(rest), kids)))) ->
+  ({Nat.is_le(CL.msum(k, CBS.CB.sizes(Groups.Group{fb, ws} <> rest)),
+                       GC.GC.Total(kids, Groups.Group{fb, ws} <> rest)) == True{} : Bool}
+   & CL.KidVal(k, CL.delm(KU.KU.group_fbs(Groups.Group{fb, ws} <> rest), kids))):
+  match p:
+    case Tuple{hrest, kvrest}:
+      CL.gsum_cons_do(k, G, g, S, kids, fb, ws, rest, hS5, nd, hbk, sq, hgsub, nf,
+        kvrest, hrest, kid)
+
+# The sum of the class minima is below the children's cost contribution.
+def CL.gsum_go(+k: Nat, +G: +List<+List<Nat>>, +g: +List<Nat>,
+    +S: +List<+List<Nat>>, +kids: +List<Tree.Child>, +groups: +List<Groups.Group>,
+    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
+    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
+    +hbk: {CL.gb(G, S, k) == True{} : Bool},
+    +hgsub: {CL.GSub(groups, S) == True{} : Bool},
+    kv: CL.KidVal(k, kids),
+    gk: CoverOracle.Cover.GroupKids(G, kids, groups),
+    asq: CoverGroups.Cover.AllSubseq(groups, S),
+    dist: GD.GD.Distinct(groups)) ->
+  ({Nat.is_le(CL.msum(k, CBS.CB.sizes(groups)),
+                       GC.GC.Total(kids, groups)) == True{} : Bool}
+   & CL.KidVal(k, CL.delm(KU.KU.group_fbs(groups), kids))):
+  match groups:
+    case Nil{}:
+      ({==}, kv)
+    case Con{gp, rest}:
+      match gp:
+        case Groups.Group{fb, ws}:
+          (kid, gkrest) = gk
+          (sq, sqrest) = asq
+          (nf, distrest) = dist
+          +hgh : {CL.GSub(Groups.Group{fb, ws} <> rest, S) == True{} : Bool} =
+            hgsub
+          +hgt : {CL.GSub(rest, S) == True{} : Bool} =
+            CL.gsub_tail(fb, ws, rest, S, hgsub)
+          CL.gsum_cons(k, G, g, S, kids, fb, ws, rest, hS5, nd, hbk,
+            kid, sq, hgh, nf,
+            CL.gsum_go(k, G, g, S, kids, rest, hS5, nd, hbk,
+              hgt, kv, gkrest, sqrest, distrest))
