@@ -3817,3 +3817,344 @@ def CL.FT(+k: Nat, +kr: Nat, t: Tree.Tree) -> Type:
   Tree.Valid(t, G, S) ->
   {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), kr, k), Tree.cost(t, S))
    == True{} : Bool}
+
+# ---------------------------------------------------------------------------
+# Popping a child's value from the child list
+# ---------------------------------------------------------------------------
+#
+# The tree induction carries one value per child of a node, so the children's
+# bounds are consumed in the order the classes reach them. The class list of a
+# node is `groups_build`, which is ordered by the first word of each class.
+# A class's feedback looks its child up; after earlier classes are consumed,
+# their children are gone from the list. `CL.del` removes the first child of a
+# feedback, `CL.delm` removes one child per listed feedback (last feedback
+# first, which is the order the recursion below produces), and
+# `CL.lookup_delm_ne` says that removing children of other feedbacks leaves a
+# lookup unchanged. `CL.kv_pop` then hands out the looked-up child's value
+# together with the value list with that child removed.
+
+# The feedback of the head child, or Nil.
+def CL.head_fb(+kids: +List<Tree.Child>) -> +List<Feedback.Color>:
+  match kids:
+    case Nil{}:
+      Nil{}
+    case Con{c, rest}:
+      match c:
+        case Tree.Child{f, t}:
+          f
+
+# The child list with the first child of feedback `fb` removed.
+def CL.del(+fb: +List<Feedback.Color>, +kids: +List<Tree.Child>) -> +List<Tree.Child>:
+  match kids:
+    case Nil{}:
+      Nil{}
+    case Con{c, rest}:
+      match c:
+        case Tree.Child{f, t}:
+          Feedback.Bool.case(+List<Tree.Child>, Feedback.feedback_eq(fb, f),
+            rest, Tree.Child{f, t} <> CL.del(fb, rest))
+
+# Remove the first child of every listed feedback, last feedback first.
+def CL.delm(+fbs: +List<+List<Feedback.Color>>, +kids: +List<Tree.Child>) -> +List<Tree.Child>:
+  match fbs:
+    case Nil{}:
+      kids
+    case Con{f, rest}:
+      CL.del(f, CL.delm(rest, kids))
+
+# Every feedback of the list differs from `fb`.
+def CL.fb_ne_all(+fb: +List<Feedback.Color>, +fbs: +List<+List<Feedback.Color>>) -> Bool:
+  match fbs:
+    case Nil{}:
+      True{}
+    case Con{f, t}:
+      Bool.and(Bool.not(Feedback.feedback_eq(fb, f)), CL.fb_ne_all(fb, t))
+
+# The distinctness of a group list, on its feedbacks.
+def CL.fb_ne_all_of_notfb(+fb: +List<Feedback.Color>, +groups: +List<Groups.Group>,
+    nf: GD.GD.NotFb(fb, groups)) ->
+  {CL.fb_ne_all(fb, KU.KU.group_fbs(groups)) == True{} : Bool}:
+  match groups:
+    case Nil{}:
+      {==}
+    case Con{gp, rest}:
+      match gp:
+        case Groups.Group{f, ws}:
+          (hh, ht) = nf
+          +hb : {Bool.not(Feedback.feedback_eq(fb, f)) == True{} : Bool} =
+            CL.not_of_false(Feedback.feedback_eq(fb, f), hh)
+          Logic.Proof.and_intro(Bool.not(Feedback.feedback_eq(fb, f)),
+            CL.fb_ne_all(fb, KU.KU.group_fbs(rest)), hb,
+            CL.fb_ne_all_of_notfb(fb, rest, ht))
+
+# One step of the deletion/lookup lemma.
+def CL.lookup_del_b(+fb: +List<Feedback.Color>, +f: +List<Feedback.Color>,
+    +f0: +List<Feedback.Color>, +t0: Tree.Tree, +rest: +List<Tree.Child>,
+    b0: Bool, +eb0: {b0 == Feedback.feedback_eq(f, f0) : Bool},
+    +h: {Feedback.feedback_eq(fb, f) == False{} : Bool},
+    ih: {Tree.lookup(fb, CL.del(f, rest)) == Tree.lookup(fb, rest) : Maybe<Tree.Tree>}) ->
+  {Tree.lookup(fb, CL.del(f, Tree.Child{f0, t0} <> rest))
+   == Tree.lookup(fb, Tree.Child{f0, t0} <> rest) : Maybe<Tree.Tree>}:
+  match b0:
+    case True{}:
+      +etrue : {Feedback.feedback_eq(f, f0) == True{} : Bool} =
+        Equal.sym(Bool, b0, Feedback.feedback_eq(f, f0), eb0)
+      +ef : {f == f0 : +List<Feedback.Color>} =
+        FbProof.FbPrf.feedback_eq_true(f, f0, etrue)
+      +ec : {Feedback.feedback_eq(fb, f0) == Feedback.feedback_eq(fb, f) : Bool} =
+        Equal.cong(+List<Feedback.Color>, Bool, z => Feedback.feedback_eq(fb, z),
+          f0, f, Equal.sym(+List<Feedback.Color>, f, f0, ef))
+      +ef0 : {Feedback.feedback_eq(fb, f0) == False{} : Bool} =
+        Equal.trans(Bool, Feedback.feedback_eq(fb, f0), Feedback.feedback_eq(fb, f),
+          False{}, ec, h)
+      +ed : {CL.del(f, Tree.Child{f0, t0} <> rest) == rest : +List<Tree.Child>} =
+        Equal.cong(Bool, +List<Tree.Child>,
+          z => Feedback.Bool.case(+List<Tree.Child>, z, rest,
+            Tree.Child{f0, t0} <> CL.del(f, rest)),
+          Feedback.feedback_eq(f, f0), True{}, etrue)
+      +el : {Tree.lookup(fb, CL.del(f, Tree.Child{f0, t0} <> rest))
+             == Tree.lookup(fb, rest) : Maybe<Tree.Tree>} =
+        Equal.cong((+List<Tree.Child>), (Maybe<Tree.Tree>), z => Tree.lookup(fb, z),
+          CL.del(f, Tree.Child{f0, t0} <> rest), rest, ed)
+      +er : {Tree.lookup(fb, Tree.Child{f0, t0} <> rest)
+             == Tree.lookup(fb, rest) : Maybe<Tree.Tree>} =
+        Equal.cong(Bool, (Maybe<Tree.Tree>),
+          z => Feedback.Bool.case(Maybe<Tree.Tree>, z, Some{t0},
+            Tree.lookup(fb, rest)),
+          Feedback.feedback_eq(fb, f0), False{}, ef0)
+      Equal.trans((Maybe<Tree.Tree>),
+        Tree.lookup(fb, CL.del(f, Tree.Child{f0, t0} <> rest)),
+        Tree.lookup(fb, rest), Tree.lookup(fb, Tree.Child{f0, t0} <> rest),
+        el, Equal.sym((Maybe<Tree.Tree>), Tree.lookup(fb, Tree.Child{f0, t0} <> rest),
+          Tree.lookup(fb, rest), er))
+    case False{}:
+      +efalse : {Feedback.feedback_eq(f, f0) == False{} : Bool} =
+        Equal.sym(Bool, b0, Feedback.feedback_eq(f, f0), eb0)
+      +ed : {CL.del(f, Tree.Child{f0, t0} <> rest)
+             == Tree.Child{f0, t0} <> CL.del(f, rest) : +List<Tree.Child>} =
+        Equal.cong(Bool, +List<Tree.Child>,
+          z => Feedback.Bool.case(+List<Tree.Child>, z, rest,
+            Tree.Child{f0, t0} <> CL.del(f, rest)),
+          Feedback.feedback_eq(f, f0), False{}, efalse)
+      +e1 : {Tree.lookup(fb, CL.del(f, Tree.Child{f0, t0} <> rest))
+             == Tree.lookup(fb, Tree.Child{f0, t0} <> CL.del(f, rest))
+             : Maybe<Tree.Tree>} =
+        Equal.cong((+List<Tree.Child>), (Maybe<Tree.Tree>), z => Tree.lookup(fb, z),
+          CL.del(f, Tree.Child{f0, t0} <> rest),
+          Tree.Child{f0, t0} <> CL.del(f, rest), ed)
+      +e2 : {Tree.lookup(fb, Tree.Child{f0, t0} <> CL.del(f, rest))
+             == Tree.lookup(fb, Tree.Child{f0, t0} <> rest) : Maybe<Tree.Tree>} =
+        Equal.cong((Maybe<Tree.Tree>), (Maybe<Tree.Tree>),
+          w => Feedback.Bool.case((Maybe<Tree.Tree>), Feedback.feedback_eq(fb, f0),
+            Some{t0}, w),
+          Tree.lookup(fb, CL.del(f, rest)), Tree.lookup(fb, rest), ih)
+      Equal.trans((Maybe<Tree.Tree>),
+        Tree.lookup(fb, CL.del(f, Tree.Child{f0, t0} <> rest)),
+        Tree.lookup(fb, Tree.Child{f0, t0} <> CL.del(f, rest)),
+        Tree.lookup(fb, Tree.Child{f0, t0} <> rest), e1, e2)
+
+# Deleting a child of a different feedback leaves the lookup unchanged.
+def CL.lookup_del_ne(+fb: +List<Feedback.Color>, +f: +List<Feedback.Color>,
+    +kids: +List<Tree.Child>,
+    +h: {Feedback.feedback_eq(fb, f) == False{} : Bool}) ->
+  {Tree.lookup(fb, CL.del(f, kids)) == Tree.lookup(fb, kids) : Maybe<Tree.Tree>}:
+  match kids:
+    case Nil{}:
+      {==}
+    case Con{c, rest}:
+      match c:
+        case Tree.Child{f0, t0}:
+          CL.lookup_del_b(fb, f, f0, t0, rest, Feedback.feedback_eq(f, f0), {==}, h,
+            CL.lookup_del_ne(fb, f, rest, h))
+
+# Deleting a list of other feedbacks leaves the lookup unchanged.
+def CL.lookup_delm_ne(+fb: +List<Feedback.Color>,
+    +fbs: +List<+List<Feedback.Color>>, +kids: +List<Tree.Child>,
+    +h: {CL.fb_ne_all(fb, fbs) == True{} : Bool}) ->
+  {Tree.lookup(fb, CL.delm(fbs, kids)) == Tree.lookup(fb, kids) : Maybe<Tree.Tree>}:
+  match fbs:
+    case Nil{}:
+      {==}
+    case Con{f, rest}:
+      +hh : {Bool.not(Feedback.feedback_eq(fb, f)) == True{} : Bool} =
+        Logic.Proof.and_true_l(Bool.not(Feedback.feedback_eq(fb, f)),
+          CL.fb_ne_all(fb, rest), h)
+      +ht : {CL.fb_ne_all(fb, rest) == True{} : Bool} =
+        Logic.Proof.and_true_r(Bool.not(Feedback.feedback_eq(fb, f)),
+          CL.fb_ne_all(fb, rest), h)
+      +hn : {Feedback.feedback_eq(fb, f) == False{} : Bool} =
+        KU.KU.not_true_eq_false(Feedback.feedback_eq(fb, f), hh)
+      +e1 : {Tree.lookup(fb, CL.del(f, CL.delm(rest, kids)))
+             == Tree.lookup(fb, CL.delm(rest, kids)) : Maybe<Tree.Tree>} =
+        CL.lookup_del_ne(fb, f, CL.delm(rest, kids), hn)
+      Equal.trans((Maybe<Tree.Tree>),
+        Tree.lookup(fb, CL.del(f, CL.delm(rest, kids))),
+        Tree.lookup(fb, CL.delm(rest, kids)), Tree.lookup(fb, kids), e1,
+        CL.lookup_delm_ne(fb, rest, kids, ht))
+
+# The class-bounded value of every child in a list.
+def CL.KidVal(+k: Nat, +kids: +List<Tree.Child>) -> Type:
+  match kids:
+    case Nil{}:
+      Unit
+    case Con{c, rest}:
+      match c:
+        case Tree.Child{f, t}:
+          CL.FT(k, k, t) & CL.KidVal(k, rest)
+
+# Transport a child-value list along an equality of the child lists.
+def CL.kidval_tr(+k: Nat, +k1: +List<Tree.Child>, +k2: +List<Tree.Child>,
+    +e: {k1 == k2 : +List<Tree.Child>}, kv: CL.KidVal(k, k1)) -> CL.KidVal(k, k2):
+  %e : CL.KidVal(k, _)
+  kv
+
+# The found child's fact, from the head of the list.
+def CL.kv_head(+k: Nat, +fb: +List<Feedback.Color>, +f: +List<Feedback.Color>,
+    +t: Tree.Tree, +rest: +List<Tree.Child>,
+    +etrue: {Feedback.feedback_eq(fb, f) == True{} : Bool},
+    kh: CL.FT(k, k, t), kt: CL.KidVal(k, rest),
+    -R: Type,
+    kk: @T: Tree.Tree -> @e: {Tree.lookup(fb, Tree.Child{f, t} <> rest)
+                               == Some{T} : Maybe<Tree.Tree>}
+        -> CL.FT(k, k, T)
+        -> CL.KidVal(k, CL.del(fb, Tree.Child{f, t} <> rest)) -> R) -> R:
+  +elk : {Tree.lookup(fb, Tree.Child{f, t} <> rest) == Some{t}
+          : Maybe<Tree.Tree>} =
+    Equal.cong(Bool, (Maybe<Tree.Tree>),
+      z => Feedback.Bool.case((Maybe<Tree.Tree>), z, Some{t},
+        Tree.lookup(fb, rest)),
+      Feedback.feedback_eq(fb, f), True{}, etrue)
+  +ed : {CL.del(fb, Tree.Child{f, t} <> rest) == rest : +List<Tree.Child>} =
+    Equal.cong(Bool, (+List<Tree.Child>),
+      z => Feedback.Bool.case((+List<Tree.Child>), z, rest,
+        Tree.Child{f, t} <> CL.del(fb, rest)),
+      Feedback.feedback_eq(fb, f), True{}, etrue)
+  kk(t, elk, kh,
+    CL.kidval_tr(k, rest, CL.del(fb, Tree.Child{f, t} <> rest),
+      Equal.sym(+List<Tree.Child>, CL.del(fb, Tree.Child{f, t} <> rest), rest, ed),
+      kt))
+
+# One level of the pop: the head test decides between the head and the tail.
+def CL.kv_b(+k: Nat, +rest: +List<Tree.Child>, +fb: +List<Feedback.Color>,
+    +f: +List<Feedback.Color>, +t: Tree.Tree, b: Bool,
+    +eb: {b == Feedback.feedback_eq(fb, f) : Bool},
+    kv: CL.KidVal(k, Tree.Child{f, t} <> rest),
+    +ok: {Maybe.is_some(&1, Tree.Tree,
+            Tree.lookup(fb, Tree.Child{f, t} <> rest)) == True{} : Bool},
+    -R: Type,
+    kk: @T: Tree.Tree -> @e: {Tree.lookup(fb, Tree.Child{f, t} <> rest)
+                               == Some{T} : Maybe<Tree.Tree>}
+        -> CL.FT(k, k, T)
+        -> CL.KidVal(k, CL.del(fb, Tree.Child{f, t} <> rest)) -> R) -> R:
+  match rest:
+    case Nil{}:
+      match b:
+        case True{}:
+          (kh, kt) = kv
+          +etrue : {Feedback.feedback_eq(fb, f) == True{} : Bool} =
+            Equal.sym(Bool, b, Feedback.feedback_eq(fb, f), eb)
+          CL.kv_head(k, fb, f, t, Nil{}, etrue, kh, kt, R, kk)
+        case False{}:
+          +efalse : {Feedback.feedback_eq(fb, f) == False{} : Bool} =
+            Equal.sym(Bool, b, Feedback.feedback_eq(fb, f), eb)
+          +einv : {Tree.lookup(fb, Tree.Child{f, t} <> Nil{})
+                   == Tree.lookup(fb, Nil{}) : Maybe<Tree.Tree>} =
+            Equal.cong(Bool, (Maybe<Tree.Tree>),
+              z => Feedback.Bool.case((Maybe<Tree.Tree>), z, Some{t},
+                Tree.lookup(fb, Nil{})),
+              Feedback.feedback_eq(fb, f), False{}, efalse)
+          +e0 : {Maybe.is_some(&1, Tree.Tree,
+                   Tree.lookup(fb, Tree.Child{f, t} <> Nil{}))
+                 == False{} : Bool} =
+            Equal.trans(Bool,
+              Maybe.is_some(&1, Tree.Tree, Tree.lookup(fb, Tree.Child{f, t} <> Nil{})),
+              Maybe.is_some(&1, Tree.Tree, None{}), False{},
+              Equal.cong((Maybe<Tree.Tree>), Bool,
+                z => Maybe.is_some(&1, Tree.Tree, z),
+                Tree.lookup(fb, Tree.Child{f, t} <> Nil{}), None{}, einv),
+              {==})
+          Empty.absurd(R,
+            Logic.Proof.false_ne_true(
+              Equal.trans(Bool, False{},
+                Maybe.is_some(&1, Tree.Tree,
+                  Tree.lookup(fb, Tree.Child{f, t} <> Nil{})), True{},
+                Equal.sym(Bool, Maybe.is_some(&1, Tree.Tree,
+                    Tree.lookup(fb, Tree.Child{f, t} <> Nil{})), False{}, e0),
+                ok)))
+    case Con{c2, rest2}:
+      match c2:
+        case Tree.Child{f2, t2}:
+          match b:
+            case True{}:
+              (kh, kt) = kv
+              +etrue : {Feedback.feedback_eq(fb, f) == True{} : Bool} =
+                Equal.sym(Bool, b, Feedback.feedback_eq(fb, f), eb)
+              CL.kv_head(k, fb, f, t, Tree.Child{f2, t2} <> rest2, etrue, kh, kt, R, kk)
+            case False{}:
+              (kh, kt) = kv
+              +efalse : {Feedback.feedback_eq(fb, f) == False{} : Bool} =
+                Equal.sym(Bool, b, Feedback.feedback_eq(fb, f), eb)
+              +einv : {Tree.lookup(fb, Tree.Child{f, t} <> (Tree.Child{f2, t2} <> rest2))
+                       == Tree.lookup(fb, Tree.Child{f2, t2} <> rest2)
+                       : Maybe<Tree.Tree>} =
+                Equal.cong(Bool, (Maybe<Tree.Tree>),
+                  z => Feedback.Bool.case((Maybe<Tree.Tree>), z, Some{t},
+                    Tree.lookup(fb, Tree.Child{f2, t2} <> rest2)),
+                  Feedback.feedback_eq(fb, f), False{}, efalse)
+              +ok2 : {Maybe.is_some(&1, Tree.Tree,
+                        Tree.lookup(fb, Tree.Child{f2, t2} <> rest2)) == True{} : Bool} =
+                Equal.trans(Bool,
+                  Maybe.is_some(&1, Tree.Tree, Tree.lookup(fb, Tree.Child{f2, t2} <> rest2)),
+                  Maybe.is_some(&1, Tree.Tree,
+                    Tree.lookup(fb, Tree.Child{f, t} <> (Tree.Child{f2, t2} <> rest2))),
+                  True{},
+                  Equal.sym(Bool,
+                    Maybe.is_some(&1, Tree.Tree,
+                      Tree.lookup(fb, Tree.Child{f, t} <> (Tree.Child{f2, t2} <> rest2))),
+                    Maybe.is_some(&1, Tree.Tree,
+                      Tree.lookup(fb, Tree.Child{f2, t2} <> rest2)),
+                    Equal.cong((Maybe<Tree.Tree>), Bool,
+                      z => Maybe.is_some(&1, Tree.Tree, z),
+                      Tree.lookup(fb, Tree.Child{f, t} <> (Tree.Child{f2, t2} <> rest2)),
+                      Tree.lookup(fb, Tree.Child{f2, t2} <> rest2), einv)),
+                  ok)
+              +ed : {CL.del(fb, Tree.Child{f, t} <> (Tree.Child{f2, t2} <> rest2))
+                     == Tree.Child{f, t}
+                        <> CL.del(fb, Tree.Child{f2, t2} <> rest2)
+                     : +List<Tree.Child>} =
+                Equal.cong(Bool, (+List<Tree.Child>),
+                  z => Feedback.Bool.case((+List<Tree.Child>), z,
+                    Tree.Child{f2, t2} <> rest2,
+                    Tree.Child{f, t} <> CL.del(fb, Tree.Child{f2, t2} <> rest2)),
+                  Feedback.feedback_eq(fb, f), False{}, efalse)
+              CL.kv_b(k, rest2, fb, f2, t2, Feedback.feedback_eq(fb, f2), {==},
+                kt, ok2, R,
+                T => e => ft => kvr =>
+                  +ek : {Tree.lookup(fb, Tree.Child{f, t} <> (Tree.Child{f2, t2} <> rest2))
+                         == Some{T} : Maybe<Tree.Tree>} =
+                    Equal.trans((Maybe<Tree.Tree>),
+                      Tree.lookup(fb, Tree.Child{f, t} <> (Tree.Child{f2, t2} <> rest2)),
+                      Tree.lookup(fb, Tree.Child{f2, t2} <> rest2), Some{T}, einv, e)
+                  kk(T, ek, ft,
+                    CL.kidval_tr(k,
+                      Tree.Child{f, t} <> CL.del(fb, Tree.Child{f2, t2} <> rest2),
+                      CL.del(fb, Tree.Child{f, t} <> (Tree.Child{f2, t2} <> rest2)),
+                      Equal.sym(+List<Tree.Child>,
+                        CL.del(fb, Tree.Child{f, t} <> (Tree.Child{f2, t2} <> rest2)),
+                        Tree.Child{f, t} <> CL.del(fb, Tree.Child{f2, t2} <> rest2), ed),
+                      (kh, kvr))))
+
+# The child's bound, popping the first child with its feedback.
+def CL.kv_pop(+k: Nat, +fb: +List<Feedback.Color>, +kids: +List<Tree.Child>,
+    kv: CL.KidVal(k, kids),
+    +ok: {Maybe.is_some(&1, Tree.Tree, Tree.lookup(fb, kids)) == True{} : Bool},
+    -R: Type,
+    kk: @T: Tree.Tree -> @e: {Tree.lookup(fb, kids) == Some{T} : Maybe<Tree.Tree>}
+        -> CL.FT(k, k, T) -> CL.KidVal(k, CL.del(fb, kids)) -> R) -> R:
+  match kids:
+    case Nil{}:
+      Empty.absurd(R, Logic.Proof.false_ne_true(ok))
+    case Con{c, rest}:
+      match c:
+        case Tree.Child{f, t}:
+          CL.kv_b(k, rest, fb, f, t, Feedback.feedback_eq(fb, f), {==}, kv, ok, R, kk)
