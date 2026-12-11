@@ -9422,3 +9422,54 @@ def CL.ixlb_mx(+k: Nat, +M: Nat,
     Nat.sub(Nat.add(M, Y), d), Nat.add(M, CL.mx(xs, t, d)), hsub1,
     NatProof.Nat.is_le_trans(Nat.sub(Nat.add(M, Y), d),
       Nat.add(M, Nat.sub(Y, d)), Nat.add(M, CL.mx(xs, t, d)), hb1, hb2))
+
+# ---------------------------------------------------------------------------
+# The model value at one size
+# ---------------------------------------------------------------------------
+#
+# `CL.ixlb_M_htab` reads the table fact at the table's own length: the model
+# value at `M` candidates is at least `2M + A(k,M) - 1`, under the table fact
+# for the table of `M` entries. The small sizes need `A(k,0) = A(k,1) = 0`, the
+# large ones the two branches of the node entry.
+
+# The level sum at zero candidates is zero.
+def CL.A_zero(+k: Nat,
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool}) ->
+  {CL.A(k, 0n) == 0n : Nat}:
+  CL.asum_zero(k, 0n, 1n, Nat.add(0n, 24n), k,
+    NatProof.Nat.is_le_zero_l(Nat.mul(1n, k)), {==}, hk1)
+
+# The model value at `n` candidates is at least `n`: both terms of the node
+# entry pay for every candidate once.
+def CL.fmin_ge_self(+k: Nat, +kr: Nat, +n: Nat,
+    +hkr: {Nat.is_le(1n, kr) == True{} : Bool}) ->
+  {Nat.is_le(n, CL.fmin(n, kr, k)) == True{} : Bool}:
+  match kr:
+    case 0n:
+      Empty.absurd({Nat.is_le(n, CL.fmin(n, 0n, k)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hkr))
+    case 1n+kp:
+      match n:
+        case 0n:
+          NatProof.Nat.is_le_refl(0n)
+        case 1n+np:
+          +vs : +List<Nat> = CL.vals(k, 1n+np)
+          +mxv : Nat = CL.mx(vs, np, kp)
+          +omv : Nat = CL.omx(vs, 1n+np, 1n+kp)
+          +bk : Nat = CL.base(vs, 1n+np, k)
+          +hx : {Nat.is_le(1n+np, Nat.add(1n+np, mxv)) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_r(1n+np, Nat.add(mxv, 1n+np),
+              Nat.add(1n+np, mxv), NatProof.NatPrf.add_comm(mxv, 1n+np),
+              NatProof.Nat.is_le_add_self_l(mxv, 1n+np))
+          +ho : {Nat.is_le(1n+np, Nat.add(1n+np, omv)) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_r(1n+np, Nat.add(omv, 1n+np),
+              Nat.add(1n+np, omv), NatProof.NatPrf.add_comm(omv, 1n+np),
+              NatProof.Nat.is_le_add_self_l(omv, 1n+np))
+          +hb : {Nat.is_le(1n+np, CL.base(vs, 1n+np, 1n+kp)) == True{} : Bool} =
+            CL.min_ge(Nat.add(1n+np, mxv), Nat.add(1n+np, omv), 1n+np, hx, ho)
+          +h2 : {Nat.is_le(1n+np, Nat.add(1n+np, bk)) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_r(1n+np, Nat.add(bk, 1n+np),
+              Nat.add(1n+np, bk), NatProof.NatPrf.add_comm(bk, 1n+np),
+              NatProof.Nat.is_le_add_self_l(bk, 1n+np))
+          CL.min_ge(CL.base(vs, 1n+np, 1n+kp), Nat.add(1n+np, bk), 1n+np,
+            hb, h2)
