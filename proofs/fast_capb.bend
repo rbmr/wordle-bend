@@ -6153,3 +6153,39 @@ def CL.fb_lvl(+n: Nat, +k: Nat, le1: Bool, leth: Bool,
                   hfk, NatProof.Nat.is_le_trans(best, b0,
                     Nat.add(Nat.mul(2n, 1n+mp), CL.A(k, 1n+mp)),
                     hbest, h0)))
+
+# `B.capacity_bound` at three or more candidates and two or more classes is the
+# engine's forest run, the shape the level-sum bound applies to.
+def CL.cap_forest(+n: Nat, +k: Nat,
+    +hn: {Nat.is_le(3n, n) == True{} : Bool},
+    +hk: {Nat.is_le(2n, k) == True{} : Bool}) ->
+  {B.capacity_bound(n, k) == B.forest_bound(n, 1n, k) : Nat}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+nq:
+      match nq:
+        case 0n:
+          {==}
+        case 1n+np:
+          match np:
+            case 0n:
+              Empty.absurd(
+                {B.capacity_bound(1n+1n, k) == B.forest_bound(1n+1n, 1n, k) : Nat},
+                Logic.Proof.false_ne_true(hn))
+            case 1n+mp:
+              match k:
+                case 0n:
+                  Empty.absurd(
+                    {B.capacity_bound(1n+(1n+(1n+mp)), 0n)
+                     == B.forest_bound(1n+(1n+(1n+mp)), 1n, 0n) : Nat},
+                    Logic.Proof.false_ne_true(hk))
+                case 1n+kp:
+                  match kp:
+                    case 0n:
+                      Empty.absurd(
+                        {B.capacity_bound(1n+(1n+(1n+mp)), 1n)
+                         == B.forest_bound(1n+(1n+(1n+mp)), 1n, 1n) : Nat},
+                        Logic.Proof.false_ne_true(hk))
+                    case 1n+kq:
+                      {==}
