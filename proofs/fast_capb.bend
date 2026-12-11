@@ -2853,3 +2853,342 @@ def CL.gl_fold(+k: Nat, +kids: +List<Tree.Child>,
             GC.GC.GroupCost(kids, Groups.Group{fb, ws}),
             CL.msum(k, CBS.CB.sizes(rest)), GC.GC.Total(kids, rest),
             hh, CL.gl_fold(k, kids, rest, ht))
+
+# ---------------------------------------------------------------------------
+# The class list of a node of a valid tree
+# ---------------------------------------------------------------------------
+#
+# The node step receives the class list as a parameter together with the
+# equality that it is the build of the node's guess, so it can inspect the
+# classes structurally. These are the transports of the list facts along that
+# equality.
+
+def CL.sizes_at(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +groups: +List<Groups.Group>,
+    +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>}) ->
+  {CBS.CB.sizes(groups) == CBS.CB.sizes(Groups.groups_build(g, S, Nil{}))
+   : +List<Nat>}:
+  Equal.cong(+List<Groups.Group>, +List<Nat>, z => CBS.CB.sizes(z),
+    groups, Groups.groups_build(g, S, Nil{}), eg)
+
+def CL.all_ne_at(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +groups: +List<Groups.Group>,
+    +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>}) ->
+  {CK.Cover.all_ne(groups) == True{} : Bool}:
+  +hb : {CK.Cover.all_ne(Groups.groups_build(g, S, Nil{})) == True{} : Bool} =
+    CK.Cover.groups_build_ne(g, S, Nil{}, {==})
+  Equal.trans(Bool, CK.Cover.all_ne(groups),
+    CK.Cover.all_ne(Groups.groups_build(g, S, Nil{})), True{},
+    Equal.sym(Bool, CK.Cover.all_ne(Groups.groups_build(g, S, Nil{})),
+      CK.Cover.all_ne(groups),
+      Equal.cong(+List<Groups.Group>, Bool, z => CK.Cover.all_ne(z),
+        Groups.groups_build(g, S, Nil{}), groups, Equal.sym(+List<Groups.Group>,
+          groups, Groups.groups_build(g, S, Nil{}), eg))),
+    hb)
+
+def CL.partition_at(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +groups: +List<Groups.Group>,
+    +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>}) ->
+  {CB.CB.sum(CBS.CB.sizes(groups)) == CBS.CB.keep(g, S) : Nat}:
+  +eb : {CB.CB.sum(CBS.CB.sizes(Groups.groups_build(g, S, Nil{})))
+         == CBS.CB.keep(g, S) : Nat} =
+    CBS.CB.partition(g, S, Nil{})
+  Equal.trans(Nat, CB.CB.sum(CBS.CB.sizes(groups)),
+    CB.CB.sum(CBS.CB.sizes(Groups.groups_build(g, S, Nil{}))),
+    CBS.CB.keep(g, S),
+    Equal.cong(+List<Nat>, Nat, z => CB.CB.sum(z), CBS.CB.sizes(groups),
+      CBS.CB.sizes(Groups.groups_build(g, S, Nil{})),
+      CL.sizes_at(g, S, groups, eg)),
+    eb)
+
+def CL.total_at(+g: +List<Nat>, +kids: +List<Tree.Child>,
+    +S: +List<+List<Nat>>, +groups: +List<Groups.Group>,
+    +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>}) ->
+  {GC.GC.Total(kids, groups) == NodeCost.NodeCost.kid_sum(g, kids, S) : Nat}:
+  +eb : {GC.GC.Total(kids, Groups.groups_build(g, S, Nil{}))
+         == NodeCost.NodeCost.kid_sum(g, kids, S) : Nat} =
+    GC.GC.groups_build_total(g, kids, S)
+  Equal.trans(Nat, GC.GC.Total(kids, groups),
+    GC.GC.Total(kids, Groups.groups_build(g, S, Nil{})),
+    NodeCost.NodeCost.kid_sum(g, kids, S),
+    Equal.cong(+List<Groups.Group>, Nat, z => GC.GC.Total(kids, z),
+      groups, Groups.groups_build(g, S, Nil{}), eg),
+    eb)
+
+# The candidate count from the class sizes, when the guess is a candidate.
+def CL.count_mem(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +groups: +List<Groups.Group>,
+    +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>},
+    +hm: {KU.KU.mem_word(g, S) == True{} : Bool},
+    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool}) ->
+  {List.length(&2, +List<Nat>, S)
+   == Nat.add(1n, CB.CB.sum(CBS.CB.sizes(groups))) : Nat}:
+  +es : {CB.CB.sum(CBS.CB.sizes(groups)) == CBS.CB.keep(g, S) : Nat} =
+    CL.partition_at(g, S, groups, eg)
+  +ek : {Nat.add(CBS.CB.keep(g, S), 1n)
+         == List.length(&2, +List<Nat>, S) : Nat} =
+    CL.keep_of_mem(g, S, hm, nd)
+  Equal.trans(Nat, List.length(&2, +List<Nat>, S),
+    Nat.add(CBS.CB.keep(g, S), 1n),
+    Nat.add(1n, CB.CB.sum(CBS.CB.sizes(groups))),
+    Equal.sym(Nat, Nat.add(CBS.CB.keep(g, S), 1n),
+      List.length(&2, +List<Nat>, S), ek),
+    Equal.trans(Nat, Nat.add(CBS.CB.keep(g, S), 1n),
+      Nat.add(1n, CBS.CB.keep(g, S)),
+      Nat.add(1n, CB.CB.sum(CBS.CB.sizes(groups))),
+      NatProof.NatPrf.add_comm(CBS.CB.keep(g, S), 1n),
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z), CBS.CB.keep(g, S),
+        CB.CB.sum(CBS.CB.sizes(groups)), Equal.sym(Nat,
+          CB.CB.sum(CBS.CB.sizes(groups)), CBS.CB.keep(g, S), es))))
+
+# The candidate count from the class sizes, when the guess is not a candidate.
+def CL.count_not_mem(+g: +List<Nat>, +S: +List<+List<Nat>>,
+    +groups: +List<Groups.Group>,
+    +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>},
+    +hm: {KU.KU.mem_word(g, S) == False{} : Bool}) ->
+  {List.length(&2, +List<Nat>, S)
+   == CB.CB.sum(CBS.CB.sizes(groups)) : Nat}:
+  +es : {CB.CB.sum(CBS.CB.sizes(groups)) == CBS.CB.keep(g, S) : Nat} =
+    CL.partition_at(g, S, groups, eg)
+  +ek : {CBS.CB.keep(g, S) == List.length(&2, +List<Nat>, S) : Nat} =
+    CL.keep_of_not_mem(g, S, hm)
+  Equal.trans(Nat, List.length(&2, +List<Nat>, S), CBS.CB.keep(g, S),
+    CB.CB.sum(CBS.CB.sizes(groups)),
+    Equal.sym(Nat, CBS.CB.keep(g, S), List.length(&2, +List<Nat>, S), ek),
+    Equal.sym(Nat, CB.CB.sum(CBS.CB.sizes(groups)), CBS.CB.keep(g, S), es))
+
+# The model minimum at one candidate is at most one.
+def CL.base_one(+k: Nat, +kr: Nat) ->
+  {Nat.is_le(CL.base(CL.vals(k, 1n), 1n, kr), 1n) == True{} : Bool}:
+  match kr:
+    case 0n:
+      NatProof.Nat.is_le_zero_l(1n)
+    case 1n+kp:
+      NatProof.Nat.is_le_refl(1n)
+
+def CL.fmin_le_one(+kr: Nat, +k: Nat) ->
+  {Nat.is_le(CL.fmin(1n, kr, k), 1n) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(CL.fmin(1n, kr, k),
+    CL.base(CL.vals(k, 1n), 1n, kr), 1n,
+    CL.min_le_l(CL.base(CL.vals(k, 1n), 1n, kr),
+      Nat.add(1n, CL.base(CL.vals(k, 1n), 1n, k))),
+    CL.base_one(k, kr))
+
+# A nonempty group list has a positive size sum.
+def CL.sum_sizes_cons(+gp: Groups.Group, +rest: +List<Groups.Group>,
+    +hne: {CK.Cover.all_ne(gp <> rest) == True{} : Bool}) ->
+  {Nat.is_le(1n, CB.CB.sum(CBS.CB.sizes(gp <> rest))) == True{} : Bool}:
+  match gp:
+    case Groups.Group{f, ws}:
+      +hn : {CK.Cover.words_ne(ws) == True{} : Bool} =
+        Logic.Proof.and_true_l(CK.Cover.words_ne(ws), CK.Cover.all_ne(rest), hne)
+      +hp : {Nat.is_le(1n, Groups.len_words(ws)) == True{} : Bool} =
+        CL.ne_pos(ws, hn)
+      NatProof.Nat.is_le_trans(1n, Groups.len_words(ws),
+        Nat.add(Groups.len_words(ws), CB.CB.sum(CBS.CB.sizes(rest))),
+        hp, CB.CB.is_le_add_self_r(Groups.len_words(ws),
+          CB.CB.sum(CBS.CB.sizes(rest))))
+
+# ---------------------------------------------------------------------------
+# The node step with the per-class facts as a parameter
+# ---------------------------------------------------------------------------
+#
+# `CL.finish` combines the scan of `CL.gl_fold` with the model's node entry.
+# The three branches of the node differ only in the model inequality they
+# supply; the cost identity is the same. The guess membership test is a
+# parameter so the branches can split on it.
+
+# Eliminate the word test of a tree membership scan with continuations.
+def CL.mem_step(-R: Type, +x: +List<Nat>, +h0: +List<Nat>,
+    +t: +List<+List<Nat>>, b: Bool,
+    +hb: {b == Feedback.word_eq(x, h0) : Bool},
+    +hm: {Feedback.Bool.case(Bool, b, True{}, Tree.member_word(x, t))
+          == True{} : Bool},
+    kt: {Feedback.word_eq(x, h0) == True{} : Bool} -> R,
+    kf: {Feedback.word_eq(x, h0) == False{} : Bool}
+        -> {Tree.member_word(x, t) == True{} : Bool} -> R) -> R:
+  match b:
+    case True{}:
+      kt(Equal.trans(Bool, Feedback.word_eq(x, h0), b, True{},
+        Equal.sym(Bool, b, Feedback.word_eq(x, h0), hb), {==}))
+    case False{}:
+      kf(Equal.sym(Bool, False{}, Feedback.word_eq(x, h0), hb),
+        Equal.trans(Bool, Tree.member_word(x, t),
+        Feedback.Bool.case(Bool, b, True{}, Tree.member_word(x, t)), True{},
+        Equal.sym(Bool,
+          Feedback.Bool.case(Bool, b, True{}, Tree.member_word(x, t)),
+          Tree.member_word(x, t),
+          Equal.cong(Bool, Bool,
+            z => Feedback.Bool.case(Bool, z, True{}, Tree.member_word(x, t)),
+            b, False{}, {==})),
+        hm))
+
+# Tree membership agrees with the class-count membership.
+def CL.mem_tree_ku(+x: +List<Nat>, +S: +List<+List<Nat>>,
+    +h: {Tree.member_word(x, S) == True{} : Bool}) ->
+  {KU.KU.mem_word(x, S) == True{} : Bool}:
+  match S:
+    case Nil{}:
+      Empty.absurd({KU.KU.mem_word(x, Nil{}) == True{} : Bool},
+        Logic.Proof.false_ne_true(h))
+    case Con{h0, t}:
+      +hh : {Feedback.Bool.case(Bool, Feedback.word_eq(x, h0), True{},
+                Tree.member_word(x, t)) == True{} : Bool} = h
+      CL.mem_step({KU.KU.mem_word(x, h0 <> t) == True{} : Bool},
+        x, h0, t, Feedback.word_eq(x, h0), {==}, hh,
+        ew =>
+          Equal.trans(Bool, KU.KU.mem_word(x, h0 <> t),
+            Bool.or(True{}, KU.KU.mem_word(x, t)), True{},
+            Equal.cong(Bool, Bool, z => Bool.or(z, KU.KU.mem_word(x, t)),
+              Feedback.word_eq(x, h0), True{}, ew),
+            {==}),
+        ewf => ht =>
+          +hku : {KU.KU.mem_word(x, t) == True{} : Bool} =
+            CL.mem_tree_ku(x, t, ht)
+          Equal.trans(Bool, KU.KU.mem_word(x, h0 <> t),
+            Bool.or(False{}, KU.KU.mem_word(x, t)), True{},
+            Equal.cong(Bool, Bool, z => Bool.or(z, KU.KU.mem_word(x, t)),
+              Feedback.word_eq(x, h0), False{}, ewf),
+            hku))
+
+# ---------------------------------------------------------------------------
+# The node step with the per-class facts as a parameter
+# ---------------------------------------------------------------------------
+#
+# `CL.finish` combines the scan of `CL.gl_fold` with the model's node entry.
+# The three branches of the node differ only in the model inequality they
+# supply; the cost identity is the same. The guess membership test is a
+# parameter so the branches can split on it.
+
+def CL.finish(+k: Nat, +kp: Nat, +g: +List<Nat>, +kids: +List<Tree.Child>,
+    +G: +List<+List<Nat>>, +S: +List<+List<Nat>>,
+    +groups: +List<Groups.Group>,
+    +eg: {groups == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>},
+    gl: CL.GL(k, kids, groups),
+    hlow: {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
+                     Nat.add(List.length(&2, +List<Nat>, S),
+                       CL.msum(k, CBS.CB.sizes(groups)))) == True{} : Bool},
+    v: Tree.Valid(Tree.Node{g, kids}, G, S)) ->
+  {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
+             Tree.cost(Tree.Node{g, kids}, S)) == True{} : Bool}:
+  (ti, ad) = v
+  +n : Nat = List.length(&2, +List<Nat>, S)
+  +ms : Nat = CL.msum(k, CBS.CB.sizes(groups))
+  +ks : Nat = NodeCost.NodeCost.kid_sum(g, kids, S)
+  +hfold : {Nat.is_le(ms, GC.GC.Total(kids, groups)) == True{} : Bool} =
+    CL.gl_fold(k, kids, groups, gl)
+  +etot : {GC.GC.Total(kids, groups) == ks : Nat} =
+    CL.total_at(g, kids, S, groups, eg)
+  +hfk : {Nat.is_le(ms, ks) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(ms, GC.GC.Total(kids, groups), ks, etot, hfold)
+  +had : {Nat.is_le(Nat.add(n, ms), Nat.add(n, ks)) == True{} : Bool} =
+    CB.CB.is_le_add(n, n, ms, ks, NatProof.Nat.is_le_refl(n), hfk)
+  +hmain : {Nat.is_le(CL.fmin(n, 1n+kp, k), Nat.add(n, ks)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(CL.fmin(n, 1n+kp, k), Nat.add(n, ms),
+      Nat.add(n, ks), hlow, had)
+  +ec : {Tree.cost(Tree.Node{g, kids}, S) == Nat.add(n, ks) : Nat} =
+    NodeCost.NodeCost.cost_node(g, kids, S, ad)
+  NatProof.Nat.is_le_eq_r(CL.fmin(n, 1n+kp, k), Nat.add(n, ks),
+    Tree.cost(Tree.Node{g, kids}, S), Equal.sym(Nat,
+      Tree.cost(Tree.Node{g, kids}, S), Nat.add(n, ks), ec), hmain)
+
+def CL.node_nil(+k: Nat, +kp: Nat, +g: +List<Nat>,
+    +kids: +List<Tree.Child>, +G: +List<+List<Nat>>,
+    +S: +List<+List<Nat>>,
+    +eg: {Nil{} == Groups.groups_build(g, S, Nil{}) : +List<Groups.Group>},
+    gl: CL.GL(k, kids, Nil{}),
+    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
+    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
+    +hbk: {CL.gb(G, S, k) == True{} : Bool},
+    +hbkr: {CL.gb(G, S, kp) == True{} : Bool},
+    v: Tree.Valid(Tree.Node{g, kids}, G, S),
+    b: Bool, +eb: {b == KU.KU.mem_word(g, S) : Bool}) ->
+  {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
+             Tree.cost(Tree.Node{g, kids}, S)) == True{} : Bool}:
+  match b:
+    case True{}:
+      +hm : {KU.KU.mem_word(g, S) == True{} : Bool} =
+        Equal.trans(Bool, KU.KU.mem_word(g, S), b, True{},
+          Equal.sym(Bool, b, KU.KU.mem_word(g, S), eb), {==})
+      +en : {List.length(&2, +List<Nat>, S)
+             == Nat.add(1n, CB.CB.sum(CBS.CB.sizes(Nil{}))) : Nat} =
+        CL.count_mem(g, S, Nil{}, eg, hm, nd)
+      +h1 : {Nat.is_le(CL.fmin(1n, 1n+kp, k), 1n) == True{} : Bool} =
+        CL.fmin_le_one(1n+kp, k)
+      +h2 : {Nat.is_le(CL.fmin(1n, 1n+kp, k),
+                       Nat.add(List.length(&2, +List<Nat>, S),
+                         CL.msum(k, CBS.CB.sizes(Nil{})))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(CL.fmin(1n, 1n+kp, k), 1n,
+          Nat.add(List.length(&2, +List<Nat>, S),
+            CL.msum(k, CBS.CB.sizes(Nil{}))),
+          Equal.sym(Nat,
+            Nat.add(List.length(&2, +List<Nat>, S),
+              CL.msum(k, CBS.CB.sizes(Nil{}))), 1n,
+            Equal.trans(Nat,
+              Nat.add(List.length(&2, +List<Nat>, S),
+                CL.msum(k, CBS.CB.sizes(Nil{}))),
+              Nat.add(Nat.add(1n, CB.CB.sum(CBS.CB.sizes(Nil{}))),
+                CL.msum(k, CBS.CB.sizes(Nil{}))),
+              1n,
+              Equal.cong(Nat, Nat,
+                z => Nat.add(z, CL.msum(k, CBS.CB.sizes(Nil{}))),
+                List.length(&2, +List<Nat>, S),
+                Nat.add(1n, CB.CB.sum(CBS.CB.sizes(Nil{}))), en),
+              {==})),
+          h1)
+      CL.finish(k, kp, g, kids, G, S, Nil{}, eg, gl,
+        NatProof.Nat.is_le_eq_l(
+          Nat.add(List.length(&2, +List<Nat>, S),
+            CL.msum(k, CBS.CB.sizes(Nil{}))),
+          CL.fmin(1n, 1n+kp, k),
+          CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
+          Equal.sym(Nat, CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
+            CL.fmin(1n, 1n+kp, k),
+            Equal.cong(Nat, Nat, z => CL.fmin(z, 1n+kp, k),
+              List.length(&2, +List<Nat>, S),
+              Nat.add(1n, CB.CB.sum(CBS.CB.sizes(Nil{}))), en)),
+          h2),
+        v)
+    case False{}:
+      +hm : {KU.KU.mem_word(g, S) == False{} : Bool} =
+        Equal.trans(Bool, KU.KU.mem_word(g, S), b, False{},
+          Equal.sym(Bool, b, KU.KU.mem_word(g, S), eb), {==})
+      +en : {List.length(&2, +List<Nat>, S)
+             == CB.CB.sum(CBS.CB.sizes(Nil{})) : Nat} =
+        CL.count_not_mem(g, S, Nil{}, eg, hm)
+      +h1 : {Nat.is_le(CL.fmin(0n, 1n+kp, k), 0n) == True{} : Bool} =
+        NatProof.Nat.is_le_refl(0n)
+      +h2 : {Nat.is_le(CL.fmin(0n, 1n+kp, k),
+                       Nat.add(List.length(&2, +List<Nat>, S),
+                         CL.msum(k, CBS.CB.sizes(Nil{})))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(CL.fmin(0n, 1n+kp, k), 0n,
+          Nat.add(List.length(&2, +List<Nat>, S),
+            CL.msum(k, CBS.CB.sizes(Nil{}))),
+          Equal.sym(Nat,
+            Nat.add(List.length(&2, +List<Nat>, S),
+              CL.msum(k, CBS.CB.sizes(Nil{}))), 0n,
+            Equal.trans(Nat,
+              Nat.add(List.length(&2, +List<Nat>, S),
+                CL.msum(k, CBS.CB.sizes(Nil{}))),
+              Nat.add(CB.CB.sum(CBS.CB.sizes(Nil{})),
+                CL.msum(k, CBS.CB.sizes(Nil{}))),
+              0n,
+              Equal.cong(Nat, Nat,
+                z => Nat.add(z, CL.msum(k, CBS.CB.sizes(Nil{}))),
+                List.length(&2, +List<Nat>, S),
+                CB.CB.sum(CBS.CB.sizes(Nil{})), en),
+              {==})),
+          h1)
+      CL.finish(k, kp, g, kids, G, S, Nil{}, eg, gl,
+        NatProof.Nat.is_le_eq_l(
+          Nat.add(List.length(&2, +List<Nat>, S),
+            CL.msum(k, CBS.CB.sizes(Nil{}))),
+          CL.fmin(0n, 1n+kp, k),
+          CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
+          Equal.sym(Nat, CL.fmin(List.length(&2, +List<Nat>, S), 1n+kp, k),
+            CL.fmin(0n, 1n+kp, k),
+            Equal.cong(Nat, Nat, z => CL.fmin(z, 1n+kp, k),
+              List.length(&2, +List<Nat>, S),
+              CB.CB.sum(CBS.CB.sizes(Nil{})), en)),
+          h2),
+        v)
