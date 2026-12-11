@@ -10133,6 +10133,7 @@ def PS.s4_ins9(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
          {Nat.is_le(Nat.add(1n, jn), count) == True{} : Bool} ->
          {U32.is_lt(U32.inc(k), 2147483648) == True{} : Bool} ->
          {Nat.is_le(PS.sneed2(S0{}, PS.kpred(rr)), f) == True{} : Bool} ->
+         {U32.is_ge(U32.inc(k), cnt) == False{} : Bool} ->
          PS.SrtSigma(f, S0{}, U32.inc(k), cnt, count, m0, base, x, 0, 0, 0,
            (b, nw)))) ->
   PS.SrtSigma(1n+f, S4{}, k, cnt, count, m0, base, x, klb, kex, kg, (a0, v)):
@@ -10508,6 +10509,7 @@ def PS.s4_ins0(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
          {Nat.is_le(Nat.add(1n, jn), count) == True{} : Bool} ->
          {U32.is_lt(U32.inc(k), 2147483648) == True{} : Bool} ->
          {Nat.is_le(PS.sneed2(S0{}, PS.kpred(rr)), f) == True{} : Bool} ->
+         {U32.is_ge(U32.inc(k), cnt) == False{} : Bool} ->
          PS.SrtSigma(f, S0{}, U32.inc(k), cnt, count, m0, base, x, 0, 0, 0,
            (b, nw)))) ->
   PS.SrtSigma(1n+f, S4{}, k, cnt, count, m0, base, x, klb, kex, kg, (a0, v)):
@@ -10786,7 +10788,7 @@ def PS.s4_ins0(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
             c0(a4, w4, vr,
               PS.td_transport(d, EV.EV.view(r), vr,
                 Equal.sym(EV.EV.Tr, vr, EV.EV.view(r), evr), ht),
-              inv0, suf2, hk2, hc, hk31n, hb2)))
+              inv0, suf2, hk2, hc, hk31n, hb2, hgf2)))
 
 
 # Phase 4 decides before any shared fact is unpacked, so the decision is
@@ -10876,6 +10878,7 @@ def PS.s4_ins(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
          {Nat.is_le(Nat.add(1n, jn), count) == True{} : Bool} ->
          {U32.is_lt(U32.inc(k), 2147483648) == True{} : Bool} ->
          {Nat.is_le(PS.sneed2(S0{}, PS.kpred(rr)), f) == True{} : Bool} ->
+         {U32.is_ge(U32.inc(k), cnt) == False{} : Bool} ->
          PS.SrtSigma(f, S0{}, U32.inc(k), cnt, count, m0, base, x, 0, 0, 0,
            (b, nw)))) ->
   PS.SrtSigma(1n+f, S4{}, k, cnt, count, m0, base, x, klb, kex, kg, (a0, v)):
@@ -10995,6 +10998,7 @@ def PS.s4_unpack(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
          {Nat.is_le(Nat.add(1n, jn), count) == True{} : Bool} ->
          {U32.is_lt(U32.inc(k), 2147483648) == True{} : Bool} ->
          {Nat.is_le(PS.sneed2(S0{}, PS.kpred(rr)), f) == True{} : Bool} ->
+         {U32.is_ge(U32.inc(k), cnt) == False{} : Bool} ->
          PS.SrtSigma(f, S0{}, U32.inc(k), cnt, count, m0, base, x, 0, 0, 0,
            (b, nw)))) ->
   PS.SrtSigma(1n+f, S4{}, k, cnt, count, m0, base, x, klb, kex, kg, (a0, v)):
@@ -11066,6 +11070,7 @@ def PS.s4_dup(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
          {Nat.is_le(Nat.add(1n, jn), count) == True{} : Bool} ->
          {U32.is_lt(U32.inc(k), 2147483648) == True{} : Bool} ->
          {Nat.is_le(PS.sneed2(S0{}, PS.kpred(rr)), f) == True{} : Bool} ->
+         {U32.is_ge(U32.inc(k), cnt) == False{} : Bool} ->
          PS.SrtSigma(f, S0{}, U32.inc(k), cnt, count, m0, base, x, 0, 0, 0,
            (b, nw)))) ->
   PS.SrtSigma(1n+f, S4{}, k, cnt, count, m0, base, x, klb, kex, kg, (a0, v)):
@@ -11346,6 +11351,7 @@ def PS.s4_step(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
          {Nat.is_le(Nat.add(1n, jn), count) == True{} : Bool} ->
          {U32.is_lt(U32.inc(k), 2147483648) == True{} : Bool} ->
          {Nat.is_le(PS.sneed2(S0{}, PS.kpred(rr)), f) == True{} : Bool} ->
+         {U32.is_ge(U32.inc(k), cnt) == False{} : Bool} ->
          PS.SrtSigma(f, S0{}, U32.inc(k), cnt, count, m0, base, x, 0, 0, 0,
            (b, nw)))) ->
   PS.SrtSigma(1n+f, S4{}, k, cnt, count, m0, base, x, klb, kex, kg, (a, v)):
