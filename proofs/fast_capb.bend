@@ -573,3 +573,29 @@ def CL.sm_add(+xs: +List<Nat>, +t: Nat, a: Nat, +j: Nat, +c: Nat) ->
               Nat.add(Nat.add(c, 1n), ap), Nat.add(c, 1n+ap),
               NatProof.NatPrf.add_assoc(c, 1n, ap)),
             h1)
+
+# ---------------------------------------------------------------------------
+# What the two steps give, and what is still missing
+# ---------------------------------------------------------------------------
+#
+# `CL.sm_zero` closes the current class after adding `a` candidates, and
+# `CL.sm_add` walks to that state at no cost. A partition `[1 + a, p2, ...]`
+# of `t` is therefore read off `CL.sm(xs, t, j, 1)` by: `sm_add` to the first
+# class size `1 + a`, `sm_zero` to close it (cost `ix(xs, 1 + a)`), and the
+# induction hypothesis on `[p2, ...]` from the state `(sum [p2, ...], 1)`.
+# The missing piece is that induction, whose count bookkeeping needs the
+# number of remaining classes in the form `1 + (1 + pp)` (a match on
+# `1n + jp` does not reduce on a reconstructed successor; the duplicable
+# binder `1n ++ ap` in `CL.sm_zero` / `CL.sm_add` is what makes the two
+# branches of the minimum share the count).
+#
+# The structural half of `CL.fmin_lb` is in place elsewhere: the first-match
+# partition of the children (`LB.classes` / `LB.totSize_split`), its sum
+# (`LB.sizes_tot`), its per-class cost identity (`LB.cls_facts`) and its
+# width (`CL.pklen`), and the group partition with its class count
+# (`CB.partition`, `CB.len_split`, `KU.groups_le_classes`) and per-class
+# valid children (`Cover.GroupKid`). What remains for `CL.fmin_lb` is the
+# class-count arithmetic that turns `classes(g, S) <= k` into
+# `#classes <= k - (1 if g in S else 0)`, which needs
+# `feedback(g, g)` to be the all-green pattern and the all-green pattern to
+# force the words equal.
