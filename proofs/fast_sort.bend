@@ -11888,3 +11888,156 @@ def PS.sort3_many(+d: Nat, a: Array<U32>, +base: U32, +cnt: U32, +count: Nat,
           S0{}, 1, cnt, count, 1n, PS.kpred(count), m0, base, x, a3, w3, m0,
           0, 0, 0, d, hd, hk, hcnt, h1le, hjr, hgf, hk31, hc31, hlt, hd30, hcd,
           hd2, hbuf, hzb, hzo, hzx, hz0, hjpos, suf0, hb, inv0)))
+
+# A true first guard is at most one tuple.
+def PS.le1_of_g1(+d: Nat, +cnt: U32, +count: Nat,
+    +hcnt: {cnt == U32.from_nat(count) : U32},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hcd: {Nat.is_lt(count, FT.FT.pow2(d)) == True{} : Bool},
+    +eg1: {True{} == U32.is_ge(1, cnt) : Bool}) ->
+  {Nat.is_le(count, 1n) == True{} : Bool}:
+  +ecn : {U32.to_nat(cnt) == count : Nat} =
+    Equal.trans(Nat, U32.to_nat(cnt), U32.to_nat(U32.from_nat(count)), count,
+      Equal.cong(U32, Nat, U32.to_nat, cnt, U32.from_nat(count), hcnt),
+      FT.FT.u32_to_nat_from_nat(d, count, hlt, hcd))
+  +egn : {Nat.is_ge(U32.to_nat(1), U32.to_nat(cnt)) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_ge(U32.to_nat(1), U32.to_nat(cnt)),
+      U32.is_ge(1, cnt), True{},
+      Equal.sym(Bool, U32.is_ge(1, cnt),
+        Nat.is_ge(U32.to_nat(1), U32.to_nat(cnt)),
+        FU.FU.u32_is_ge_nat(1, cnt)),
+      Equal.sym(Bool, True{}, U32.is_ge(1, cnt), eg1))
+  +e1 : {Nat.is_ge(U32.to_nat(1), count) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_ge(U32.to_nat(1), count),
+      Nat.is_ge(U32.to_nat(1), U32.to_nat(cnt)), True{},
+      Equal.cong(Nat, Bool, z => Nat.is_ge(U32.to_nat(1), z), count,
+        U32.to_nat(cnt), Equal.sym(Nat, U32.to_nat(cnt), count, ecn)), egn)
+  +e2 : {Nat.is_ge(1n, count) == True{} : Bool} =
+    Equal.trans(Bool, Nat.is_ge(1n, count), Nat.is_ge(U32.to_nat(1), count),
+      True{},
+      Equal.cong(Nat, Bool, z => Nat.is_ge(z, count), 1n, U32.to_nat(1), {==}),
+      e1)
+  CB.CB.is_le_of_ge(1n, count, e2)
+
+# A false first guard is more than one tuple.
+def PS.gt1_of_g1(+d: Nat, +cnt: U32, +count: Nat,
+    +hcnt: {cnt == U32.from_nat(count) : U32},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hcd: {Nat.is_lt(count, FT.FT.pow2(d)) == True{} : Bool},
+    +eg1: {False{} == U32.is_ge(1, cnt) : Bool}) ->
+  {Nat.is_lt(1n, count) == True{} : Bool}:
+  +ecn : {U32.to_nat(cnt) == count : Nat} =
+    Equal.trans(Nat, U32.to_nat(cnt), U32.to_nat(U32.from_nat(count)), count,
+      Equal.cong(U32, Nat, U32.to_nat, cnt, U32.from_nat(count), hcnt),
+      FT.FT.u32_to_nat_from_nat(d, count, hlt, hcd))
+  +egn : {Nat.is_ge(U32.to_nat(1), U32.to_nat(cnt)) == False{} : Bool} =
+    Equal.trans(Bool, Nat.is_ge(U32.to_nat(1), U32.to_nat(cnt)),
+      U32.is_ge(1, cnt), False{},
+      Equal.sym(Bool, U32.is_ge(1, cnt),
+        Nat.is_ge(U32.to_nat(1), U32.to_nat(cnt)),
+        FU.FU.u32_is_ge_nat(1, cnt)),
+      Equal.sym(Bool, False{}, U32.is_ge(1, cnt), eg1))
+  +e1 : {Nat.is_ge(U32.to_nat(1), count) == False{} : Bool} =
+    Equal.trans(Bool, Nat.is_ge(U32.to_nat(1), count),
+      Nat.is_ge(U32.to_nat(1), U32.to_nat(cnt)), False{},
+      Equal.cong(Nat, Bool, z => Nat.is_ge(U32.to_nat(1), z), count,
+        U32.to_nat(cnt), Equal.sym(Nat, U32.to_nat(cnt), count, ecn)), egn)
+  +e2 : {Nat.is_ge(1n, count) == False{} : Bool} =
+    Equal.trans(Bool, Nat.is_ge(1n, count), Nat.is_ge(U32.to_nat(1), count),
+      False{},
+      Equal.cong(Nat, Bool, z => Nat.is_ge(z, count), 1n, U32.to_nat(1), {==}),
+      e1)
+  PS.gt1_of_neg(count, e2)
+
+# The whole sort: the first guard picks phase 9 or the loop at slot 1.
+def PS.sort3_gen(+d: Nat, a: Array<U32>, +base: U32, +cnt: U32, +count: Nat,
+    +x: U32, +m0: EV.EV.Tr, +evm: {EV.EV.view(a) == m0 : EV.EV.Tr},
+    +hd: EV.EV.TDepth(d, m0),
+    +hcnt: {cnt == U32.from_nat(count) : U32},
+    +hlt: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hd30: {Nat.is_le(d, 30n) == True{} : Bool},
+    +hcd: {Nat.is_lt(count, FT.FT.pow2(d)) == True{} : Bool},
+    +hd2: {Nat.is_le(Nat.add(d, 2n), 31n) == True{} : Bool},
+    +hbuf: {Nat.is_lt(Nat.add(Nat.add(U32.to_nat(base), Nat.mul(count, 3n)), 2n),
+            FT.FT.pow2(d)) == True{} : Bool},
+    +hzb: {Arr.Arr.u32_zero_from(d, base) == True{} : Bool},
+    +hzo: {PS.outside(x, base, count) == True{} : Bool},
+    +hzx: {Arr.Arr.u32_zero_from(d, x) == True{} : Bool},
+    +hz0: {PS.zfall(d, PS.tris(m0, base, count)) == True{} : Bool},
+    +hc31: {U32.is_lt(cnt, 2147483648) == True{} : Bool},
+    +g1: Bool, +eg1: {g1 == U32.is_ge(1, cnt) : Bool}) ->
+  Sigma<&1, &1, Array<U32>, r =>
+    {r == P.sort3(a, base, cnt) : Array<U32>} &
+    PS.SrtRes(count, m0, base, x, r)>:
+  match g1:
+    case True{}:
+      +egt : {True{} == U32.is_ge(1, cnt) : Bool} = eg1
+      +hle1 : {Nat.is_le(count, 1n) == True{} : Bool} =
+        PS.le1_of_g1(d, cnt, count, hcnt, hlt, hcd, egt)
+      PS.sort3_one(d, a, base, cnt, count, x, m0, evm, hcnt, hlt, hc31, hle1,
+        egt)
+    case False{}:
+      +egf : {False{} == U32.is_ge(1, cnt) : Bool} = eg1
+      +hgt1 : {Nat.is_lt(1n, count) == True{} : Bool} =
+        PS.gt1_of_g1(d, cnt, count, hcnt, hlt, hcd, egf)
+      PS.sort3_many(d, a, base, cnt, count, x, m0, evm, hd, hcnt, hlt, hd30,
+        hcd, hd2, hbuf, hzb, hzo, hzx, hz0, hc31, hgt1, egf)
+
+# The result list is the pure sort of the original list, stated about the
+# code's own call.
+def PS.sort3_lists(+cnt: U32, +count: Nat, a: Array<U32>, +base: U32,
+    +x: U32, +m0: EV.EV.Tr,
+    s: Sigma<&1, &1, Array<U32>, r =>
+        {r == P.sort3(a, base, cnt) : Array<U32>} &
+        PS.SrtRes(count, m0, base, x, r)>) ->
+  {PS.tris(EV.EV.view(P.sort3(a, base, cnt)), base, count)
+   == PS.isort(PS.tris(m0, base, count)) : +List<PS.Tri>}:
+  (r, facts) = s
+  (eq, res) = facts
+  (etl, ef) = res
+  Equal.trans(+List<PS.Tri>,
+    PS.tris(EV.EV.view(P.sort3(a, base, cnt)), base, count),
+    PS.tris(EV.EV.view(r), base, count), PS.isort(PS.tris(m0, base, count)),
+    Equal.cong(Array<U32>, +List<PS.Tri>, z => PS.tris(EV.EV.view(z), base, count),
+      P.sort3(a, base, cnt), r, Equal.sym(Array<U32>, r, P.sort3(a, base, cnt), eq)),
+    etl)
+
+# The result list is sorted.
+def PS.sort3_sorted(+cnt: U32, +count: Nat, a: Array<U32>, +base: U32,
+    +x: U32, +m0: EV.EV.Tr,
+    s: Sigma<&1, &1, Array<U32>, r =>
+        {r == P.sort3(a, base, cnt) : Array<U32>} &
+        PS.SrtRes(count, m0, base, x, r)>) ->
+  {PS.Sorted(PS.tris(EV.EV.view(P.sort3(a, base, cnt)), base, count))
+   == True{} : Bool}:
+  +el : {PS.tris(EV.EV.view(P.sort3(a, base, cnt)), base, count)
+         == PS.isort(PS.tris(m0, base, count)) : +List<PS.Tri>} =
+    PS.sort3_lists(cnt, count, a, base, x, m0, s)
+  Equal.trans(Bool,
+    PS.Sorted(PS.tris(EV.EV.view(P.sort3(a, base, cnt)), base, count)),
+    PS.Sorted(PS.isort(PS.tris(m0, base, count))), True{},
+    Equal.cong(+List<PS.Tri>, Bool, z => PS.Sorted(z),
+      PS.tris(EV.EV.view(P.sort3(a, base, cnt)), base, count),
+      PS.isort(PS.tris(m0, base, count)), el),
+    PS.isort_sorted(PS.tris(m0, base, count)))
+
+# The result list is a permutation of the original one: every tuple's count is
+# the same.
+def PS.sort3_perm(+cnt: U32, +count: Nat, a: Array<U32>, +base: U32,
+    +x: U32, +m0: EV.EV.Tr, +y: PS.Tri,
+    s: Sigma<&1, &1, Array<U32>, r =>
+        {r == P.sort3(a, base, cnt) : Array<U32>} &
+        PS.SrtRes(count, m0, base, x, r)>) ->
+  {PS.cnt(y, PS.tris(EV.EV.view(P.sort3(a, base, cnt)), base, count))
+   == PS.cnt(y, PS.tris(m0, base, count)) : Nat}:
+  +el : {PS.tris(EV.EV.view(P.sort3(a, base, cnt)), base, count)
+         == PS.isort(PS.tris(m0, base, count)) : +List<PS.Tri>} =
+    PS.sort3_lists(cnt, count, a, base, x, m0, s)
+  Equal.trans(Nat,
+    PS.cnt(y, PS.tris(EV.EV.view(P.sort3(a, base, cnt)), base, count)),
+    PS.cnt(y, PS.isort(PS.tris(m0, base, count))),
+    PS.cnt(y, PS.tris(m0, base, count)),
+    Equal.cong(+List<PS.Tri>, Nat, z => PS.cnt(y, z),
+      PS.tris(EV.EV.view(P.sort3(a, base, cnt)), base, count),
+      PS.isort(PS.tris(m0, base, count)), el),
+    PS.isort_cnt(PS.tris(m0, base, count), y))
