@@ -5790,3 +5790,117 @@ def CL.sm_lb(+k: Nat, +xs: +List<Nat>, +M: Nat, +F: Nat, +t: Nat, +n: Nat,
             CL.sm(xs, tp, Nat.add(2n, pp), Nat.add(c, 1n)),
             Nat.add(CL.ix(c, xs), CL.sm(xs, tp, Nat.add(1n, pp), 1n)),
             ihO, hfin)
+
+# `(1 + a) - 1 = a`.
+def CL.sub_one(+a: Nat) -> {Nat.sub(1n+a, 1n) == a : Nat}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+ap:
+      {==}
+
+# `1 + (k - 1) * pow <= k * pow` for `pow >= 1`, the level comparison of the
+# one-class sum against the shifted class sum.
+def CL.mul_succ_sub(+k: Nat, +pow: Nat,
+    +hk: {Nat.is_le(1n, k) == True{} : Bool},
+    +hp: {Nat.is_le(1n, pow) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(1n, Nat.mul(Nat.sub(k, 1n), pow)), Nat.mul(k, pow))
+   == True{} : Bool}:
+  match k:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(Nat.add(1n, Nat.mul(Nat.sub(0n, 1n), pow)),
+                   Nat.mul(0n, pow)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hk))
+    case 1n+kp:
+      +e : {Nat.sub(1n+kp, 1n) == kp : Nat} = CL.sub_one(kp)
+      +h : {Nat.is_le(Nat.add(1n, Nat.mul(kp, pow)),
+                      Nat.add(pow, Nat.mul(kp, pow))) == True{} : Bool} =
+        NatProof.Nat.is_le_add_r(1n, pow, Nat.mul(kp, pow), hp)
+      NatProof.Nat.is_le_eq_l(Nat.mul(1n+kp, pow),
+        Nat.add(1n, Nat.mul(kp, pow)),
+        Nat.add(1n, Nat.mul(Nat.sub(1n+kp, 1n), pow)),
+        Equal.sym(Nat, Nat.add(1n, Nat.mul(Nat.sub(1n+kp, 1n), pow)),
+          Nat.add(1n, Nat.mul(kp, pow)),
+          Equal.cong(Nat, Nat, z => Nat.add(1n, Nat.mul(z, pow)),
+            Nat.sub(1n+kp, 1n), kp, e)), h)
+
+# `p - (1 + b) = (p - 1) - b`.
+def CL.sub_one_add(+p: Nat, +b: Nat) ->
+  {Nat.sub(p, Nat.add(1n, b)) == Nat.sub(Nat.sub(p, 1n), b) : Nat}:
+  match p:
+    case 0n:
+      {==}
+    case 1n+pp:
+      Equal.sym(Nat, Nat.sub(Nat.sub(1n+pp, 1n), b), Nat.sub(pp, b),
+        Equal.cong(Nat, Nat, z => Nat.sub(z, b), Nat.sub(1n+pp, 1n), pp,
+          CL.sub_zero_r(pp)))
+
+# One level: `(p - k*pow)+ <= ((p-1) - (k-1)*pow)+`.
+def CL.asum_pt_shift(+p: Nat, +k: Nat, +pow: Nat,
+    +hk: {Nat.is_le(1n, k) == True{} : Bool},
+    +hp: {Nat.is_le(1n, pow) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(p, Nat.mul(k, pow)),
+             Nat.sub(Nat.sub(p, 1n), Nat.mul(Nat.sub(k, 1n), pow)))
+   == True{} : Bool}:
+  +hm : {Nat.is_le(Nat.add(1n, Nat.mul(Nat.sub(k, 1n), pow)),
+                   Nat.mul(k, pow)) == True{} : Bool} =
+    CL.mul_succ_sub(k, pow, hk, hp)
+  +h1 : {Nat.is_le(Nat.sub(p, Nat.mul(k, pow)),
+                   Nat.sub(p, Nat.add(1n, Nat.mul(Nat.sub(k, 1n), pow))))
+         == True{} : Bool} =
+    CL.sub_le_l(p, Nat.add(1n, Nat.mul(Nat.sub(k, 1n), pow)),
+      Nat.mul(k, pow), hm)
+  NatProof.Nat.is_le_eq_r(Nat.sub(p, Nat.mul(k, pow)),
+    Nat.sub(p, Nat.add(1n, Nat.mul(Nat.sub(k, 1n), pow))),
+    Nat.sub(Nat.sub(p, 1n), Nat.mul(Nat.sub(k, 1n), pow)),
+    CL.sub_one_add(p, Nat.mul(Nat.sub(k, 1n), pow)), h1)
+
+# The one-class level sum from `p` is below the `k-1`-class level sum from
+# `p - 1`, the level shift of the class comparison.
+def CL.asum_shift_sum(+k: Nat, +p: Nat, +fuel: Nat, +pow: Nat,
+    +hk: {Nat.is_le(1n, k) == True{} : Bool},
+    +hp: {Nat.is_le(1n, pow) == True{} : Bool}) ->
+  {Nat.is_le(CL.asum(k, p, 1n, fuel, Nat.mul(k, pow)),
+             CL.asum(k, Nat.sub(p, 1n), Nat.sub(k, 1n), fuel, pow))
+   == True{} : Bool}:
+  match fuel:
+    case 0n:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n+f:
+      +head : {Nat.is_le(Nat.sub(p, Nat.mul(1n, Nat.mul(k, pow))),
+                         Nat.sub(Nat.sub(p, 1n),
+                           Nat.mul(Nat.sub(k, 1n), pow))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(
+          Nat.sub(Nat.sub(p, 1n), Nat.mul(Nat.sub(k, 1n), pow)),
+          Nat.sub(p, Nat.mul(k, pow)),
+          Nat.sub(p, Nat.mul(1n, Nat.mul(k, pow))),
+          Equal.sym(Nat, Nat.sub(p, Nat.mul(1n, Nat.mul(k, pow))),
+            Nat.sub(p, Nat.mul(k, pow)),
+            Equal.cong(Nat, Nat, z => Nat.sub(p, z),
+              Nat.mul(1n, Nat.mul(k, pow)), Nat.mul(k, pow),
+              CB.CB.mul_one_l(Nat.mul(k, pow)))),
+          CL.asum_pt_shift(p, k, pow, hk, hp))
+      +hp2 : {Nat.is_le(1n, Nat.mul(pow, k)) == True{} : Bool} =
+        CL.one_le_mul(pow, k, hp, hk)
+      +ih : {Nat.is_le(CL.asum(k, p, 1n, f, Nat.mul(k, Nat.mul(pow, k))),
+                       CL.asum(k, Nat.sub(p, 1n), Nat.sub(k, 1n), f,
+                         Nat.mul(pow, k))) == True{} : Bool} =
+        CL.asum_shift_sum(k, p, f, Nat.mul(pow, k), hk, hp2)
+      +ih2 : {Nat.is_le(CL.asum(k, p, 1n, f, Nat.mul(Nat.mul(k, pow), k)),
+                        CL.asum(k, Nat.sub(p, 1n), Nat.sub(k, 1n), f,
+                          Nat.mul(pow, k))) == True{} : Bool} =
+        CL.le_l(CL.asum(k, p, 1n, f, Nat.mul(k, Nat.mul(pow, k))),
+          CL.asum(k, p, 1n, f, Nat.mul(Nat.mul(k, pow), k)),
+          CL.asum(k, Nat.sub(p, 1n), Nat.sub(k, 1n), f, Nat.mul(pow, k)),
+          Equal.cong(Nat, Nat, z => CL.asum(k, p, 1n, f, z),
+            Nat.mul(k, Nat.mul(pow, k)), Nat.mul(Nat.mul(k, pow), k),
+            Equal.sym(Nat, Nat.mul(Nat.mul(k, pow), k),
+              Nat.mul(k, Nat.mul(pow, k)), KU.KU.mul_assoc(k, pow, k))),
+          ih)
+      CB.CB.is_le_add(
+        Nat.sub(p, Nat.mul(1n, Nat.mul(k, pow))),
+        Nat.sub(Nat.sub(p, 1n), Nat.mul(Nat.sub(k, 1n), pow)),
+        CL.asum(k, p, 1n, f, Nat.mul(Nat.mul(k, pow), k)),
+        CL.asum(k, Nat.sub(p, 1n), Nat.sub(k, 1n), f, Nat.mul(pow, k)),
+        head, ih2)
