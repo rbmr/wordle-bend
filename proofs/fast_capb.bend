@@ -5128,9 +5128,11 @@ def CL.asum_pt(+k: Nat, +t: Nat, +c: Nat, +j: Nat, +fuel: Nat, +pow: Nat) ->
 # says that a level sum falls when the number of classes in it grows, which is
 # what turns the class bound of a node into a cost.
 
-# The table fact at one size: the model value is at least the linear bound.
+# The table fact at one size: the model value is at least `2p + A(p) - 1`. The
+# subtraction comes off the sum, not off `A`, so that the fact stays true at the
+# sizes where `A` is zero (`p = 0` and `p <= k`).
 def CL.ixlb(+k: Nat, +xs: +List<Nat>, +p: Nat) -> Bool:
-  Nat.is_le(Nat.add(Nat.mul(2n, p), Nat.sub(CL.A(k, p), 1n)), CL.ix(p, xs))
+  Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, p), CL.A(k, p)), 1n), CL.ix(p, xs))
 
 # The table facts from `p` up to `p + fuel`.
 def CL.tlbk(+k: Nat, +xs: +List<Nat>, +fuel: Nat, +p: Nat) -> Bool:
@@ -5486,7 +5488,7 @@ def CL.sm_lb(+k: Nat, +xs: +List<Nat>, +M: Nat, +F: Nat, +t: Nat, +n: Nat,
         NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk)
       +hltc : {Nat.is_lt(c, M) == True{} : Bool} =
         CB.CB.lt_eq_l(M, n, c, hn, hlt)
-      +hi : {Nat.is_le(Nat.add(Nat.mul(2n, c), Nat.sub(CL.A(k, c), 1n)),
+      +hi : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, c), CL.A(k, c)), 1n),
                        CL.ix(c, xs)) == True{} : Bool} =
         CL.tlbk_get(k, xs, M, 0n, c, htab, hltc)
       +hen : {Nat.add(n, 24n) == Nat.add(c, 24n) : Nat} =
@@ -5560,11 +5562,6 @@ def CL.sm_lb(+k: Nat, +xs: +List<Nat>, +M: Nat, +F: Nat, +t: Nat, +n: Nat,
           Nat.add(1n, jp), CB.CB.is_le_add_self_r(1n, jp))
       +s4 : {Nat.is_le(
                Nat.sub(Nat.add(Nat.mul(2n, c), CL.A(k, c)), 1n),
-               Nat.add(Nat.mul(2n, c), Nat.sub(CL.A(k, c), 1n)))
-             == True{} : Bool} =
-        CL.sub_add_out(Nat.mul(2n, c), CL.A(k, c), 1n)
-      +s5 : {Nat.is_le(
-               Nat.add(Nat.mul(2n, c), Nat.sub(CL.A(k, c), 1n)),
                CL.ix(c, xs)) == True{} : Bool} =
         hi
       NatProof.Nat.is_le_eq_l(CL.ix(c, xs),
@@ -5593,11 +5590,7 @@ def CL.sm_lb(+k: Nat, +xs: +List<Nat>, +M: Nat, +F: Nat, +t: Nat, +n: Nat,
             NatProof.Nat.is_le_trans(
               Nat.sub(Nat.add(Nat.mul(2n, c), CL.A(k, c)), Nat.add(1n, jp)),
               Nat.sub(Nat.add(Nat.mul(2n, c), CL.A(k, c)), 1n),
-              CL.ix(c, xs), s3,
-              NatProof.Nat.is_le_trans(
-                Nat.sub(Nat.add(Nat.mul(2n, c), CL.A(k, c)), 1n),
-                Nat.add(Nat.mul(2n, c), Nat.sub(CL.A(k, c), 1n)),
-                CL.ix(c, xs), s4, s5)))))
+              CL.ix(c, xs), s3, s4))))
     case 1n+tp:
       match jp:
         case 0n:
@@ -5701,7 +5694,7 @@ def CL.sm_lb(+k: Nat, +xs: +List<Nat>, +M: Nat, +F: Nat, +t: Nat, +n: Nat,
               NatProof.Nat.is_le_add_self_l(1n+tp, c))
           +hltc : {Nat.is_lt(c, M) == True{} : Bool} =
             NatProof.Nat.is_le_lt_trans(c, n, M, hle_cn, hlt)
-          +hi : {Nat.is_le(Nat.add(Nat.mul(2n, c), Nat.sub(CL.A(k, c), 1n)),
+          +hi : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, c), CL.A(k, c)), 1n),
                          CL.ix(c, xs)) == True{} : Bool} =
             CL.tlbk_get(k, xs, M, 0n, c, htab, hltc)
           +hle24 : {Nat.is_le(Nat.add(c, 24n), F) == True{} : Bool} =
@@ -5726,12 +5719,7 @@ def CL.sm_lb(+k: Nat, +xs: +List<Nat>, +M: Nat, +F: Nat, +t: Nat, +n: Nat,
           +hX : {Nat.is_le(Nat.sub(X, 1n), CL.ix(c, xs)) == True{} : Bool} =
             NatProof.Nat.is_le_trans(Nat.sub(X, 1n),
               Nat.sub(Nat.add(Nat.mul(2n, c), CL.A(k, c)), 1n),
-              CL.ix(c, xs), hX1,
-              NatProof.Nat.is_le_trans(
-                Nat.sub(Nat.add(Nat.mul(2n, c), CL.A(k, c)), 1n),
-                Nat.add(Nat.mul(2n, c), Nat.sub(CL.A(k, c), 1n)),
-                CL.ix(c, xs),
-                CL.sub_add_out(Nat.mul(2n, c), CL.A(k, c), 1n), hi))
+              CL.ix(c, xs), hX1, hi)
           +eY1 : {Nat.mul(2n, Nat.add(tp, 1n)) == Nat.mul(2n, 1n+tp) : Nat} =
             Equal.cong(Nat, Nat, z => Nat.mul(2n, z), Nat.add(tp, 1n),
               1n+tp, e_t)
