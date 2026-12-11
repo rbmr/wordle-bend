@@ -438,9 +438,9 @@ def CL.sm(+xs: +List<Nat>, +t: Nat, +j: Nat, +c: Nat) -> Nat:
           0n
         case 1n:
           CL.sm(xs, tp, 1n, Nat.add(c, 1n))
-        case 1n+jp:
-          Nat.min(CL.sm(xs, tp, 1n+jp, Nat.add(c, 1n)),
-                  Nat.add(CL.ix(c, xs), CL.sm(xs, tp, jp, 1n)))
+        case 1n+1n+pp:
+          Nat.min(CL.sm(xs, tp, Nat.add(2n, pp), Nat.add(c, 1n)),
+                  Nat.add(CL.ix(c, xs), CL.sm(xs, tp, Nat.add(1n, pp), 1n)))
 
 # The same minimum from an empty current class.
 def CL.mx(+xs: +List<Nat>, +t: Nat, +j: Nat) -> Nat:
@@ -467,3 +467,52 @@ def CL.ix_add_zero(+c: Nat, +xs: +List<Nat>) ->
   Equal.cong(Nat, Nat, z => CL.ix(z, xs), Nat.add(c, 0n), c,
     NatProof.NatPrf.add_zero(c))
 
+
+# Adding candidates to the current class and closing it costs its table value.
+def CL.sm_zero(+xs: +List<Nat>, a: Nat, j: Nat, +c: Nat) ->
+  {Nat.is_le(CL.sm(xs, a, j, c), CL.ix(Nat.add(c, a), xs)) == True{} : Bool}:
+  match a:
+    case 0n:
+      NatProof.Nat.is_le_eq_r(CL.ix(c, xs), CL.ix(c, xs), CL.ix(Nat.add(c, 0n), xs),
+        Equal.sym(Nat, CL.ix(Nat.add(c, 0n), xs), CL.ix(c, xs),
+          CL.ix_add_zero(c, xs)),
+        NatProof.Nat.is_le_refl(CL.ix(c, xs)))
+    case 1n++ap:
+      match j:
+        case 0n:
+          NatProof.Nat.is_le_zero_l(CL.ix(Nat.add(c, 1n+ap), xs))
+        case 1n:
+          +ih : {Nat.is_le(CL.sm(xs, ap, 1n, Nat.add(c, 1n)),
+                           CL.ix(Nat.add(Nat.add(c, 1n), ap), xs)) == True{} : Bool} =
+            CL.sm_zero(xs, ap, 1n, Nat.add(c, 1n))
+          NatProof.Nat.is_le_eq_r(CL.sm(xs, ap, 1n, Nat.add(c, 1n)),
+            CL.ix(Nat.add(Nat.add(c, 1n), ap), xs),
+            CL.ix(Nat.add(c, 1n+ap), xs),
+            Equal.cong(Nat, Nat, z => CL.ix(z, xs),
+              Nat.add(Nat.add(c, 1n), ap), Nat.add(c, 1n+ap),
+              NatProof.NatPrf.add_assoc(c, 1n, ap)),
+            ih)
+        case 1n+1n++pp:
+          +ih : {Nat.is_le(CL.sm(xs, ap, Nat.add(2n, pp), Nat.add(c, 1n)),
+                           CL.ix(Nat.add(Nat.add(c, 1n), ap), xs)) == True{} : Bool} =
+            CL.sm_zero(xs, ap, Nat.add(2n, pp), Nat.add(c, 1n))
+          +h1 : {Nat.is_le(Nat.min(CL.sm(xs, ap, Nat.add(2n, pp), Nat.add(c, 1n)),
+                          Nat.add(CL.ix(c, xs), CL.sm(xs, ap, Nat.add(1n, pp), 1n))),
+                         CL.ix(Nat.add(Nat.add(c, 1n), ap), xs)) == True{} : Bool} =
+            NatProof.Nat.is_le_trans(
+              Nat.min(CL.sm(xs, ap, Nat.add(2n, pp), Nat.add(c, 1n)),
+                Nat.add(CL.ix(c, xs), CL.sm(xs, ap, Nat.add(1n, pp), 1n))),
+              CL.sm(xs, ap, Nat.add(2n, pp), Nat.add(c, 1n)),
+              CL.ix(Nat.add(Nat.add(c, 1n), ap), xs),
+              CL.min_le_l(CL.sm(xs, ap, Nat.add(2n, pp), Nat.add(c, 1n)),
+                Nat.add(CL.ix(c, xs), CL.sm(xs, ap, Nat.add(1n, pp), 1n))),
+              ih)
+          NatProof.Nat.is_le_eq_r(
+            Nat.min(CL.sm(xs, ap, Nat.add(2n, pp), Nat.add(c, 1n)),
+              Nat.add(CL.ix(c, xs), CL.sm(xs, ap, Nat.add(1n, pp), 1n))),
+            CL.ix(Nat.add(Nat.add(c, 1n), ap), xs),
+            CL.ix(Nat.add(c, 1n+ap), xs),
+            Equal.cong(Nat, Nat, z => CL.ix(z, xs),
+              Nat.add(Nat.add(c, 1n), ap), Nat.add(c, 1n+ap),
+              NatProof.NatPrf.add_assoc(c, 1n, ap)),
+            h1)
