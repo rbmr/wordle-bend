@@ -6189,3 +6189,126 @@ def CL.cap_forest(+n: Nat, +k: Nat,
                         Logic.Proof.false_ne_true(hk))
                     case 1n+kq:
                       {==}
+
+# `A(k, p)` is at most `p - k` plus the `k - 1`-class level sum from `p - 1`,
+# the level shift the class minimum needs.
+def CL.asum_A_le(+k: Nat, +p: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool}) ->
+  {Nat.is_le(CL.A(k, p),
+     Nat.add(Nat.sub(p, k),
+       CL.asum(k, Nat.sub(p, 1n), Nat.sub(k, 1n),
+         Nat.add(Nat.sub(p, 1n), 24n), k))) == True{} : Bool}:
+  match p:
+    case 0n:
+      NatProof.Nat.is_le_zero_l(Nat.add(Nat.sub(0n, k),
+        CL.asum(k, Nat.sub(0n, 1n), Nat.sub(k, 1n),
+          Nat.add(Nat.sub(0n, 1n), 24n), k)))
+    case 1n+q:
+      +hk1 : {Nat.is_le(1n, k) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk)
+      +hsplit : {CL.asum(k, 1n+q, 1n, Nat.add(1n, Nat.add(q, 24n)), k)
+                 == Nat.add(CL.asum(k, 1n+q, 1n, 1n, k),
+                      CL.asum(k, 1n+q, 1n, Nat.add(q, 24n),
+                        CL.pshift(k, 1n, k))) : Nat} =
+        CL.asum_split(k, 1n+q, 1n, 1n, Nat.add(q, 24n), k)
+      +efirst : {CL.asum(k, 1n+q, 1n, 1n, k) == Nat.sub(1n+q, k) : Nat} =
+        Equal.trans(Nat, CL.asum(k, 1n+q, 1n, 1n, k),
+          Nat.add(Nat.sub(1n+q, k), 0n), Nat.sub(1n+q, k),
+          Equal.cong(Nat, Nat, z => Nat.add(z, 0n),
+            Nat.sub(1n+q, Nat.mul(1n, k)), Nat.sub(1n+q, k),
+            Equal.cong(Nat, Nat, z => Nat.sub(1n+q, z), Nat.mul(1n, k), k,
+              CB.CB.mul_one_l(k))),
+          NatProof.NatPrf.add_zero(Nat.sub(1n+q, k)))
+      +ebp : {CL.pshift(k, 1n, k) == Nat.mul(k, k) : Nat} = {==}
+      +eboth : {Nat.add(CL.asum(k, 1n+q, 1n, 1n, k),
+                        CL.asum(k, 1n+q, 1n, Nat.add(q, 24n),
+                          CL.pshift(k, 1n, k)))
+                == Nat.add(Nat.sub(1n+q, k),
+                     CL.asum(k, 1n+q, 1n, Nat.add(q, 24n),
+                       Nat.mul(k, k))) : Nat} =
+        Equal.trans(Nat,
+          Nat.add(CL.asum(k, 1n+q, 1n, 1n, k),
+            CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), CL.pshift(k, 1n, k))),
+          Nat.add(Nat.sub(1n+q, k),
+            CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), CL.pshift(k, 1n, k))),
+          Nat.add(Nat.sub(1n+q, k),
+            CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), Nat.mul(k, k))),
+          Equal.cong(Nat, Nat,
+            z => Nat.add(z,
+              CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), CL.pshift(k, 1n, k))),
+            CL.asum(k, 1n+q, 1n, 1n, k), Nat.sub(1n+q, k), efirst),
+          Equal.cong(Nat, Nat,
+            z => Nat.add(Nat.sub(1n+q, k),
+              CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), z)),
+            CL.pshift(k, 1n, k), Nat.mul(k, k), ebp))
+      +eA : {CL.A(k, 1n+q)
+             == Nat.add(Nat.sub(1n+q, k),
+                  CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), Nat.mul(k, k))
+                ) : Nat} =
+        Equal.trans(Nat, CL.A(k, 1n+q),
+          CL.asum(k, 1n+q, 1n, Nat.add(1n, Nat.add(q, 24n)), k),
+          Nat.add(Nat.sub(1n+q, k),
+            CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), Nat.mul(k, k))),
+          {==}, Equal.trans(Nat,
+            CL.asum(k, 1n+q, 1n, Nat.add(1n, Nat.add(q, 24n)), k),
+            Nat.add(CL.asum(k, 1n+q, 1n, 1n, k),
+              CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), CL.pshift(k, 1n, k))),
+            Nat.add(Nat.sub(1n+q, k),
+              CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), Nat.mul(k, k))),
+            hsplit, eboth))
+      +hB : {Nat.is_le(
+               CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), Nat.mul(k, k)),
+               CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n), Nat.add(q, 24n), k)) == True{} : Bool} =
+        CL.asum_shift_sum(k, 1n+q, Nat.add(q, 24n), k, hk1, hk1)
+      +h1 : {Nat.is_le(
+               Nat.add(Nat.sub(1n+q, k),
+                 CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), Nat.mul(k, k))),
+               Nat.add(Nat.sub(1n+q, k),
+                 CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n), Nat.add(q, 24n), k)))
+             == True{} : Bool} =
+        NatProof.Nat.is_le_add_l(
+          CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), Nat.mul(k, k)),
+          CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n), Nat.add(q, 24n), k),
+          Nat.sub(1n+q, k), hB)
+      +efuel : {Nat.add(q, 24n) == Nat.add(Nat.sub(q, 0n), 24n) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(z, 24n), q, Nat.sub(q, 0n),
+          Equal.sym(Nat, Nat.sub(q, 0n), q, CL.sub_zero_r(q)))
+      +h2 : {Nat.is_le(
+               Nat.add(Nat.sub(1n+q, k),
+                 CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n), Nat.add(q, 24n), k)),
+               Nat.add(Nat.sub(1n+q, k),
+                 CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n), Nat.add(Nat.sub(q, 0n), 24n), k)))
+             == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(
+          Nat.add(Nat.sub(1n+q, k),
+            CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n), Nat.add(q, 24n), k)),
+          Nat.add(Nat.sub(1n+q, k),
+            CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n), Nat.add(q, 24n), k)),
+          Nat.add(Nat.sub(1n+q, k),
+            CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n),
+              Nat.add(Nat.sub(q, 0n), 24n), k)),
+          Equal.cong(Nat, Nat,
+            z => Nat.add(Nat.sub(1n+q, k),
+              CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n), z, k)), Nat.add(q, 24n),
+            Nat.add(Nat.sub(q, 0n), 24n), efuel),
+          NatProof.Nat.is_le_refl(Nat.add(Nat.sub(1n+q, k),
+            CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n), Nat.add(q, 24n), k))))
+      NatProof.Nat.is_le_eq_l(
+        Nat.add(Nat.sub(1n+q, k),
+          CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n),
+            Nat.add(Nat.sub(1n+q, 1n), 24n), k)),
+        Nat.add(Nat.sub(1n+q, k),
+          CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), Nat.mul(k, k))),
+        CL.A(k, 1n+q),
+        Equal.sym(Nat, CL.A(k, 1n+q),
+          Nat.add(Nat.sub(1n+q, k),
+            CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), Nat.mul(k, k))), eA),
+        NatProof.Nat.is_le_trans(
+          Nat.add(Nat.sub(1n+q, k),
+            CL.asum(k, 1n+q, 1n, Nat.add(q, 24n), Nat.mul(k, k))),
+          Nat.add(Nat.sub(1n+q, k),
+            CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n), Nat.add(q, 24n), k)),
+          Nat.add(Nat.sub(1n+q, k),
+            CL.asum(k, Nat.sub(1n+q, 1n), Nat.sub(k, 1n),
+              Nat.add(Nat.sub(1n+q, 1n), 24n), k)),
+          h1, h2))
