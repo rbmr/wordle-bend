@@ -4544,3 +4544,188 @@ def CL.cap_lookup_lb(+d: Nat, +maxk: U32, +c: U32, +gg: U32, a: Array<U32>,
         Equal.sym(Nat, V, B.capacity_bound(U32.to_nat(n), U32.to_nat(k)), eV),
         h1),
       h2)
+
+# ---------------------------------------------------------------------------
+# The engine's forest bound against the level sum
+# ---------------------------------------------------------------------------
+#
+# `B.forest_bound(m, 1, k)` counts one per candidate at the root and, at every
+# later level, one per candidate the level cannot hold. With `a1 = 0` the
+# forest estimate adds `(m - k^d)+` at level `d`: the engine's bound is below
+# `2m + sum over d of (m - k^d)+`, which is the quantity the class model's
+# induction consumes. This section proves that upper bound.
+
+# The truncated level sum `sum_{i=1}^{fuel} (m - j * pow * k^(i-1))+`.
+def CL.asum(+k: Nat, +m: Nat, +j: Nat, +fuel: Nat, +pow: Nat) -> Nat:
+  match fuel:
+    case 0n:
+      0n
+    case 1n+f:
+      Nat.add(Nat.sub(m, Nat.mul(j, pow)),
+              CL.asum(k, m, j, f, Nat.mul(pow, k)))
+
+# `A(k, m) = sum_{i=1}^{m+24} (m - k^i)+`, the level sum from level one.
+def CL.A(+k: Nat, +m: Nat) -> Nat:
+  CL.asum(k, m, 1n, Nat.add(m, 24n), k)
+
+def CL.asum_nonneg(+k: Nat, +m: Nat, +j: Nat, +fuel: Nat, +pow: Nat) ->
+  {Nat.is_le(0n, CL.asum(k, m, j, fuel, pow)) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      {==}
+    case 1n+f:
+      NatProof.Nat.is_le_zero_l(
+        Nat.add(Nat.sub(m, Nat.mul(j, pow)),
+                CL.asum(k, m, j, f, Nat.mul(pow, k))))
+
+# One more level never lowers the sum.
+def CL.asum_le_succ(+k: Nat, +m: Nat, +j: Nat, +fuel: Nat, +pow: Nat) ->
+  {Nat.is_le(CL.asum(k, m, j, fuel, pow),
+             CL.asum(k, m, j, Nat.add(1n, fuel), pow)) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      NatProof.Nat.is_le_zero_l(
+        CL.asum(k, m, j, Nat.add(1n, 0n), pow))
+    case 1n+f:
+      +pw : Nat = Nat.mul(pow, k)
+      +head : Nat = Nat.sub(m, Nat.mul(j, pow))
+      +ih : {Nat.is_le(CL.asum(k, m, j, f, pw),
+                       CL.asum(k, m, j, Nat.add(1n, f), pw)) == True{} : Bool} =
+        CL.asum_le_succ(k, m, j, f, pw)
+      NatProof.Nat.is_le_eq_r(
+        Nat.add(head, CL.asum(k, m, j, f, pw)),
+        Nat.add(head, CL.asum(k, m, j, Nat.add(1n, f), pw)),
+        Nat.add(head, CL.asum(k, m, j, Nat.add(1n, f), pw)),
+        {==},
+        NatProof.Nat.is_le_add_l(CL.asum(k, m, j, f, pw),
+          CL.asum(k, m, j, Nat.add(1n, f), pw), head, ih))
+
+# Extra levels can be padded on the left of the fuel.
+def CL.asum_le_add(+k: Nat, +m: Nat, +j: Nat, +extra: Nat, +fuel: Nat,
+    +pow: Nat) ->
+  {Nat.is_le(CL.asum(k, m, j, fuel, pow),
+             CL.asum(k, m, j, Nat.add(extra, fuel), pow)) == True{} : Bool}:
+  match extra:
+    case 0n:
+      NatProof.Nat.is_le_refl(CL.asum(k, m, j, fuel, pow))
+    case 1n+e:
+      +h1 : {Nat.is_le(CL.asum(k, m, j, fuel, pow),
+                       CL.asum(k, m, j, Nat.add(e, fuel), pow)) == True{} : Bool} =
+        CL.asum_le_add(k, m, j, e, fuel, pow)
+      +h2 : {Nat.is_le(CL.asum(k, m, j, Nat.add(e, fuel), pow),
+                       CL.asum(k, m, j, Nat.add(Nat.add(1n, e), fuel), pow))
+             == True{} : Bool} =
+        CL.asum_le_succ(k, m, j, Nat.add(e, fuel), pow)
+      NatProof.Nat.is_le_trans(CL.asum(k, m, j, fuel, pow),
+        CL.asum(k, m, j, Nat.add(e, fuel), pow),
+        CL.asum(k, m, j, Nat.add(Nat.add(1n, e), fuel), pow), h1, h2)
+
+# The `a1 = 0` forest run adds at most one level term per step.
+def CL.fgg_lvl(+fuel: Nat, +m: Nat, +k: Nat, +pow: Nat, +cost: Nat,
+    done: Bool) ->
+  {Nat.is_le(B.forest_g_go(fuel, m, 1n, k, 0n, pow, cost, done),
+             Nat.add(cost, CL.asum(k, m, 1n, fuel, Nat.mul(pow, k))))
+   == True{} : Bool}:
+  match fuel:
+    case 0n:
+      CB.CB.is_le_add_self_r(cost, CL.asum(k, m, 1n, 0n, Nat.mul(pow, k)))
+    case 1n+f:
+      match done:
+        case True{}:
+          CB.CB.is_le_add_self_r(cost,
+            CL.asum(k, m, 1n, Nat.add(1n, f), Nat.mul(pow, k)))
+        case False{}:
+          +pw : Nat = Nat.mul(pow, k)
+          +hx : Nat = Nat.sub(Nat.mul(1n, pw), Nat.mul(Nat.sub(pow, 1n), 0n))
+          +hx2 : Nat = Nat.sub(Nat.mul(1n, Nat.mul(pw, k)),
+                               Nat.mul(Nat.sub(pw, 1n), 0n))
+          +cost2 : Nat = Nat.add(cost, Nat.sub(m, hx))
+          +ih : {Nat.is_le(B.forest_g_go(f, m, 1n, k, 0n, pw, cost2,
+                            Nat.is_le(m, hx2)),
+                          Nat.add(cost2, CL.asum(k, m, 1n, f, Nat.mul(pw, k))))
+                 == True{} : Bool} =
+            CL.fgg_lvl(f, m, k, pw, cost2, Nat.is_le(m, hx2))
+          +ez1 : {Nat.sub(Nat.mul(1n, pw), Nat.mul(Nat.sub(pow, 1n), 0n))
+                  == Nat.sub(Nat.mul(1n, pw), 0n) : Nat} =
+            Equal.cong(Nat, Nat, z => Nat.sub(Nat.mul(1n, pw), z),
+              Nat.mul(Nat.sub(pow, 1n), 0n), 0n,
+              CB.CB.mul_zero(Nat.sub(pow, 1n)))
+          +ez2 : {Nat.sub(Nat.mul(1n, pw), 0n) == pw : Nat} =
+            Equal.trans(Nat, Nat.sub(Nat.mul(1n, pw), 0n), Nat.mul(1n, pw), pw,
+              FT.FT.nat_sub_zero(Nat.mul(1n, pw)), CB.CB.mul_one_l(pw))
+          +eH : {Nat.sub(m, hx) == Nat.sub(m, Nat.mul(1n, pw)) : Nat} =
+            Equal.trans(Nat, Nat.sub(m, hx),
+              Nat.sub(m, Nat.sub(Nat.mul(1n, pw), 0n)),
+              Nat.sub(m, Nat.mul(1n, pw)),
+              Equal.cong(Nat, Nat, z => Nat.sub(m, z), hx,
+                Nat.sub(Nat.mul(1n, pw), 0n), ez1),
+              Equal.cong(Nat, Nat, z => Nat.sub(m, z),
+                Nat.sub(Nat.mul(1n, pw), 0n), Nat.mul(1n, pw),
+                FT.FT.nat_sub_zero(Nat.mul(1n, pw))))
+          +eall : {Nat.add(cost2, CL.asum(k, m, 1n, f, Nat.mul(pw, k)))
+                   == Nat.add(cost, Nat.add(Nat.sub(m, Nat.mul(1n, pw)),
+                        CL.asum(k, m, 1n, f, Nat.mul(pw, k)))) : Nat} =
+            Equal.trans(Nat,
+              Nat.add(cost2, CL.asum(k, m, 1n, f, Nat.mul(pw, k))),
+              Nat.add(cost, Nat.add(Nat.sub(m, hx),
+                CL.asum(k, m, 1n, f, Nat.mul(pw, k)))),
+              Nat.add(cost, Nat.add(Nat.sub(m, Nat.mul(1n, pw)),
+                CL.asum(k, m, 1n, f, Nat.mul(pw, k)))),
+              NatProof.NatPrf.add_assoc(cost, Nat.sub(m, hx),
+                CL.asum(k, m, 1n, f, Nat.mul(pw, k))),
+              Equal.cong(Nat, Nat,
+                z => Nat.add(cost, Nat.add(z,
+                  CL.asum(k, m, 1n, f, Nat.mul(pw, k)))),
+                Nat.sub(m, hx), Nat.sub(m, Nat.mul(1n, pw)), eH))
+          NatProof.Nat.is_le_eq_r(
+            B.forest_g_go(f, m, 1n, k, 0n, pw, cost2, Nat.is_le(m, hx2)),
+            Nat.add(cost2, CL.asum(k, m, 1n, f, Nat.mul(pw, k))),
+            Nat.add(cost, CL.asum(k, m, 1n, Nat.add(1n, f), Nat.mul(pow, k))),
+            eall, ih)
+
+# The `a1 = 0` forest estimate is below `2m` plus the level sum.
+def CL.forest_g_lvl(+m: Nat, +k: Nat) ->
+  {Nat.is_le(B.forest_g(m, 1n, k, 0n),
+             Nat.add(Nat.mul(2n, m), CL.A(k, m))) == True{} : Bool}:
+  +h0 : {Nat.is_le(B.forest_g(m, 1n, k, 0n),
+                   Nat.add(Nat.add(m, Nat.sub(m, 0n)),
+                     CL.asum(k, m, 1n, 24n, Nat.mul(1n, k)))) == True{} : Bool} =
+    CL.fgg_lvl(24n, m, k, 1n, Nat.add(m, Nat.sub(m, 0n)),
+      Nat.is_le(m, Nat.mul(1n, k)))
+  +ehead : {Nat.add(m, Nat.sub(m, 0n)) == Nat.mul(2n, m) : Nat} =
+    Equal.trans(Nat, Nat.add(m, Nat.sub(m, 0n)), Nat.add(m, m),
+      Nat.mul(2n, m),
+      Equal.cong(Nat, Nat, z => Nat.add(m, z), Nat.sub(m, 0n), m,
+        FT.FT.nat_sub_zero(m)),
+      Equal.sym(Nat, Nat.mul(2n, m), Nat.add(m, m), KU.KU.two_mul_eq_add(m)))
+  +e1 : {Nat.add(Nat.add(m, Nat.sub(m, 0n)),
+                CL.asum(k, m, 1n, 24n, Nat.mul(1n, k)))
+         == Nat.add(Nat.mul(2n, m), CL.asum(k, m, 1n, 24n, k)) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.add(m, Nat.sub(m, 0n)),
+        CL.asum(k, m, 1n, 24n, Nat.mul(1n, k))),
+      Nat.add(Nat.mul(2n, m), CL.asum(k, m, 1n, 24n, Nat.mul(1n, k))),
+      Nat.add(Nat.mul(2n, m), CL.asum(k, m, 1n, 24n, k)),
+      Equal.cong(Nat, Nat, z => Nat.add(z,
+          CL.asum(k, m, 1n, 24n, Nat.mul(1n, k))),
+        Nat.add(m, Nat.sub(m, 0n)), Nat.mul(2n, m), ehead),
+      Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(2n, m), z),
+        CL.asum(k, m, 1n, 24n, Nat.mul(1n, k)),
+        CL.asum(k, m, 1n, 24n, k),
+        Equal.cong(Nat, Nat, z => CL.asum(k, m, 1n, 24n, z),
+          Nat.mul(1n, k), k, CB.CB.mul_one_l(k))))
+  +h1 : {Nat.is_le(B.forest_g(m, 1n, k, 0n),
+                   Nat.add(Nat.mul(2n, m), CL.asum(k, m, 1n, 24n, k)))
+         == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(B.forest_g(m, 1n, k, 0n),
+      Nat.add(Nat.add(m, Nat.sub(m, 0n)),
+        CL.asum(k, m, 1n, 24n, Nat.mul(1n, k))),
+      Nat.add(Nat.mul(2n, m), CL.asum(k, m, 1n, 24n, k)), e1, h0)
+  +hal : {Nat.is_le(CL.asum(k, m, 1n, 24n, k),
+                    CL.asum(k, m, 1n, Nat.add(m, 24n), k)) == True{} : Bool} =
+    CL.asum_le_add(k, m, 1n, m, 24n, k)
+  NatProof.Nat.is_le_trans(B.forest_g(m, 1n, k, 0n),
+    Nat.add(Nat.mul(2n, m), CL.asum(k, m, 1n, 24n, k)),
+    Nat.add(Nat.mul(2n, m), CL.asum(k, m, 1n, Nat.add(m, 24n), k)),
+    h1,
+    NatProof.Nat.is_le_add_l(CL.asum(k, m, 1n, 24n, k),
+      CL.asum(k, m, 1n, Nat.add(m, 24n), k), Nat.mul(2n, m), hal))
