@@ -52,6 +52,24 @@ import ./proofs/lb_adsplit.bend as LBProof7
 import ./proofs/lb_capacity_sound.bend as LBProof8
 import ./src/solve_k.bend as SolveK
 import ./proofs/par_chunk.bend as ParChunk
+import ./proofs/fast_check.bend as FastCheck
+import ./proofs/fast_glue.bend as FastGlue
+import ./proofs/fast_u32.bend as FastU32
+import ./proofs/fast_mul.bend as FastMul
+import ./proofs/fast_geo.bend as FastGeo
+import ./proofs/fast_arith.bend as FastArith
+import ./proofs/fast_view.bend as FastView
+import ./proofs/fast_ttw.bend as FastTTW
+import ./proofs/fast_wcopy.bend as FastWC
+import ./proofs/fast_ep.bend as FastEP
+import ./proofs/fast_kup.bend as FastKup
+import ./proofs/fast_cap.bend as FastCap
+import ./proofs/fast_tab.bend as FastTab
+import ./proofs/fast_ins.bend as FastIns
+import ./proofs/fast_look.bend as FastLook
+import ./proofs/fast_part.bend as FastPart
+import ./proofs/fast_load.bend as FastLoad
+import ./proofs/fast_sort.bend as FastSort
 
 def Bool.disc(b: Bool) -> Type:
   match b:
