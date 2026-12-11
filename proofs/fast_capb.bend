@@ -6622,3 +6622,43 @@ def CL.A_eq(+k: Nat, +n: Nat,
       Nat.add(Nat.sub(n, k), 0n), Nat.sub(n, k),
       Equal.cong(Nat, Nat, z => Nat.add(Nat.sub(n, k), z), AS, 0n, hz),
       NatProof.NatPrf.add_zero(Nat.sub(n, k))))
+
+# ---------------------------------------------------------------------------
+# The threshold of the fill branch in the shape the case split uses
+# ---------------------------------------------------------------------------
+#
+# `CL.cap_forest` and the fill case split compare the candidate count with
+# `B.forest_bound`'s threshold `roots * (k * k - k + 1) + 1` at one root. The
+# clean form is `k * k - k + 2`.
+
+def CL.thresh_eq(+k: Nat) ->
+  {Nat.add(Nat.mul(1n, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)
+   == Nat.add(Nat.sub(Nat.mul(k, k), k), 1n+1n) : Nat}:
+  +S : Nat = Nat.sub(Nat.mul(k, k), k)
+  +X : Nat = Nat.add(S, 1n)
+  +e1 : {Nat.mul(1n, X) == Nat.add(X, 0n) : Nat} = {==}
+  +e2 : {Nat.add(Nat.mul(1n, X), 1n) == Nat.add(X, 1n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, 1n), Nat.mul(1n, X), X,
+      Equal.trans(Nat, Nat.mul(1n, X), Nat.add(X, 0n), X, e1,
+        NatProof.NatPrf.add_zero(X)))
+  Equal.trans(Nat,
+    Nat.add(Nat.mul(1n, X), 1n),
+    Nat.add(X, 1n),
+    Nat.add(S, 1n+1n),
+    e2,
+    Equal.trans(Nat, Nat.add(X, 1n), Nat.add(Nat.add(S, 1n), 1n),
+      Nat.add(S, 1n+1n), {==}, NatProof.NatPrf.add_assoc(S, 1n, 1n)))
+
+# Twice a number is the sum with itself.
+def CL.mul2(+a: Nat) -> {Nat.mul(2n, a) == Nat.add(a, a) : Nat}:
+  Equal.trans(Nat, Nat.mul(2n, a), Nat.add(a, Nat.add(a, 0n)),
+    Nat.add(a, a), {==},
+    Equal.cong(Nat, Nat, z => Nat.add(a, z), Nat.add(a, 0n), a,
+      NatProof.NatPrf.add_zero(a)))
+
+# `A(k, n)` is `n - k` up to the threshold of the level sum.
+def CL.A_two(+k: Nat, +n: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hn: {Nat.is_le(n, Nat.mul(k, k)) == True{} : Bool}) ->
+  {CL.A(k, n) == Nat.sub(n, k) : Nat}:
+  CL.A_eq(k, n, hk, hn)
