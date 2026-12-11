@@ -2732,3 +2732,83 @@ def CL.all_len5_subset(+ws: +List<+List<Nat>>, +S: +List<+List<Nat>>,
           NatProof.NatPrf.is_eq_refl(5n))
       Logic.Proof.and_intro(Nat.is_eq(List.length(&2, Nat, w), 5n),
         KU.KU.all_len5(t), hb, CL.all_len5_subset(t, S, ht, hS))
+
+# The entry bound moves with the bound.
+def CL.all_lt_mono(+ps: +List<Nat>, +m: Nat, +n: Nat,
+    +hle: {Nat.is_le(m, n) == True{} : Bool},
+    +h: {CL.all_lt(ps, m) == True{} : Bool}) ->
+  {CL.all_lt(ps, n) == True{} : Bool}:
+  match ps:
+    case Nil{}:
+      {==}
+    case Con{p, t}:
+      +hp : {Nat.is_lt(p, m) == True{} : Bool} =
+        Logic.Proof.and_true_l(Nat.is_lt(p, m), CL.all_lt(t, m), h)
+      +ht : {CL.all_lt(t, m) == True{} : Bool} =
+        Logic.Proof.and_true_r(Nat.is_lt(p, m), CL.all_lt(t, m), h)
+      Logic.Proof.and_intro(Nat.is_lt(p, n), CL.all_lt(t, n),
+        NatProof.Nat.is_lt_le_trans(p, m, n, hp, hle),
+        CL.all_lt_mono(t, m, n, hle, ht))
+
+# Every entry of a list is below one more than the list's sum.
+def CL.all_lt_self(+ps: +List<Nat>) ->
+  {CL.all_lt(ps, Nat.add(1n, CB.CB.sum(ps))) == True{} : Bool}:
+  match ps:
+    case Nil{}:
+      {==}
+    case Con{p, t}:
+      +h1 : {Nat.is_le(p, Nat.add(p, CB.CB.sum(t))) == True{} : Bool} =
+        CB.CB.is_le_add_self_r(p, CB.CB.sum(t))
+      +h2 : {Nat.is_lt(p, Nat.add(1n, Nat.add(p, CB.CB.sum(t))))
+             == True{} : Bool} =
+        NatProof.Nat.is_lt_succ_of_le(p, Nat.add(p, CB.CB.sum(t)), h1)
+      +h3 : {Nat.is_le(Nat.add(1n, CB.CB.sum(t)),
+                       Nat.add(1n, Nat.add(p, CB.CB.sum(t)))) == True{} : Bool} =
+        NatProof.Nat.is_le_add_l(CB.CB.sum(t), Nat.add(p, CB.CB.sum(t)), 1n,
+          NatProof.Nat.is_le_add_self_l(p, CB.CB.sum(t)))
+      Logic.Proof.and_intro(Nat.is_lt(p, Nat.add(1n, Nat.add(p, CB.CB.sum(t)))),
+        CL.all_lt(t, Nat.add(1n, Nat.add(p, CB.CB.sum(t)))), h2,
+        CL.all_lt_mono(t, Nat.add(1n, CB.CB.sum(t)),
+          Nat.add(1n, Nat.add(p, CB.CB.sum(t))), h3, CL.all_lt_self(t)))
+
+# The entry bound for a partition of `n - 1`.
+def CL.all_lt_mx(+ps: +List<Nat>, +n: Nat,
+    +e: {Nat.add(1n, CB.CB.sum(ps)) == n : Nat}) ->
+  {CL.all_lt(ps, n) == True{} : Bool}:
+  CL.all_lt_mono(ps, Nat.add(1n, CB.CB.sum(ps)), n,
+    NatProof.Nat.is_le_eq_r(Nat.add(1n, CB.CB.sum(ps)),
+      Nat.add(1n, CB.CB.sum(ps)), n, e,
+      NatProof.Nat.is_le_refl(Nat.add(1n, CB.CB.sum(ps)))),
+    CL.all_lt_self(ps))
+
+# The entry bound for a proper partition of `n` into positive parts.
+def CL.all_lt_omx(+p: Nat, +rest: +List<Nat>, +n: Nat,
+    +hpos: {CL.all_pos(p <> rest) == True{} : Bool},
+    +hs: {Nat.is_le(1n, CB.CB.sum(rest)) == True{} : Bool},
+    +e: {Nat.add(p, CB.CB.sum(rest)) == n : Nat}) ->
+  {CL.all_lt(p <> rest, n) == True{} : Bool}:
+  +hp : {Nat.is_le(1n, p) == True{} : Bool} =
+    Logic.Proof.and_true_l(Nat.is_le(1n, p), CL.all_pos(rest), hpos)
+  +hle1 : {Nat.is_le(Nat.add(p, 1n), Nat.add(p, CB.CB.sum(rest)))
+           == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(1n, CB.CB.sum(rest), p, hs)
+  +hle2 : {Nat.is_le(Nat.add(p, 1n), n) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(Nat.add(p, 1n), Nat.add(p, CB.CB.sum(rest)), n,
+      e, hle1)
+  +ec : {Nat.add(p, 1n) == Nat.add(1n, p) : Nat} =
+    Equal.sym(Nat, Nat.add(1n, p), Nat.add(p, 1n),
+      NatProof.NatPrf.add_comm(1n, p))
+  +hle3 : {Nat.is_le(Nat.add(1n, p), n) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(n, Nat.add(p, 1n), Nat.add(1n, p), ec, hle2)
+  +hhead : {Nat.is_lt(p, n) == True{} : Bool} =
+    NatProof.Nat.is_lt_le_trans(p, Nat.add(1n, p), n,
+      NatProof.Nat.is_lt_succ_self(p), hle3)
+  +hle4 : {Nat.is_le(Nat.add(1n, CB.CB.sum(rest)),
+                     Nat.add(p, CB.CB.sum(rest))) == True{} : Bool} =
+    NatProof.Nat.is_le_add_r(1n, p, CB.CB.sum(rest), hp)
+  +hle5 : {Nat.is_le(Nat.add(1n, CB.CB.sum(rest)), n) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(Nat.add(1n, CB.CB.sum(rest)),
+      Nat.add(p, CB.CB.sum(rest)), n, e, hle4)
+  Logic.Proof.and_intro(Nat.is_lt(p, n), CL.all_lt(rest, n), hhead,
+    CL.all_lt_mono(rest, Nat.add(1n, CB.CB.sum(rest)), n, hle5,
+      CL.all_lt_self(rest)))
