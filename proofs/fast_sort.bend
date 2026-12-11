@@ -11364,3 +11364,59 @@ def PS.s4_step(+f: Nat, +k: U32, +cnt: U32, +jn: Nat, +count: Nat, +rr: Nat,
         hd, a, v, hk, hcnt, hjn, hgf, hk31, hc31, hlt, hd30, hcd, hd2, hbuf,
         hzb, hzo, hzx, hz0, hjpos, hrr, suf, d2, ed2, hb, ev3, e0, etl, eta,
         eklb, ekex, ekg, efr, Arr.Arr.dup(U32, a3), c0))
+
+# The turns left at a turn: the invariant `jn + rr = count` makes `rr` the
+# number of slots still to insert, so a turn is reached only with fuel for one.
+def PS.kpos(+jn: Nat, +rr: Nat, +count: Nat,
+    +hjr: {Nat.add(jn, rr) == count : Nat},
+    +hjlt: {Nat.is_lt(jn, count) == True{} : Bool}) ->
+  {Nat.is_lt(0n, rr) == True{} : Bool}:
+  match rr:
+    case 0n:
+      +e0 : {Nat.add(jn, 0n) == jn : Nat} = NatProof.NatPrf.add_zero(jn)
+      +ec : {jn == count : Nat} =
+        Equal.trans(Nat, jn, Nat.add(jn, 0n), count,
+          Equal.sym(Nat, Nat.add(jn, 0n), jn, e0), hjr)
+      +ef : {Nat.is_lt(jn, count) == Nat.is_lt(count, count) : Bool} =
+        Equal.cong(Nat, Bool, z => Nat.is_lt(z, count), jn, count, ec)
+      +hf : {Nat.is_lt(count, count) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(count, count), Nat.is_lt(jn, count), True{},
+          Equal.sym(Bool, Nat.is_lt(jn, count), Nat.is_lt(count, count), ef),
+          hjlt)
+      Empty.absurd({Nat.is_lt(0n, 0n) == True{} : Bool},
+        NatProof.Nat.not_lt_self(count, hf))
+    case 1n+rp:
+      {==}
+
+# One turn later the slots still to insert are one fewer.
+def PS.kjsucc(+jn: Nat, +rr: Nat, +count: Nat,
+    +hjr: {Nat.add(jn, rr) == count : Nat},
+    +hrr: {Nat.is_lt(0n, rr) == True{} : Bool}) ->
+  {Nat.add(Nat.add(1n, jn), PS.kpred(rr)) == count : Nat}:
+  match rr:
+    case 0n:
+      Empty.absurd(
+        {Nat.add(Nat.add(1n, jn), PS.kpred(0n)) == count : Nat},
+        Logic.Proof.false_ne_true(hrr))
+    case 1n+rp:
+      +e1 : {Nat.add(Nat.add(1n, jn), rp) == Nat.add(1n, Nat.add(jn, rp))
+             : Nat} =
+        NatProof.NatPrf.add_assoc(1n, jn, rp)
+      +e2 : {Nat.add(1n, Nat.add(jn, rp)) == Nat.add(Nat.add(jn, rp), 1n)
+             : Nat} =
+        NatProof.NatPrf.add_comm(1n, Nat.add(jn, rp))
+      +e3 : {Nat.add(Nat.add(jn, rp), 1n) == Nat.add(jn, Nat.add(rp, 1n))
+             : Nat} =
+        NatProof.NatPrf.add_assoc(jn, rp, 1n)
+      +e4 : {Nat.add(jn, Nat.add(rp, 1n)) == Nat.add(jn, Nat.add(1n, rp))
+             : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(jn, z), Nat.add(rp, 1n),
+          Nat.add(1n, rp), NatProof.NatPrf.add_comm(rp, 1n))
+      Equal.trans(Nat, Nat.add(Nat.add(1n, jn), rp), Nat.add(1n, Nat.add(jn, rp)),
+        count, e1,
+        Equal.trans(Nat, Nat.add(1n, Nat.add(jn, rp)),
+          Nat.add(Nat.add(jn, rp), 1n), count, e2,
+          Equal.trans(Nat, Nat.add(Nat.add(jn, rp), 1n),
+            Nat.add(jn, Nat.add(rp, 1n)), count, e3,
+            Equal.trans(Nat, Nat.add(jn, Nat.add(rp, 1n)),
+              Nat.add(jn, Nat.add(1n, rp)), count, e4, hjr))))
