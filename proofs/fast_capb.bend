@@ -592,11 +592,7 @@ def CL.sm_add(+xs: +List<Nat>, +t: Nat, a: Nat, +j: Nat, +c: Nat) ->
 
 # Append one value at the end of a table.
 def CL.app1(+xs: +List<Nat>, +v: Nat) -> +List<Nat>:
-  match xs:
-    case Nil{}:
-      v <> Nil{}
-    case Con{h, t}:
-      h <> CL.app1(t, v)
+  List.append(&2, Nat, xs, [v])
 
 # The outside-guess branch: every class is a proper subset, so the part that
 # carries the first candidate has size `p` in `1 .. n-1` and the rest of the
@@ -678,6 +674,289 @@ def CL.fmin_val10_3() -> {CL.fmin(10n, 3n, 3n) == 28n : Nat}:
 
 def CL.fmin_val10_6() -> {CL.fmin(10n, 6n, 6n) == 23n : Nat}:
   {==}
+
+# ---------------------------------------------------------------------------
+# The table index
+# ---------------------------------------------------------------------------
+#
+# `CL.vals(k, n)` is `[0, fmin(1,k,k), ..., fmin(n-1,k,k)]`, so entry `p` is
+# the value of the model at `p` candidates. These are the append/nth facts the
+# induction reads the entries with.
+
+# A table built by an append is never empty.
+def CL.ConsT(+xs: +List<Nat>) -> Type:
+  match xs:
+    case Nil{}:
+      Empty
+    case Con{h, t}:
+      Unit
+
+def CL.app1_consT(+xs: +List<Nat>, +v: Nat) -> CL.ConsT(CL.app1(xs, v)):
+  match xs:
+    case Nil{}:
+      Unit{}
+    case Con{h, t}:
+      Unit{}
+
+def CL.vals_consT(+k: Nat, +n: Nat) -> CL.ConsT(CL.vals(k, Nat.add(1n, n))):
+  CL.app1_consT(CL.vals(k, n), CL.fminT(CL.vals(k, n), n, k, k))
+
+# The head of a nonempty table is unchanged by an append.
+def CL.ix_zero_app1(+xs: +List<Nat>, +v: Nat, c: CL.ConsT(xs)) ->
+  {CL.ix(0n, CL.app1(xs, v)) == CL.ix(0n, xs) : Nat}:
+  match xs:
+    case Nil{}:
+      Empty.absurd({CL.ix(0n, CL.app1(Nil{}, v)) == CL.ix(0n, Nil{}) : Nat}, c)
+    case Con{h, t}:
+      {==}
+
+# An index below the length reads the same in a table and in the table with
+# one value appended.
+def CL.ix_app1_le(+i: Nat, +xs: +List<Nat>, +v: Nat,
+    +h: {Nat.is_lt(i, List.length(&2, Nat, xs)) == True{} : Bool}) ->
+  {CL.ix(i, CL.app1(xs, v)) == CL.ix(i, xs) : Nat}:
+  match i:
+    case 0n:
+      match xs:
+        case Nil{}:
+          Empty.absurd({CL.ix(0n, CL.app1(Nil{}, v)) == CL.ix(0n, Nil{}) : Nat},
+            Logic.Proof.false_ne_true(h))
+        case Con{h0, t}:
+          {==}
+    case 1n+p:
+      match xs:
+        case Nil{}:
+          Empty.absurd({CL.ix(1n+p, CL.app1(Nil{}, v)) == CL.ix(1n+p, Nil{}) : Nat},
+            Logic.Proof.false_ne_true(h))
+        case Con{h0, t}:
+          CL.ix_app1_le(p, t, v, h)
+
+# The entry at the appended position is the appended value.
+def CL.ix_app1_len(+xs: +List<Nat>, +v: Nat) ->
+  {CL.ix(List.length(&2, Nat, xs), CL.app1(xs, v)) == v : Nat}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{h0, t}:
+      CL.ix_app1_len(t, v)
+
+# A strict order with a successor on the right gives the weak order.
+def CL.le_of_lt_succ(a: Nat, b: Nat,
+    h: {Nat.is_lt(a, Nat.add(1n, b)) == True{} : Bool}) ->
+  {Nat.is_le(a, b) == True{} : Bool}:
+  NatProof.Nat.is_le_of_lt_succ(a, b, h)
+
+# A weak order that is not strict is an equality.
+def CL.eq_of_le_of_not_lt(a: Nat, b: Nat,
+    +h1: {Nat.is_le(a, b) == True{} : Bool},
+    +h2: {Nat.is_lt(a, b) == False{} : Bool}) -> {a == b : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      Empty.absurd({0n == 1n+bp : Nat}, Logic.Proof.true_ne_false(h2))
+    case 1n+ap 0n:
+      Empty.absurd({1n+ap == 0n : Nat}, Logic.Proof.false_ne_true(h1))
+    case 1n+ap 1n+bp:
+      +e : {ap == bp : Nat} = CL.eq_of_le_of_not_lt(ap, bp, h1, h2)
+      Equal.cong(Nat, Nat, x => 1n+x, ap, bp, e)
+
+# An index at most the length reads the appended table either as the shorter
+# table (strictly below) or as the appended value (at the length).
+def CL.ix_app1_below(+i: Nat, +xs: +List<Nat>, +v: Nat,
+    +hle: {Nat.is_le(i, List.length(&2, Nat, xs)) == True{} : Bool},
+    b: Bool, +eb: {b == Nat.is_lt(i, List.length(&2, Nat, xs)) : Bool}) ->
+  {CL.ix(i, CL.app1(xs, v))
+   == Feedback.Bool.case(Nat, b, CL.ix(i, xs), v) : Nat}:
+  match i:
+    case 0n:
+      match xs:
+        case Nil{}:
+          match b:
+            case True{}:
+              Empty.absurd(
+                {CL.ix(0n, CL.app1(Nil{}, v))
+                 == Feedback.Bool.case(Nat, True{}, CL.ix(0n, Nil{}), v) : Nat},
+                Logic.Proof.true_ne_false(eb))
+            case False{}:
+              {==}
+        case Con{h0, t}:
+          match b:
+            case True{}:
+              {==}
+            case False{}:
+              Empty.absurd(
+                {CL.ix(0n, CL.app1(h0 <> t, v))
+                 == Feedback.Bool.case(Nat, False{}, CL.ix(0n, h0 <> t), v) : Nat},
+                Logic.Proof.false_ne_true(eb))
+    case 1n+p:
+      match xs:
+        case Nil{}:
+          Empty.absurd(
+            {CL.ix(1n+p, CL.app1(Nil{}, v))
+             == Feedback.Bool.case(Nat, b, CL.ix(1n+p, Nil{}), v) : Nat},
+            Logic.Proof.false_ne_true(hle))
+        case Con{h0, t}:
+          CL.ix_app1_below(p, t, v, hle, b, eb)
+
+# The length of a table with one value appended.
+def CL.len_app1(+xs: +List<Nat>, +v: Nat) ->
+  {List.length(&2, Nat, CL.app1(xs, v))
+   == Nat.add(List.length(&2, Nat, xs), 1n) : Nat}:
+  match xs:
+    case Nil{}:
+      {==}
+    case Con{h0, t}:
+      +ih : {List.length(&2, Nat, CL.app1(t, v))
+             == Nat.add(List.length(&2, Nat, t), 1n) : Nat} =
+        CL.len_app1(t, v)
+      +e1 : {Nat.add(1n, List.length(&2, Nat, CL.app1(t, v)))
+             == Nat.add(1n, Nat.add(List.length(&2, Nat, t), 1n)) : Nat} =
+        Equal.cong(Nat, Nat, x => Nat.add(1n, x),
+          List.length(&2, Nat, CL.app1(t, v)),
+          Nat.add(List.length(&2, Nat, t), 1n), ih)
+      +e2 : {Nat.add(Nat.add(1n, List.length(&2, Nat, t)), 1n)
+             == Nat.add(1n, Nat.add(List.length(&2, Nat, t), 1n)) : Nat} =
+        NatProof.NatPrf.add_assoc(1n, List.length(&2, Nat, t), 1n)
+      Equal.trans(Nat, List.length(&2, Nat, CL.app1(h0 <> t, v)),
+        Nat.add(1n, Nat.add(List.length(&2, Nat, t), 1n)),
+        Nat.add(List.length(&2, Nat, h0 <> t), 1n), e1,
+        Equal.sym(Nat, Nat.add(Nat.add(1n, List.length(&2, Nat, t)), 1n),
+          Nat.add(1n, Nat.add(List.length(&2, Nat, t), 1n)), e2))
+
+# The table has one entry per value.
+def CL.len_vals(+k: Nat, +n: Nat) ->
+  {List.length(&2, Nat, CL.vals(k, n)) == n : Nat}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+np:
+      +vs : +List<Nat> = CL.vals(k, np)
+      +ih : {List.length(&2, Nat, vs) == np : Nat} = CL.len_vals(k, np)
+      +e1 : {List.length(&2, Nat, CL.app1(vs, CL.fminT(vs, np, k, k)))
+             == Nat.add(List.length(&2, Nat, vs), 1n) : Nat} =
+        CL.len_app1(vs, CL.fminT(vs, np, k, k))
+      +e2 : {Nat.add(List.length(&2, Nat, vs), 1n) == Nat.add(np, 1n) : Nat} =
+        Equal.cong(Nat, Nat, x => Nat.add(x, 1n),
+          List.length(&2, Nat, vs), np, ih)
+      +e3 : {Nat.add(np, 1n) == 1n+np : Nat} =
+        NatProof.NatPrf.add_comm(np, 1n)
+      Equal.trans(Nat, List.length(&2, Nat, CL.vals(k, 1n+np)),
+        Nat.add(List.length(&2, Nat, vs), 1n), 1n+np, e1,
+        Equal.trans(Nat, Nat.add(List.length(&2, Nat, vs), 1n),
+          Nat.add(np, 1n), 1n+np, e2, e3))
+
+# One index of the table with one more value, split on whether the index is
+# still below the shorter table or is the appended entry.
+def CL.ix_vals_step(+k: Nat, +m: Nat, +pp: Nat, b: Bool,
+    +eb: {b == Nat.is_lt(1n+pp, 1n+m) : Bool},
+    +h: {Nat.is_lt(1n+pp, 1n+(1n+m)) == True{} : Bool},
+    ih: @q: {Nat.is_lt(1n+pp, 1n+m) == True{} : Bool}
+        -> {CL.ix(1n+pp, CL.vals(k, 1n+m)) == CL.fmin(1n+pp, k, k) : Nat}) ->
+  {CL.ix(1n+pp, CL.vals(k, 1n+(1n+m))) == CL.fmin(1n+pp, k, k) : Nat}:
+  match b:
+    case True{}:
+      +hb : {Nat.is_lt(1n+pp, 1n+m) == True{} : Bool} =
+        Equal.sym(Bool, True{}, Nat.is_lt(1n+pp, 1n+m), eb)
+      +hle : {Nat.is_le(1n+pp, 1n+m) == True{} : Bool} =
+        CL.le_of_lt_succ(1n+pp, 1n+m, h)
+      +lens : {Nat.add(1n, m) == List.length(&2, Nat, CL.vals(k, 1n+m)) : Nat} =
+        Equal.sym(Nat, List.length(&2, Nat, CL.vals(k, 1n+m)), 1n+m,
+          CL.len_vals(k, 1n+m))
+      +hle2 : {Nat.is_le(1n+pp, List.length(&2, Nat, CL.vals(k, 1n+m))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(1n+pp, 1n+m,
+          List.length(&2, Nat, CL.vals(k, 1n+m)), lens, hle)
+      +eb2 : {True{} == Nat.is_lt(1n+pp, List.length(&2, Nat, CL.vals(k, 1n+m))) : Bool} =
+        Equal.trans(Bool, True{}, Nat.is_lt(1n+pp, 1n+m),
+          Nat.is_lt(1n+pp, List.length(&2, Nat, CL.vals(k, 1n+m))), eb,
+          Equal.cong(Nat, Bool, x => Nat.is_lt(1n+pp, x), 1n+m,
+            List.length(&2, Nat, CL.vals(k, 1n+m)), lens))
+      +eg : {CL.ix(1n+pp, CL.app1(CL.vals(k, 1n+m),
+                     CL.fminT(CL.vals(k, 1n+m), 1n+m, k, k)))
+             == CL.ix(1n+pp, CL.vals(k, 1n+m)) : Nat} =
+        CL.ix_app1_below(1n+pp, CL.vals(k, 1n+m),
+          CL.fminT(CL.vals(k, 1n+m), 1n+m, k, k), hle2, True{}, eb2)
+      Equal.trans(Nat, CL.ix(1n+pp, CL.vals(k, 1n+(1n+m))),
+        CL.ix(1n+pp, CL.vals(k, 1n+m)), CL.fmin(1n+pp, k, k), eg, ih(hb))
+    case False{}:
+      +hn : {Nat.is_lt(1n+pp, 1n+m) == False{} : Bool} =
+        Equal.sym(Bool, False{}, Nat.is_lt(1n+pp, 1n+m), eb)
+      +hle : {Nat.is_le(1n+pp, 1n+m) == True{} : Bool} =
+        CL.le_of_lt_succ(1n+pp, 1n+m, h)
+      +lens : {Nat.add(1n, m) == List.length(&2, Nat, CL.vals(k, 1n+m)) : Nat} =
+        Equal.sym(Nat, List.length(&2, Nat, CL.vals(k, 1n+m)), 1n+m,
+          CL.len_vals(k, 1n+m))
+      +hle2 : {Nat.is_le(1n+pp, List.length(&2, Nat, CL.vals(k, 1n+m))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(1n+pp, 1n+m,
+          List.length(&2, Nat, CL.vals(k, 1n+m)), lens, hle)
+      +eb2 : {False{} == Nat.is_lt(1n+pp, List.length(&2, Nat, CL.vals(k, 1n+m))) : Bool} =
+        Equal.trans(Bool, False{}, Nat.is_lt(1n+pp, 1n+m),
+          Nat.is_lt(1n+pp, List.length(&2, Nat, CL.vals(k, 1n+m))), eb,
+          Equal.cong(Nat, Bool, x => Nat.is_lt(1n+pp, x), 1n+m,
+            List.length(&2, Nat, CL.vals(k, 1n+m)), lens))
+      +eg : {CL.ix(1n+pp, CL.app1(CL.vals(k, 1n+m),
+                     CL.fminT(CL.vals(k, 1n+m), 1n+m, k, k)))
+             == CL.fminT(CL.vals(k, 1n+m), 1n+m, k, k) : Nat} =
+        CL.ix_app1_below(1n+pp, CL.vals(k, 1n+m),
+          CL.fminT(CL.vals(k, 1n+m), 1n+m, k, k), hle2, False{}, eb2)
+      +eqp : {1n+pp == 1n+m : Nat} =
+        CL.eq_of_le_of_not_lt(1n+pp, 1n+m, hle, hn)
+      Equal.trans(Nat, CL.ix(1n+pp, CL.vals(k, 1n+(1n+m))),
+        CL.fminT(CL.vals(k, 1n+m), 1n+m, k, k),
+        CL.fmin(1n+pp, k, k), eg,
+        Equal.cong(Nat, Nat, x => CL.fmin(x, k, k), 1n+m, 1n+pp,
+          Equal.sym(Nat, 1n+pp, 1n+m, eqp)))
+
+# The table entry at an index below the table is the value of the model at
+# that many candidates.
+def CL.ix_vals(+k: Nat, +n: Nat, +p: Nat,
+    +h: {Nat.is_lt(p, n) == True{} : Bool}) ->
+  {CL.ix(p, CL.vals(k, n)) == CL.fmin(p, k, k) : Nat}:
+  match n:
+    case 0n:
+      match p:
+        case 0n:
+          Empty.absurd(
+            {CL.ix(0n, CL.vals(k, 0n)) == CL.fmin(0n, k, k) : Nat},
+            Logic.Proof.false_ne_true(h))
+        case 1n+pp:
+          Empty.absurd(
+            {CL.ix(1n+pp, CL.vals(k, 0n)) == CL.fmin(1n+pp, k, k) : Nat},
+            Logic.Proof.false_ne_true(h))
+    case 1n+nq:
+      match nq:
+        case 0n:
+          match p:
+            case 0n:
+              {==}
+            case 1n+pp:
+              match pp:
+                case 0n:
+                  Empty.absurd(
+                    {CL.ix(1n, CL.vals(k, 1n)) == CL.fmin(1n, k, k) : Nat},
+                    Logic.Proof.false_ne_true(h))
+                case 1n+pp2:
+                  Empty.absurd(
+                    {CL.ix(1n+(1n+pp2), CL.vals(k, 1n))
+                     == CL.fmin(1n+(1n+pp2), k, k) : Nat},
+                    Logic.Proof.false_ne_true(h))
+        case 1n+m:
+          match p:
+            case 0n:
+              c : CL.ConsT(CL.vals(k, 1n+m)) = CL.vals_consT(k, m)
+              +e1 : {CL.ix(0n, CL.app1(CL.vals(k, 1n+m),
+                           CL.fminT(CL.vals(k, 1n+m), 1n+m, k, k)))
+                     == CL.ix(0n, CL.vals(k, 1n+m)) : Nat} =
+                CL.ix_zero_app1(CL.vals(k, 1n+m),
+                  CL.fminT(CL.vals(k, 1n+m), 1n+m, k, k), c)
+              +e2 : {CL.ix(0n, CL.vals(k, 1n+m)) == CL.fmin(0n, k, k) : Nat} =
+                CL.ix_vals(k, 1n+m, 0n, {==})
+              Equal.trans(Nat, CL.ix(0n, CL.vals(k, 1n+(1n+m))),
+                CL.ix(0n, CL.vals(k, 1n+m)), CL.fmin(0n, k, k), e1, e2)
+            case 1n+pp:
+              CL.ix_vals_step(k, m, pp, Nat.is_lt(1n+pp, 1n+m), {==}, h,
+                q => CL.ix_vals(k, 1n+m, 1n+pp, q))
+
 
 # ---------------------------------------------------------------------------
 # What the two steps give, and what is still missing
