@@ -575,6 +575,111 @@ def CL.sm_add(+xs: +List<Nat>, +t: Nat, a: Nat, +j: Nat, +c: Nat) ->
             h1)
 
 # ---------------------------------------------------------------------------
+# The whole function: the table of the values at `k`, the entry, `fmin`
+# ---------------------------------------------------------------------------
+#
+# `CL.vals(k, n)` is the table `[T_0, ..., T_{n-1}]` where `T_i` is the optimum
+# at `i` candidates when every node may split into `k` classes: `T_i` is
+# `CL.fmin(i, k, k)`. `CL.fmin` reads its child values from that table, so its
+# recursion is on `n`: the entry at `n` only consults the values below `n`.
+#
+# `CL.base(xs, n, kr)` is the cost of a node with `n` candidates and at most
+# `kr` classes: the guess is inside the candidate list (`n + mx` of the `n-1`
+# others into `kr-1` classes) or outside it (`n + omx`, all classes proper, so
+# a single class of size `n` is not counted here). `CL.fmin` also admits the
+# one-class guess `n + T_n`, which covers exactly that excluded partition: a
+# node that does not split its candidates costs `n` plus the optimum at `n`.
+
+# Append one value at the end of a table.
+def CL.app1(+xs: +List<Nat>, +v: Nat) -> +List<Nat>:
+  match xs:
+    case Nil{}:
+      v <> Nil{}
+    case Con{h, t}:
+      h <> CL.app1(t, v)
+
+# The outside-guess branch: every class is a proper subset, so the part that
+# carries the first candidate has size `p` in `1 .. n-1` and the rest of the
+# candidates are distributed among the remaining classes. `fuel` counts the
+# values of `p` still to try, starting at `p` and ending at `p+fuel-1`.
+def CL.omx_go(+xs: +List<Nat>, +n: Nat, +j: Nat, +fuel: Nat, +p: Nat) -> Nat:
+  match fuel:
+    case 0n:
+      0n
+    case 1n:
+      Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j))
+    case 1n+1n+f:
+      Nat.min(Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)),
+              CL.omx_go(xs, n, j, 1n+f, Nat.add(p, 1n)))
+
+def CL.omx(+xs: +List<Nat>, +n: Nat, +j: Nat) -> Nat:
+  match n:
+    case 0n:
+      0n
+    case 1n+np:
+      match j:
+        case 0n:
+          0n
+        case 1n+jp:
+          CL.omx_go(xs, n, jp, np, 1n)
+
+# The minimum cost of a node with `n` candidates and at most `kr` classes,
+# both guess branches.
+def CL.base(+xs: +List<Nat>, +n: Nat, +kr: Nat) -> Nat:
+  match n:
+    case 0n:
+      0n
+    case 1n+np:
+      match kr:
+        case 0n:
+          0n
+        case 1n+kp:
+          Nat.min(Nat.add(n, CL.mx(xs, np, kp)),
+                  Nat.add(n, CL.omx(xs, n, 1n+kp)))
+
+# The entry at `n`: both branches, plus the one-class guess that leaves the
+# whole candidate list to one child (`n + base(xs, n, k)`, the optimum at `n`).
+def CL.fminT(+xs: +List<Nat>, +n: Nat, +kr: Nat, +k: Nat) -> Nat:
+  match n:
+    case 0n:
+      0n
+    case 1n+np:
+      Nat.min(CL.base(xs, n, kr), Nat.add(n, CL.base(xs, n, k)))
+
+# The table of the values below `n` at `k`: `[fmin(0,k,k), ..., fmin(n-1,k,k)]`.
+def CL.vals(+k: Nat, +n: Nat) -> +List<Nat>:
+  match n:
+    case 0n:
+      Nil{}
+    case 1n+np:
+      +vs = CL.vals(k, np)
+      CL.app1(vs, CL.fminT(vs, np, k, k))
+
+# The exact minimum of the class-bounded model: a root with at most `kr`
+# classes (the win included), every other node with at most `k` classes.
+def CL.fmin(+n: Nat, +kr: Nat, +k: Nat) -> Nat:
+  CL.fminT(CL.vals(k, n), n, kr, k)
+
+# The definition pins down the values of the reference model.
+def CL.fmin_val0() -> {CL.fmin(0n, 2n, 2n) == 0n : Nat}:
+  {==}
+
+def CL.fmin_val1() -> {CL.fmin(1n, 2n, 2n) == 1n : Nat}:
+  {==}
+
+def CL.fmin_val2() -> {CL.fmin(2n, 2n, 2n) == 3n : Nat}:
+  {==}
+
+def CL.fmin_val3() -> {CL.fmin(3n, 2n, 2n) == 6n : Nat}:
+  {==}
+
+def CL.fmin_val10_3() -> {CL.fmin(10n, 3n, 3n) == 28n : Nat}:
+  {==}
+
+def CL.fmin_val10_6() -> {CL.fmin(10n, 6n, 6n) == 23n : Nat}:
+  {==}
+
+# ---------------------------------------------------------------------------
 # What the two steps give, and what is still missing
 # ---------------------------------------------------------------------------
 #
