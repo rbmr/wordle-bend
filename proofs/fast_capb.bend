@@ -3795,3 +3795,25 @@ def CL.node_gl(+k: Nat, +kr: Nat, +g: +List<Nat>,
     case 1n+kp:
       CL.node_gl_pos(k, kp, g, kids, groups, ps, G, S, ep, eg, gl, hS5, nd,
         hbk, hbkr, v, hmg, b, eb)
+
+# ---------------------------------------------------------------------------
+# The tree statement
+# ---------------------------------------------------------------------------
+#
+# `CL.FT(k, kr, t)` is the model's lower bound for the tree `t`: the root may
+# split into at most `kr` classes (the win included) and every other node into
+# at most `k`, every guess of `G` splits the node's candidate list into at most
+# `k` classes (`hbk`, and `hbkr` at the root), and the candidates are distinct
+# five-letter words. `CL.node_gl` proves the node case once the per-class facts
+# `CL.GL(k, kids, groups_build(g, S, Nil))` are supplied; the remaining step is
+# to build those facts from `Tree.Valid` by recursion over the tree.
+
+def CL.FT(+k: Nat, +kr: Nat, t: Tree.Tree) -> Type:
+  @G: +List<+List<Nat>> -> @S: +List<+List<Nat>> ->
+  @hS5: {KU.KU.all_len5(S) == True{} : Bool} ->
+  @nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool} ->
+  @hbk: {CL.gb(G, S, k) == True{} : Bool} ->
+  @hbkr: {CL.gb(G, S, kr) == True{} : Bool} ->
+  Tree.Valid(t, G, S) ->
+  {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), kr, k), Tree.cost(t, S))
+   == True{} : Bool}
