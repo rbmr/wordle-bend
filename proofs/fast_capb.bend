@@ -23,6 +23,7 @@ import ./lb_twice.bend as Twice
 import ./lb_nodup.bend as NodupProof
 import ./lb_classes.bend as Part
 import ./nodecost.bend as NodeCost
+import ./groupcost.bend as GC
 import ./lb_capacity.bend as Cap
 import ./lb_capacity_sound.bend as LBS
 import ./cover_list.bend as CoverList
@@ -2812,3 +2813,43 @@ def CL.all_lt_omx(+p: Nat, +rest: +List<Nat>, +n: Nat,
   Logic.Proof.and_intro(Nat.is_lt(p, n), CL.all_lt(rest, n), hhead,
     CL.all_lt_mono(rest, Nat.add(1n, CB.CB.sum(rest)), n, hle5,
       CL.all_lt_self(rest)))
+
+# ---------------------------------------------------------------------------
+# The per-class bound at the model minimum
+# ---------------------------------------------------------------------------
+#
+# The node step of the tree induction needs, for every feedback class of the
+# node's guess, the model's minimum of the class's size to sit below the class's
+# cost in the children. That is one `Bool` fact per class, so the fact list is
+# data and can be folded after it is built. `CL.GL` is that list-indexed
+# predicate; `CL.gl_fold` is the per-group scan from the facts to
+# `msum <= GroupCost` summed over the list.
+
+def CL.GL(+k: Nat, +kids: +List<Tree.Child>,
+    +groups: +List<Groups.Group>) -> Type:
+  match groups:
+    case Nil{}:
+      Unit
+    case Con{gp, rest}:
+      match gp:
+        case Groups.Group{fb, ws}:
+          {Nat.is_le(CL.fmin(Groups.len_words(ws), k, k),
+                     GC.GC.GroupCost(kids, Groups.Group{fb, ws}))
+           == True{} : Bool}
+          & CL.GL(k, kids, rest)
+
+def CL.gl_fold(+k: Nat, +kids: +List<Tree.Child>,
+    +groups: +List<Groups.Group>, gl: CL.GL(k, kids, groups)) ->
+  {Nat.is_le(CL.msum(k, CBS.CB.sizes(groups)),
+             GC.GC.Total(kids, groups)) == True{} : Bool}:
+  match groups:
+    case Nil{}:
+      NatProof.Nat.is_le_refl(0n)
+    case Con{gp, rest}:
+      match gp:
+        case Groups.Group{fb, ws}:
+          (hh, ht) = gl
+          CB.CB.is_le_add(CL.fmin(Groups.len_words(ws), k, k),
+            GC.GC.GroupCost(kids, Groups.Group{fb, ws}),
+            CL.msum(k, CBS.CB.sizes(rest)), GC.GC.Total(kids, rest),
+            hh, CL.gl_fold(k, kids, rest, ht))
