@@ -11583,3 +11583,51 @@ def PS.sort_gen(+fuel: Nat, +p: PS.SPh, +k: U32, +cnt: U32, +count: Nat,
                 hzo, hzx, hz0, hjpos2, suf0, hb0, inv0))
         case S9{}:
           PS.sort_s9(1n+f, k, cnt, count, jn, rr, m0, base, x, a, v, m, hb, inv)
+
+# The code's fuel for `count` tuples covers phase 0 with `count - 1` turns to
+# go: `5 * (count - 1) + 32 <= count * (count * 8) + 64`.
+def PS.sneed_s0_count(+c: Nat, +h1: {Nat.is_le(1n, c) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(Nat.mul(PS.kpred(c), 5n), 32n),
+             Nat.add(Nat.mul(c, Nat.mul(c, 8n)), 64n)) == True{} : Bool}:
+  match c:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(Nat.add(Nat.mul(PS.kpred(0n), 5n), 32n),
+                   Nat.add(Nat.mul(0n, Nat.mul(0n, 8n)), 64n)) == True{} : Bool},
+        Logic.Proof.false_ne_true(h1))
+    case 1n+rp:
+      +eA : {Nat.is_le(Nat.mul(rp, 5n), Nat.mul(1n+rp, 5n)) == True{} : Bool} =
+        CB.CB.is_le_mul_l(rp, Nat.add(1n, rp), 5n,
+          NatProof.Nat.is_le_of_lt(rp, Nat.add(1n, rp),
+            NatProof.Nat.is_lt_succ_self(rp)))
+      +eB : {Nat.is_le(Nat.mul(1n+rp, 5n), Nat.mul(1n+rp, 8n)) == True{}
+             : Bool} =
+        CB.CB.is_le_mul_r(5n, 8n, Nat.add(1n, rp), {==})
+      +e8a : {Nat.is_le(8n, Nat.add(Nat.mul(rp, 8n), 8n)) == True{} : Bool} =
+        NatProof.Nat.is_le_add_self_l(Nat.mul(rp, 8n), 8n)
+      +e8b : {Nat.add(Nat.mul(rp, 8n), 8n) == Nat.mul(1n+rp, 8n) : Nat} =
+        Equal.trans(Nat, Nat.add(Nat.mul(rp, 8n), 8n),
+          Nat.add(8n, Nat.mul(rp, 8n)), Nat.mul(1n+rp, 8n),
+          NatProof.NatPrf.add_comm(Nat.mul(rp, 8n), 8n),
+          Equal.sym(Nat, Nat.mul(1n+rp, 8n), Nat.add(8n, Nat.mul(rp, 8n)),
+            FT.FT.nat_mul_succ(rp, 8n)))
+      +e8 : {Nat.is_le(8n, Nat.mul(1n+rp, 8n)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_le(8n, Nat.mul(1n+rp, 8n)),
+          Nat.is_le(8n, Nat.add(Nat.mul(rp, 8n), 8n)), True{},
+          Equal.sym(Bool, Nat.is_le(8n, Nat.add(Nat.mul(rp, 8n), 8n)),
+            Nat.is_le(8n, Nat.mul(1n+rp, 8n)),
+            Equal.cong(Nat, Bool, z => Nat.is_le(8n, z),
+              Nat.add(Nat.mul(rp, 8n), 8n), Nat.mul(1n+rp, 8n), e8b)), e8a)
+      +eC : {Nat.is_le(Nat.mul(1n+rp, 8n),
+                       Nat.mul(1n+rp, Nat.mul(1n+rp, 8n))) == True{} : Bool} =
+        CB.CB.is_le_mul_r(8n, Nat.mul(1n+rp, 8n), Nat.add(1n, rp), e8)
+      +eBC : {Nat.is_le(Nat.mul(1n+rp, 5n),
+                        Nat.mul(1n+rp, Nat.mul(1n+rp, 8n))) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(Nat.mul(1n+rp, 5n), Nat.mul(1n+rp, 8n),
+          Nat.mul(1n+rp, Nat.mul(1n+rp, 8n)), eB, eC)
+      +eAC : {Nat.is_le(Nat.mul(rp, 5n),
+                        Nat.mul(1n+rp, Nat.mul(1n+rp, 8n))) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(Nat.mul(rp, 5n), Nat.mul(1n+rp, 5n),
+          Nat.mul(1n+rp, Nat.mul(1n+rp, 8n)), eA, eBC)
+      CB.CB.is_le_add(Nat.mul(rp, 5n), Nat.mul(1n+rp, Nat.mul(1n+rp, 8n)),
+        32n, 64n, eAC, {==})
