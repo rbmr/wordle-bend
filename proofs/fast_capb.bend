@@ -983,3 +983,194 @@ def CL.ix_vals(+k: Nat, +n: Nat, +p: Nat,
 # `#classes <= k - (1 if g in S else 0)`, which needs
 # `feedback(g, g)` to be the all-green pattern and the all-green pattern to
 # force the words equal.
+
+# ---------------------------------------------------------------------------
+# The partition arithmetic of the model
+# ---------------------------------------------------------------------------
+#
+# The model's minimum over the partitions of `t` into at most `j` classes is
+# below the cost of any concrete partition: writing the class sizes one after
+# the other, the sequential recursion of `CL.sm` walks the partition.
+
+# Every entry of a list is at least one.
+def CL.all_pos(+ps: +List<Nat>) -> Bool:
+  match ps:
+    case Nil{}:
+      True{}
+    case Con{p, t}:
+      Bool.and(Nat.is_le(1n, p), CL.all_pos(t))
+
+# The second argument bounds the minimum.
+def CL.min_le_r(+a: Nat, +b: Nat) ->
+  {Nat.is_le(Nat.min(a, b), b) == True{} : Bool}:
+  match a b:
+    case 0n _:
+      NatProof.Nat.is_le_zero_l(b)
+    case 1n+ap 0n:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n+ap 1n+bp:
+      NatProof.Nat.is_le_succ(Nat.min(ap, bp), bp, CL.min_le_r(ap, bp))
+
+# The sum of the table values of a list of sizes.
+def CL.ixs(+xs: +List<Nat>, +ps: +List<Nat>) -> Nat:
+  match ps:
+    case Nil{}:
+      0n
+    case Con{p, t}:
+      Nat.add(CL.ix(p, xs), CL.ixs(xs, t))
+
+# The walk of `CL.sm` from a class holding one candidate is below any concrete
+# partition `1 + rp, rest...` of its candidates: `rp` candidates join the open
+# class, it closes, and the rest of the partition is the induction.
+def CL.J(+xs: +List<Nat>, +rest: +List<Nat>, +rp: Nat, +j: Nat,
+    +hpos: {CL.all_pos(rest) == True{} : Bool},
+    +hlen: {Nat.is_le(Nat.add(1n, List.length(&2, Nat, rest)), j) == True{} : Bool}) ->
+  {Nat.is_le(CL.sm(xs, Nat.add(rp, CB.CB.sum(rest)), j, 1n),
+             Nat.add(CL.ix(Nat.add(1n, rp), xs), CL.ixs(xs, rest))) == True{} : Bool}:
+  match rest:
+    case Nil{}:
+      +h0 : {Nat.is_le(CL.sm(xs, Nat.add(rp, 0n), j, 1n),
+                       CL.ix(Nat.add(1n, rp), xs)) == True{} : Bool} =
+        CL.sm_add(xs, 0n, rp, j, 1n)
+      NatProof.Nat.is_le_eq_r(CL.sm(xs, Nat.add(rp, 0n), j, 1n),
+        CL.ix(Nat.add(1n, rp), xs),
+        Nat.add(CL.ix(Nat.add(1n, rp), xs), 0n),
+        Equal.sym(Nat, Nat.add(CL.ix(Nat.add(1n, rp), xs), 0n),
+          CL.ix(Nat.add(1n, rp), xs),
+          NatProof.NatPrf.add_zero(CL.ix(Nat.add(1n, rp), xs))), h0)
+    case Con{r2, rest2}:
+      match r2:
+        case 0n:
+          +hp2 : {Nat.is_le(1n, 0n) == True{} : Bool} =
+            Logic.Proof.and_true_l(Nat.is_le(1n, 0n), CL.all_pos(rest2), hpos)
+          Empty.absurd(
+            {Nat.is_le(CL.sm(xs, Nat.add(rp, CB.CB.sum(0n <> rest2)), j, 1n),
+               Nat.add(CL.ix(Nat.add(1n, rp), xs), CL.ixs(xs, 0n <> rest2)))
+             == True{} : Bool},
+            Logic.Proof.false_ne_true(hp2))
+        case 1n+r2p:
+          match j:
+            case 0n:
+              Empty.absurd(
+                {Nat.is_le(CL.sm(xs, Nat.add(rp, CB.CB.sum((1n+r2p) <> rest2)), 0n, 1n),
+                   Nat.add(CL.ix(Nat.add(1n, rp), xs),
+                     CL.ixs(xs, (1n+r2p) <> rest2))) == True{} : Bool},
+                Logic.Proof.false_ne_true(hlen))
+            case 1n+jp:
+              match jp:
+                case 0n:
+                  Empty.absurd(
+                    {Nat.is_le(CL.sm(xs, Nat.add(rp, CB.CB.sum((1n+r2p) <> rest2)), 1n, 1n),
+                       Nat.add(CL.ix(Nat.add(1n, rp), xs),
+                         CL.ixs(xs, (1n+r2p) <> rest2))) == True{} : Bool},
+                    Logic.Proof.false_ne_true(hlen))
+                case 1n+pp:
+                  +hpr : {CL.all_pos(rest2) == True{} : Bool} =
+                    Logic.Proof.and_true_r(Nat.is_le(1n, 1n+r2p),
+                      CL.all_pos(rest2), hpos)
+                  +hs1 : {Nat.is_le(
+                            CL.sm(xs, Nat.add(rp, CB.CB.sum((1n+r2p) <> rest2)),
+                              1n+(1n+pp), 1n),
+                            CL.sm(xs, CB.CB.sum((1n+r2p) <> rest2),
+                              1n+(1n+pp), Nat.add(1n, rp)))
+                          == True{} : Bool} =
+                    CL.sm_add(xs, CB.CB.sum((1n+r2p) <> rest2), rp, 1n+(1n+pp), 1n)
+                  +hs2 : {Nat.is_le(
+                            CL.sm(xs, CB.CB.sum((1n+r2p) <> rest2),
+                              1n+(1n+pp), Nat.add(1n, rp)),
+                            Nat.add(CL.ix(Nat.add(1n, rp), xs),
+                              CL.sm(xs, Nat.add(r2p, CB.CB.sum(rest2)),
+                                1n+pp, 1n)))
+                          == True{} : Bool} =
+                    CL.min_le_r(
+                      CL.sm(xs, Nat.add(r2p, CB.CB.sum(rest2)),
+                        1n+(1n+pp), Nat.add(1n, Nat.add(rp, 1n))),
+                      Nat.add(CL.ix(Nat.add(1n, rp), xs),
+                        CL.sm(xs, Nat.add(r2p, CB.CB.sum(rest2)), 1n+pp, 1n)))
+                  +hs3 : {Nat.is_le(
+                            CL.sm(xs, Nat.add(r2p, CB.CB.sum(rest2)), 1n+pp, 1n),
+                            Nat.add(CL.ix(Nat.add(1n, r2p), xs),
+                              CL.ixs(xs, rest2)))
+                          == True{} : Bool} =
+                    CL.J(xs, rest2, r2p, 1n+pp, hpr, hlen)
+                  +hs23 : {Nat.is_le(
+                            Nat.add(CL.ix(Nat.add(1n, rp), xs),
+                              CL.sm(xs, Nat.add(r2p, CB.CB.sum(rest2)), 1n+pp, 1n)),
+                            Nat.add(CL.ix(Nat.add(1n, rp), xs),
+                              Nat.add(CL.ix(Nat.add(1n, r2p), xs),
+                                CL.ixs(xs, rest2))))
+                          == True{} : Bool} =
+                    NatProof.Nat.is_le_add_l(
+                      CL.sm(xs, Nat.add(r2p, CB.CB.sum(rest2)), 1n+pp, 1n),
+                      Nat.add(CL.ix(Nat.add(1n, r2p), xs), CL.ixs(xs, rest2)),
+                      CL.ix(Nat.add(1n, rp), xs), hs3)
+                  +hs12 : {Nat.is_le(
+                            CL.sm(xs, Nat.add(rp, CB.CB.sum((1n+r2p) <> rest2)),
+                              1n+(1n+pp), 1n),
+                            Nat.add(CL.ix(Nat.add(1n, rp), xs),
+                              CL.sm(xs, Nat.add(r2p, CB.CB.sum(rest2)),
+                                1n+pp, 1n)))
+                          == True{} : Bool} =
+                    NatProof.Nat.is_le_trans(
+                      CL.sm(xs, Nat.add(rp, CB.CB.sum((1n+r2p) <> rest2)),
+                        1n+(1n+pp), 1n),
+                      CL.sm(xs, CB.CB.sum((1n+r2p) <> rest2),
+                        1n+(1n+pp), Nat.add(1n, rp)),
+                      Nat.add(CL.ix(Nat.add(1n, rp), xs),
+                        CL.sm(xs, Nat.add(r2p, CB.CB.sum(rest2)), 1n+pp, 1n)),
+                      hs1, hs2)
+                  NatProof.Nat.is_le_trans(
+                    CL.sm(xs, Nat.add(rp, CB.CB.sum((1n+r2p) <> rest2)),
+                      1n+(1n+pp), 1n),
+                    Nat.add(CL.ix(Nat.add(1n, rp), xs),
+                      CL.sm(xs, Nat.add(r2p, CB.CB.sum(rest2)), 1n+pp, 1n)),
+                    Nat.add(CL.ix(Nat.add(1n, rp), xs),
+                      CL.ixs(xs, (1n+r2p) <> rest2)),
+                    hs12, hs23)
+
+# The minimum over the partitions of a positive list's sum is below the list's
+# table value sum.
+def CL.mx_le_ixs(+xs: +List<Nat>, +p: Nat, +rest: +List<Nat>, +j: Nat,
+    +hpos: {CL.all_pos(p <> rest) == True{} : Bool},
+    +hlen: {Nat.is_le(Nat.add(1n, List.length(&2, Nat, rest)), j) == True{} : Bool}) ->
+  {Nat.is_le(CL.mx(xs, Nat.add(p, CB.CB.sum(rest)), j),
+             Nat.add(CL.ix(p, xs), CL.ixs(xs, rest))) == True{} : Bool}:
+  match p:
+    case 0n:
+      +hp0 : {Nat.is_le(1n, 0n) == True{} : Bool} =
+        Logic.Proof.and_true_l(Nat.is_le(1n, 0n), CL.all_pos(rest), hpos)
+      Empty.absurd(
+        {Nat.is_le(CL.mx(xs, Nat.add(0n, CB.CB.sum(rest)), j),
+           Nat.add(CL.ix(0n, xs), CL.ixs(xs, rest))) == True{} : Bool},
+        Logic.Proof.false_ne_true(hp0))
+    case 1n+pp:
+      match j:
+        case 0n:
+          NatProof.Nat.is_le_zero_l(
+            Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest)))
+        case 1n+jp:
+          match jp:
+            case 0n:
+              +hpr : {CL.all_pos(rest) == True{} : Bool} =
+                Logic.Proof.and_true_r(Nat.is_le(1n, 1n+pp), CL.all_pos(rest), hpos)
+              CL.J(xs, rest, pp, 1n, hpr, hlen)
+            case 1n+pp2:
+              +hpr : {CL.all_pos(rest) == True{} : Bool} =
+                Logic.Proof.and_true_r(Nat.is_le(1n, 1n+pp), CL.all_pos(rest), hpos)
+              +h1 : {Nat.is_le(
+                       CL.mx(xs, Nat.add(1n+pp, CB.CB.sum(rest)), 1n+(1n+pp2)),
+                       CL.sm(xs, Nat.add(pp, CB.CB.sum(rest)), 1n+(1n+pp2), 1n))
+                     == True{} : Bool} =
+                CL.min_le_l(
+                  CL.sm(xs, Nat.add(pp, CB.CB.sum(rest)), 1n+(1n+pp2), 1n),
+                  Nat.add(CL.ix(0n, xs),
+                    CL.sm(xs, Nat.add(pp, CB.CB.sum(rest)), 1n+pp2, 1n)))
+              +h2 : {Nat.is_le(
+                       CL.sm(xs, Nat.add(pp, CB.CB.sum(rest)), 1n+(1n+pp2), 1n),
+                       Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest)))
+                     == True{} : Bool} =
+                CL.J(xs, rest, pp, 1n+(1n+pp2), hpr, hlen)
+              NatProof.Nat.is_le_trans(
+                CL.mx(xs, Nat.add(1n+pp, CB.CB.sum(rest)), 1n+(1n+pp2)),
+                CL.sm(xs, Nat.add(pp, CB.CB.sum(rest)), 1n+(1n+pp2), 1n),
+                Nat.add(CL.ix(1n+pp, xs), CL.ixs(xs, rest)), h1, h2)
