@@ -8909,3 +8909,164 @@ def CL.ixlb_term(+k: Nat, +M: Nat, +p: Nat, +q: Nat,
         CL.mx(xs, q, Nat.sub(k, 1n)))), 1n), htar, hplus)
   CL.pred_le_add1(Nat.add(Nat.mul(2n, M), CL.A(k, M)),
     Nat.add(M, Nat.add(CL.ix(p, xs), CL.mx(xs, q, Nat.sub(k, 1n)))), hfin)
+
+# The outside minimum of a positive count and class count is the scan from one.
+def CL.omx_succ(+xs: +List<Nat>, +n: Nat, +j: Nat,
+    +hn: {Nat.is_le(1n, n) == True{} : Bool},
+    +hj: {Nat.is_le(1n, j) == True{} : Bool}) ->
+  {CL.omx(xs, n, j)
+   == CL.omx_go(xs, n, Nat.sub(j, 1n), Nat.sub(n, 1n), 1n) : Nat}:
+  match n:
+    case 0n:
+      Empty.absurd({CL.omx(xs, 0n, j)
+        == CL.omx_go(xs, 0n, Nat.sub(j, 1n), Nat.sub(0n, 1n), 1n) : Nat},
+        Logic.Proof.false_ne_true(hn))
+    case 1n+np:
+      match j:
+        case 0n:
+          Empty.absurd({CL.omx(xs, 1n+np, 0n)
+            == CL.omx_go(xs, 1n+np, Nat.sub(0n, 1n),
+              Nat.sub(1n+np, 1n), 1n) : Nat},
+            Logic.Proof.false_ne_true(hj))
+        case 1n+jp:
+          +ej : {Nat.sub(1n+jp, 1n) == jp : Nat} = CL.sub_one(jp)
+          +en : {Nat.sub(1n+np, 1n) == np : Nat} = CL.sub_one(np)
+          +e2a : {CL.omx_go(xs, 1n+np, Nat.sub(1n+jp, 1n),
+                     Nat.sub(1n+np, 1n), 1n)
+                  == CL.omx_go(xs, 1n+np, jp, Nat.sub(1n+np, 1n), 1n) : Nat} =
+            Equal.cong(Nat, Nat,
+              z => CL.omx_go(xs, 1n+np, z, Nat.sub(1n+np, 1n), 1n),
+              Nat.sub(1n+jp, 1n), jp, ej)
+          +e2b : {CL.omx_go(xs, 1n+np, jp, Nat.sub(1n+np, 1n), 1n)
+                  == CL.omx_go(xs, 1n+np, jp, np, 1n) : Nat} =
+            Equal.cong(Nat, Nat, z => CL.omx_go(xs, 1n+np, jp, z, 1n),
+              Nat.sub(1n+np, 1n), np, en)
+          Equal.sym(Nat,
+            CL.omx_go(xs, 1n+np, Nat.sub(1n+jp, 1n), Nat.sub(1n+np, 1n), 1n),
+            CL.omx_go(xs, 1n+np, jp, np, 1n),
+            Equal.trans(Nat,
+              CL.omx_go(xs, 1n+np, Nat.sub(1n+jp, 1n), Nat.sub(1n+np, 1n), 1n),
+              CL.omx_go(xs, 1n+np, jp, Nat.sub(1n+np, 1n), 1n),
+              CL.omx_go(xs, 1n+np, jp, np, 1n), e2a, e2b))
+
+# The remaining bound of the outside branch: the model bound minus the root
+# payment `M`.
+def CL.ixlbX(+k: Nat, +M: Nat) -> Nat:
+  Nat.sub(Nat.sub(Nat.add(Nat.mul(2n, M), CL.A(k, M)), 1n), M)
+
+# A conjunction of lower bounds on the scan terms.
+def CL.go_lb(+xs: +List<Nat>, +n: Nat, +j: Nat, +fuel: Nat, +p: Nat,
+    +X: Nat) -> Bool:
+  match fuel:
+    case 0n:
+      True{}
+    case 1n+f:
+      Bool.and(Nat.is_le(X, Nat.add(CL.ix(p, xs),
+                 CL.mx(xs, Nat.sub(n, p), j))),
+               CL.go_lb(xs, n, j, f, Nat.add(p, 1n), X))
+
+# A common lower bound of every term bounds the scan.
+def CL.go_le(+xs: +List<Nat>, +n: Nat, +j: Nat, +fuel: Nat, +p: Nat,
+    +X: Nat,
+    +h: {CL.go_lb(xs, n, j, Nat.add(1n, fuel), p, X) == True{} : Bool}) ->
+  {Nat.is_le(X, CL.omx_go(xs, n, j, Nat.add(1n, fuel), p)) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      +h0 : {Nat.is_le(X, Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)))
+             == True{} : Bool} =
+        Logic.Proof.and_true_l(
+          Nat.is_le(X, Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j))),
+          CL.go_lb(xs, n, j, 0n, Nat.add(p, 1n), X), h)
+      h0
+    case 1n+f:
+      +hp : {Nat.is_le(X, Nat.add(CL.ix(p, xs),
+                 CL.mx(xs, Nat.sub(n, p), j))) == True{} : Bool} =
+        Logic.Proof.and_true_l(
+          Nat.is_le(X, Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j))),
+          CL.go_lb(xs, n, j, 1n+f, Nat.add(p, 1n), X), h)
+      +ht : {CL.go_lb(xs, n, j, 1n+f, Nat.add(p, 1n), X) == True{} : Bool} =
+        Logic.Proof.and_true_r(
+          Nat.is_le(X, Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j))),
+          CL.go_lb(xs, n, j, 1n+f, Nat.add(p, 1n), X), h)
+      +hi : {Nat.is_le(X, CL.omx_go(xs, n, j, 1n+f, Nat.add(p, 1n)))
+             == True{} : Bool} =
+        CL.go_le(xs, n, j, f, Nat.add(p, 1n), X, ht)
+      CL.min_ge(Nat.add(CL.ix(p, xs), CL.mx(xs, Nat.sub(n, p), j)),
+        CL.omx_go(xs, n, j, 1n+f, Nat.add(p, 1n)), X, hp, hi)
+
+# The scan terms from `p` on are all above `X`, one term per step.
+def CL.omx_lb(+k: Nat, +M: Nat, +fuel: Nat, +p: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hkM: {Nat.is_le(k, M) == True{} : Bool},
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool},
+    +hp1: {Nat.is_le(1n, p) == True{} : Bool},
+    +hpf: {Nat.is_le(Nat.add(p, fuel), M) == True{} : Bool},
+    +htab: {CL.tlbk(k, CL.vals(k, M), M, 0n) == True{} : Bool}) ->
+  {CL.go_lb(CL.vals(k, M), M, Nat.sub(k, 1n), fuel, p,
+     CL.ixlbX(k, M)) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      {==}
+    case 1n+f:
+      +hpM : {Nat.is_lt(p, M) == True{} : Bool} =
+        NatProof.Nat.is_lt_le_trans(p, Nat.add(p, 1n), M,
+          CB.CB.lt_add_one(p),
+          NatProof.Nat.is_le_trans(Nat.add(p, 1n), Nat.add(p, 1n+f), M,
+            NatProof.Nat.is_le_add_l(1n, 1n+f, p,
+              CB.CB.is_le_add_self_r(1n, f)), hpf))
+      +hle_pM : {Nat.is_le(p, M) == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt(p, M, hpM)
+      +q : Nat = Nat.sub(M, p)
+      +hM0 : {Nat.add(p, q) == M : Nat} =
+        CT.CT.nat_add_sub_of_le(M, p, hle_pM)
+      +hM : {M == Nat.add(p, q) : Nat} = Equal.sym(Nat, Nat.add(p, q), M, hM0)
+      +hq1 : {Nat.is_le(1n, q) == True{} : Bool} =
+        CL.le_sub_of_add_le(p, 1n, M, CL.le_succ_of_lt(p, M, hpM))
+      +hqpred : {Nat.is_le(q, Nat.sub(M, 1n)) == True{} : Bool} =
+        CL.sub_le_l(M, 1n, p, hp1)
+      +hqM0 : {Nat.is_lt(q, Nat.add(1n, Nat.sub(M, 1n))) == True{} : Bool} =
+        NatProof.Nat.is_lt_succ_of_le(q, Nat.sub(M, 1n), hqpred)
+      +hM1 : {Nat.is_le(1n, M) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(1n, p, M, hp1, hle_pM)
+      +hqM : {Nat.is_lt(q, M) == True{} : Bool} =
+        CB.CB.lt_eq_r(q, Nat.add(1n, Nat.sub(M, 1n)), M,
+          CL.one_add_pred(M, hM1), hqM0)
+      +hterm : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, M), CL.A(k, M)), 1n),
+                   Nat.add(M, Nat.add(CL.ix(p, CL.vals(k, M)),
+                     CL.mx(CL.vals(k, M), q, Nat.sub(k, 1n)))))
+                 == True{} : Bool} =
+        CL.ixlb_term(k, M, p, q, hk, hkM, hk1, hp1, hq1, hpM, hqM, hM, htab)
+      +hcomm : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, M), CL.A(k, M)), 1n),
+                   Nat.add(Nat.add(CL.ix(p, CL.vals(k, M)),
+                     CL.mx(CL.vals(k, M), q, Nat.sub(k, 1n))), M))
+                 == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(
+          Nat.sub(Nat.add(Nat.mul(2n, M), CL.A(k, M)), 1n),
+          Nat.add(M, Nat.add(CL.ix(p, CL.vals(k, M)),
+            CL.mx(CL.vals(k, M), q, Nat.sub(k, 1n)))),
+          Nat.add(Nat.add(CL.ix(p, CL.vals(k, M)),
+            CL.mx(CL.vals(k, M), q, Nat.sub(k, 1n))), M),
+          NatProof.NatPrf.add_comm(M, Nat.add(CL.ix(p, CL.vals(k, M)),
+            CL.mx(CL.vals(k, M), q, Nat.sub(k, 1n)))), hterm)
+      +hx : {Nat.is_le(CL.ixlbX(k, M), Nat.add(CL.ix(p, CL.vals(k, M)),
+                 CL.mx(CL.vals(k, M), q, Nat.sub(k, 1n)))) == True{} : Bool} =
+        LBS.LBS.sub_le_of_le_add(
+          Nat.sub(Nat.add(Nat.mul(2n, M), CL.A(k, M)), 1n),
+          Nat.add(CL.ix(p, CL.vals(k, M)),
+            CL.mx(CL.vals(k, M), q, Nat.sub(k, 1n))),
+          M, hcomm)
+      +hpf2 : {Nat.is_le(Nat.add(Nat.add(p, 1n), f), M) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(M, Nat.add(p, 1n+f),
+          Nat.add(Nat.add(p, 1n), f),
+          Equal.sym(Nat, Nat.add(Nat.add(p, 1n), f), Nat.add(p, 1n+f),
+            NatProof.NatPrf.add_assoc(p, 1n, f)), hpf)
+      +hih : {CL.go_lb(CL.vals(k, M), M, Nat.sub(k, 1n), f,
+                 Nat.add(p, 1n), CL.ixlbX(k, M)) == True{} : Bool} =
+        CL.omx_lb(k, M, f, Nat.add(p, 1n), hk, hkM, hk1,
+          NatProof.Nat.is_le_add_self_l(p, 1n), hpf2, htab)
+      Logic.Proof.and_intro(
+        Nat.is_le(CL.ixlbX(k, M), Nat.add(CL.ix(p, CL.vals(k, M)),
+          CL.mx(CL.vals(k, M), q, Nat.sub(k, 1n)))),
+        CL.go_lb(CL.vals(k, M), M, Nat.sub(k, 1n), f, Nat.add(p, 1n),
+          CL.ixlbX(k, M)),
+        hx, hih)
