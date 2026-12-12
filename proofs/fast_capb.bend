@@ -10214,3 +10214,76 @@ def CL.asum_shift_strict(+k: Nat, +M: Nat,
     Nat.add(1n, CL.asum(k, M, 1n, Nat.add(M, 23n), Q)),
     Nat.add(Nat.sub(Nat.sub(M, 1n), Nat.mul(d, k)), TB2),
     CL.asum(k, Nat.sub(M, 1n), d, Nat.add(M, 23n), k), eBC, h2)
+
+# The tail of the sharp inside-guess comparison: from the shifted linear bound
+# the `+1` carried by the class count cancels against the subtraction.
+def CL.mx_sharp_tail(+M: Nat, +AM: Nat, +B2: Nat, +t: Nat, +d: Nat,
+    +ht: {Nat.add(t, 1n) == M : Nat},
+    +hdY: {Nat.is_le(d, Nat.add(Nat.mul(2n, t), B2)) == True{} : Bool},
+    +G: {Nat.is_le(Nat.add(Nat.add(Nat.mul(2n, M), Nat.add(AM, 1n)), d),
+                   Nat.add(Nat.add(M, Nat.add(Nat.mul(2n, t), B2)), 1n))
+         == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(Nat.mul(2n, M), AM),
+             Nat.add(M, Nat.sub(Nat.add(Nat.mul(2n, t), B2), d)))
+   == True{} : Bool}:
+  +Y : Nat = Nat.add(Nat.mul(2n, t), B2)
+  +e1 : {Nat.add(Nat.add(Nat.mul(2n, M), Nat.add(AM, 1n)), d)
+         == Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), 1n), d) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, d),
+      Nat.add(Nat.mul(2n, M), Nat.add(AM, 1n)),
+      Nat.add(Nat.add(Nat.mul(2n, M), AM), 1n),
+      Equal.sym(Nat, Nat.add(Nat.add(Nat.mul(2n, M), AM), 1n),
+        Nat.add(Nat.mul(2n, M), Nat.add(AM, 1n)),
+        NatProof.NatPrf.add_assoc(Nat.mul(2n, M), AM, 1n)))
+  +e2 : {Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), 1n), d)
+         == Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), d), 1n) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), 1n), d),
+      Nat.add(Nat.add(Nat.mul(2n, M), AM), Nat.add(1n, d)),
+      Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), d), 1n),
+      NatProof.NatPrf.add_assoc(Nat.add(Nat.mul(2n, M), AM), 1n, d),
+      Equal.trans(Nat,
+        Nat.add(Nat.add(Nat.mul(2n, M), AM), Nat.add(1n, d)),
+        Nat.add(Nat.add(Nat.mul(2n, M), AM), Nat.add(d, 1n)),
+        Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), d), 1n),
+        Equal.cong(Nat, Nat,
+          z => Nat.add(Nat.add(Nat.mul(2n, M), AM), z), Nat.add(1n, d),
+          Nat.add(d, 1n), NatProof.NatPrf.add_comm(1n, d)),
+        Equal.sym(Nat, Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), d), 1n),
+          Nat.add(Nat.add(Nat.mul(2n, M), AM), Nat.add(d, 1n)),
+          NatProof.NatPrf.add_assoc(Nat.add(Nat.mul(2n, M), AM), d, 1n))))
+  +G1 : {Nat.is_le(Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), 1n), d),
+                 Nat.add(Nat.add(M, Y), 1n)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(Nat.add(M, Y), 1n),
+      Nat.add(Nat.add(Nat.mul(2n, M), Nat.add(AM, 1n)), d),
+      Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), 1n), d), e1, G)
+  +G2 : {Nat.is_le(Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), d), 1n),
+                 Nat.add(Nat.add(M, Y), 1n)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(Nat.add(M, Y), 1n),
+      Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), 1n), d),
+      Nat.add(Nat.add(Nat.add(Nat.mul(2n, M), AM), d), 1n), e2, G1)
+  +X : Nat = Nat.add(Nat.add(Nat.mul(2n, M), AM), d)
+  +G2a : {Nat.is_le(Nat.add(1n, X), Nat.add(1n, Nat.add(M, Y))) == True{} : Bool} =
+    NatProof.Nat.is_le_succ_inv(X, Nat.add(M, Y),
+      NatProof.Nat.is_le_eq_r(Nat.add(1n, X), Nat.add(Nat.add(M, Y), 1n),
+        Nat.add(1n, Nat.add(M, Y)),
+        NatProof.NatPrf.add_comm(Nat.add(M, Y), 1n),
+        NatProof.Nat.is_le_eq_l(Nat.add(Nat.add(M, Y), 1n),
+          Nat.add(X, 1n), Nat.add(1n, X),
+          NatProof.NatPrf.add_comm(X, 1n), G2)))
+  +G3 : {Nat.is_le(Nat.add(Nat.add(Nat.mul(2n, M), AM), d),
+                  Nat.add(M, Y)) == True{} : Bool} = G2a
+  +G4 : {Nat.is_le(Nat.add(d, Nat.add(Nat.mul(2n, M), AM)),
+                  Nat.add(M, Y)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(M, Y),
+      Nat.add(Nat.add(Nat.mul(2n, M), AM), d),
+      Nat.add(d, Nat.add(Nat.mul(2n, M), AM)),
+      NatProof.NatPrf.add_comm(Nat.add(Nat.mul(2n, M), AM), d), G3)
+  +G5 : {Nat.is_le(Nat.add(Nat.mul(2n, M), AM), Nat.sub(Nat.add(M, Y), d))
+         == True{} : Bool} =
+    CL.le_sub_of_add_le(d, Nat.add(Nat.mul(2n, M), AM), Nat.add(M, Y), G4)
+  +eS : {Nat.add(M, Nat.sub(Y, d)) == Nat.sub(Nat.add(M, Y), d) : Nat} =
+    CL.add_sub_swap(Y, d, M, hdY)
+  NatProof.Nat.is_le_eq_r(Nat.add(Nat.mul(2n, M), AM),
+    Nat.sub(Nat.add(M, Y), d), Nat.add(M, Nat.sub(Y, d)),
+    Equal.sym(Nat, Nat.add(M, Nat.sub(Y, d)), Nat.sub(Nat.add(M, Y), d), eS),
+    G5)
