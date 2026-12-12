@@ -9895,3 +9895,49 @@ def CL.ixlb_M_htab(+k: Nat, +M: Nat,
                   1n+1n+kp)),
               Nat.sub(Nat.add(Nat.mul(2n, 1n+1n+mp),
                 CL.A(1n+1n+kp, 1n+1n+mp)), 1n), hmxf, homxf))
+
+# ---------------------------------------------------------------------------
+# The table induction
+# ---------------------------------------------------------------------------
+#
+# The table of `M` entries carries the fact at every index below `M`. The
+# entries up to `M - 1` are the entries of the shorter table (an append leaves
+# a value below the length unchanged), and the new last index `M - 1` is the
+# value at `M - 1` candidates, which the node entry bounds.
+
+# The facts of the shorter table carry over to the appended table.
+def CL.tlbk_vals(+k: Nat, +M: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool}) ->
+  {CL.tlbk(k, CL.vals(k, M), M, 0n) == True{} : Bool}:
+  match M:
+    case 0n:
+      {==}
+    case 1n+mp:
+      +ih : {CL.tlbk(k, CL.vals(k, mp), mp, 0n) == True{} : Bool} =
+        CL.tlbk_vals(k, mp, hk)
+      +v : Nat = CL.fminT(CL.vals(k, mp), mp, k, k)
+      +xs : +List<Nat> = CL.vals(k, mp)
+      +hle : {Nat.is_le(Nat.add(0n, mp), List.length(&2, Nat, xs)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.add(0n, mp), mp,
+          List.length(&2, Nat, xs),
+          Equal.sym(Nat, List.length(&2, Nat, xs), mp, CL.len_vals(k, mp)),
+          NatProof.Nat.is_le_refl(Nat.add(0n, mp)))
+      +happ : {CL.tlbk(k, CL.app1(xs, v), mp, 0n) == True{} : Bool} =
+        CL.tlbk_app1(k, xs, v, mp, 0n, hle, ih)
+      +hh : {CL.ixlb(k, CL.app1(xs, v), mp) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(
+          Nat.sub(Nat.add(Nat.mul(2n, mp), CL.A(k, mp)), 1n),
+          CL.fmin(mp, k, k), CL.ix(mp, CL.app1(xs, v)),
+          Equal.sym(Nat, CL.ix(mp, CL.app1(xs, v)), CL.fmin(mp, k, k),
+            CL.ix_vals_len(k, mp)),
+          CL.ixlb_M_htab(k, mp, hk, ih))
+      +hi : {CL.ixlb(k, CL.app1(xs, v), Nat.add(0n, mp)) == True{} : Bool} = hh
+      CL.tlbk_snoc(k, CL.app1(xs, v), mp, 0n, happ, hi)
+
+# The model value at `M` candidates is at least `2M + A(k,M) - 1`, without the
+# table hypothesis.
+def CL.ixlb_M(+k: Nat, +M: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, M), CL.A(k, M)), 1n),
+     CL.fmin(M, k, k)) == True{} : Bool}:
+  CL.ixlb_M_htab(k, M, hk, CL.tlbk_vals(k, M, hk))
