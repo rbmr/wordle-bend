@@ -11891,3 +11891,27 @@ def CL.sub_sub_add(+a: Nat, +b: Nat, +c: Nat,
               1n+ap, CL.sub_zero_r(1n+ap)), {==})
         case 1n+bp:
           CL.sub_sub_add(ap, bp, c, NatProof.Nat.is_le_succ_inv(bp, ap, h))
+
+# `r*(k-1) + r = r*k`.
+def CL.mul_add_pred(+r: Nat, +k: Nat,
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool}) ->
+  {Nat.add(Nat.mul(r, Nat.sub(k, 1n)), r) == Nat.mul(r, k) : Nat}:
+  Equal.trans(Nat, Nat.add(Nat.mul(r, Nat.sub(k, 1n)), r),
+    Nat.add(r, Nat.mul(r, Nat.sub(k, 1n))), Nat.mul(r, k),
+    NatProof.NatPrf.add_comm(Nat.mul(r, Nat.sub(k, 1n)), r),
+    Equal.sym(Nat, Nat.mul(r, k),
+      Nat.add(r, Nat.mul(r, Nat.sub(k, 1n))),
+      Equal.trans(Nat, Nat.mul(r, k),
+        Nat.mul(r, Nat.add(1n, Nat.sub(k, 1n))),
+        Nat.add(r, Nat.mul(r, Nat.sub(k, 1n))),
+        Equal.cong(Nat, Nat, z => Nat.mul(r, z), k,
+          Nat.add(1n, Nat.sub(k, 1n)),
+          Equal.sym(Nat, Nat.add(1n, Nat.sub(k, 1n)), k,
+            CL.one_add_pred(k, hk1))),
+        Equal.trans(Nat, Nat.mul(r, Nat.add(1n, Nat.sub(k, 1n))),
+          Nat.add(Nat.mul(r, 1n), Nat.mul(r, Nat.sub(k, 1n))),
+          Nat.add(r, Nat.mul(r, Nat.sub(k, 1n))),
+          CB.CB.mul_add(r, 1n, Nat.sub(k, 1n)),
+          Equal.cong(Nat, Nat,
+            z => Nat.add(z, Nat.mul(r, Nat.sub(k, 1n))),
+            Nat.mul(r, 1n), r, CB.CB.mul_one(r))))))
