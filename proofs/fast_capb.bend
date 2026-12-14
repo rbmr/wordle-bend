@@ -11859,3 +11859,18 @@ def CL.fill_le_lin_r_k(+k: Nat, +m: Nat, +r: Nat,
     CL.fill_le_2m(k, m, r, hk, hmk, le, e, nx, enx),
     CB.CB.is_le_add_self_r(Nat.mul(2n, m),
       CL.asum(k, m, r, Nat.add(m, 24n), k)))
+
+# The first level of a level sum is already a lower bound.
+def CL.asum_ge_first(+k: Nat, +m: Nat, +j: Nat, +fuel: Nat, +pow: Nat,
+    +hf: {Nat.is_le(1n, fuel) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(m, Nat.mul(j, pow)), CL.asum(k, m, j, fuel, pow))
+   == True{} : Bool}:
+  match fuel:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(Nat.sub(m, Nat.mul(j, pow)),
+           CL.asum(k, m, j, 0n, pow)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hf))
+    case 1n+f:
+      CB.CB.is_le_add_self_r(Nat.sub(m, Nat.mul(j, pow)),
+        CL.asum(k, m, j, f, Nat.mul(pow, k)))
