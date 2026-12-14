@@ -11874,3 +11874,20 @@ def CL.asum_ge_first(+k: Nat, +m: Nat, +j: Nat, +fuel: Nat, +pow: Nat,
     case 1n+f:
       CB.CB.is_le_add_self_r(Nat.sub(m, Nat.mul(j, pow)),
         CL.asum(k, m, j, f, Nat.mul(pow, k)))
+
+# Two subtractions are one: `(a - b) - c = a - (b + c)`.
+def CL.sub_sub_add(+a: Nat, +b: Nat, +c: Nat,
+    +h: {Nat.is_le(b, a) == True{} : Bool}) ->
+  {Nat.sub(Nat.sub(a, b), c) == Nat.sub(a, Nat.add(b, c)) : Nat}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+ap:
+      match b:
+        case 0n:
+          Equal.trans(Nat, Nat.sub(Nat.sub(1n+ap, 0n), c), Nat.sub(1n+ap, c),
+            Nat.sub(1n+ap, Nat.add(0n, c)),
+            Equal.cong(Nat, Nat, z => Nat.sub(z, c), Nat.sub(1n+ap, 0n),
+              1n+ap, CL.sub_zero_r(1n+ap)), {==})
+        case 1n+bp:
+          CL.sub_sub_add(ap, bp, c, NatProof.Nat.is_le_succ_inv(bp, ap, h))
