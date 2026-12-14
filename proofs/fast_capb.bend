@@ -12318,3 +12318,17 @@ def CL.fill_le_3m(+k: Nat, +m: Nat, +r: Nat,
                         Nat.add(Nat.add(Nat.mul(r, k), cap3), 1n),
                         CB.CB.lt_add_one(Nat.add(Nat.mul(r, k), cap3)))),
                     hZ)))
+
+# `a < b` and `b <= a` cannot both hold.
+def CL.lt_le_absurd(+a: Nat, +b: Nat,
+    +hlt: {Nat.is_lt(a, b) == True{} : Bool},
+    +hle: {Nat.is_le(b, a) == True{} : Bool}) -> Empty:
+  +hs : {Nat.is_le(Nat.add(a, 1n), b) == True{} : Bool} =
+    CL.le_succ_of_lt(a, b, hlt)
+  +h1 : {Nat.is_le(Nat.add(a, 1n), a) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.add(a, 1n), b, a, hs, hle)
+  +hf : {Nat.is_le(Nat.add(a, 1n), a) == False{} : Bool} =
+    CL.le_false_of_lt(a, Nat.add(a, 1n), CB.CB.lt_add_one(a))
+  Logic.Proof.false_ne_true(Equal.trans(Bool, False{},
+    Nat.is_le(Nat.add(a, 1n), a), True{},
+    Equal.sym(Bool, Nat.is_le(Nat.add(a, 1n), a), False{}, hf), h1))
