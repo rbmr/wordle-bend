@@ -4460,8 +4460,8 @@ def CL.fmin_lb(+k: Nat, +kr: Nat, t: Tree.Tree) -> CL.FT(k, kr, t):
 # value the search found. `CL.fmin_glue` is that statement with the model
 # minimum as the value. `CL.cap_lookup_lb` is the value the engine actually
 # reads: the capacity cell holds `B.capacity_bound(n, k)`, which the engine
-# claims is a lower bound; the one missing ingredient is
-# `B.capacity_bound(n, k) <= CL.fmin(n, k, k)`, taken as a hypothesis here.
+# claims is a lower bound; `CL.cap_lb` proves
+# `B.capacity_bound(n, k) <= CL.fmin(n, k, k)` for two or more classes.
 
 def CL.fmin_glue(+k: Nat, +G: +List<+List<Nat>>, +S: +List<+List<Nat>>,
     +hS5: {KU.KU.all_len5(S) == True{} : Bool},
@@ -4470,80 +4470,6 @@ def CL.fmin_glue(+k: Nat, +G: +List<+List<Nat>>, +S: +List<+List<Nat>>,
   FG.FG.LB(G, S, CL.fmin(List.length(&2, +List<Nat>, S), k, k)):
   +T2 => v2 =>
     CL.fmin_lb(k, k, T2)(G, S, hS5, nd, hbk, hbk, v2)
-
-def CL.cap_bound_lb(+k: Nat, +G: +List<+List<Nat>>, +S: +List<+List<Nat>>,
-    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
-    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
-    +hbk: {CL.gb(G, S, k) == True{} : Bool},
-    +hB: {Nat.is_le(B.capacity_bound(List.length(&2, +List<Nat>, S), k),
-                    CL.fmin(List.length(&2, +List<Nat>, S), k, k)) == True{} : Bool}) ->
-  FG.FG.LB(G, S, B.capacity_bound(List.length(&2, +List<Nat>, S), k)):
-  +T2 => v2 =>
-    NatProof.Nat.is_le_trans(B.capacity_bound(List.length(&2, +List<Nat>, S), k),
-      CL.fmin(List.length(&2, +List<Nat>, S), k, k), Tree.cost(T2, S), hB,
-      CL.fmin_lb(k, k, T2)(G, S, hS5, nd, hbk, hbk, v2))
-
-def CL.cap_lookup_lb(+d: Nat, +maxk: U32, +c: U32, +gg: U32, a: Array<U32>,
-    +m: EV.EV.Tr, +k: U32, +n: U32, +G: +List<+List<Nat>>,
-    +S: +List<+List<Nat>>,
-    +V: Nat,
-    +hV: {V == U32.to_nat(EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)),
-                                 S.cap_at(k, n, c, gg))) : Nat},
-    +evm: {EV.EV.view(a) == m : EV.EV.Tr},
-    +hdm: EV.EV.TDepth(d, m),
-    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
-    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
-    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
-    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
-    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
-    +hklo: {U32.is_le(2, k) == True{} : Bool},
-    +hkhi: {U32.is_le(k, maxk) == True{} : Bool},
-    +hn: {U32.is_le(n, c) == True{} : Bool},
-    +hlen: {List.length(&2, +List<Nat>, S) == U32.to_nat(n) : Nat},
-    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
-    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
-    +hbk: {CL.gb(G, S, U32.to_nat(k)) == True{} : Bool},
-    +hB: {Nat.is_le(B.capacity_bound(U32.to_nat(n), U32.to_nat(k)),
-                    CL.fmin(U32.to_nat(n), U32.to_nat(k), U32.to_nat(k)))
-          == True{} : Bool}) ->
-  FG.FG.LB(G, S, V):
-  +T2 => v2 =>
-    +eCT : {U32.to_nat(EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)),
-                          S.cap_at(k, n, c, gg)))
-            == B.capacity_bound(U32.to_nat(n), U32.to_nat(k)) : Nat} =
-      CT.CT.cap_fill_at_nat(d, maxk, c, gg, a, m, k, n, evm, hdm, hlay, hd,
-        hfit, hmk, hc, hklo, hkhi, hn)
-    +eV : {V == B.capacity_bound(U32.to_nat(n), U32.to_nat(k)) : Nat} =
-      Equal.trans(Nat, V,
-        U32.to_nat(EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)),
-          S.cap_at(k, n, c, gg))),
-        B.capacity_bound(U32.to_nat(n), U32.to_nat(k)), hV, eCT)
-    +eF : {CL.fmin(U32.to_nat(n), U32.to_nat(k), U32.to_nat(k))
-           == CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k),
-                U32.to_nat(k)) : Nat} =
-      Equal.cong(Nat, Nat,
-        z => CL.fmin(z, U32.to_nat(k), U32.to_nat(k)),
-        U32.to_nat(n), List.length(&2, +List<Nat>, S),
-        Equal.sym(Nat, List.length(&2, +List<Nat>, S), U32.to_nat(n), hlen))
-    +h1 : {Nat.is_le(B.capacity_bound(U32.to_nat(n), U32.to_nat(k)),
-              CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k),
-                U32.to_nat(k))) == True{} : Bool} =
-      NatProof.Nat.is_le_eq_r(B.capacity_bound(U32.to_nat(n), U32.to_nat(k)),
-        CL.fmin(U32.to_nat(n), U32.to_nat(k), U32.to_nat(k)),
-        CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k), U32.to_nat(k)),
-        eF, hB)
-    +h2 : {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k),
-                U32.to_nat(k)), Tree.cost(T2, S)) == True{} : Bool} =
-      CL.fmin_lb(U32.to_nat(k), U32.to_nat(k), T2)(G, S, hS5, nd, hbk, hbk, v2)
-    NatProof.Nat.is_le_trans(V,
-      CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k), U32.to_nat(k)),
-      Tree.cost(T2, S),
-      NatProof.Nat.is_le_eq_l(
-        CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k), U32.to_nat(k)),
-        B.capacity_bound(U32.to_nat(n), U32.to_nat(k)), V,
-        Equal.sym(Nat, V, B.capacity_bound(U32.to_nat(n), U32.to_nat(k)), eV),
-        h1),
-      h2)
 
 # ---------------------------------------------------------------------------
 # The engine's forest bound against the level sum
@@ -11503,3 +11429,88 @@ def CL.cap_lb(+k: Nat, +n: Nat,
             NatProof.Nat.is_le_trans(B.forest_bound(1n+1n+1n+mp, 1n, k),
               Nat.add(Nat.mul(2n, 1n+1n+1n+mp), CL.A(k, 1n+1n+1n+mp)),
               CL.fmin(1n+1n+1n+mp, k, k), hFa, hsharp))
+
+def CL.cap_bound_lb(+k: Nat, +G: +List<+List<Nat>>, +S: +List<+List<Nat>>,
+    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
+    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
+    +hbk: {CL.gb(G, S, k) == True{} : Bool},
+    +hk: {Nat.is_le(2n, k) == True{} : Bool}) ->
+  FG.FG.LB(G, S, B.capacity_bound(List.length(&2, +List<Nat>, S), k)):
+  +T2 => v2 =>
+    NatProof.Nat.is_le_trans(B.capacity_bound(List.length(&2, +List<Nat>, S), k),
+      CL.fmin(List.length(&2, +List<Nat>, S), k, k), Tree.cost(T2, S),
+      CL.cap_lb(k, List.length(&2, +List<Nat>, S), hk,
+        Nat.is_le(List.length(&2, +List<Nat>, S), Nat.add(Nat.mul(1n,
+          Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)), {==},
+        Nat.is_le(List.length(&2, +List<Nat>, S),
+          Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), {==},
+        Nat.is_le(List.length(&2, +List<Nat>, S), k), {==}),
+      CL.fmin_lb(k, k, T2)(G, S, hS5, nd, hbk, hbk, v2))
+
+def CL.cap_lookup_lb(+d: Nat, +maxk: U32, +c: U32, +gg: U32, a: Array<U32>,
+    +m: EV.EV.Tr, +k: U32, +n: U32, +G: +List<+List<Nat>>,
+    +S: +List<+List<Nat>>,
+    +V: Nat,
+    +hV: {V == U32.to_nat(EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)),
+                                 S.cap_at(k, n, c, gg))) : Nat},
+    +evm: {EV.EV.view(a) == m : EV.EV.Tr},
+    +hdm: EV.EV.TDepth(d, m),
+    +hlay: {G.layout_ok(c, gg) == True{} : Bool},
+    +hd: {Nat.is_lt(d, 32n) == True{} : Bool},
+    +hfit: {U32.is_lt(G.total_size(c, gg), Arr.Arr.pow2_u32(d)) == True{} : Bool},
+    +hmk: {U32.is_lt(maxk, G.caprows()) == True{} : Bool},
+    +hc: {U32.is_lt(c, 65536) == True{} : Bool},
+    +hklo: {U32.is_le(2, k) == True{} : Bool},
+    +hkhi: {U32.is_le(k, maxk) == True{} : Bool},
+    +hn: {U32.is_le(n, c) == True{} : Bool},
+    +hlen: {List.length(&2, +List<Nat>, S) == U32.to_nat(n) : Nat},
+    +hS5: {KU.KU.all_len5(S) == True{} : Bool},
+    +nd: {Nat.is_le(Twice.LB.maxMult(S), 1n) == True{} : Bool},
+    +hbk: {CL.gb(G, S, U32.to_nat(k)) == True{} : Bool}) ->
+  FG.FG.LB(G, S, V):
+  +T2 => v2 =>
+    +eCT : {U32.to_nat(EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)),
+                          S.cap_at(k, n, c, gg)))
+            == B.capacity_bound(U32.to_nat(n), U32.to_nat(k)) : Nat} =
+      CT.CT.cap_fill_at_nat(d, maxk, c, gg, a, m, k, n, evm, hdm, hlay, hd,
+        hfit, hmk, hc, hklo, hkhi, hn)
+    +eV : {V == B.capacity_bound(U32.to_nat(n), U32.to_nat(k)) : Nat} =
+      Equal.trans(Nat, V,
+        U32.to_nat(EV.EV.vget(EV.EV.view(H.cap_fill(maxk, c, gg, a)),
+          S.cap_at(k, n, c, gg))),
+        B.capacity_bound(U32.to_nat(n), U32.to_nat(k)), hV, eCT)
+    +eF : {CL.fmin(U32.to_nat(n), U32.to_nat(k), U32.to_nat(k))
+           == CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k),
+                U32.to_nat(k)) : Nat} =
+      Equal.cong(Nat, Nat,
+        z => CL.fmin(z, U32.to_nat(k), U32.to_nat(k)),
+        U32.to_nat(n), List.length(&2, +List<Nat>, S),
+        Equal.sym(Nat, List.length(&2, +List<Nat>, S), U32.to_nat(n), hlen))
+    +h1 : {Nat.is_le(B.capacity_bound(U32.to_nat(n), U32.to_nat(k)),
+              CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k),
+                U32.to_nat(k))) == True{} : Bool} =
+      NatProof.Nat.is_le_eq_r(B.capacity_bound(U32.to_nat(n), U32.to_nat(k)),
+        CL.fmin(U32.to_nat(n), U32.to_nat(k), U32.to_nat(k)),
+        CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k), U32.to_nat(k)),
+        eF,
+        CL.cap_lb(U32.to_nat(k), U32.to_nat(n),
+          CT.CT.nat_le_of_u32(2, k, hklo),
+          Nat.is_le(U32.to_nat(n), Nat.add(Nat.mul(1n,
+            Nat.add(Nat.sub(Nat.mul(U32.to_nat(k), U32.to_nat(k)),
+              U32.to_nat(k)), 1n)), 1n)), {==},
+          Nat.is_le(U32.to_nat(n),
+            Nat.add(Nat.sub(Nat.mul(U32.to_nat(k), U32.to_nat(k)),
+              U32.to_nat(k)), 1n)), {==},
+          Nat.is_le(U32.to_nat(n), U32.to_nat(k)), {==}))
+    +h2 : {Nat.is_le(CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k),
+                U32.to_nat(k)), Tree.cost(T2, S)) == True{} : Bool} =
+      CL.fmin_lb(U32.to_nat(k), U32.to_nat(k), T2)(G, S, hS5, nd, hbk, hbk, v2)
+    NatProof.Nat.is_le_trans(V,
+      CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k), U32.to_nat(k)),
+      Tree.cost(T2, S),
+      NatProof.Nat.is_le_eq_l(
+        CL.fmin(List.length(&2, +List<Nat>, S), U32.to_nat(k), U32.to_nat(k)),
+        B.capacity_bound(U32.to_nat(n), U32.to_nat(k)), V,
+        Equal.sym(Nat, V, B.capacity_bound(U32.to_nat(n), U32.to_nat(k)), eV),
+        h1),
+      h2)
