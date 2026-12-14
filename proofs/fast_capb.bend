@@ -11514,3 +11514,18 @@ def CL.cap_lookup_lb(+d: Nat, +maxk: U32, +c: U32, +gg: U32, a: Array<U32>,
         Equal.sym(Nat, V, B.capacity_bound(U32.to_nat(n), U32.to_nat(k)), eV),
         h1),
       h2)
+
+# Two candidates and two classes cost three: one guess splits them, and each
+# class of one candidate finishes for one more.
+def CL.fmin_r2(+k: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool}) ->
+  {CL.fmin(1n+1n, 1n+1n, k) == 3n : Nat}:
+  match k:
+    case 0n:
+      Empty.absurd({CL.fmin(1n+1n, 1n+1n, 0n) == 3n : Nat},
+        Logic.Proof.false_ne_true(hk))
+    case 1n:
+      Empty.absurd({CL.fmin(1n+1n, 1n+1n, 1n) == 3n : Nat},
+        Logic.Proof.false_ne_true(hk))
+    case 1n+1n+kq:
+      {==}
