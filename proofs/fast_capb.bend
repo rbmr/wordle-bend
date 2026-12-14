@@ -11151,3 +11151,74 @@ def CL.fill_weak(+k: Nat, +n: Nat,
                 Nat.add(Nat.mul(2n, n), Nat.sub(n, k)),
                 Nat.sub(Nat.add(Nat.mul(2n, n), n), k),
                 Nat.sub(Nat.mul(3n, n), k), e1, e2)))))
+
+# The forest threshold in the shape `forest_bound` writes it.
+def CL.thresh_mul(+k: Nat) ->
+  {Nat.add(Nat.mul(1n, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)
+   == Nat.add(Nat.add(Nat.sub(Nat.mul(k, k), k), 1n), 1n) : Nat}:
+  Equal.cong(Nat, Nat, z => Nat.add(z, 1n),
+    Nat.add(Nat.add(Nat.sub(Nat.mul(k, k), k), 1n), 0n),
+    Nat.add(Nat.sub(Nat.mul(k, k), k), 1n),
+    NatProof.NatPrf.add_zero(Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)))
+
+# Up to the threshold the forest run is the fill branch.
+def CL.fb_fill(+k: Nat, +n: Nat, leT: Bool,
+    +eT: {leT == Nat.is_le(n, Nat.add(Nat.mul(1n,
+            Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)) : Bool},
+    +hn2: {Nat.is_le(2n, n) == True{} : Bool},
+    +hnT: {Nat.is_le(n, Nat.add(Nat.mul(1n,
+            Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)) == True{}
+          : Bool}) ->
+  {B.forest_bound(n, 1n, k) == B.all_candidates_fill(n, 1n, k) : Nat}:
+  match n:
+    case 0n:
+      Empty.absurd({B.forest_bound(0n, 1n, k)
+                    == B.all_candidates_fill(0n, 1n, k) : Nat},
+        Logic.Proof.false_ne_true(hn2))
+    case 1n:
+      Empty.absurd({B.forest_bound(1n, 1n, k)
+                    == B.all_candidates_fill(1n, 1n, k) : Nat},
+        Logic.Proof.false_ne_true(hn2))
+    case 1n+1n+mp:
+      match leT:
+        case True{}:
+          Equal.trans(Nat, B.forest_bound(1n+1n+mp, 1n, k),
+            B.forest_bound_b(1n+1n+mp, 1n, k, False{}, True{}),
+            B.all_candidates_fill(1n+1n+mp, 1n, k),
+            Equal.cong(Bool, Nat,
+              z => B.forest_bound_b(1n+1n+mp, 1n, k, False{}, z),
+              Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n,
+                Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+              True{},
+              Equal.trans(Bool,
+                Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n,
+                  Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+                leT, True{}, Equal.sym(Bool, leT,
+                  Nat.is_le(1n+1n+mp,
+                    Nat.add(Nat.mul(1n,
+                      Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)), eT),
+                {==})),
+            {==})
+        case False{}:
+          +ef : {Nat.is_le(n, Nat.add(Nat.mul(1n,
+                    Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n))
+                 == False{} : Bool} =
+            Equal.trans(Bool,
+              Nat.is_le(1n+1n+mp,
+                Nat.add(Nat.mul(1n,
+                  Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+              leT, False{}, Equal.sym(Bool, leT,
+                Nat.is_le(1n+1n+mp,
+                  Nat.add(Nat.mul(1n,
+                    Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)), eT),
+              {==})
+          Empty.absurd({B.forest_bound(1n+1n+mp, 1n, k)
+                        == B.all_candidates_fill(1n+1n+mp, 1n, k) : Nat},
+            Logic.Proof.false_ne_true(Equal.trans(Bool, False{},
+              Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n,
+                Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+              True{}, Equal.sym(Bool,
+                Nat.is_le(1n+1n+mp,
+                  Nat.add(Nat.mul(1n,
+                    Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+                False{}, ef), hnT)))
