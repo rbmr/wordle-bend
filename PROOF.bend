@@ -64,6 +64,7 @@ import ./proofs/fast_wcopy.bend as FastWC
 import ./proofs/fast_ep.bend as FastEP
 import ./proofs/fast_kup.bend as FastKup
 import ./proofs/fast_cap.bend as FastCap
+import ./proofs/fast_capb.bend as FastCapB
 import ./proofs/fast_tab.bend as FastTab
 import ./proofs/fast_ins.bend as FastIns
 import ./proofs/fast_look.bend as FastLook
