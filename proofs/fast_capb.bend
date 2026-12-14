@@ -11222,3 +11222,65 @@ def CL.fb_fill(+k: Nat, +n: Nat, leT: Bool,
                   Nat.add(Nat.mul(1n,
                     Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
                 False{}, ef), hnT)))
+
+# Above the threshold the forest run is the kink loop, whose best value never
+# exceeds the level-sum bound.
+def CL.fb_above(+k: Nat, +mp: Nat,
+    +e2: {Nat.is_le(1n+1n+1n+mp, Nat.add(Nat.mul(1n,
+            Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)) == False{}
+          : Bool}) ->
+  {Nat.is_le(B.forest_bound(1n+1n+1n+mp, 1n, k),
+             Nat.add(Nat.mul(2n, 1n+1n+1n+mp), CL.A(k, 1n+1n+1n+mp)))
+   == True{} : Bool}:
+  +x0 : Nat = B.forest_bound_b(1n+1n+1n+mp, 1n, k,
+    Nat.is_le(1n+1n+1n+mp, 1n),
+    Nat.is_le(1n+1n+1n+mp, Nat.add(Nat.mul(1n,
+      Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)))
+  +hi : Nat = B.nat_min(1n, 1n+1n+1n+mp)
+  +b0 : Nat = B.forest_g(1n+1n+1n+mp, 1n, k, 0n)
+  +bh : Nat = B.forest_g(1n+1n+1n+mp, 1n, k, hi)
+  +best : Nat = B.nat_min(b0, bh)
+  +cap : Nat = Nat.mul(1n, Nat.mul(k, k))
+  +coeff : Nat = Nat.sub(k, 1n)
+  +kink : Nat = Nat.div(Nat.sub(cap, 1n+1n+1n+mp), coeff)
+  +fk : Nat = B.forest_kinks(24n, 1n+1n+1n+mp, 1n, k, hi, k, best,
+    Nat.is_le(1n+1n+1n+mp, Nat.sub(cap, Nat.mul(coeff, hi))),
+    Nat.is_lt(cap, 1n+1n+1n+mp),
+    Nat.is_le(Nat.add(kink, 1n), hi), kink)
+  +ex : {x0 == fk : Nat} =
+    Equal.trans(Nat, x0,
+      B.forest_bound_b(1n+1n+1n+mp, 1n, k, False{}, False{}), fk,
+      Equal.trans(Nat, x0,
+        B.forest_bound_b(1n+1n+1n+mp, 1n, k,
+          Nat.is_le(1n+1n+1n+mp, 1n), False{}),
+        B.forest_bound_b(1n+1n+1n+mp, 1n, k, False{}, False{}),
+        Equal.cong(Bool, Nat,
+          z => B.forest_bound_b(1n+1n+1n+mp, 1n, k,
+            Nat.is_le(1n+1n+1n+mp, 1n), z),
+          Nat.is_le(1n+1n+1n+mp, Nat.add(Nat.mul(1n,
+            Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+          False{}, e2),
+        Equal.cong(Bool, Nat,
+          z => B.forest_bound_b(1n+1n+1n+mp, 1n, k, z, False{}),
+          Nat.is_le(1n+1n+1n+mp, 1n), False{}, {==})),
+      {==})
+  +hfk : {Nat.is_le(fk, best) == True{} : Bool} =
+    CL.fk_le(24n, 1n+1n+1n+mp, 1n, k, hi, k, best,
+      Nat.is_le(1n+1n+1n+mp, Nat.sub(cap, Nat.mul(coeff, hi))),
+      Nat.is_lt(cap, 1n+1n+1n+mp),
+      Nat.is_le(Nat.add(kink, 1n), hi), kink)
+  +hbest : {Nat.is_le(best, b0) == True{} : Bool} =
+    CT.CT.nat_min_le_l(b0, bh)
+  +h0 : {Nat.is_le(b0,
+            Nat.add(Nat.mul(2n, 1n+1n+1n+mp), CL.A(k, 1n+1n+1n+mp)))
+         == True{} : Bool} =
+    CL.forest_g_lvl(1n+1n+1n+mp, k)
+  NatProof.Nat.is_le_eq_l(
+    Nat.add(Nat.mul(2n, 1n+1n+1n+mp), CL.A(k, 1n+1n+1n+mp)), fk,
+    B.forest_bound(1n+1n+1n+mp, 1n, k),
+    Equal.sym(Nat, B.forest_bound(1n+1n+1n+mp, 1n, k), fk, ex),
+    NatProof.Nat.is_le_trans(fk, best,
+      Nat.add(Nat.mul(2n, 1n+1n+1n+mp), CL.A(k, 1n+1n+1n+mp)),
+      hfk, NatProof.Nat.is_le_trans(best, b0,
+        Nat.add(Nat.mul(2n, 1n+1n+1n+mp), CL.A(k, 1n+1n+1n+mp)),
+        hbest, h0)))
