@@ -11284,3 +11284,222 @@ def CL.fb_above(+k: Nat, +mp: Nat,
       hfk, NatProof.Nat.is_le_trans(best, b0,
         Nat.add(Nat.mul(2n, 1n+1n+1n+mp), CL.A(k, 1n+1n+1n+mp)),
         hbest, h0)))
+
+# The capacity value is below the model minimum: the engine's bound is the
+# fill branch up to the threshold and the kink loop above it, and both stay
+# under `2n + A`, which the model value pays in full above the threshold and
+# minus one below it.
+def CL.cap_lb(+k: Nat, +n: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    b2: Bool, +e2: {b2 == Nat.is_le(n, Nat.add(Nat.mul(1n,
+              Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)) : Bool},
+    b1: Bool, +e1: {b1 == Nat.is_le(n, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n))
+                      : Bool},
+    b0: Bool, +e0: {b0 == Nat.is_le(n, k) : Bool}) ->
+  {Nat.is_le(B.capacity_bound(n, k), CL.fmin(n, k, k)) == True{} : Bool}:
+  match n:
+    case 0n:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n:
+      +hk1 : {Nat.is_le(1n, k) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk)
+      CL.fmin_ge_self(k, k, 1n, hk1)
+    case 1n+1n:
+      +hk1 : {Nat.is_le(1n, k) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk)
+      +hA : {CL.A(k, 1n+1n) == 0n : Nat} =
+        CL.ixlb_M_below_A(k, 1n+1n, hk, hk1, hk)
+      +hM : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, 1n+1n), CL.A(k, 1n+1n)), 1n),
+              CL.fmin(1n+1n, k, k)) == True{} : Bool} =
+        CL.ixlb_M(k, 1n+1n, hk)
+      +e : {Nat.sub(Nat.add(Nat.mul(2n, 1n+1n), CL.A(k, 1n+1n)), 1n) == 3n
+            : Nat} =
+        Equal.trans(Nat,
+          Nat.sub(Nat.add(Nat.mul(2n, 1n+1n), CL.A(k, 1n+1n)), 1n),
+          Nat.sub(Nat.add(Nat.mul(2n, 1n+1n), 0n), 1n), 3n,
+          Equal.cong(Nat, Nat,
+            z => Nat.sub(Nat.add(Nat.mul(2n, 1n+1n), z), 1n),
+            CL.A(k, 1n+1n), 0n, hA),
+          {==})
+      NatProof.Nat.is_le_eq_l(CL.fmin(1n+1n, k, k),
+        Nat.sub(Nat.add(Nat.mul(2n, 1n+1n), CL.A(k, 1n+1n)), 1n), 3n, e, hM)
+    case 1n+1n+1n+mp:
+      match b2:
+        case True{}:
+          match b1:
+            case True{}:
+              +hn2 : {Nat.is_le(2n, n) == True{} : Bool} =
+                NatProof.Nat.is_le_trans(2n, 3n, 1n+1n+1n+mp, {==},
+                  CB.CB.is_le_add_self_r(3n, mp))
+              +hnT : {Nat.is_le(1n+1n+1n+mp, Nat.add(Nat.mul(1n,
+                        Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n))
+                      == True{} : Bool} =
+                Equal.sym(Bool, True{},
+                  Nat.is_le(1n+1n+1n+mp, Nat.add(Nat.mul(1n,
+                    Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)), e2)
+              +X : Nat = Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)
+              +hnT1 : {Nat.is_le(1n+1n+1n+mp, X) == True{} : Bool} =
+                Equal.sym(Bool, True{},
+                  Nat.is_le(1n+1n+1n+mp, X), e1)
+              +hcap : {B.capacity_bound(1n+1n+1n+mp, k)
+                       == B.forest_bound(1n+1n+1n+mp, 1n, k) : Nat} =
+                CL.cap_forest(1n+1n+1n+mp, k,
+                  CB.CB.is_le_add_self_r(3n, mp), hk)
+              +hweak : {B.all_candidates_fill(1n+1n+1n+mp, 1n, k)
+                        == Nat.sub(Nat.add(Nat.mul(2n, 1n+1n+1n+mp),
+                             CL.A(k, 1n+1n+1n+mp)), 1n) : Nat} =
+                CL.fill_weak(k, 1n+1n+1n+mp, hk, hn2, hnT1, b0, e0)
+              +hFf : {B.forest_bound(1n+1n+1n+mp, 1n, k)
+                      == B.all_candidates_fill(1n+1n+1n+mp, 1n, k) : Nat} =
+                CL.fb_fill(k, 1n+1n+1n+mp, b2, e2, hn2, hnT)
+              +hM : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, 1n+1n+1n+mp),
+                        CL.A(k, 1n+1n+1n+mp)), 1n),
+                      CL.fmin(1n+1n+1n+mp, k, k)) == True{} : Bool} =
+                CL.ixlb_M(k, 1n+1n+1n+mp, hk)
+              +h1 : {Nat.is_le(B.capacity_bound(1n+1n+1n+mp, k),
+                        B.all_candidates_fill(1n+1n+1n+mp, 1n, k))
+                     == True{} : Bool} =
+                NatProof.Nat.is_le_eq_l(
+                  B.all_candidates_fill(1n+1n+1n+mp, 1n, k),
+                  B.forest_bound(1n+1n+1n+mp, 1n, k),
+                  B.capacity_bound(1n+1n+1n+mp, k),
+                  Equal.sym(Nat, B.capacity_bound(1n+1n+1n+mp, k),
+                    B.forest_bound(1n+1n+1n+mp, 1n, k), hcap),
+                  NatProof.Nat.is_le_eq_r(
+                    B.forest_bound(1n+1n+1n+mp, 1n, k),
+                    B.forest_bound(1n+1n+1n+mp, 1n, k),
+                    B.all_candidates_fill(1n+1n+1n+mp, 1n, k),
+                    hFf, NatProof.Nat.is_le_refl(
+                      B.forest_bound(1n+1n+1n+mp, 1n, k))))
+              +h2 : {Nat.is_le(B.all_candidates_fill(1n+1n+1n+mp, 1n, k),
+                        Nat.sub(Nat.add(Nat.mul(2n, 1n+1n+1n+mp),
+                          CL.A(k, 1n+1n+1n+mp)), 1n)) == True{} : Bool} =
+                NatProof.Nat.is_le_eq_r(
+                  B.all_candidates_fill(1n+1n+1n+mp, 1n, k),
+                  B.all_candidates_fill(1n+1n+1n+mp, 1n, k),
+                  Nat.sub(Nat.add(Nat.mul(2n, 1n+1n+1n+mp),
+                    CL.A(k, 1n+1n+1n+mp)), 1n),
+                  hweak, NatProof.Nat.is_le_refl(
+                    B.all_candidates_fill(1n+1n+1n+mp, 1n, k)))
+              NatProof.Nat.is_le_trans(B.capacity_bound(1n+1n+1n+mp, k),
+                B.all_candidates_fill(1n+1n+1n+mp, 1n, k),
+                CL.fmin(1n+1n+1n+mp, k, k),
+                h1, NatProof.Nat.is_le_trans(
+                  B.all_candidates_fill(1n+1n+1n+mp, 1n, k),
+                  Nat.sub(Nat.add(Nat.mul(2n, 1n+1n+1n+mp),
+                    CL.A(k, 1n+1n+1n+mp)), 1n),
+                  CL.fmin(1n+1n+1n+mp, k, k), h2, hM))
+            case False{}:
+              +hn2 : {Nat.is_le(2n, n) == True{} : Bool} =
+                NatProof.Nat.is_le_trans(2n, 3n, 1n+1n+1n+mp, {==},
+                  CB.CB.is_le_add_self_r(3n, mp))
+              +hnT : {Nat.is_le(1n+1n+1n+mp, Nat.add(Nat.mul(1n,
+                        Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n))
+                      == True{} : Bool} =
+                Equal.sym(Bool, True{},
+                  Nat.is_le(1n+1n+1n+mp, Nat.add(Nat.mul(1n,
+                    Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)), e2)
+              +X : Nat = Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)
+              +hmT : {Nat.is_le(1n+1n+1n+mp, Nat.add(X, 1n)) == True{}
+                      : Bool} =
+                NatProof.Nat.is_le_eq_r(1n+1n+1n+mp,
+                  Nat.add(Nat.mul(1n, X), 1n), Nat.add(X, 1n),
+                  CL.thresh_mul(k), hnT)
+              +hfill : {Nat.is_le(B.all_candidates_fill(1n+1n+1n+mp, 1n, k),
+                          Nat.add(Nat.mul(2n, 1n+1n+1n+mp),
+                            CL.A(k, 1n+1n+1n+mp))) == True{} : Bool} =
+                CL.fill_le_lin(k, 1n+1n+1n+mp, hk, hn2, hmT, b0, e0, b1, e1)
+              +hFl : {Nat.is_le(B.forest_bound(1n+1n+1n+mp, 1n, k),
+                        Nat.add(Nat.mul(2n, 1n+1n+1n+mp),
+                          CL.A(k, 1n+1n+1n+mp))) == True{} : Bool} =
+                CL.fb_lvl(1n+1n+1n+mp, k, False{}, b2, {==}, e2, hfill, hk)
+              +ef1 : {Nat.is_le(1n+1n+1n+mp, X) == False{} : Bool} =
+                Equal.trans(Bool, Nat.is_le(1n+1n+1n+mp, X), b1, False{},
+                  Equal.sym(Bool, b1, Nat.is_le(1n+1n+1n+mp, X), e1), {==})
+              +hlt : {Nat.is_lt(X, 1n+1n+1n+mp) == True{} : Bool} =
+                CL.lt_of_le_false(1n+1n+1n+mp, X, ef1)
+              +hX1 : {Nat.is_le(Nat.add(Nat.add(Nat.sub(Nat.mul(k, k), k),
+                          1n), 1n), 1n+1n+1n+mp) == True{} : Bool} =
+                CL.le_succ_of_lt(X, 1n+1n+1n+mp, hlt)
+              +hsharp : {Nat.is_le(Nat.add(Nat.mul(2n, 1n+1n+1n+mp),
+                           CL.A(k, 1n+1n+1n+mp)),
+                           CL.fmin(1n+1n+1n+mp, k, k)) == True{} : Bool} =
+                CL.ixlb_M_s(k, 1n+1n+1n+mp, hk, hX1)
+              +hcap : {B.capacity_bound(1n+1n+1n+mp, k)
+                       == B.forest_bound(1n+1n+1n+mp, 1n, k) : Nat} =
+                CL.cap_forest(1n+1n+1n+mp, k,
+                  CB.CB.is_le_add_self_r(3n, mp), hk)
+              +h1 : {Nat.is_le(B.capacity_bound(1n+1n+1n+mp, k),
+                        B.forest_bound(1n+1n+1n+mp, 1n, k)) == True{} : Bool} =
+                NatProof.Nat.is_le_eq_l(
+                  B.forest_bound(1n+1n+1n+mp, 1n, k),
+                  B.forest_bound(1n+1n+1n+mp, 1n, k),
+                  B.capacity_bound(1n+1n+1n+mp, k),
+                  Equal.sym(Nat, B.capacity_bound(1n+1n+1n+mp, k),
+                    B.forest_bound(1n+1n+1n+mp, 1n, k), hcap),
+                  NatProof.Nat.is_le_refl(B.forest_bound(1n+1n+1n+mp, 1n, k)))
+              NatProof.Nat.is_le_trans(B.capacity_bound(1n+1n+1n+mp, k),
+                B.forest_bound(1n+1n+1n+mp, 1n, k),
+                CL.fmin(1n+1n+1n+mp, k, k), h1,
+                NatProof.Nat.is_le_trans(B.forest_bound(1n+1n+1n+mp, 1n, k),
+                  Nat.add(Nat.mul(2n, 1n+1n+1n+mp), CL.A(k, 1n+1n+1n+mp)),
+                  CL.fmin(1n+1n+1n+mp, k, k), hFl, hsharp))
+        case False{}:
+          +hn2 : {Nat.is_le(2n, n) == True{} : Bool} =
+            NatProof.Nat.is_le_trans(2n, 3n, 1n+1n+1n+mp, {==},
+              CB.CB.is_le_add_self_r(3n, mp))
+          +ef2 : {Nat.is_le(1n+1n+1n+mp, Nat.add(Nat.mul(1n,
+                    Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n))
+                  == False{} : Bool} =
+            Equal.trans(Bool,
+              Nat.is_le(1n+1n+1n+mp, Nat.add(Nat.mul(1n,
+                Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+              b2, False{}, Equal.sym(Bool, b2,
+                Nat.is_le(1n+1n+1n+mp, Nat.add(Nat.mul(1n,
+                  Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)), e2), {==})
+          +hFa : {Nat.is_le(B.forest_bound(1n+1n+1n+mp, 1n, k),
+                    Nat.add(Nat.mul(2n, 1n+1n+1n+mp),
+                      CL.A(k, 1n+1n+1n+mp))) == True{} : Bool} =
+            CL.fb_above(k, mp, ef2)
+          +hlt : {Nat.is_lt(Nat.add(Nat.mul(1n,
+                    Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n),
+                  1n+1n+1n+mp) == True{} : Bool} =
+            CL.lt_of_le_false(1n+1n+1n+mp,
+              Nat.add(Nat.mul(1n, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)),
+                1n), ef2)
+          +hle0 : {Nat.is_le(Nat.add(Nat.mul(1n,
+                      Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n),
+                    1n+1n+1n+mp) == True{} : Bool} =
+            NatProof.Nat.is_le_of_lt(
+              Nat.add(Nat.mul(1n, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)),
+                1n), 1n+1n+1n+mp, hlt)
+          +hthr : {Nat.is_le(Nat.add(Nat.add(Nat.sub(Nat.mul(k, k), k),
+                          1n), 1n), 1n+1n+1n+mp) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_l(1n+1n+1n+mp,
+              Nat.add(Nat.mul(1n, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)),
+                1n),
+              Nat.add(Nat.add(Nat.sub(Nat.mul(k, k), k), 1n), 1n),
+              CL.thresh_mul(k), hle0)
+          +hsharp : {Nat.is_le(Nat.add(Nat.mul(2n, 1n+1n+1n+mp),
+                       CL.A(k, 1n+1n+1n+mp)),
+                       CL.fmin(1n+1n+1n+mp, k, k)) == True{} : Bool} =
+            CL.ixlb_M_s(k, 1n+1n+1n+mp, hk, hthr)
+          +hcap : {B.capacity_bound(1n+1n+1n+mp, k)
+                   == B.forest_bound(1n+1n+1n+mp, 1n, k) : Nat} =
+            CL.cap_forest(1n+1n+1n+mp, k,
+              CB.CB.is_le_add_self_r(3n, mp), hk)
+          +h1 : {Nat.is_le(B.capacity_bound(1n+1n+1n+mp, k),
+                    B.forest_bound(1n+1n+1n+mp, 1n, k)) == True{} : Bool} =
+            NatProof.Nat.is_le_eq_l(
+              B.forest_bound(1n+1n+1n+mp, 1n, k),
+              B.forest_bound(1n+1n+1n+mp, 1n, k),
+              B.capacity_bound(1n+1n+1n+mp, k),
+              Equal.sym(Nat, B.capacity_bound(1n+1n+1n+mp, k),
+                B.forest_bound(1n+1n+1n+mp, 1n, k), hcap),
+              NatProof.Nat.is_le_refl(B.forest_bound(1n+1n+1n+mp, 1n, k)))
+          NatProof.Nat.is_le_trans(B.capacity_bound(1n+1n+1n+mp, k),
+            B.forest_bound(1n+1n+1n+mp, 1n, k),
+            CL.fmin(1n+1n+1n+mp, k, k), h1,
+            NatProof.Nat.is_le_trans(B.forest_bound(1n+1n+1n+mp, 1n, k),
+              Nat.add(Nat.mul(2n, 1n+1n+1n+mp), CL.A(k, 1n+1n+1n+mp)),
+              CL.fmin(1n+1n+1n+mp, k, k), hFa, hsharp))
