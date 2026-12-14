@@ -11915,3 +11915,61 @@ def CL.mul_add_pred(+r: Nat, +k: Nat,
           Equal.cong(Nat, Nat,
             z => Nat.add(z, Nat.mul(r, Nat.sub(k, 1n))),
             Nat.mul(r, 1n), r, CB.CB.mul_one(r))))))
+
+# The third-level running cost is below `2*r*k`:
+# `r + 2*r*(k-1) <= 2*r*k`.
+def CL.cost3_le(+k: Nat, +r: Nat,
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), 2n)),
+             Nat.mul(2n, Nat.mul(r, k))) == True{} : Bool}:
+  +X : Nat = Nat.sub(k, 1n)
+  +Y : Nat = Nat.mul(r, X)
+  +ec1 : {Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, X), 2n))
+          == Nat.add(r, Nat.mul(Y, 2n)) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, Nat.mul(Y, 2n)),
+      Nat.mul(r, 1n), r, CB.CB.mul_one(r))
+  +ec2 : {Nat.add(r, Nat.mul(Y, 2n)) == Nat.add(r, Nat.add(Y, Y)) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(r, z), Nat.mul(Y, 2n), Nat.add(Y, Y),
+      Equal.trans(Nat, Nat.mul(Y, 2n), Nat.mul(2n, Y), Nat.add(Y, Y),
+        CB.CB.mul_comm(Y, 2n), CL.mul2(Y)))
+  +e_cost3 : {Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, X), 2n))
+              == Nat.add(r, Nat.add(Y, Y)) : Nat} =
+    Equal.trans(Nat,
+      Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, X), 2n)),
+      Nat.add(r, Nat.mul(Y, 2n)),
+      Nat.add(r, Nat.add(Y, Y)), ec1, ec2)
+  +e_2rk : {Nat.mul(2n, Nat.mul(r, k))
+            == Nat.add(Nat.add(r, Y), Nat.add(r, Y)) : Nat} =
+    Equal.trans(Nat, Nat.mul(2n, Nat.mul(r, k)),
+      Nat.add(Nat.mul(r, k), Nat.mul(r, k)),
+      Nat.add(Nat.add(r, Y), Nat.add(r, Y)),
+      CL.mul2(Nat.mul(r, k)),
+      Equal.cong(Nat, Nat, z => Nat.add(z, z), Nat.mul(r, k),
+        Nat.add(r, Y),
+        Equal.trans(Nat, Nat.mul(r, k),
+          Nat.add(Nat.mul(r, 1n), Nat.mul(r, X)), Nat.add(r, Y),
+          Equal.trans(Nat, Nat.mul(r, k),
+            Nat.mul(r, Nat.add(1n, X)),
+            Nat.add(Nat.mul(r, 1n), Nat.mul(r, X)),
+            Equal.cong(Nat, Nat, z => Nat.mul(r, z), k,
+              Nat.add(1n, X), Equal.sym(Nat, Nat.add(1n, X), k,
+                CL.one_add_pred(k, hk1))),
+            CB.CB.mul_add(r, 1n, X)),
+          Equal.cong(Nat, Nat, z => Nat.add(z, Nat.mul(r, X)),
+            Nat.mul(r, 1n), r, CB.CB.mul_one(r)))))
+  NatProof.Nat.is_le_eq_l(Nat.mul(2n, Nat.mul(r, k)), Nat.add(r, Nat.add(Y, Y)),
+    Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, X), 2n)),
+    Equal.sym(Nat,
+      Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, X), 2n)),
+      Nat.add(r, Nat.add(Y, Y)), e_cost3),
+    NatProof.Nat.is_le_eq_r(Nat.add(r, Nat.add(Y, Y)),
+      Nat.add(Nat.add(r, r), Nat.add(Y, Y)),
+      Nat.mul(2n, Nat.mul(r, k)),
+      Equal.trans(Nat, Nat.add(Nat.add(r, r), Nat.add(Y, Y)),
+        Nat.add(Nat.add(r, Y), Nat.add(r, Y)),
+        Nat.mul(2n, Nat.mul(r, k)),
+        CB.CB.add4(r, r, Y, Y),
+        Equal.sym(Nat, Nat.mul(2n, Nat.mul(r, k)),
+          Nat.add(Nat.add(r, Y), Nat.add(r, Y)), e_2rk)),
+      NatProof.Nat.is_le_add_r(r, Nat.add(r, r), Nat.add(Y, Y),
+        CB.CB.is_le_add_self_r(r, r))))
