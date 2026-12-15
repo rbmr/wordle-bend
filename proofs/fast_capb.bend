@@ -16107,3 +16107,19 @@ def CL.cv_go(-R: Type, +k: Nat, +hk: {Nat.is_le(2n, k) == True{} : Bool}, +p: Na
                   hbase)
               use(cnew, CoverList.Cover.is_le_antisym(CL.fmin(1n+pp, 1n+kp, 1n+kp),
                 Nat.sub(Nat.mul(2n, 1n+pp), 1n), hfmin, hlow)))
+
+# The table prefix below the root class count is counted.
+def CL.counts_vals(+k: Nat, +p: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hpk: {Nat.is_le(p, k) == True{} : Bool}) ->
+  {CL.CountsB(CL.vals(k, p), 0n) == True{} : Bool}:
+  CL.cv_go({CL.CountsB(CL.vals(k, p), 0n) == True{} : Bool}, k, hk, p, hpk,
+    c => f => c)
+
+# The model value at `p` candidates and `p` classes is twice `p` less one.
+def CL.fmin_small(+k: Nat, +p: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hpk: {Nat.is_le(p, k) == True{} : Bool}) ->
+  {CL.fmin(p, k, k) == Nat.sub(Nat.mul(2n, p), 1n) : Nat}:
+  CL.cv_go({CL.fmin(p, k, k) == Nat.sub(Nat.mul(2n, p), 1n) : Nat}, k, hk, p, hpk,
+    c => f => f)
