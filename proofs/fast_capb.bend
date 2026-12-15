@@ -15392,3 +15392,43 @@ def CL.Counts(+zs: +List<Nat>, +c: Nat) -> Type:
       Unit
     case Con{h, t}:
       {h == CL.vt(c) : Nat} & CL.Counts(t, Nat.add(c, 1n))
+
+# A counted prefix reads back its value, within the list.
+def CL.counts_get(+i: Nat, +zs: +List<Nat>, +c: Nat, hc: CL.Counts(zs, c),
+    +hl: {Nat.is_le(Nat.add(i, 1n), List.length(&2, Nat, zs)) == True{}
+          : Bool}) ->
+  {CL.ix(i, zs) == CL.vt(Nat.add(c, i)) : Nat}:
+  match i:
+    case 0n:
+      match zs:
+        case Nil{}:
+          Empty.absurd({CL.ix(0n, Nil{}) == CL.vt(Nat.add(c, 0n)) : Nat},
+            Logic.Proof.false_ne_true(hl))
+        case Con{h, t}:
+          (ph, pt) = hc
+          Equal.trans(Nat, h, CL.vt(c), CL.vt(Nat.add(c, 0n)), ph,
+            Equal.cong(Nat, Nat, z => CL.vt(z), c, Nat.add(c, 0n),
+              Equal.sym(Nat, Nat.add(c, 0n), c, NatProof.NatPrf.add_zero(c))))
+    case 1n+ip:
+      match zs:
+        case Nil{}:
+          Empty.absurd({CL.ix(1n+ip, Nil{}) == CL.vt(Nat.add(c, 1n+ip)) : Nat},
+            Logic.Proof.false_ne_true(hl))
+        case Con{h, t}:
+          (ph, pt) = hc
+          +hl2 : {Nat.is_le(Nat.add(ip, 1n), List.length(&2, Nat, t)) == True{}
+                  : Bool} =
+            NatProof.Nat.is_le_succ_inv(Nat.add(ip, 1n), List.length(&2, Nat, t),
+              NatProof.Nat.is_le_eq_l(Nat.add(1n, List.length(&2, Nat, t)),
+                Nat.add(1n, Nat.add(ip, 1n)), Nat.add(1n+ip, 1n),
+                Equal.sym(Nat, Nat.add(1n, Nat.add(ip, 1n)), Nat.add(1n+ip, 1n),
+                  NatProof.NatPrf.add_assoc(1n, ip, 1n)),
+                hl))
+          +ih : {CL.ix(ip, t) == CL.vt(Nat.add(Nat.add(c, 1n), ip)) : Nat} =
+            CL.counts_get(ip, t, Nat.add(c, 1n), pt, hl2)
+          Equal.trans(Nat, CL.ix(ip, t),
+            CL.vt(Nat.add(Nat.add(c, 1n), ip)),
+            CL.vt(Nat.add(c, 1n+ip)), ih,
+            Equal.cong(Nat, Nat, z => CL.vt(z), Nat.add(Nat.add(c, 1n), ip),
+              Nat.add(c, 1n+ip),
+              NatProof.NatPrf.add_assoc(c, 1n, ip)))
