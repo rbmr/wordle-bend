@@ -16200,3 +16200,14 @@ def CL.vt_le_2c(+c: Nat) ->
         Equal.cong(Nat, Nat, z => Nat.add(z, 1n), Nat.add(cp, cp), Nat.mul(2n, cp),
           Equal.sym(Nat, Nat.mul(2n, cp), Nat.add(cp, cp), CL.mul2(cp))),
         h2)
+
+# If the class count is past `tp` but at most `1+tp`, it is `1+tp`.
+def CL.sm_j_eq(+tp: Nat, +j: Nat,
+    +hle: {Nat.is_le(j, tp) == False{} : Bool},
+    +hj: {Nat.is_le(j, 1n+tp) == True{} : Bool}) ->
+  {Nat.add(1n, tp) == j : Nat}:
+  CoverList.Cover.is_le_antisym(1n+tp, j,
+    NatProof.Nat.is_le_eq_l(j, Nat.add(tp, 1n), Nat.add(1n, tp),
+      NatProof.NatPrf.add_comm(tp, 1n),
+      CL.le_succ_of_lt(tp, j, CL.lt_of_le_false(j, tp, hle))),
+    hj)
