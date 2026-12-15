@@ -15888,3 +15888,41 @@ def CL.countsB_app1(+xs: +List<Nat>, +v: Nat, +c: Nat,
       Logic.Proof.and_intro(Nat.is_eq(h, CL.vt(c)),
         CL.CountsB(CL.app1(t, v), Nat.add(c, 1n)), h1,
         CL.countsB_app1(t, v, Nat.add(c, 1n), h2, hv2))
+
+# The odd form of the table value: `2p - 1 = vt(p)`.
+def CL.odd_vt(+p: Nat) -> {Nat.sub(Nat.mul(2n, p), 1n) == CL.vt(p) : Nat}:
+  match p:
+    case 0n:
+      {==}
+    case 1n+cp:
+      +X : Nat = Nat.add(cp, 0n)
+      +e1 : {Nat.sub(Nat.add(cp, Nat.add(1n, X)), 0n) == Nat.add(cp, Nat.add(1n, X))
+             : Nat} =
+        CL.sub_zero_r(Nat.add(cp, Nat.add(1n, X)))
+      +e2 : {Nat.add(cp, Nat.add(1n, X)) == Nat.add(1n, Nat.add(cp, X)) : Nat} =
+        Equal.trans(Nat, Nat.add(cp, Nat.add(1n, X)),
+          Nat.add(Nat.add(cp, 1n), X), Nat.add(1n, Nat.add(cp, X)),
+          Equal.sym(Nat, Nat.add(Nat.add(cp, 1n), X),
+            Nat.add(cp, Nat.add(1n, X)), NatProof.NatPrf.add_assoc(cp, 1n, X)),
+          Equal.trans(Nat, Nat.add(Nat.add(cp, 1n), X),
+            Nat.add(Nat.add(1n, cp), X), Nat.add(1n, Nat.add(cp, X)),
+            Equal.cong(Nat, Nat, z => Nat.add(z, X), Nat.add(cp, 1n),
+              Nat.add(1n, cp), NatProof.NatPrf.add_comm(cp, 1n)),
+            NatProof.NatPrf.add_assoc(1n, cp, X)))
+      +e3 : {Nat.add(1n, Nat.add(cp, X)) == Nat.add(Nat.add(cp, X), 1n) : Nat} =
+        NatProof.NatPrf.add_comm(1n, Nat.add(cp, X))
+      +e4 : {Nat.add(Nat.add(cp, X), 1n) == Nat.add(Nat.mul(2n, cp), 1n) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(z, 1n),
+          Nat.add(cp, X), Nat.mul(2n, cp),
+          Equal.trans(Nat, Nat.add(cp, X), Nat.add(cp, cp), Nat.mul(2n, cp),
+            Equal.cong(Nat, Nat, z => Nat.add(cp, z), X, cp,
+              NatProof.NatPrf.add_zero(cp)),
+            Equal.sym(Nat, Nat.mul(2n, cp), Nat.add(cp, cp), CL.mul2(cp))))
+      Equal.trans(Nat, Nat.sub(Nat.add(cp, Nat.add(1n, X)), 0n),
+        Nat.add(cp, Nat.add(1n, X)),
+        Nat.add(Nat.mul(2n, cp), 1n),
+        e1, Equal.trans(Nat, Nat.add(cp, Nat.add(1n, X)),
+          Nat.add(1n, Nat.add(cp, X)), Nat.add(Nat.mul(2n, cp), 1n),
+          e2, Equal.trans(Nat, Nat.add(1n, Nat.add(cp, X)),
+            Nat.add(Nat.add(cp, X), 1n), Nat.add(Nat.mul(2n, cp), 1n),
+            e3, e4)))
