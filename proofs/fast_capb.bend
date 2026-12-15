@@ -15930,3 +15930,36 @@ def CL.odd_vt(+p: Nat) -> {Nat.sub(Nat.mul(2n, p), 1n) == CL.vt(p) : Nat}:
 # No candidates left to distribute: the class minimum is zero.
 def CL.mx_zero(+zs: +List<Nat>, +j: Nat) -> {CL.mx(zs, 0n, j) == 0n : Nat}:
   {==}
+
+# One less than twice plus the double: the `sub(·,1)` sits on a successor.
+def CL.sub_2p(+p: Nat) ->
+  {Nat.sub(Nat.add(2n, Nat.add(p, p)), 1n) == Nat.add(1n, Nat.add(p, p)) : Nat}:
+  Equal.trans(Nat, Nat.sub(Nat.add(2n, Nat.add(p, p)), 1n),
+    Nat.sub(Nat.add(1n, Nat.add(p, p)), 0n),
+    Nat.add(1n, Nat.add(p, p)),
+    {==}, CL.sub_zero_r(Nat.add(1n, Nat.add(p, p))))
+
+# Twice a successor is two plus the double.
+def CL.mul2_succ(+p: Nat) ->
+  {Nat.mul(2n, 1n+p) == Nat.add(2n, Nat.add(p, p)) : Nat}:
+  Equal.trans(Nat, Nat.mul(2n, 1n+p), Nat.add(1n+p, 1n+p),
+    Nat.add(2n, Nat.add(p, p)), CL.mul2(1n+p), CB.CB.add4(1n, p, 1n, p))
+
+# The class term at the root: one plus the double is twice the successor, less
+# one.
+def CL.add_pp(+pp: Nat) ->
+  {Nat.add(Nat.add(1n, pp), pp) == Nat.sub(Nat.mul(2n, 1n+pp), 1n) : Nat}:
+  Equal.trans(Nat, Nat.add(Nat.add(1n, pp), pp),
+    Nat.add(1n, Nat.add(pp, pp)),
+    Nat.sub(Nat.mul(2n, 1n+pp), 1n),
+    NatProof.NatPrf.add_assoc(1n, pp, pp),
+    Equal.trans(Nat, Nat.add(1n, Nat.add(pp, pp)),
+      Nat.sub(Nat.add(2n, Nat.add(pp, pp)), 1n),
+      Nat.sub(Nat.mul(2n, 1n+pp), 1n),
+      Equal.sym(Nat, Nat.sub(Nat.add(2n, Nat.add(pp, pp)), 1n),
+        Nat.add(1n, Nat.add(pp, pp)), CL.sub_2p(pp)),
+      Equal.sym(Nat, Nat.sub(Nat.mul(2n, 1n+pp), 1n),
+        Nat.sub(Nat.add(2n, Nat.add(pp, pp)), 1n),
+        Equal.cong(Nat, Nat, z => Nat.sub(z, 1n),
+          Nat.mul(2n, 1n+pp), Nat.add(2n, Nat.add(pp, pp)),
+          CL.mul2_succ(pp)))))
