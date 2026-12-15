@@ -14850,3 +14850,13 @@ def CL.add_min(+M: Nat, +a: Nat, +b: Nat) ->
         Nat.add(mp, Nat.min(a, b)),
         Nat.min(Nat.add(mp, a), Nat.add(mp, b)),
         CL.add_min(mp, a, b))
+
+# Below the first level of `r` root classes the level sum is zero.
+def CL.ixlb_M_below_A_r(+k: Nat, +M: Nat, +r: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(1n, r) == True{} : Bool},
+    +hMk: {Nat.is_le(M, Nat.mul(r, k)) == True{} : Bool}) ->
+  {CL.asum(k, M, r, Nat.add(M, 24n), k) == 0n : Nat}:
+  +hk1 : {Nat.is_le(1n, k) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk)
+  CL.asum_zero(k, M, r, Nat.add(M, 24n), k, hMk, hr, hk1)
