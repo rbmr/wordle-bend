@@ -15432,3 +15432,40 @@ def CL.counts_get(+i: Nat, +zs: +List<Nat>, +c: Nat, hc: CL.Counts(zs, c),
             Equal.cong(Nat, Nat, z => CL.vt(z), Nat.add(Nat.add(c, 1n), ip),
               Nat.add(c, 1n+ip),
               NatProof.NatPrf.add_assoc(c, 1n, ip)))
+
+# The length bound after stepping to `c+1`.
+def CL.len_shift_c1(+c: Nat, +tp: Nat, +len: Nat,
+    +hlen: {Nat.is_le(Nat.add(Nat.add(c, 1n+tp), 1n), len) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(Nat.add(1n+c, tp), 1n), len) == True{} : Bool}:
+  +e1 : {Nat.add(c, 1n+tp) == Nat.add(Nat.add(c, 1n), tp) : Nat} =
+    Equal.sym(Nat, Nat.add(Nat.add(c, 1n), tp), Nat.add(c, Nat.add(1n, tp)),
+      NatProof.NatPrf.add_assoc(c, 1n, tp))
+  +e2 : {Nat.add(Nat.add(c, 1n), tp) == Nat.add(Nat.add(1n, c), tp) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, tp), Nat.add(c, 1n), Nat.add(1n, c),
+      NatProof.NatPrf.add_comm(c, 1n))
+  +e : {Nat.add(Nat.add(c, 1n+tp), 1n) == Nat.add(Nat.add(1n+c, tp), 1n) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, 1n),
+      Nat.add(c, 1n+tp), Nat.add(Nat.add(1n, c), tp), Equal.trans(Nat,
+        Nat.add(c, 1n+tp), Nat.add(Nat.add(c, 1n), tp),
+        Nat.add(Nat.add(1n, c), tp), e1, e2))
+  NatProof.Nat.is_le_eq_l(len, Nat.add(Nat.add(c, 1n+tp), 1n),
+    Nat.add(Nat.add(1n+c, tp), 1n), e, hlen)
+
+# The length bound at `c = 1`.
+def CL.len_shift_one(+c: Nat, +tp: Nat, +len: Nat,
+    +hlen: {Nat.is_le(Nat.add(Nat.add(c, 1n+tp), 1n), len) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(Nat.add(1n, tp), 1n), len) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(Nat.add(Nat.add(1n, tp), 1n),
+    Nat.add(Nat.add(c, 1n+tp), 1n), len,
+    NatProof.Nat.is_le_eq_r(Nat.add(Nat.add(1n, tp), 1n),
+      Nat.add(c, Nat.add(Nat.add(1n, tp), 1n)),
+      Nat.add(Nat.add(c, 1n+tp), 1n),
+      Equal.sym(Nat, Nat.add(Nat.add(c, 1n+tp), 1n),
+        Nat.add(c, Nat.add(Nat.add(1n, tp), 1n)),
+        Equal.sym(Nat, Nat.add(c, Nat.add(Nat.add(1n, tp), 1n)),
+          Nat.add(Nat.add(c, 1n+tp), 1n),
+          Equal.sym(Nat, Nat.add(Nat.add(c, 1n+tp), 1n),
+            Nat.add(c, Nat.add(1n+tp, 1n)),
+            NatProof.NatPrf.add_assoc(c, 1n+tp, 1n)))),
+      NatProof.Nat.is_le_add_self_l(c, Nat.add(Nat.add(1n, tp), 1n))),
+    hlen)
