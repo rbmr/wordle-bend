@@ -14131,3 +14131,20 @@ def CL.asum_le_j(+k: Nat, +m: Nat, +j1: Nat, +j2: Nat, +fuel: Nat, +pow: Nat,
         Nat.sub(m, Nat.mul(j2, pow)),
         CL.asum(k, m, j1, f, Nat.mul(pow, k)),
         CL.asum(k, m, j2, f, Nat.mul(pow, k)), hhead, hrec)
+
+# A truncated difference loses at most one when the bound drops by one.
+def CL.sub_pred_add(+M: Nat, +x: Nat) ->
+  {Nat.is_le(Nat.sub(M, x), Nat.add(1n, Nat.sub(M, Nat.add(1n, x)))) == True{}
+   : Bool}:
+  match M:
+    case 0n:
+      NatProof.Nat.is_le_zero_l(Nat.add(1n, Nat.sub(0n, Nat.add(1n, x))))
+    case 1n+mp:
+      match x:
+        case 0n:
+          NatProof.Nat.is_le_eq_r(1n+mp, 1n+mp, Nat.add(1n, Nat.sub(mp, 0n)),
+            Equal.cong(Nat, Nat, z => Nat.add(1n, z), mp, Nat.sub(mp, 0n),
+              Equal.sym(Nat, Nat.sub(mp, 0n), mp, CL.sub_zero_r(mp))),
+            NatProof.Nat.is_le_refl(1n+mp))
+        case 1n+xp:
+          CL.sub_pred_add(mp, xp)
