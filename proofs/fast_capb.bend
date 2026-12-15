@@ -15926,3 +15926,7 @@ def CL.odd_vt(+p: Nat) -> {Nat.sub(Nat.mul(2n, p), 1n) == CL.vt(p) : Nat}:
           e2, Equal.trans(Nat, Nat.add(1n, Nat.add(cp, X)),
             Nat.add(Nat.add(cp, X), 1n), Nat.add(Nat.mul(2n, cp), 1n),
             e3, e4)))
+
+# No candidates left to distribute: the class minimum is zero.
+def CL.mx_zero(+zs: +List<Nat>, +j: Nat) -> {CL.mx(zs, 0n, j) == 0n : Nat}:
+  {==}
