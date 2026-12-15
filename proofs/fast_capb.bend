@@ -16272,3 +16272,29 @@ def CL.sub_add2_gt(+x: Nat, +j: Nat,
     CL.sub_le_a(Nat.add(x, 2n), Nat.add(j, 2n), j, hxj2)
   NatProof.Nat.is_le_eq_r(Nat.sub(Nat.add(x, 2n), j), Nat.sub(Nat.add(j, 2n), j),
     2n, CL.sub_add_self(j, 2n), h2)
+
+# `(x+2) - j <= (x - j) + 2`.
+def CL.sub_add2(+x: Nat, +j: Nat, b: Bool,
+    +eb: {b == Nat.is_le(j, x) : Bool}) ->
+  {Nat.is_le(Nat.sub(Nat.add(x, 2n), j), Nat.add(Nat.sub(x, j), 2n)) == True{}
+   : Bool}:
+  match b:
+    case True{}:
+      +h : {Nat.is_le(j, x) == True{} : Bool} = Equal.sym(Bool, True{}, Nat.is_le(j, x), eb)
+      +e : {Nat.sub(Nat.add(x, 2n), j) == Nat.add(Nat.sub(x, j), 2n) : Nat} =
+        CL.sub_add2_le(x, j, h)
+      NatProof.Nat.is_le_eq_r(Nat.sub(Nat.add(x, 2n), j),
+        Nat.sub(Nat.add(x, 2n), j), Nat.add(Nat.sub(x, j), 2n), e,
+        NatProof.Nat.is_le_refl(Nat.sub(Nat.add(x, 2n), j)))
+    case False{}:
+      +h : {Nat.is_le(j, x) == False{} : Bool} = Equal.sym(Bool, False{}, Nat.is_le(j, x), eb)
+      +hgt : {Nat.is_le(Nat.sub(Nat.add(x, 2n), j), 2n) == True{} : Bool} =
+        CL.sub_add2_gt(x, j, h)
+      +hxj : {Nat.is_le(x, j) == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt(x, j, CL.lt_of_le_false(j, x, h))
+      +hz : {Nat.sub(x, j) == 0n : Nat} = CL.sub_zero(x, j, hxj)
+      NatProof.Nat.is_le_eq_r(Nat.sub(Nat.add(x, 2n), j), 2n,
+        Nat.add(Nat.sub(x, j), 2n),
+        Equal.sym(Nat, Nat.add(Nat.sub(x, j), 2n), Nat.add(0n, 2n),
+          Equal.cong(Nat, Nat, z => Nat.add(z, 2n), Nat.sub(x, j), 0n, hz)),
+        hgt)
