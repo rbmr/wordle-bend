@@ -17401,3 +17401,35 @@ def CL.small_n2(+r: Nat, +k: Nat,
             CL.sub_le_self(3n,
               Nat.sub(3n, B.phase2_capacity_bound(1n+1n, 1n+1n+1n+rp, 1n+kp))),
             hfmin)
+
+# The bucket value is below the model value.
+def CL.bucket_small(+k: Nat, +n: Nat, +r: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(2n, r) == True{} : Bool},
+    +hnk: {Nat.is_le(n, k) == True{} : Bool},
+    +htab: {CL.tlbk(k, CL.vals(k, n), n, 0n) == True{} : Bool},
+    brm: Bool, +ebrm: {brm == Nat.is_le(r, n) : Bool}) ->
+  {Nat.is_le(B.bucket_capacity_bound(n, r, k), CL.fmin(n, r, k)) == True{} : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n:
+      CL.small_n1(r, k,
+        NatProof.Nat.is_le_trans(1n, 2n, r, {==}, hr),
+        NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk))
+    case 1n+1n:
+      CL.small_n2(r, k, hr,
+        NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk))
+    case 1n+1n+1n+np:
+      NatProof.Nat.is_le_trans(B.bucket_capacity_bound(n, r, k),
+        B.tight_capacity_bound(n, r, k), CL.fmin(n, r, k),
+        CL.bucket_le_tight(n, r, k),
+        NatProof.Nat.is_le_eq_l(CL.fmin(n, r, k),
+          Nat.sub(Nat.sub(Nat.mul(3n, n), 1n), Nat.min(r, n)),
+          B.tight_capacity_bound(n, r, k),
+          Equal.sym(Nat, B.tight_capacity_bound(n, r, k),
+            Nat.sub(Nat.sub(Nat.mul(3n, n), 1n), Nat.min(r, n)),
+            CL.tight_unfold(k, n, r, hk, hr, hnk)),
+          CL.tight_le_fmin(k, n, r, hk, hr,
+            NatProof.Nat.is_le_add_l(0n, np, 3n, NatProof.Nat.is_le_zero_l(np)),
+            hnk, htab, brm, ebrm)))
