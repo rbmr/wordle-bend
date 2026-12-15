@@ -16244,3 +16244,31 @@ def CL.add4_swap(+a: Nat, +b: Nat) ->
           Equal.sym(Nat, Nat.add(Nat.add(a, a), Nat.add(b, b)),
             Nat.add(a, Nat.add(a, Nat.add(b, b))),
             NatProof.NatPrf.add_assoc(a, a, Nat.add(b, b)))))))
+
+# `(x+2) - j = (x - j) + 2` while `j <= x`.
+def CL.sub_add2_le(+x: Nat, +j: Nat,
+    +h: {Nat.is_le(j, x) == True{} : Bool}) ->
+  {Nat.sub(Nat.add(x, 2n), j) == Nat.add(Nat.sub(x, j), 2n) : Nat}:
+  Equal.trans(Nat, Nat.sub(Nat.add(x, 2n), j), Nat.sub(Nat.add(2n, x), j),
+    Nat.add(Nat.sub(x, j), 2n),
+    Equal.cong(Nat, Nat, z => Nat.sub(z, j), Nat.add(x, 2n), Nat.add(2n, x),
+      NatProof.NatPrf.add_comm(x, 2n)),
+    Equal.trans(Nat, Nat.sub(Nat.add(2n, x), j), Nat.add(2n, Nat.sub(x, j)),
+      Nat.add(Nat.sub(x, j), 2n),
+      Equal.sym(Nat, Nat.add(2n, Nat.sub(x, j)), Nat.sub(Nat.add(2n, x), j),
+        CL.add_sub_swap(x, j, 2n, h)),
+      NatProof.NatPrf.add_comm(2n, Nat.sub(x, j))))
+
+# `(x+2) - j <= 2` once `x < j`.
+def CL.sub_add2_gt(+x: Nat, +j: Nat,
+    +h: {Nat.is_le(j, x) == False{} : Bool}) ->
+  {Nat.is_le(Nat.sub(Nat.add(x, 2n), j), 2n) == True{} : Bool}:
+  +hxj : {Nat.is_le(x, j) == True{} : Bool} =
+    NatProof.Nat.is_le_of_lt(x, j, CL.lt_of_le_false(j, x, h))
+  +hxj2 : {Nat.is_le(Nat.add(x, 2n), Nat.add(j, 2n)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_r(x, j, 2n, hxj)
+  +h2 : {Nat.is_le(Nat.sub(Nat.add(x, 2n), j), Nat.sub(Nat.add(j, 2n), j))
+          == True{} : Bool} =
+    CL.sub_le_a(Nat.add(x, 2n), Nat.add(j, 2n), j, hxj2)
+  NatProof.Nat.is_le_eq_r(Nat.sub(Nat.add(x, 2n), j), Nat.sub(Nat.add(j, 2n), j),
+    2n, CL.sub_add_self(j, 2n), h2)
