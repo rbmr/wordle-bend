@@ -15150,3 +15150,56 @@ def CL.mx_idx(+k: Nat, +mp: Nat, +rp: Nat) ->
     Equal.cong(Nat, Nat,
       z => CL.mx(CL.vals(k, 1n+mp), Nat.sub(mp, 0n), z),
       rp, Nat.sub(rp, 0n), Equal.sym(Nat, Nat.sub(rp, 0n), rp, CL.sub_zero_r(rp))))
+
+# The sharp level bound is below `M` plus the one-class node entry.
+def CL.base_lb_r(+k: Nat, +M: Nat, +r: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr1: {Nat.is_le(1n, r) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r),
+             Nat.add(M, CL.base(CL.vals(k, M), M, k))) == True{} : Bool}:
+  match M:
+    case 0n:
+      NatProof.Nat.is_le_zero_l(CL.base(CL.vals(k, 0n), 0n, k))
+    case 1n+mp:
+      +AMM : Nat = CL.asum(k, 1n+mp, r, Nat.add(1n+mp, 24n), k)
+      +A1 : Nat = CL.asum(k, 1n+mp, 1n, Nat.add(1n+mp, 24n), k)
+      +hA : {Nat.is_le(AMM, A1) == True{} : Bool} =
+        CL.asum_le_j(k, 1n+mp, r, 1n, Nat.add(1n+mp, 24n), k, hr1)
+      +hX1a : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, 1n+mp), AMM), r),
+                       Nat.sub(Nat.add(Nat.mul(2n, 1n+mp), A1), r)) == True{}
+               : Bool} =
+        CL.sub_le_a(Nat.add(Nat.mul(2n, 1n+mp), AMM),
+          Nat.add(Nat.mul(2n, 1n+mp), A1), r,
+          NatProof.Nat.is_le_add_l(AMM, A1, Nat.mul(2n, 1n+mp), hA))
+      +hX1b : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, 1n+mp), A1), r),
+                        Nat.sub(Nat.add(Nat.mul(2n, 1n+mp), A1), 1n)) == True{}
+               : Bool} =
+        CL.sub_le_l(Nat.add(Nat.mul(2n, 1n+mp), A1), 1n, r, hr1)
+      +hh : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, 1n+mp), A1), 1n),
+                       CL.fmin(1n+mp, k, k)) == True{} : Bool} =
+        CL.ixlb_M(k, 1n+mp, hk)
+      +hbase : {Nat.is_le(CL.fmin(1n+mp, k, k),
+                        Nat.add(1n+mp, CL.base(CL.vals(k, 1n+mp), 1n+mp, k)))
+                 == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(
+          Nat.add(1n+mp, CL.base(CL.vals(k, 1n+mp), 1n+mp, k)),
+          Nat.min(CL.base(CL.vals(k, 1n+mp), 1n+mp, k),
+            Nat.add(1n+mp, CL.base(CL.vals(k, 1n+mp), 1n+mp, k))),
+          CL.fmin(1n+mp, k, k),
+          Equal.sym(Nat, CL.fmin(1n+mp, k, k),
+            Nat.min(CL.base(CL.vals(k, 1n+mp), 1n+mp, k),
+              Nat.add(1n+mp, CL.base(CL.vals(k, 1n+mp), 1n+mp, k))), {==}),
+          CL.min_le_r(CL.base(CL.vals(k, 1n+mp), 1n+mp, k),
+            Nat.add(1n+mp, CL.base(CL.vals(k, 1n+mp), 1n+mp, k))))
+      NatProof.Nat.is_le_trans(
+        Nat.sub(Nat.add(Nat.mul(2n, 1n+mp), AMM), r),
+        Nat.sub(Nat.add(Nat.mul(2n, 1n+mp), A1), 1n),
+        Nat.add(1n+mp, CL.base(CL.vals(k, 1n+mp), 1n+mp, k)),
+        NatProof.Nat.is_le_trans(
+          Nat.sub(Nat.add(Nat.mul(2n, 1n+mp), AMM), r),
+          Nat.sub(Nat.add(Nat.mul(2n, 1n+mp), A1), r),
+          Nat.sub(Nat.add(Nat.mul(2n, 1n+mp), A1), 1n), hX1a, hX1b),
+        NatProof.Nat.is_le_trans(
+          Nat.sub(Nat.add(Nat.mul(2n, 1n+mp), A1), 1n),
+          CL.fmin(1n+mp, k, k),
+          Nat.add(1n+mp, CL.base(CL.vals(k, 1n+mp), 1n+mp, k)), hh, hbase))
