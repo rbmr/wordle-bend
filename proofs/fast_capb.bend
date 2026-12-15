@@ -15137,3 +15137,16 @@ def CL.ixlb_M_omx_below_r(+k: Nat, +M: Nat, +r: Nat,
     Nat.add(M, Nat.sub(M, 1n)),
     Nat.add(M, CL.omx(CL.vals(k, M), M, r)),
     hla, homxa)
+# The class minimum at the table index is the one at the count itself.
+def CL.mx_idx(+k: Nat, +mp: Nat, +rp: Nat) ->
+  {CL.mx(CL.vals(k, 1n+mp), mp, rp)
+   == CL.mx(CL.vals(k, 1n+mp), Nat.sub(1n+mp, 1n), Nat.sub(1n+rp, 1n)) : Nat}:
+  Equal.trans(Nat,
+    CL.mx(CL.vals(k, 1n+mp), mp, rp),
+    CL.mx(CL.vals(k, 1n+mp), Nat.sub(mp, 0n), rp),
+    CL.mx(CL.vals(k, 1n+mp), Nat.sub(mp, 0n), Nat.sub(rp, 0n)),
+    Equal.cong(Nat, Nat, z => CL.mx(CL.vals(k, 1n+mp), z, rp),
+      mp, Nat.sub(mp, 0n), Equal.sym(Nat, Nat.sub(mp, 0n), mp, CL.sub_zero_r(mp))),
+    Equal.cong(Nat, Nat,
+      z => CL.mx(CL.vals(k, 1n+mp), Nat.sub(mp, 0n), z),
+      rp, Nat.sub(rp, 0n), Equal.sym(Nat, Nat.sub(rp, 0n), rp, CL.sub_zero_r(rp))))
