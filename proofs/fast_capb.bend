@@ -12837,3 +12837,99 @@ def CL.bucket_2m(+k: Nat, +m: Nat, +r: Nat,
               Nat.add(Nat.mul(2n, rk), Nat.add(Nat.add(cap3, cap3), 2n)),
               NatProof.NatPrf.add_assoc(Nat.mul(2n, rk), Nat.add(cap3, cap3),
                 2n)))))))
+# The right side of the fourth-level bound plus one.
+def CL.fill4_right(+k: Nat, +m: Nat, +r: Nat,
+    +hm1: {m == Nat.add(Nat.mul(r, k),
+              Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n))
+            : Nat},
+    +hq: {Nat.sub(m, Nat.mul(r, k))
+          == Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n)
+          : Nat}) ->
+  {Nat.add(Nat.add(Nat.mul(2n, m), Nat.sub(m, Nat.mul(r, k))), 1n)
+   == Nat.add(Nat.add(Nat.mul(2n, Nat.mul(r, k)),
+        Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)),
+          Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)),
+            Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n))))), 4n)
+   : Nat}:
+  +cap3 : Nat = Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n))
+  +rk : Nat = Nat.mul(r, k)
+  +Z : Nat = Nat.add(Nat.mul(2n, rk), Nat.add(cap3, cap3))
+  +T : Nat = Nat.add(Nat.add(Nat.mul(2n, rk),
+    Nat.add(cap3, Nat.add(cap3, cap3))), 4n)
+  +s1 : {Nat.add(Z, Nat.add(cap3, 2n)) == Nat.add(Nat.add(Z, cap3), 2n) : Nat} =
+    Equal.sym(Nat, Nat.add(Nat.add(Z, cap3), 2n), Nat.add(Z, Nat.add(cap3, 2n)),
+      NatProof.NatPrf.add_assoc(Z, cap3, 2n))
+  +s2 : {Nat.add(Z, Nat.add(2n, cap3)) == Nat.add(Z, Nat.add(cap3, 2n)) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(Z, z), Nat.add(2n, cap3),
+      Nat.add(cap3, 2n), NatProof.NatPrf.add_comm(2n, cap3))
+  +s3 : {Nat.add(Nat.add(Z, 2n), cap3) == Nat.add(Z, Nat.add(2n, cap3)) : Nat} =
+    NatProof.NatPrf.add_assoc(Z, 2n, cap3)
+  +s4 : {Nat.add(Nat.add(Z, 2n), cap3) == Nat.add(Nat.add(Z, cap3), 2n) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.add(Z, 2n), cap3), Nat.add(Z, Nat.add(2n, cap3)),
+      Nat.add(Nat.add(Z, cap3), 2n), s3, Equal.trans(Nat, Nat.add(Z, Nat.add(2n, cap3)),
+        Nat.add(Z, Nat.add(cap3, 2n)), Nat.add(Nat.add(Z, cap3), 2n), s2, s1))
+  +s5 : {Nat.add(Z, cap3) == Nat.add(Nat.mul(2n, rk),
+            Nat.add(cap3, Nat.add(cap3, cap3))) : Nat} =
+    Equal.trans(Nat, Nat.add(Z, cap3),
+      Nat.add(Nat.mul(2n, rk), Nat.add(Nat.add(cap3, cap3), cap3)),
+      Nat.add(Nat.mul(2n, rk), Nat.add(cap3, Nat.add(cap3, cap3))),
+      NatProof.NatPrf.add_assoc(Nat.mul(2n, rk), Nat.add(cap3, cap3), cap3),
+      Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(2n, rk), z),
+        Nat.add(Nat.add(cap3, cap3), cap3),
+        Nat.add(cap3, Nat.add(cap3, cap3)),
+        NatProof.NatPrf.add_comm(Nat.add(cap3, cap3), cap3)))
+  Equal.trans(Nat,
+    Nat.add(Nat.add(Nat.mul(2n, m), Nat.sub(m, rk)), 1n),
+    Nat.add(Nat.mul(2n, m), Nat.add(Nat.sub(m, rk), 1n)),
+    T,
+    NatProof.NatPrf.add_assoc(Nat.mul(2n, m), Nat.sub(m, rk), 1n),
+    Equal.trans(Nat,
+      Nat.add(Nat.mul(2n, m), Nat.add(Nat.sub(m, rk), 1n)),
+      Nat.add(Nat.mul(2n, m), Nat.add(Nat.add(cap3, 1n), 1n)),
+      T,
+      Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(2n, m), z),
+        Nat.add(Nat.sub(m, rk), 1n), Nat.add(Nat.add(cap3, 1n), 1n),
+        Equal.cong(Nat, Nat, z => Nat.add(z, 1n), Nat.sub(m, rk),
+          Nat.add(cap3, 1n), hq)),
+      Equal.trans(Nat,
+        Nat.add(Nat.mul(2n, m), Nat.add(Nat.add(cap3, 1n), 1n)),
+        Nat.add(Nat.mul(2n, m), Nat.add(cap3, 2n)),
+        T,
+        Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(2n, m), z),
+          Nat.add(Nat.add(cap3, 1n), 1n), Nat.add(cap3, 2n),
+          NatProof.NatPrf.add_assoc(cap3, 1n, 1n)),
+        Equal.trans(Nat,
+          Nat.add(Nat.mul(2n, m), Nat.add(cap3, 2n)),
+          Nat.add(Nat.add(Nat.mul(2n, m), cap3), 2n),
+          T,
+          Equal.sym(Nat, Nat.add(Nat.add(Nat.mul(2n, m), cap3), 2n),
+            Nat.add(Nat.mul(2n, m), Nat.add(cap3, 2n)),
+            NatProof.NatPrf.add_assoc(Nat.mul(2n, m), cap3, 2n)),
+          Equal.trans(Nat,
+            Nat.add(Nat.add(Nat.mul(2n, m), cap3), 2n),
+            Nat.add(Nat.add(Nat.add(Z, 2n), cap3), 2n),
+            T,
+            Equal.cong(Nat, Nat, z => Nat.add(z, 2n),
+              Nat.add(Nat.mul(2n, m), cap3), Nat.add(Nat.add(Z, 2n), cap3),
+              Equal.cong(Nat, Nat, z => Nat.add(z, cap3), Nat.mul(2n, m),
+                Nat.add(Z, 2n), CL.bucket_2m(k, m, r, hm1))),
+            Equal.trans(Nat,
+              Nat.add(Nat.add(Nat.add(Z, 2n), cap3), 2n),
+              Nat.add(Nat.add(Nat.add(Z, cap3), 2n), 2n),
+              T,
+              Equal.cong(Nat, Nat, z => Nat.add(z, 2n), Nat.add(Nat.add(Z, 2n), cap3),
+                Nat.add(Nat.add(Z, cap3), 2n), s4),
+              Equal.trans(Nat,
+                Nat.add(Nat.add(Nat.add(Z, cap3), 2n), 2n),
+                Nat.add(Nat.add(Z, cap3), Nat.add(2n, 2n)),
+                T,
+                NatProof.NatPrf.add_assoc(Nat.add(Z, cap3), 2n, 2n),
+                Equal.trans(Nat,
+                  Nat.add(Nat.add(Z, cap3), Nat.add(2n, 2n)),
+                  Nat.add(Nat.add(Z, cap3), 4n),
+                  T,
+                  Equal.cong(Nat, Nat, z => Nat.add(Nat.add(Z, cap3), z),
+                    Nat.add(2n, 2n), 4n, {==}),
+                  Equal.cong(Nat, Nat, z => Nat.add(z, 4n), Nat.add(Z, cap3),
+                    Nat.add(Nat.mul(2n, rk), Nat.add(cap3, Nat.add(cap3, cap3))),
+                    s5)))))))))
