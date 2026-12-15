@@ -14109,3 +14109,25 @@ def CL.ixlb_term_r(+k: Nat, +M: Nat, +p: Nat, +q: Nat, +r: Nat,
       Nat.add(M, Nat.add(S1, S2)),
       Nat.add(M, Nat.add(CL.ix(p, xs), CL.mx(xs, q, Nat.sub(r, 1n)))),
       hterm, hMIM))
+
+# A level sum falls as its class count grows.
+def CL.asum_le_j(+k: Nat, +m: Nat, +j1: Nat, +j2: Nat, +fuel: Nat, +pow: Nat,
+    +h: {Nat.is_le(j2, j1) == True{} : Bool}) ->
+  {Nat.is_le(CL.asum(k, m, j1, fuel, pow),
+             CL.asum(k, m, j2, fuel, pow)) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n+f:
+      +hhead : {Nat.is_le(Nat.sub(m, Nat.mul(j1, pow)),
+                          Nat.sub(m, Nat.mul(j2, pow))) == True{} : Bool} =
+        CL.sub_le_l(m, Nat.mul(j2, pow), Nat.mul(j1, pow),
+          CB.CB.is_le_mul_l(j2, j1, pow, h))
+      +hrec : {Nat.is_le(CL.asum(k, m, j1, f, Nat.mul(pow, k)),
+                         CL.asum(k, m, j2, f, Nat.mul(pow, k))) == True{}
+               : Bool} =
+        CL.asum_le_j(k, m, j1, j2, f, Nat.mul(pow, k), h)
+      CB.CB.is_le_add(Nat.sub(m, Nat.mul(j1, pow)),
+        Nat.sub(m, Nat.mul(j2, pow)),
+        CL.asum(k, m, j1, f, Nat.mul(pow, k)),
+        CL.asum(k, m, j2, f, Nat.mul(pow, k)), hhead, hrec)
