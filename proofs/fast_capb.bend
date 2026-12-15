@@ -17219,3 +17219,75 @@ def CL.bnat_min_eq(+a: Nat, +b: Nat) ->
       Equal.trans(Nat, Nat.sub(1n+ap, Nat.sub(ap, bp)),
         Nat.add(1n, Nat.sub(ap, Nat.sub(ap, bp))),
         Nat.add(1n, Nat.min(ap, bp)), e1, e2)
+
+# The tight capacity value unfolds below the class count.
+def CL.tight_unfold(+k: Nat, +n: Nat, +r: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(2n, r) == True{} : Bool},
+    +hnk: {Nat.is_le(n, k) == True{} : Bool}) ->
+  {B.tight_capacity_bound(n, r, k)
+   == Nat.sub(Nat.sub(Nat.mul(3n, n), 1n), Nat.min(r, n)) : Nat}:
+  match k:
+    case 0n:
+      Empty.absurd(
+        {B.tight_capacity_bound(n, r, 0n)
+         == Nat.sub(Nat.sub(Nat.mul(3n, n), 1n), Nat.min(r, n)) : Nat},
+        Logic.Proof.false_ne_true(hk))
+    case 1n:
+      Empty.absurd(
+        {B.tight_capacity_bound(n, r, 1n)
+         == Nat.sub(Nat.sub(Nat.mul(3n, n), 1n), Nat.min(r, n)) : Nat},
+        Logic.Proof.false_ne_true(hk))
+    case 1n+1n+mk:
+      match n:
+        case 0n:
+          {==}
+        case 1n:
+          match r:
+            case 0n:
+              Empty.absurd(
+                {B.tight_capacity_bound(1n, 0n, k)
+                 == Nat.sub(Nat.sub(Nat.mul(3n, 1n), 1n), Nat.min(0n, 1n)) : Nat},
+                Logic.Proof.false_ne_true(hr))
+            case 1n:
+              {==}
+            case 1n+1n+rp:
+              {==}
+        case 1n+1n:
+          match r:
+            case 0n:
+              Empty.absurd(
+                {B.tight_capacity_bound(1n+1n, 0n, k)
+                 == Nat.sub(Nat.sub(Nat.mul(3n, 1n+1n), 1n), Nat.min(0n, 1n+1n)) : Nat},
+                Logic.Proof.false_ne_true(hr))
+            case 1n:
+              Empty.absurd(
+                {B.tight_capacity_bound(1n+1n, 1n, k)
+                 == Nat.sub(Nat.sub(Nat.mul(3n, 1n+1n), 1n), Nat.min(1n, 1n+1n)) : Nat},
+                Logic.Proof.false_ne_true(hr))
+            case 1n+1n:
+              {==}
+            case 1n+1n+1n+rp:
+              {==}
+        case 1n+1n+1n+np:
+          match r:
+            case 0n:
+              Empty.absurd(
+                {B.tight_capacity_bound(n, 0n, k)
+                 == Nat.sub(Nat.sub(Nat.mul(3n, n), 1n), Nat.min(0n, n)) : Nat},
+                Logic.Proof.false_ne_true(hr))
+            case 1n:
+              Empty.absurd(
+                {B.tight_capacity_bound(n, 1n, k)
+                 == Nat.sub(Nat.sub(Nat.mul(3n, n), 1n), Nat.min(1n, n)) : Nat},
+                Logic.Proof.false_ne_true(hr))
+            case 1n+1n+rp:
+              +e : {True{} == Nat.is_le(n, k) : Bool} =
+                Equal.sym(Bool, Nat.is_le(n, k), True{}, hnk)
+              %e : {B.tight_tail(n, 1n+1n+rp, k, _)
+                    == Nat.sub(Nat.sub(Nat.mul(3n, n), 1n),
+                         Nat.min(1n+1n+rp, n)) : Nat}
+              Equal.cong(Nat, Nat,
+                z => Nat.sub(Nat.sub(Nat.mul(3n, n), 1n), z),
+                B.nat_min(1n+1n+rp, n), Nat.min(1n+1n+rp, n),
+                CL.bnat_min_eq(1n+1n+rp, n))
