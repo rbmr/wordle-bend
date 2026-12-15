@@ -14838,3 +14838,15 @@ def CL.ixlb_omx_r(+k: Nat, +M: Nat, +r: Nat,
     Nat.add(M, X), Nat.add(M, CL.omx(xs, M, r)), hH, hAdd)
 
 # `((t + 1) + B2) - 1 = t + B2`.
+
+# Adding a constant commutes with the minimum.
+def CL.add_min(+M: Nat, +a: Nat, +b: Nat) ->
+  {Nat.add(M, Nat.min(a, b)) == Nat.min(Nat.add(M, a), Nat.add(M, b)) : Nat}:
+  match M:
+    case 0n:
+      {==}
+    case 1n+mp:
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+        Nat.add(mp, Nat.min(a, b)),
+        Nat.min(Nat.add(mp, a), Nat.add(mp, b)),
+        CL.add_min(mp, a, b))
