@@ -14481,3 +14481,40 @@ def CL.sub_add_both(+x: Nat, +y: Nat, +j: Nat) ->
             NatProof.Nat.is_le_add_l(Nat.sub(y, Nat.add(1n, jq)),
               Nat.sub(y, jq), Nat.sub(xp, jq), h1),
             ih)
+
+# `sub(M,1) + sub(B,j) <= M + sub(Q,j)` once `B <= 1+Q`.
+def CL.mx_arith_r(+M: Nat, +B: Nat, +Q: Nat, +j: Nat,
+    +hBM: {Nat.is_le(B, Nat.add(1n, Q)) == True{} : Bool},
+    +hM1: {Nat.is_le(1n, M) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(Nat.sub(M, 1n), Nat.sub(B, j)),
+             Nat.add(M, Nat.sub(Q, j))) == True{} : Bool}:
+  +s1 : {Nat.is_le(Nat.sub(B, j), Nat.sub(Nat.add(1n, Q), j)) == True{} : Bool} =
+    CL.sub_le_a(B, Nat.add(1n, Q), j, hBM)
+  +s2 : {Nat.is_le(Nat.sub(Nat.add(1n, Q), j), Nat.add(1n, Nat.sub(Q, j)))
+          == True{} : Bool} =
+    CL.sub_succ_le(Q, j)
+  +h1 : {Nat.is_le(Nat.sub(B, j), Nat.add(1n, Nat.sub(Q, j))) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.sub(B, j), Nat.sub(Nat.add(1n, Q), j),
+      Nat.add(1n, Nat.sub(Q, j)), s1, s2)
+  +h2 : {Nat.is_le(Nat.add(Nat.sub(M, 1n), Nat.sub(B, j)),
+             Nat.add(Nat.sub(M, 1n), Nat.add(1n, Nat.sub(Q, j)))) == True{}
+         : Bool} =
+    NatProof.Nat.is_le_add_l(Nat.sub(B, j), Nat.add(1n, Nat.sub(Q, j)),
+      Nat.sub(M, 1n), h1)
+  +h3 : {Nat.add(Nat.sub(M, 1n), Nat.add(1n, Nat.sub(Q, j)))
+         == Nat.add(M, Nat.sub(Q, j)) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.sub(M, 1n), Nat.add(1n, Nat.sub(Q, j))),
+      Nat.add(Nat.add(Nat.sub(M, 1n), 1n), Nat.sub(Q, j)),
+      Nat.add(M, Nat.sub(Q, j)),
+      Equal.sym(Nat, Nat.add(Nat.add(Nat.sub(M, 1n), 1n), Nat.sub(Q, j)),
+        Nat.add(Nat.sub(M, 1n), Nat.add(1n, Nat.sub(Q, j))),
+        NatProof.NatPrf.add_assoc(Nat.sub(M, 1n), 1n, Nat.sub(Q, j))),
+      Equal.cong(Nat, Nat, z => Nat.add(z, Nat.sub(Q, j)),
+        Nat.add(Nat.sub(M, 1n), 1n), M,
+        Equal.trans(Nat, Nat.add(Nat.sub(M, 1n), 1n),
+          Nat.add(1n, Nat.sub(M, 1n)), M,
+          NatProof.NatPrf.add_comm(Nat.sub(M, 1n), 1n),
+          CL.one_add_pred(M, hM1))))
+  NatProof.Nat.is_le_eq_r(Nat.add(Nat.sub(M, 1n), Nat.sub(B, j)),
+    Nat.add(Nat.sub(M, 1n), Nat.add(1n, Nat.sub(Q, j))),
+    Nat.add(M, Nat.sub(Q, j)), h3, h2)
