@@ -14348,3 +14348,39 @@ def CL.sub_pred_mul(+M: Nat, +r: Nat, +pow: Nat,
                 Nat.sub(Nat.sub(mp, 0n), Nat.mul(Nat.sub(rp, 0n), pow)), h5),
               NatProof.Nat.is_le_refl(
                 Nat.add(1n, Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow))))))
+
+# The level sum drops by at most one level's worth when both the count and the
+# class count drop by one.
+def CL.asum_diff_r(+k: Nat, +M: Nat, +r: Nat, +fuel: Nat, +pow: Nat,
+    +hr: {Nat.is_le(1n, r) == True{} : Bool},
+    +hM1: {Nat.is_le(1n, M) == True{} : Bool}) ->
+  {Nat.is_le(CL.asum(k, M, r, fuel, pow),
+             Nat.add(fuel, CL.asum(k, Nat.sub(M, 1n), Nat.sub(r, 1n), fuel, pow)))
+   == True{} : Bool}:
+  match fuel:
+    case 0n:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n+f:
+      +h1 : {Nat.is_le(Nat.sub(M, Nat.mul(r, pow)),
+                 Nat.add(1n, Nat.sub(Nat.sub(M, 1n), Nat.mul(Nat.sub(r, 1n), pow))))
+             == True{} : Bool} =
+        CL.sub_pred_mul(M, r, pow, hr)
+      +ih : {Nat.is_le(CL.asum(k, M, r, f, Nat.mul(pow, k)),
+                 Nat.add(f, CL.asum(k, Nat.sub(M, 1n), Nat.sub(r, 1n), f,
+                   Nat.mul(pow, k)))) == True{} : Bool} =
+        CL.asum_diff_r(k, M, r, f, Nat.mul(pow, k), hr, hM1)
+      NatProof.Nat.is_le_eq_r(
+        Nat.add(Nat.sub(M, Nat.mul(r, pow)),
+          CL.asum(k, M, r, f, Nat.mul(pow, k))),
+        Nat.add(Nat.add(1n, Nat.sub(Nat.sub(M, 1n), Nat.mul(Nat.sub(r, 1n), pow))),
+          Nat.add(f, CL.asum(k, Nat.sub(M, 1n), Nat.sub(r, 1n), f, Nat.mul(pow, k)))),
+        Nat.add(Nat.add(1n, f),
+          Nat.add(Nat.sub(Nat.sub(M, 1n), Nat.mul(Nat.sub(r, 1n), pow)),
+            CL.asum(k, Nat.sub(M, 1n), Nat.sub(r, 1n), f, Nat.mul(pow, k)))),
+        CB.CB.add4(1n, Nat.sub(Nat.sub(M, 1n), Nat.mul(Nat.sub(r, 1n), pow)), f,
+          CL.asum(k, Nat.sub(M, 1n), Nat.sub(r, 1n), f, Nat.mul(pow, k))),
+        CB.CB.is_le_add(Nat.sub(M, Nat.mul(r, pow)),
+          Nat.add(1n, Nat.sub(Nat.sub(M, 1n), Nat.mul(Nat.sub(r, 1n), pow))),
+          CL.asum(k, M, r, f, Nat.mul(pow, k)),
+          Nat.add(f, CL.asum(k, Nat.sub(M, 1n), Nat.sub(r, 1n), f, Nat.mul(pow, k))),
+          h1, ih))
