@@ -15375,3 +15375,20 @@ def CL.ixlb_M_r(+k: Nat, +M: Nat, +r: Nat,
                   Nat.add(M, CL.base(CL.vals(k, M), M, k)),
                   Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r,
                     Nat.add(M, 24n), k)), r), h1, hb))
+
+# The value of the class table at an index below the root class count: zero at
+# the empty index and odd afterwards.
+def CL.vt(+c: Nat) -> Nat:
+  match c:
+    case 0n:
+      0n
+    case 1n+cp:
+      Nat.add(Nat.mul(2n, cp), 1n)
+
+# A table prefix whose entries are `CL.vt` starting at `c`.
+def CL.Counts(+zs: +List<Nat>, +c: Nat) -> Type:
+  match zs:
+    case Nil{}:
+      Unit
+    case Con{h, t}:
+      {h == CL.vt(c) : Nat} & CL.Counts(t, Nat.add(c, 1n))
