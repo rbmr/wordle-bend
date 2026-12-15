@@ -12600,3 +12600,26 @@ def CL.cost3_add_r(+k: Nat, +r: Nat,
       Nat.add(Nat.add(r, Nat.add(Y, Y)), r),
       Nat.add(Nat.add(r, Y), Nat.add(r, Y)), Nat.mul(2n, Nat.mul(r, k)),
       e2, e3))
+
+# Addition is cancellative on the right.
+def CL.add_cancel_r(+a: Nat, +b: Nat, +c: Nat,
+    +h: {Nat.add(a, c) == Nat.add(b, c) : Nat}) ->
+  {a == b : Nat}:
+  +s1 : {a == Nat.sub(Nat.add(a, c), c) : Nat} =
+    Equal.sym(Nat, Nat.sub(Nat.add(a, c), c), a,
+      Equal.trans(Nat, Nat.sub(Nat.add(a, c), c),
+        Nat.sub(Nat.add(c, a), c), a,
+        Equal.cong(Nat, Nat, z => Nat.sub(z, c),
+          Nat.add(a, c), Nat.add(c, a), NatProof.NatPrf.add_comm(a, c)),
+        CL.sub_add_self(c, a)))
+  +s2 : {Nat.sub(Nat.add(a, c), c) == Nat.sub(Nat.add(b, c), c) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.sub(z, c), Nat.add(a, c), Nat.add(b, c), h)
+  +s3 : {Nat.sub(Nat.add(b, c), c) == b : Nat} =
+    Equal.trans(Nat, Nat.sub(Nat.add(b, c), c),
+      Nat.sub(Nat.add(c, b), c), b,
+      Equal.cong(Nat, Nat, z => Nat.sub(z, c),
+        Nat.add(b, c), Nat.add(c, b), NatProof.NatPrf.add_comm(b, c)),
+      CL.sub_add_self(c, b))
+  Equal.trans(Nat, a, Nat.sub(Nat.add(a, c), c), b, s1,
+    Equal.trans(Nat, Nat.sub(Nat.add(a, c), c),
+      Nat.sub(Nat.add(b, c), c), b, s2, s3))
