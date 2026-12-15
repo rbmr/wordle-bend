@@ -15537,3 +15537,31 @@ def CL.nf0(+cp: Nat) ->
             Nat.add(cq, 1n), Nat.add(1n, cq), NatProof.NatPrf.add_comm(cq, 1n)))
       Equal.cong(Nat, Nat, z => Nat.add(1n, z),
         Nat.add(cq, Nat.add(1n, W)), Nat.add(1n+cq, W), e)
+
+# The one-class walk just reads the table at `t + c`.
+def CL.sm_one(+t: Nat, +c: Nat, +zs: +List<Nat>) ->
+  {CL.sm(zs, t, 1n, c) == CL.ix(Nat.add(t, c), zs) : Nat}:
+  match t:
+    case 0n:
+      {==}
+    case 1n+tp:
+      +ih : {CL.sm(zs, tp, 1n, Nat.add(1n, c))
+             == CL.ix(Nat.add(tp, Nat.add(1n, c)), zs) : Nat} =
+        CL.sm_one(tp, Nat.add(1n, c), zs)
+      Equal.trans(Nat, CL.sm(zs, 1n+tp, 1n, c),
+        CL.sm(zs, tp, 1n, Nat.add(1n, c)),
+        CL.ix(Nat.add(1n+tp, c), zs),
+        Equal.cong(Nat, Nat, z => CL.sm(zs, tp, 1n, z),
+          Nat.add(c, 1n), Nat.add(1n, c), NatProof.NatPrf.add_comm(c, 1n)),
+        Equal.trans(Nat, CL.sm(zs, tp, 1n, Nat.add(1n, c)),
+          CL.ix(Nat.add(tp, Nat.add(1n, c)), zs),
+          CL.ix(Nat.add(1n+tp, c), zs),
+          ih,
+          Equal.cong(Nat, Nat, z => CL.ix(z, zs),
+            Nat.add(tp, Nat.add(1n, c)), Nat.add(1n+tp, c),
+            Equal.trans(Nat, Nat.add(tp, Nat.add(1n, c)),
+              Nat.add(Nat.add(tp, 1n), c), Nat.add(Nat.add(1n, tp), c),
+              Equal.sym(Nat, Nat.add(Nat.add(tp, 1n), c),
+                Nat.add(tp, Nat.add(1n, c)), NatProof.NatPrf.add_assoc(tp, 1n, c)),
+              Equal.cong(Nat, Nat, z => Nat.add(z, c),
+                Nat.add(tp, 1n), Nat.add(1n, tp), NatProof.NatPrf.add_comm(tp, 1n))))))
