@@ -16130,3 +16130,42 @@ def CL.one_succ(+pp: Nat) ->
   Equal.sym(Nat, Nat.add(2n, pp), Nat.add(1n, Nat.add(1n, pp)),
     Equal.sym(Nat, Nat.add(1n, Nat.add(1n, pp)), Nat.add(Nat.add(1n, 1n), pp),
       NatProof.NatPrf.add_assoc(1n, 1n, pp)))
+
+# The class minimum at `p` candidates below `k` classes is at most `p-1`.
+def CL.mx_lb(+k: Nat, +p: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hp1: {Nat.is_le(1n, p) == True{} : Bool},
+    +hpk: {Nat.is_le(p, k) == True{} : Bool}) ->
+  {Nat.is_le(CL.mx(CL.vals(k, p), Nat.sub(p, 1n), Nat.sub(k, 1n)),
+             Nat.sub(p, 1n)) == True{} : Bool}:
+  match p:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(CL.mx(CL.vals(k, 0n), Nat.sub(0n, 1n), Nat.sub(k, 1n)), Nat.sub(0n, 1n))
+         == True{} : Bool}, Logic.Proof.false_ne_true(hp1))
+    case 1n:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n+1n+pp:
+      +hc : {CL.CountsB(CL.vals(k, 1n+1n+pp), 0n) == True{} : Bool} = CL.counts_vals(k, 1n+1n+pp, hk, hpk)
+      +hh : {Nat.is_le(Nat.add(1n+pp, 1n), Nat.add(2n, pp)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.add(1n+pp, 1n), Nat.add(1n, Nat.add(pp, 1n)),
+          Nat.add(2n, pp),
+          Equal.cong(Nat, Nat, z => Nat.add(1n, z), Nat.add(pp, 1n), Nat.add(1n, pp),
+            NatProof.NatPrf.add_comm(pp, 1n)),
+          NatProof.Nat.is_le_refl(Nat.add(1n+pp, 1n)))
+      +hlen : {Nat.is_le(Nat.add(Nat.add(0n, 1n+pp), 1n), List.length(&2, Nat, CL.vals(k, 1n+1n+pp))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.add(1n+pp, 1n), Nat.add(2n, pp),
+          List.length(&2, Nat, CL.vals(k, 1n+1n+pp)),
+          Equal.sym(Nat, List.length(&2, Nat, CL.vals(k, 1n+1n+pp)), Nat.add(2n, pp),
+            CL.len_vals(k, 1n+1n+pp)),
+          hh)
+      +hj : {Nat.is_le(Nat.add(1n+pp, Nat.min(0n, 1n)), Nat.sub(k, 1n)) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(Nat.sub(k, 1n), 1n+pp, Nat.add(1n+pp, 0n),
+          Equal.sym(Nat, Nat.add(1n+pp, 0n), 1n+pp, NatProof.NatPrf.add_zero(1n+pp)),
+          CL.le_sub_of_add_le(1n, 1n+pp, k, hpk))
+      +hsm : {Nat.is_le(CL.sm(CL.vals(k, 1n+1n+pp), 1n+pp, Nat.sub(k, 1n), 0n),
+                 Nat.add(1n+pp, Nat.sub(0n, Nat.min(0n, 1n)))) == True{} : Bool} =
+        CL.sm_le_vt(1n+pp, Nat.sub(k, 1n), 0n, CL.vals(k, 1n+1n+pp), hc, hlen, hj)
+      NatProof.Nat.is_le_eq_r(CL.sm(CL.vals(k, 1n+1n+pp), 1n+pp, Nat.sub(k, 1n), 0n),
+        Nat.add(1n+pp, 0n), 1n+pp,
+        NatProof.NatPrf.add_zero(1n+pp), hsm)
