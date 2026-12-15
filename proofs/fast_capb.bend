@@ -15509,3 +15509,11 @@ def CL.sub_mul2(+c: Nat) ->
           Equal.trans(Nat, Nat.add(Nat.add(1n, c), Z),
             Nat.add(1n, Nat.add(c, Z)),
             Nat.add(1n, Nat.mul(2n, c)), e4, e5)))))
+
+# An index below `ct` is below the list once `ct+1` is.
+def CL.len_of_le(+i: Nat, +ct: Nat, +len: Nat,
+    +hlen: {Nat.is_le(Nat.add(ct, 1n), len) == True{} : Bool},
+    +h: {Nat.is_le(i, ct) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(i, 1n), len) == True{} : Bool}:
+  NatProof.Nat.is_le_trans(Nat.add(i, 1n), Nat.add(ct, 1n), len,
+    NatProof.Nat.is_le_add_r(i, ct, 1n, h), hlen)
