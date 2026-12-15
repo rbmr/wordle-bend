@@ -15599,3 +15599,54 @@ def CL.nf1(+cp: Nat) ->
     Equal.cong(Nat, Nat, z => Nat.sub(Nat.mul(2n, 1n+cp), z),
       Nat.min(1n+cp, 1n), 1n, CL.min_one(cp)),
     CL.sub_mul2(cp))
+
+# A table prefix whose entries are `CL.vt` starting at `c`, as a Bool so its
+# proof is reusable data.
+def CL.CountsB(+zs: +List<Nat>, +c: Nat) -> Bool:
+  match zs:
+    case Nil{}:
+      True{}
+    case Con{h, t}:
+      Bool.and(Nat.is_eq(h, CL.vt(c)), CL.CountsB(t, Nat.add(c, 1n)))
+
+# A counted prefix reads back its value, within the list.
+def CL.countsB_get(+i: Nat, +zs: +List<Nat>, +c: Nat,
+    +hc: {CL.CountsB(zs, c) == True{} : Bool},
+    +hl: {Nat.is_le(Nat.add(i, 1n), List.length(&2, Nat, zs)) == True{} : Bool}) ->
+  {CL.ix(i, zs) == CL.vt(Nat.add(c, i)) : Nat}:
+  match i:
+    case 0n:
+      match zs:
+        case Nil{}:
+          Empty.absurd({CL.ix(0n, Nil{}) == CL.vt(Nat.add(c, 0n)) : Nat},
+            Logic.Proof.false_ne_true(hl))
+        case Con{h, t}:
+          +h1 : {Nat.is_eq(h, CL.vt(c)) == True{} : Bool} =
+            Logic.Proof.and_true_l(Nat.is_eq(h, CL.vt(c)), CL.CountsB(t, Nat.add(c, 1n)), hc)
+          +h2 : {h == CL.vt(c) : Nat} = NatProof.NatPrf.is_eq_true(h, CL.vt(c), h1)
+          Equal.trans(Nat, h, CL.vt(c), CL.vt(Nat.add(c, 0n)), h2,
+            Equal.cong(Nat, Nat, z => CL.vt(z), c, Nat.add(c, 0n),
+              Equal.sym(Nat, Nat.add(c, 0n), c, NatProof.NatPrf.add_zero(c))))
+    case 1n+ip:
+      match zs:
+        case Nil{}:
+          Empty.absurd({CL.ix(1n+ip, Nil{}) == CL.vt(Nat.add(c, 1n+ip)) : Nat},
+            Logic.Proof.false_ne_true(hl))
+        case Con{h, t}:
+          +h1 : {CL.CountsB(t, Nat.add(c, 1n)) == True{} : Bool} =
+            Logic.Proof.and_true_r(Nat.is_eq(h, CL.vt(c)),
+              CL.CountsB(t, Nat.add(c, 1n)), hc)
+          +hl2 : {Nat.is_le(Nat.add(ip, 1n), List.length(&2, Nat, t)) == True{}
+                  : Bool} =
+            NatProof.Nat.is_le_succ_inv(Nat.add(ip, 1n), List.length(&2, Nat, t),
+              NatProof.Nat.is_le_eq_l(Nat.add(1n, List.length(&2, Nat, t)),
+                Nat.add(1n, Nat.add(ip, 1n)), Nat.add(1n+ip, 1n),
+                Equal.sym(Nat, Nat.add(1n, Nat.add(ip, 1n)), Nat.add(1n+ip, 1n),
+                  NatProof.NatPrf.add_assoc(1n, ip, 1n)),
+                hl))
+          Equal.trans(Nat, CL.ix(ip, t), CL.vt(Nat.add(Nat.add(c, 1n), ip)),
+            CL.vt(Nat.add(c, 1n+ip)),
+            CL.countsB_get(ip, t, Nat.add(c, 1n), h1, hl2),
+            Equal.cong(Nat, Nat, z => CL.vt(z), Nat.add(Nat.add(c, 1n), ip),
+              Nat.add(c, 1n+ip),
+              NatProof.NatPrf.add_assoc(c, 1n, ip)))
