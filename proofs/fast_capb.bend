@@ -17172,3 +17172,9 @@ def CL.tight_le_fmin(+k: Nat, +n: Nat, +r: Nat,
       CL.min_ge(CL.base(CL.vals(k, n), n, r),
         Nat.add(n, CL.base(CL.vals(k, n), n, k)),
         Nat.sub(Nat.sub(Nat.mul(3n, n), 1n), m), hbase_r, hbk)
+
+# The bucket value is at most its tight component.
+def CL.bucket_le_tight(+n: Nat, +r: Nat, +k: Nat) ->
+  {Nat.is_le(B.bucket_capacity_bound(n, r, k), B.tight_capacity_bound(n, r, k))
+   == True{} : Bool}:
+  CT.CT.nat_min_le_l(B.tight_capacity_bound(n, r, k), B.phase2_capacity_bound(n, r, k))
