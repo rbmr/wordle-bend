@@ -17291,3 +17291,113 @@ def CL.tight_unfold(+k: Nat, +n: Nat, +r: Nat,
                 z => Nat.sub(Nat.sub(Nat.mul(3n, n), 1n), z),
                 B.nat_min(1n+1n+rp, n), Nat.min(1n+1n+rp, n),
                 CL.bnat_min_eq(1n+1n+rp, n))
+
+# The bucket value is below the model value at one candidate.
+def CL.small_n1(+r: Nat, +k: Nat,
+    +hr1: {Nat.is_le(1n, r) == True{} : Bool},
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool}) ->
+  {Nat.is_le(B.bucket_capacity_bound(1n, r, k), CL.fmin(1n, r, k)) == True{} : Bool}:
+  match r k:
+    case 0n _:
+      Empty.absurd(
+        {Nat.is_le(B.bucket_capacity_bound(1n, 0n, k), CL.fmin(1n, 0n, k))
+         == True{} : Bool},
+        Logic.Proof.false_ne_true(hr1))
+    case 1n+rp 0n:
+      Empty.absurd(
+        {Nat.is_le(B.bucket_capacity_bound(1n, 1n+rp, 0n), CL.fmin(1n, 1n+rp, 0n))
+         == True{} : Bool},
+        Logic.Proof.false_ne_true(hk1))
+    case 1n+rp 1n+kp:
+      NatProof.Nat.is_le_eq_r(B.bucket_capacity_bound(1n, 1n+rp, 1n+kp),
+        1n, CL.fmin(1n, 1n+rp, 1n+kp), {==},
+        CL.sub_le_self(1n, Nat.sub(1n, B.phase2_capacity_bound(1n, 1n+rp, 1n+kp))))
+
+# The bucket value is below the model value at two candidates.
+def CL.small_n2(+r: Nat, +k: Nat,
+    +hr: {Nat.is_le(2n, r) == True{} : Bool},
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool}) ->
+  {Nat.is_le(B.bucket_capacity_bound(1n+1n, r, k), CL.fmin(1n+1n, r, k))
+   == True{} : Bool}:
+  match r:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(B.bucket_capacity_bound(1n+1n, 0n, k), CL.fmin(1n+1n, 0n, k))
+         == True{} : Bool},
+        Logic.Proof.false_ne_true(hr))
+    case 1n:
+      Empty.absurd(
+        {Nat.is_le(B.bucket_capacity_bound(1n+1n, 1n, k), CL.fmin(1n+1n, 1n, k))
+         == True{} : Bool},
+        Logic.Proof.false_ne_true(hr))
+    case 1n+1n:
+      match k:
+        case 0n:
+          Empty.absurd(
+            {Nat.is_le(B.bucket_capacity_bound(1n+1n, 1n+1n, 0n),
+               CL.fmin(1n+1n, 1n+1n, 0n)) == True{} : Bool},
+            Logic.Proof.false_ne_true(hk1))
+        case 1n+kp:
+          +xs : +List<Nat> = CL.vals(1n+kp, 1n+1n)
+          +hbr : {Nat.is_le(3n, CL.base(xs, 1n+1n, 1n+1n)) == True{} : Bool} =
+            CL.min_ge(Nat.add(1n+1n, CL.mx(xs, 1n, 1n)),
+              Nat.add(1n+1n, CL.omx(xs, 1n+1n, 1n+1n)), 3n,
+              NatProof.Nat.is_le_add_l(1n, CL.mx(xs, 1n, 1n), 2n, {==}),
+              NatProof.Nat.is_le_add_l(1n, CL.omx(xs, 1n+1n, 1n+1n), 2n, {==}))
+          +hbk : {Nat.is_le(2n, CL.base(xs, 1n+1n, 1n+kp)) == True{} : Bool} =
+            CL.min_ge(Nat.add(1n+1n, CL.mx(xs, 1n, kp)),
+              Nat.add(1n+1n, CL.omx(xs, 1n+1n, 1n+kp)), 2n,
+              NatProof.Nat.is_le_add_l(0n, CL.mx(xs, 1n, kp), 2n,
+                NatProof.Nat.is_le_zero_l(CL.mx(xs, 1n, kp))),
+              NatProof.Nat.is_le_add_l(0n, CL.omx(xs, 1n+1n, 1n+kp), 2n,
+                NatProof.Nat.is_le_zero_l(CL.omx(xs, 1n+1n, 1n+kp))))
+          +hbk2 : {Nat.is_le(3n, Nat.add(1n+1n, CL.base(xs, 1n+1n, 1n+kp)))
+                   == True{} : Bool} =
+            NatProof.Nat.is_le_trans(3n, 1n+1n+1n+1n,
+              Nat.add(1n+1n, CL.base(xs, 1n+1n, 1n+kp)), {==},
+              NatProof.Nat.is_le_add_l(1n+1n, CL.base(xs, 1n+1n, 1n+kp), 1n+1n,
+                hbk))
+          +hfmin : {Nat.is_le(3n, CL.fmin(1n+1n, 1n+1n, 1n+kp)) == True{} : Bool} =
+            CL.min_ge(CL.base(xs, 1n+1n, 1n+1n),
+              Nat.add(1n+1n, CL.base(xs, 1n+1n, 1n+kp)), 3n, hbr, hbk2)
+          NatProof.Nat.is_le_trans(B.bucket_capacity_bound(1n+1n, 1n+1n, 1n+kp),
+            3n, CL.fmin(1n+1n, 1n+1n, 1n+kp),
+            CL.sub_le_self(3n,
+              Nat.sub(3n, B.phase2_capacity_bound(1n+1n, 1n+1n, 1n+kp))),
+            hfmin)
+    case 1n+1n+1n+rp:
+      match k:
+        case 0n:
+          Empty.absurd(
+            {Nat.is_le(B.bucket_capacity_bound(1n+1n, 1n+1n+1n+rp, 0n),
+               CL.fmin(1n+1n, 1n+1n+1n+rp, 0n)) == True{} : Bool},
+            Logic.Proof.false_ne_true(hk1))
+        case 1n+kp:
+          +xs : +List<Nat> = CL.vals(1n+kp, 1n+1n)
+          +hbr : {Nat.is_le(3n, CL.base(xs, 1n+1n, 1n+1n+1n+rp)) == True{} : Bool} =
+            CL.min_ge(Nat.add(1n+1n, CL.mx(xs, 1n, 1n+1n+rp)),
+              Nat.add(1n+1n, CL.omx(xs, 1n+1n, 1n+1n+1n+rp)), 3n,
+              NatProof.Nat.is_le_add_l(1n, CL.mx(xs, 1n, 1n+1n+rp), 2n, {==}),
+              NatProof.Nat.is_le_add_l(1n, CL.omx(xs, 1n+1n, 1n+1n+1n+rp), 2n, {==}))
+          +hbk : {Nat.is_le(2n, CL.base(xs, 1n+1n, 1n+kp)) == True{} : Bool} =
+            CL.min_ge(Nat.add(1n+1n, CL.mx(xs, 1n, kp)),
+              Nat.add(1n+1n, CL.omx(xs, 1n+1n, 1n+kp)), 2n,
+              NatProof.Nat.is_le_add_l(0n, CL.mx(xs, 1n, kp), 2n,
+                NatProof.Nat.is_le_zero_l(CL.mx(xs, 1n, kp))),
+              NatProof.Nat.is_le_add_l(0n, CL.omx(xs, 1n+1n, 1n+kp), 2n,
+                NatProof.Nat.is_le_zero_l(CL.omx(xs, 1n+1n, 1n+kp))))
+          +hbk2 : {Nat.is_le(3n, Nat.add(1n+1n, CL.base(xs, 1n+1n, 1n+kp)))
+                   == True{} : Bool} =
+            NatProof.Nat.is_le_trans(3n, 1n+1n+1n+1n,
+              Nat.add(1n+1n, CL.base(xs, 1n+1n, 1n+kp)), {==},
+              NatProof.Nat.is_le_add_l(1n+1n, CL.base(xs, 1n+1n, 1n+kp), 1n+1n,
+                hbk))
+          +hfmin : {Nat.is_le(3n, CL.fmin(1n+1n, 1n+1n+1n+rp, 1n+kp)) == True{} : Bool} =
+            CL.min_ge(CL.base(xs, 1n+1n, 1n+1n+1n+rp),
+              Nat.add(1n+1n, CL.base(xs, 1n+1n, 1n+kp)), 3n, hbr, hbk2)
+          NatProof.Nat.is_le_trans(
+            B.bucket_capacity_bound(1n+1n, 1n+1n+1n+rp, 1n+kp),
+            3n, CL.fmin(1n+1n, 1n+1n+1n+rp, 1n+kp),
+            CL.sub_le_self(3n,
+              Nat.sub(3n, B.phase2_capacity_bound(1n+1n, 1n+1n+1n+rp, 1n+kp))),
+            hfmin)
