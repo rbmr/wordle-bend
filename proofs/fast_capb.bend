@@ -14905,3 +14905,61 @@ def CL.ixlb_M_below_lin_r(+k: Nat, +M: Nat, +r: Nat,
       Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r),
       Nat.sub(Nat.mul(2n, M), r), e1),
     h2)
+
+# Below the first level the inside-guess class minimum is at least `M-1`.
+def CL.ixlb_M_mx_below_r(+k: Nat, +M: Nat, +r: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(2n, r) == True{} : Bool},
+    +hM2: {Nat.is_le(2n, M) == True{} : Bool},
+    +htab: {CL.tlbk(k, CL.vals(k, M), M, 0n) == True{} : Bool},
+    +hMk: {Nat.is_le(M, Nat.mul(r, k)) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r),
+             Nat.add(M, CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n))))
+   == True{} : Bool}:
+  +hr1 : {Nat.is_le(1n, r) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, r, {==}, hr)
+  +hla : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r),
+            Nat.add(M, Nat.sub(M, 1n))) == True{} : Bool} =
+    CL.ixlb_M_below_lin_r(k, M, r, hk, hr1, hMk)
+  +hM1 : {Nat.is_le(1n, M) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, M, {==}, hM2)
+  +ht : {Nat.is_le(1n, Nat.sub(M, 1n)) == True{} : Bool} =
+    CL.one_le_pred(M, hM2)
+  +hj : {Nat.is_le(1n, Nat.sub(r, 1n)) == True{} : Bool} =
+    CL.one_le_pred(r, hr)
+  +hlt0 : {Nat.is_lt(Nat.add(Nat.sub(M, 1n), 0n), M) == True{} : Bool} =
+    CB.CB.lt_eq_l(M, Nat.sub(M, 1n), Nat.add(Nat.sub(M, 1n), 0n),
+      Equal.sym(Nat, Nat.add(Nat.sub(M, 1n), 0n), Nat.sub(M, 1n),
+        NatProof.NatPrf.add_zero(Nat.sub(M, 1n))),
+      CL.pred_lt(M, hM1))
+  +hsm : {Nat.is_le(Nat.add(Nat.sub(M, 1n), 0n),
+             CL.sm(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n), 0n))
+           == True{} : Bool} =
+    CL.sm_ge_n(k, M, Nat.sub(M, 1n), Nat.sub(r, 1n), 0n, htab, hlt0, hj)
+  +hsm2 : {Nat.is_le(Nat.sub(M, 1n),
+             CL.sm(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n), 0n))
+           == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(
+      CL.sm(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n), 0n),
+      Nat.add(Nat.sub(M, 1n), 0n), Nat.sub(M, 1n),
+      NatProof.NatPrf.add_zero(Nat.sub(M, 1n)), hsm)
+  +hmx : {Nat.is_le(Nat.sub(M, 1n),
+             CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)))
+           == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(Nat.sub(M, 1n),
+      CL.sm(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n), 0n),
+      CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)),
+      Equal.sym(Nat, CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)),
+        CL.sm(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n), 0n),
+        CL.mx_sm(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n), ht)),
+      hsm2)
+  +hmxa : {Nat.is_le(Nat.add(M, Nat.sub(M, 1n)),
+              Nat.add(M, CL.mx(CL.vals(k, M), Nat.sub(M, 1n),
+                Nat.sub(r, 1n)))) == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(Nat.sub(M, 1n),
+      CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)), M, hmx)
+  NatProof.Nat.is_le_trans(
+    Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r),
+    Nat.add(M, Nat.sub(M, 1n)),
+    Nat.add(M, CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n))),
+    hla, hmxa)
