@@ -12535,3 +12535,68 @@ def CL.fill4_value(+k: Nat, +m: Nat, +r: Nat,
     hval, Equal.trans(Nat, Nat.add(cost4, Nat.mul(rem4, 4n)),
       Nat.add(cost4, 4n),
       Nat.add(Nat.add(cost3, Nat.mul(cap3, 3n)), 4n), hcv, hc4))
+
+# The third-level running cost plus one more root class is exactly `2*r*k`.
+def CL.cost3_add_r(+k: Nat, +r: Nat,
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool}) ->
+  {Nat.add(Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), 2n)), r)
+   == Nat.mul(2n, Nat.mul(r, k)) : Nat}:
+  +X : Nat = Nat.sub(k, 1n)
+  +Y : Nat = Nat.mul(r, X)
+  +e1 : {Nat.add(Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, X), 2n)), r)
+         == Nat.add(Nat.add(r, Nat.add(Y, Y)), r) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, r),
+      Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, X), 2n)),
+      Nat.add(r, Nat.add(Y, Y)),
+      Equal.trans(Nat,
+        Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, X), 2n)),
+        Nat.add(r, Nat.mul(Nat.mul(r, X), 2n)),
+        Nat.add(r, Nat.add(Y, Y)),
+        Equal.cong(Nat, Nat, z => Nat.add(z, Nat.mul(Nat.mul(r, X), 2n)),
+          Nat.mul(r, 1n), r, CB.CB.mul_one(r)),
+        Equal.cong(Nat, Nat, z => Nat.add(r, z),
+          Nat.mul(Nat.mul(r, X), 2n), Nat.add(Y, Y),
+          Equal.trans(Nat, Nat.mul(Y, 2n), Nat.mul(2n, Y), Nat.add(Y, Y),
+            CB.CB.mul_comm(Y, 2n), CL.mul2(Y)))))
+  +e2 : {Nat.add(Nat.add(r, Nat.add(Y, Y)), r)
+         == Nat.add(Nat.add(r, Y), Nat.add(r, Y)) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.add(r, Nat.add(Y, Y)), r),
+      Nat.add(Nat.add(Nat.add(r, Y), Y), r),
+      Nat.add(Nat.add(r, Y), Nat.add(r, Y)),
+      Equal.cong(Nat, Nat, z => Nat.add(z, r),
+        Nat.add(r, Nat.add(Y, Y)), Nat.add(Nat.add(r, Y), Y),
+        CL.add_rotate(r, Y, Y)),
+      Equal.trans(Nat, Nat.add(Nat.add(Nat.add(r, Y), Y), r),
+        Nat.add(Nat.add(r, Y), Nat.add(Y, r)),
+        Nat.add(Nat.add(r, Y), Nat.add(r, Y)),
+        NatProof.NatPrf.add_assoc(Nat.add(r, Y), Y, r),
+        Equal.cong(Nat, Nat, z => Nat.add(Nat.add(r, Y), z),
+          Nat.add(Y, r), Nat.add(r, Y),
+          NatProof.NatPrf.add_comm(Y, r))))
+  +e3 : {Nat.add(Nat.add(r, Y), Nat.add(r, Y))
+         == Nat.mul(2n, Nat.mul(r, k)) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.add(r, Y), Nat.add(r, Y)),
+      Nat.add(Nat.mul(r, k), Nat.mul(r, k)),
+      Nat.mul(2n, Nat.mul(r, k)),
+      Equal.cong(Nat, Nat, z => Nat.add(z, z),
+        Nat.add(r, Y), Nat.mul(r, k),
+        Equal.trans(Nat, Nat.add(r, Y),
+          Nat.add(Nat.mul(r, 1n), Nat.mul(r, X)), Nat.mul(r, k),
+          Equal.cong(Nat, Nat, z => Nat.add(z, Nat.mul(r, X)),
+            r, Nat.mul(r, 1n), Equal.sym(Nat, Nat.mul(r, 1n), r, CB.CB.mul_one(r))),
+          Equal.trans(Nat, Nat.add(Nat.mul(r, 1n), Nat.mul(r, X)),
+            Nat.mul(r, Nat.add(1n, X)), Nat.mul(r, k),
+            Equal.sym(Nat, Nat.mul(r, Nat.add(1n, X)),
+              Nat.add(Nat.mul(r, 1n), Nat.mul(r, X)),
+              CB.CB.mul_add(r, 1n, X)),
+            Equal.cong(Nat, Nat, z => Nat.mul(r, z), Nat.add(1n, X), k,
+              CL.one_add_pred(k, hk1))))),
+      Equal.sym(Nat, Nat.mul(2n, Nat.mul(r, k)),
+        Nat.add(Nat.mul(r, k), Nat.mul(r, k)), CL.mul2(Nat.mul(r, k))))
+  Equal.trans(Nat,
+    Nat.add(Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, X), 2n)), r),
+    Nat.add(Nat.add(r, Nat.add(Y, Y)), r),
+    Nat.mul(2n, Nat.mul(r, k)), e1, Equal.trans(Nat,
+      Nat.add(Nat.add(r, Nat.add(Y, Y)), r),
+      Nat.add(Nat.add(r, Y), Nat.add(r, Y)), Nat.mul(2n, Nat.mul(r, k)),
+      e2, e3))
