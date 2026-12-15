@@ -16211,3 +16211,36 @@ def CL.sm_j_eq(+tp: Nat, +j: Nat,
       NatProof.NatPrf.add_comm(tp, 1n),
       CL.le_succ_of_lt(tp, j, CL.lt_of_le_false(j, tp, hle))),
     hj)
+
+# `(a+b)+(a+b) = (a+a)+(b+b)`.
+def CL.add4_swap(+a: Nat, +b: Nat) ->
+  {Nat.add(Nat.add(a, b), Nat.add(a, b))
+   == Nat.add(Nat.add(a, a), Nat.add(b, b)) : Nat}:
+  Equal.trans(Nat,
+    Nat.add(Nat.add(a, b), Nat.add(a, b)),
+    Nat.add(a, Nat.add(b, Nat.add(a, b))),
+    Nat.add(Nat.add(a, a), Nat.add(b, b)),
+    NatProof.NatPrf.add_assoc(a, b, Nat.add(a, b)),
+    Equal.trans(Nat,
+      Nat.add(a, Nat.add(b, Nat.add(a, b))),
+      Nat.add(a, Nat.add(Nat.add(b, a), b)),
+      Nat.add(Nat.add(a, a), Nat.add(b, b)),
+      Equal.cong(Nat, Nat, z => Nat.add(a, z), Nat.add(b, Nat.add(a, b)),
+        Nat.add(Nat.add(b, a), b),
+        Equal.sym(Nat, Nat.add(Nat.add(b, a), b), Nat.add(b, Nat.add(a, b)),
+          NatProof.NatPrf.add_assoc(b, a, b))),
+      Equal.trans(Nat,
+        Nat.add(a, Nat.add(Nat.add(b, a), b)),
+        Nat.add(a, Nat.add(Nat.add(a, b), b)),
+        Nat.add(Nat.add(a, a), Nat.add(b, b)),
+        Equal.cong(Nat, Nat, z => Nat.add(a, Nat.add(z, b)),
+          Nat.add(b, a), Nat.add(a, b), NatProof.NatPrf.add_comm(b, a)),
+        Equal.trans(Nat,
+          Nat.add(a, Nat.add(Nat.add(a, b), b)),
+          Nat.add(a, Nat.add(a, Nat.add(b, b))),
+          Nat.add(Nat.add(a, a), Nat.add(b, b)),
+          Equal.cong(Nat, Nat, z => Nat.add(a, z), Nat.add(Nat.add(a, b), b),
+            Nat.add(a, Nat.add(b, b)), NatProof.NatPrf.add_assoc(a, b, b)),
+          Equal.sym(Nat, Nat.add(Nat.add(a, a), Nat.add(b, b)),
+            Nat.add(a, Nat.add(a, Nat.add(b, b))),
+            NatProof.NatPrf.add_assoc(a, a, Nat.add(b, b)))))))
