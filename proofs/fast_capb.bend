@@ -13471,3 +13471,187 @@ def CL.fill_bound_r(+k: Nat, +M: Nat, +r: Nat,
       +hm4 : {M == Nat.add(Nat.mul(r, s3), 1n) : Nat} =
         CoverList.Cover.is_le_antisym(M, Nat.add(Nat.mul(r, s3), 1n), hMle, h2)
       CL.fill_le_lin_r(k, M, r, hk, hr, hm4, le, e, nx, enx, nx2, enx2, b2, eb2)
+
+def CL.forest_bound_lvl_r(+M: Nat, +k: Nat, +r: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(1n, r) == True{} : Bool},
+    le1: Bool, +e1: {le1 == Nat.is_le(M, r) : Bool},
+    leth: Bool, +eth: {leth == Nat.is_le(M, Nat.add(Nat.mul(r,
+             Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)) : Bool},
+    le: Bool, +e: {le == Nat.is_le(M, r) : Bool},
+    nx: Bool, +enx: {nx == Nat.is_le(Nat.sub(M, r),
+              Nat.mul(r, Nat.sub(k, 1n))) : Bool},
+    nx2: Bool, +enx2: {nx2 == Nat.is_le(Nat.sub(Nat.sub(M, r),
+              Nat.mul(r, Nat.sub(k, 1n))), Nat.mul(Nat.mul(r, Nat.sub(k, 1n)),
+              Nat.sub(k, 1n))) : Bool},
+    b3: Bool, +eb3: {b3 == Nat.is_le(M, Nat.add(Nat.mul(r, k),
+              Nat.mul(r, Nat.mul(Nat.sub(k, 1n), Nat.sub(k, 1n))))) : Bool},
+    b2: Bool, +eb2: {b2 == Nat.is_le(M, Nat.mul(r, k)) : Bool}) ->
+  {Nat.is_le(B.forest_bound(M, r, k),
+             Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)))
+   == True{} : Bool}:
+  match M:
+    case 0n:
+      NatProof.Nat.is_le_zero_l(CL.asum(k, 0n, r, Nat.add(0n, 24n), k))
+    case 1n+mp:
+      match r:
+        case 0n:
+          Empty.absurd(
+            {Nat.is_le(B.forest_bound(1n+mp, 0n, k),
+               Nat.add(Nat.mul(2n, 1n+mp),
+                 CL.asum(k, 1n+mp, 0n, Nat.add(1n+mp, 24n), k))) == True{}
+             : Bool},
+            Logic.Proof.false_ne_true(hr))
+        case 1n+rp:
+          match le1:
+            case True{}:
+            +x0 : Nat = B.forest_bound_b(1n+mp, r, k, Nat.is_le(1n+mp, r),
+              Nat.is_le(1n+mp, Nat.add(Nat.mul(r,
+                Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)))
+              +ex : {x0 == 1n+mp : Nat} =
+                Equal.trans(Nat, x0,
+                  B.forest_bound_b(1n+mp, r, k, True{}, leth),
+                  1n+mp,
+                  Equal.trans(Nat, x0,
+                    B.forest_bound_b(1n+mp, r, k, Nat.is_le(1n+mp, r), leth),
+                    B.forest_bound_b(1n+mp, r, k, True{}, leth),
+                    Equal.cong(Bool, Nat,
+                      z => B.forest_bound_b(1n+mp, r, k,
+                        Nat.is_le(1n+mp, r), z),
+                      Nat.is_le(1n+mp, Nat.add(Nat.mul(r,
+                        Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+                      leth, Equal.sym(Bool, leth, Nat.is_le(1n+mp,
+                        Nat.add(Nat.mul(r,
+                          Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)), eth)),
+                    Equal.cong(Bool, Nat,
+                      z => B.forest_bound_b(1n+mp, r, k, z, leth),
+                      Nat.is_le(1n+mp, r), True{},
+                      Equal.trans(Bool, Nat.is_le(1n+mp, r), le1, True{},
+                        Equal.sym(Bool, le1, Nat.is_le(1n+mp, r), e1), {==}))),
+                  {==})
+              +h1 : {Nat.is_le(1n+mp, Nat.mul(2n, 1n+mp)) == True{} : Bool} =
+                NatProof.Nat.is_le_eq_r(1n+mp, Nat.add(1n+mp, 1n+mp),
+                  Nat.mul(2n, 1n+mp),
+                  Equal.sym(Nat, Nat.mul(2n, 1n+mp),
+                    Nat.add(1n+mp, 1n+mp), KU.KU.two_mul_eq_add(1n+mp)),
+                  NatProof.Nat.is_le_add_self_l(1n+mp, 1n+mp))
+              NatProof.Nat.is_le_eq_l(
+                Nat.add(Nat.mul(2n, 1n+mp), CL.asum(k, 1n+mp, r, Nat.add(1n+mp, 24n), k)), 1n+mp,
+                B.forest_bound(1n+mp, r, k),
+                Equal.sym(Nat, B.forest_bound(1n+mp, r, k), 1n+mp, ex),
+                NatProof.Nat.is_le_trans(1n+mp, Nat.mul(2n, 1n+mp),
+                  Nat.add(Nat.mul(2n, 1n+mp), CL.asum(k, 1n+mp, r, Nat.add(1n+mp, 24n), k)), h1,
+                  CB.CB.is_le_add_self_r(Nat.mul(2n, 1n+mp),
+                    CL.asum(k, 1n+mp, r, Nat.add(1n+mp, 24n), k))))
+            case False{}:
+              match leth:
+                case True{}:
+            +x0 : Nat = B.forest_bound_b(1n+mp, r, k, Nat.is_le(1n+mp, r),
+              Nat.is_le(1n+mp, Nat.add(Nat.mul(r,
+                Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)))
+                  +ex : {x0 == B.all_candidates_fill(1n+mp, r, k) : Nat} =
+                    Equal.trans(Nat, x0,
+                      B.forest_bound_b(1n+mp, r, k, False{}, True{}),
+                      B.all_candidates_fill(1n+mp, r, k),
+                      Equal.trans(Nat, x0,
+                        B.forest_bound_b(1n+mp, r, k, Nat.is_le(1n+mp, r),
+                          True{}),
+                        B.forest_bound_b(1n+mp, r, k, False{}, True{}),
+                        Equal.cong(Bool, Nat,
+                          z => B.forest_bound_b(1n+mp, r, k,
+                            Nat.is_le(1n+mp, r), z),
+                          Nat.is_le(1n+mp, Nat.add(Nat.mul(r,
+                            Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+                          True{},
+                          Equal.trans(Bool,
+                            Nat.is_le(1n+mp, Nat.add(Nat.mul(r,
+                              Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+                            leth, True{},
+                            Equal.sym(Bool, leth, Nat.is_le(1n+mp,
+                              Nat.add(Nat.mul(r,
+                                Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+                              eth), {==})),
+                        Equal.cong(Bool, Nat,
+                          z => B.forest_bound_b(1n+mp, r, k, z, True{}),
+                          Nat.is_le(1n+mp, r), False{},
+                          Equal.trans(Bool, Nat.is_le(1n+mp, r), le1, False{},
+                            Equal.sym(Bool, le1, Nat.is_le(1n+mp, r), e1),
+                            {==}))),
+                      {==})
+                  +hM : {Nat.is_le(1n+mp, Nat.add(Nat.mul(r,
+                            Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)) == True{}
+                         : Bool} =
+                    Equal.sym(Bool, True{},
+                      Nat.is_le(1n+mp, Nat.add(Nat.mul(r,
+                        Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)), eth)
+                  NatProof.Nat.is_le_eq_l(
+                    Nat.add(Nat.mul(2n, 1n+mp), CL.asum(k, 1n+mp, r, Nat.add(1n+mp, 24n), k)),
+                    B.all_candidates_fill(1n+mp, r, k),
+                    B.forest_bound(1n+mp, r, k),
+                    Equal.sym(Nat, B.forest_bound(1n+mp, r, k),
+                      B.all_candidates_fill(1n+mp, r, k), ex),
+                    CL.fill_bound_r(k, 1n+mp, r, hk, hr, hM, le, e, nx, enx, nx2,
+                      enx2, b3, eb3, b2, eb2))
+                case False{}:
+                  +x0 : Nat = B.forest_bound_b(1n+mp, r, k, Nat.is_le(1n+mp, r),
+                    Nat.is_le(1n+mp, Nat.add(Nat.mul(r,
+                      Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)))
+                  +hi : Nat = B.nat_min(r, 1n+mp)
+                  +b0 : Nat = B.forest_g(1n+mp, r, k, 0n)
+                  +bh : Nat = B.forest_g(1n+mp, r, k, hi)
+                  +best : Nat = B.nat_min(b0, bh)
+                  +cap : Nat = Nat.mul(r, Nat.mul(k, k))
+                  +coeff : Nat = Nat.sub(k, 1n)
+                  +kink : Nat = Nat.div(Nat.sub(cap, 1n+mp), coeff)
+                  +fk : Nat = B.forest_kinks(24n, 1n+mp, r, k, hi, k, best,
+                    Nat.is_le(1n+mp, Nat.sub(cap, Nat.mul(coeff, hi))),
+                    Nat.is_lt(cap, 1n+mp),
+                    Nat.is_le(Nat.add(kink, 1n), hi), kink)
+                  +ex : {x0 == fk : Nat} =
+                    Equal.trans(Nat, x0,
+                      B.forest_bound_b(1n+mp, r, k, False{}, False{}), fk,
+                      Equal.trans(Nat, x0,
+                        B.forest_bound_b(1n+mp, r, k, Nat.is_le(1n+mp, r),
+                          False{}),
+                        B.forest_bound_b(1n+mp, r, k, False{}, False{}),
+                        Equal.cong(Bool, Nat,
+                          z => B.forest_bound_b(1n+mp, r, k,
+                            Nat.is_le(1n+mp, r), z),
+                          Nat.is_le(1n+mp, Nat.add(Nat.mul(r,
+                            Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+                          False{},
+                          Equal.trans(Bool,
+                            Nat.is_le(1n+mp, Nat.add(Nat.mul(r,
+                              Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+                            leth, False{},
+                            Equal.sym(Bool, leth, Nat.is_le(1n+mp,
+                              Nat.add(Nat.mul(r,
+                                Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)),
+                              eth), {==})),
+                        Equal.cong(Bool, Nat,
+                          z => B.forest_bound_b(1n+mp, r, k, z, False{}),
+                          Nat.is_le(1n+mp, r), False{},
+                          Equal.trans(Bool, Nat.is_le(1n+mp, r), le1, False{},
+                            Equal.sym(Bool, le1, Nat.is_le(1n+mp, r), e1),
+                            {==}))),
+                      {==})
+                  +hfk : {Nat.is_le(fk, best) == True{} : Bool} =
+                    CL.fk_le(24n, 1n+mp, r, k, hi, k, best,
+                      Nat.is_le(1n+mp, Nat.sub(cap, Nat.mul(coeff, hi))),
+                      Nat.is_lt(cap, 1n+mp),
+                      Nat.is_le(Nat.add(kink, 1n), hi), kink)
+                  +hbest : {Nat.is_le(best, b0) == True{} : Bool} =
+                    CT.CT.nat_min_le_l(b0, bh)
+                  +h0 : {Nat.is_le(b0,
+                            Nat.add(Nat.mul(2n, 1n+mp), CL.asum(k, 1n+mp, r, Nat.add(1n+mp, 24n), k)))
+                         == True{} : Bool} =
+                    CL.forest_g_lvl_r(1n+mp, k, r)
+                  NatProof.Nat.is_le_eq_l(
+                    Nat.add(Nat.mul(2n, 1n+mp), CL.asum(k, 1n+mp, r, Nat.add(1n+mp, 24n), k)), fk,
+                    B.forest_bound(1n+mp, r, k),
+                    Equal.sym(Nat, B.forest_bound(1n+mp, r, k), fk, ex),
+                    NatProof.Nat.is_le_trans(fk, best,
+                      Nat.add(Nat.mul(2n, 1n+mp), CL.asum(k, 1n+mp, r, Nat.add(1n+mp, 24n), k)),
+                      hfk, NatProof.Nat.is_le_trans(best, b0,
+                        Nat.add(Nat.mul(2n, 1n+mp), CL.asum(k, 1n+mp, r, Nat.add(1n+mp, 24n), k)),
+                        hbest, h0)))
