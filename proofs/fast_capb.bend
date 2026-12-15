@@ -15565,3 +15565,12 @@ def CL.sm_one(+t: Nat, +c: Nat, +zs: +List<Nat>) ->
                 Nat.add(tp, Nat.add(1n, c)), NatProof.NatPrf.add_assoc(tp, 1n, c)),
               Equal.cong(Nat, Nat, z => Nat.add(z, c),
                 Nat.add(tp, 1n), Nat.add(1n, tp), NatProof.NatPrf.add_comm(tp, 1n))))))
+
+# A successor is never at most zero.
+def CL.succ_not_le_zero(+a: Nat, +x: Nat) ->
+  {Nat.is_le(Nat.add(a, Nat.add(1n, x)), 0n) == False{} : Bool}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+ap:
+      {==}
