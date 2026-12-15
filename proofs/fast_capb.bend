@@ -14860,3 +14860,48 @@ def CL.ixlb_M_below_A_r(+k: Nat, +M: Nat, +r: Nat,
   +hk1 : {Nat.is_le(1n, k) == True{} : Bool} =
     NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk)
   CL.asum_zero(k, M, r, Nat.add(M, 24n), k, hMk, hr, hk1)
+
+# Below the first level the model bound is at most twice the count minus one.
+def CL.ixlb_M_below_lin_r(+k: Nat, +M: Nat, +r: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(1n, r) == True{} : Bool},
+    +hMk: {Nat.is_le(M, Nat.mul(r, k)) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r),
+             Nat.add(M, Nat.sub(M, 1n))) == True{} : Bool}:
+  +hr1 : {Nat.is_le(1n, r) == True{} : Bool} = hr
+  +hA : {CL.asum(k, M, r, Nat.add(M, 24n), k) == 0n : Nat} =
+    CL.ixlb_M_below_A_r(k, M, r, hk, hr, hMk)
+  +hA1 : {Nat.is_le(Nat.sub(Nat.add(M, M), r), Nat.add(M, Nat.sub(M, r)))
+          == True{} : Bool} =
+    CL.sub_add_le(M, M, r)
+  +hA2 : {Nat.is_le(Nat.sub(M, r), Nat.sub(M, 1n)) == True{} : Bool} =
+    CL.sub_le_l(M, 1n, r, hr1)
+  +h1 : {Nat.is_le(Nat.sub(Nat.add(M, M), r), Nat.add(M, Nat.sub(M, 1n)))
+         == True{} : Bool} =
+    NatProof.Nat.is_le_trans(Nat.sub(Nat.add(M, M), r),
+      Nat.add(M, Nat.sub(M, r)), Nat.add(M, Nat.sub(M, 1n)), hA1,
+      NatProof.Nat.is_le_add_l(Nat.sub(M, r), Nat.sub(M, 1n), M, hA2))
+  +h2 : {Nat.is_le(Nat.sub(Nat.mul(2n, M), r), Nat.add(M, Nat.sub(M, 1n)))
+         == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(M, Nat.sub(M, 1n)),
+      Nat.sub(Nat.add(M, M), r), Nat.sub(Nat.mul(2n, M), r),
+      Equal.cong(Nat, Nat, z => Nat.sub(z, r), Nat.add(M, M), Nat.mul(2n, M),
+        Equal.sym(Nat, Nat.mul(2n, M), Nat.add(M, M), CL.mul2(M))),
+      h1)
+  +e1 : {Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r)
+         == Nat.sub(Nat.mul(2n, M), r) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.sub(z, r),
+      Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)),
+      Nat.mul(2n, M),
+      Equal.trans(Nat,
+        Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)),
+        Nat.add(Nat.mul(2n, M), 0n), Nat.mul(2n, M),
+        Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(2n, M), z),
+          CL.asum(k, M, r, Nat.add(M, 24n), k), 0n, hA),
+        NatProof.NatPrf.add_zero(Nat.mul(2n, M))))
+  NatProof.Nat.is_le_eq_l(Nat.add(M, Nat.sub(M, 1n)), Nat.sub(Nat.mul(2n, M), r),
+    Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r),
+    Equal.sym(Nat,
+      Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r),
+      Nat.sub(Nat.mul(2n, M), r), e1),
+    h2)
