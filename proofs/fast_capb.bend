@@ -17195,3 +17195,27 @@ def CL.sub_one_le_eq(+x: Nat, +y: Nat,
         Logic.Proof.false_ne_true(h))
     case 1n+xp 1n+yp:
       CL.sub_one_le_eq(xp, yp, h)
+
+# `a - (a - b) = min(a, b)`.
+def CL.bnat_min_eq(+a: Nat, +b: Nat) ->
+  {B.nat_min(a, b) == Nat.min(a, b) : Nat}:
+  match a b:
+    case 0n _:
+      {==}
+    case 1n+ap 0n:
+      CL.sub_zero(ap, ap, NatProof.Nat.is_le_refl(ap))
+    case 1n+ap 1n+bp:
+      +ih : {Nat.sub(ap, Nat.sub(ap, bp)) == Nat.min(ap, bp) : Nat} =
+        CL.bnat_min_eq(ap, bp)
+      +h : {Nat.is_le(Nat.sub(ap, bp), ap) == True{} : Bool} =
+        CL.sub_le_self(ap, bp)
+      +e1 : {Nat.sub(1n+ap, Nat.sub(ap, bp))
+             == Nat.add(1n, Nat.sub(ap, Nat.sub(ap, bp))) : Nat} =
+        CL.sub_one_le_eq(ap, Nat.sub(ap, bp), h)
+      +e2 : {Nat.add(1n, Nat.sub(ap, Nat.sub(ap, bp)))
+             == Nat.add(1n, Nat.min(ap, bp)) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+          Nat.sub(ap, Nat.sub(ap, bp)), Nat.min(ap, bp), ih)
+      Equal.trans(Nat, Nat.sub(1n+ap, Nat.sub(ap, bp)),
+        Nat.add(1n, Nat.sub(ap, Nat.sub(ap, bp))),
+        Nat.add(1n, Nat.min(ap, bp)), e1, e2)
