@@ -15574,3 +15574,28 @@ def CL.succ_not_le_zero(+a: Nat, +x: Nat) ->
       {==}
     case 1n+ap:
       {==}
+
+# The minimum with zero is zero.
+def CL.min_zero(+x: Nat) -> {Nat.min(x, 0n) == 0n : Nat}:
+  match x:
+    case 0n:
+      {==}
+    case 1n+xp:
+      {==}
+
+# The minimum of a successor and one is one.
+def CL.min_one(+x: Nat) -> {Nat.min(Nat.add(1n, x), 1n) == 1n : Nat}:
+  Equal.trans(Nat, Nat.min(Nat.add(1n, x), 1n),
+    Nat.add(1n, Nat.min(x, 0n)), 1n, {==},
+    Equal.cong(Nat, Nat, z => Nat.add(1n, z), Nat.min(x, 0n), 0n, CL.min_zero(x)))
+
+# `2*(1+c) - min(1+c,1) = 1 + 2*c`.
+def CL.nf1(+cp: Nat) ->
+  {Nat.sub(Nat.mul(2n, 1n+cp), Nat.min(1n+cp, 1n)) == Nat.add(1n, Nat.mul(2n, cp))
+   : Nat}:
+  Equal.trans(Nat, Nat.sub(Nat.mul(2n, 1n+cp), Nat.min(1n+cp, 1n)),
+    Nat.sub(Nat.mul(2n, 1n+cp), 1n),
+    Nat.add(1n, Nat.mul(2n, cp)),
+    Equal.cong(Nat, Nat, z => Nat.sub(Nat.mul(2n, 1n+cp), z),
+      Nat.min(1n+cp, 1n), 1n, CL.min_one(cp)),
+    CL.sub_mul2(cp))
