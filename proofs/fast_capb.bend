@@ -15108,3 +15108,32 @@ def CL.omx_lb_M_r(+k: Nat, +M: Nat, +r: Nat,
 
 # Below the first level of the table the level sum is `M - k`, which is zero
 # when `M <= k`.
+
+# Below the first level the outside guess also stays above `M-1`.
+def CL.ixlb_M_omx_below_r(+k: Nat, +M: Nat, +r: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(2n, r) == True{} : Bool},
+    +hM2: {Nat.is_le(2n, M) == True{} : Bool},
+    +htab: {CL.tlbk(k, CL.vals(k, M), M, 0n) == True{} : Bool},
+    +hMk: {Nat.is_le(M, Nat.mul(r, k)) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r),
+             Nat.add(M, CL.omx(CL.vals(k, M), M, r))) == True{} : Bool}:
+  +hr1 : {Nat.is_le(1n, r) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, r, {==}, hr)
+  +hla : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r),
+            Nat.add(M, Nat.sub(M, 1n))) == True{} : Bool} =
+    CL.ixlb_M_below_lin_r(k, M, r, hk, hr1, hMk)
+  +hk1 : {Nat.is_le(1n, k) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk)
+  +homx : {Nat.is_le(Nat.sub(M, 1n), CL.omx(CL.vals(k, M), M, r)) == True{}
+           : Bool} =
+    CL.omx_lb_M_r(k, M, r, hk, hr, hk1, hM2, htab)
+  +homxa : {Nat.is_le(Nat.add(M, Nat.sub(M, 1n)),
+              Nat.add(M, CL.omx(CL.vals(k, M), M, r))) == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(Nat.sub(M, 1n), CL.omx(CL.vals(k, M), M, r), M,
+      homx)
+  NatProof.Nat.is_le_trans(
+    Nat.sub(Nat.add(Nat.mul(2n, M), CL.asum(k, M, r, Nat.add(M, 24n), k)), r),
+    Nat.add(M, Nat.sub(M, 1n)),
+    Nat.add(M, CL.omx(CL.vals(k, M), M, r)),
+    hla, homxa)
