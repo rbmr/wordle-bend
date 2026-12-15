@@ -15469,3 +15469,43 @@ def CL.len_shift_one(+c: Nat, +tp: Nat, +len: Nat,
             NatProof.NatPrf.add_assoc(c, 1n+tp, 1n)))),
       NatProof.Nat.is_le_add_self_l(c, Nat.add(Nat.add(1n, tp), 1n))),
     hlen)
+
+# `2*(1+c) - 1 = 1 + 2*c`.
+def CL.sub_mul2(+c: Nat) ->
+  {Nat.sub(Nat.mul(2n, 1n+c), 1n) == Nat.add(1n, Nat.mul(2n, c)) : Nat}:
+  +Z : Nat = Nat.add(c, 0n)
+  +ht : {Z == Nat.add(c, 0n) : Nat} = {==}
+  +e1 : {Nat.sub(Nat.add(c, Nat.add(1n, Z)), 0n)
+         == Nat.add(c, Nat.add(1n, Z)) : Nat} =
+    CL.sub_zero_r(Nat.add(c, Nat.add(1n, Z)))
+  +e2 : {Nat.add(c, Nat.add(1n, Z)) == Nat.add(Nat.add(c, 1n), Z) : Nat} =
+    Equal.sym(Nat, Nat.add(Nat.add(c, 1n), Z),
+      Nat.add(c, Nat.add(1n, Z)), NatProof.NatPrf.add_assoc(c, 1n, Z))
+  +e3 : {Nat.add(Nat.add(c, 1n), Z) == Nat.add(Nat.add(1n, c), Z) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(z, Z), Nat.add(c, 1n), Nat.add(1n, c),
+      NatProof.NatPrf.add_comm(c, 1n))
+  +e4 : {Nat.add(Nat.add(1n, c), Z) == Nat.add(1n, Nat.add(c, Z)) : Nat} =
+    NatProof.NatPrf.add_assoc(1n, c, Z)
+  +e5 : {Nat.add(1n, Nat.add(c, Z)) == Nat.add(1n, Nat.mul(2n, c)) : Nat} =
+    Equal.cong(Nat, Nat, z => Nat.add(1n, z), Nat.add(c, Z), Nat.mul(2n, c),
+      Equal.trans(Nat, Nat.add(c, Z), Nat.add(c, c),
+        Nat.mul(2n, c),
+        Equal.cong(Nat, Nat, z => Nat.add(c, z), Nat.add(c, 0n), c,
+          NatProof.NatPrf.add_zero(c)),
+        Equal.sym(Nat, Nat.mul(2n, c), Nat.add(c, c), CL.mul2(c))))
+  Equal.trans(Nat, Nat.sub(Nat.mul(2n, 1n+c), 1n),
+    Nat.sub(Nat.add(c, Nat.add(1n, Z)), 0n),
+    Nat.add(1n, Nat.mul(2n, c)),
+    {==},
+    Equal.trans(Nat, Nat.sub(Nat.add(c, Nat.add(1n, Z)), 0n),
+      Nat.add(c, Nat.add(1n, Z)),
+      Nat.add(1n, Nat.mul(2n, c)), e1,
+      Equal.trans(Nat, Nat.add(c, Nat.add(1n, Z)),
+        Nat.add(Nat.add(c, 1n), Z),
+        Nat.add(1n, Nat.mul(2n, c)), e2,
+        Equal.trans(Nat, Nat.add(Nat.add(c, 1n), Z),
+          Nat.add(Nat.add(1n, c), Z),
+          Nat.add(1n, Nat.mul(2n, c)), e3,
+          Equal.trans(Nat, Nat.add(Nat.add(1n, c), Z),
+            Nat.add(1n, Nat.add(c, Z)),
+            Nat.add(1n, Nat.mul(2n, c)), e4, e5)))))
