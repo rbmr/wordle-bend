@@ -13091,3 +13091,54 @@ def CL.rem4_one(+k: Nat, +m: Nat, +r: Nat,
           Nat.sub(Nat.add(Nat.mul(r, s3), 1n), Nat.mul(r, s3)), hm4s, eTsub)),
       CL.sub_add_self(Nat.mul(r, s3), 1n))
   hrem4
+
+# `r` is below the threshold count.
+def CL.r_le_thresh(+k: Nat, +m: Nat, +r: Nat,
+    +hm4: {m == Nat.add(Nat.mul(r, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)
+            : Nat}) ->
+  {Nat.is_le(r, m) == True{} : Bool}:
+  +S : Nat = Nat.sub(Nat.mul(k, k), k)
+  +s3 : Nat = Nat.add(S, 1n)
+  +hrs : {Nat.is_le(r, Nat.mul(r, s3)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.mul(r, s3), Nat.mul(r, 1n), r,
+      CB.CB.mul_one(r),
+      CB.CB.is_le_mul_r(1n, s3, r, NatProof.Nat.is_le_add_self_l(S, 1n)))
+  +hs1 : {Nat.is_le(Nat.mul(r, s3), Nat.add(Nat.mul(r, s3), 1n)) == True{}
+          : Bool} =
+    CB.CB.is_le_add_self_r(Nat.mul(r, s3), 1n)
+  NatProof.Nat.is_le_trans(r, Nat.mul(r, s3), m, hrs,
+    NatProof.Nat.is_le_eq_r(Nat.mul(r, s3), Nat.add(Nat.mul(r, s3), 1n), m,
+      Equal.sym(Nat, m, Nat.add(Nat.mul(r, s3), 1n), hm4), hs1))
+
+# The remainder at the table's third level is one above the third capacity.
+def CL.rem3_thresh(+k: Nat, +m: Nat, +r: Nat,
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool},
+    +hm4: {m == Nat.add(Nat.mul(r, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)
+            : Nat}) ->
+  {Nat.sub(Nat.sub(m, r), Nat.mul(r, Nat.sub(k, 1n)))
+   == Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n) : Nat}:
+  +hrl : {Nat.is_le(r, m) == True{} : Bool} = CL.r_le_thresh(k, m, r, hm4)
+  +hm1 : {m == Nat.add(Nat.mul(r, k),
+            Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n))
+          : Nat} =
+    CL.bucket_m1(k, m, r, hk1, hm4)
+  +hq : {Nat.sub(m, Nat.mul(r, k))
+         == Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n)
+         : Nat} =
+    CL.bucket_q(k, m, r, hm1)
+  Equal.trans(Nat,
+    Nat.sub(Nat.sub(m, r), Nat.mul(r, Nat.sub(k, 1n))),
+    Nat.sub(m, Nat.add(r, Nat.mul(r, Nat.sub(k, 1n)))),
+    Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n),
+    CL.sub_sub_add(m, r, Nat.mul(r, Nat.sub(k, 1n)), hrl),
+    Equal.trans(Nat,
+      Nat.sub(m, Nat.add(r, Nat.mul(r, Nat.sub(k, 1n)))),
+      Nat.sub(m, Nat.mul(r, k)),
+      Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n),
+      Equal.cong(Nat, Nat, z => Nat.sub(m, z),
+        Nat.add(r, Nat.mul(r, Nat.sub(k, 1n))), Nat.mul(r, k),
+        Equal.trans(Nat, Nat.add(r, Nat.mul(r, Nat.sub(k, 1n))),
+          Nat.add(Nat.mul(r, Nat.sub(k, 1n)), r), Nat.mul(r, k),
+          NatProof.NatPrf.add_comm(r, Nat.mul(r, Nat.sub(k, 1n))),
+          CL.mul_add_pred(r, k, hk1))),
+      hq))
