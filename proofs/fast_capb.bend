@@ -17178,3 +17178,20 @@ def CL.bucket_le_tight(+n: Nat, +r: Nat, +k: Nat) ->
   {Nat.is_le(B.bucket_capacity_bound(n, r, k), B.tight_capacity_bound(n, r, k))
    == True{} : Bool}:
   CT.CT.nat_min_le_l(B.tight_capacity_bound(n, r, k), B.phase2_capacity_bound(n, r, k))
+
+# `(1 + x) - y = 1 + (x - y)` for `y <= x`.
+def CL.sub_one_le_eq(+x: Nat, +y: Nat,
+    +h: {Nat.is_le(y, x) == True{} : Bool}) ->
+  {Nat.sub(Nat.add(1n, x), y) == Nat.add(1n, Nat.sub(x, y)) : Nat}:
+  match x y:
+    case 0n 0n:
+      {==}
+    case 1n+xp 0n:
+      {==}
+    case 0n 1n+yp:
+      Empty.absurd(
+        {Nat.sub(Nat.add(1n, 0n), 1n+yp)
+         == Nat.add(1n, Nat.sub(0n, 1n+yp)) : Nat},
+        Logic.Proof.false_ne_true(h))
+    case 1n+xp 1n+yp:
+      CL.sub_one_le_eq(xp, yp, h)
