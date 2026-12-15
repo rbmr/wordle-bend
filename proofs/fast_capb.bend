@@ -16123,3 +16123,10 @@ def CL.fmin_small(+k: Nat, +p: Nat,
   {CL.fmin(p, k, k) == Nat.sub(Nat.mul(2n, p), 1n) : Nat}:
   CL.cv_go({CL.fmin(p, k, k) == Nat.sub(Nat.mul(2n, p), 1n) : Nat}, k, hk, p, hpk,
     c => f => f)
+
+# One plus one plus `pp` is two plus `pp`.
+def CL.one_succ(+pp: Nat) ->
+  {Nat.add(1n, Nat.add(1n, pp)) == Nat.add(2n, pp) : Nat}:
+  Equal.sym(Nat, Nat.add(2n, pp), Nat.add(1n, Nat.add(1n, pp)),
+    Equal.sym(Nat, Nat.add(1n, Nat.add(1n, pp)), Nat.add(Nat.add(1n, 1n), pp),
+      NatProof.NatPrf.add_assoc(1n, 1n, pp)))
