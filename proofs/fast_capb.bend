@@ -14452,3 +14452,32 @@ def CL.asum_diff_r_fuel(+k: Nat, +M: Nat, +r: Nat,
 
 # The count bound drops by one with the class count: `M - r*x` is at most one
 # more than `(M-1) - (r-1)*x`.
+# Truncated differences add up: `(x-j) + (y-j) <= (x+y)-j`.
+def CL.sub_add_both(+x: Nat, +y: Nat, +j: Nat) ->
+  {Nat.is_le(Nat.add(Nat.sub(x, j), Nat.sub(y, j)), Nat.sub(Nat.add(x, y), j))
+   == True{} : Bool}:
+  match x:
+    case 0n:
+      NatProof.Nat.is_le_eq_l(Nat.sub(y, j), Nat.sub(y, j),
+        Nat.sub(Nat.add(0n, y), j), {==}, NatProof.Nat.is_le_refl(Nat.sub(y, j)))
+    case 1n+xp:
+      match j:
+        case 0n:
+          NatProof.Nat.is_le_add_l(Nat.sub(y, 0n), y, xp,
+            NatProof.Nat.is_le_eq_l(y, y, Nat.sub(y, 0n),
+              Equal.sym(Nat, Nat.sub(y, 0n), y, CL.sub_zero_r(y)),
+              NatProof.Nat.is_le_refl(y)))
+        case 1n+jq:
+          +ih : {Nat.is_le(Nat.add(Nat.sub(xp, jq), Nat.sub(y, jq)),
+                       Nat.sub(Nat.add(xp, y), jq)) == True{} : Bool} =
+            CL.sub_add_both(xp, y, jq)
+          +h1 : {Nat.is_le(Nat.sub(y, Nat.add(1n, jq)), Nat.sub(y, jq)) == True{}
+                 : Bool} =
+            CL.sub_le_l(y, jq, Nat.add(1n, jq), NatProof.Nat.is_le_add_self_l(1n, jq))
+          NatProof.Nat.is_le_trans(
+            Nat.add(Nat.sub(xp, jq), Nat.sub(y, Nat.add(1n, jq))),
+            Nat.add(Nat.sub(xp, jq), Nat.sub(y, jq)),
+            Nat.sub(Nat.add(xp, y), jq),
+            NatProof.Nat.is_le_add_l(Nat.sub(y, Nat.add(1n, jq)),
+              Nat.sub(y, jq), Nat.sub(xp, jq), h1),
+            ih)
