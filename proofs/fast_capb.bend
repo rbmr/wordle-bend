@@ -12933,3 +12933,53 @@ def CL.fill4_right(+k: Nat, +m: Nat, +r: Nat,
                   Equal.cong(Nat, Nat, z => Nat.add(z, 4n), Nat.add(Z, cap3),
                     Nat.add(Nat.mul(2n, rk), Nat.add(cap3, Nat.add(cap3, cap3))),
                     s5)))))))))
+# The fourth-level bound at the threshold point.
+def CL.fill4_le(+k: Nat, +m: Nat, +r: Nat,
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool},
+    +hr: {Nat.is_le(1n, r) == True{} : Bool},
+    +hm4: {m == Nat.add(Nat.mul(r, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)
+            : Nat}) ->
+  {Nat.is_le(Nat.add(Nat.add(Nat.add(Nat.mul(r, 1n),
+                 Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), 2n)),
+               Nat.mul(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 3n)),
+             4n),
+   Nat.add(Nat.mul(2n, m), Nat.sub(m, Nat.mul(r, k)))) == True{} : Bool}:
+  +cap3 : Nat = Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n))
+  +rk : Nat = Nat.mul(r, k)
+  +L : Nat = Nat.add(Nat.add(Nat.add(Nat.mul(r, 1n),
+    Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), 2n)),
+    Nat.mul(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 3n)), 4n)
+  +R : Nat = Nat.add(Nat.mul(2n, m), Nat.sub(m, rk))
+  +hm1 : {m == Nat.add(rk, Nat.add(cap3, 1n)) : Nat} =
+    CL.bucket_m1(k, m, r, hk1, hm4)
+  +hq : {Nat.sub(m, rk) == Nat.add(cap3, 1n) : Nat} =
+    CL.bucket_q(k, m, r, hm1)
+  +hleft : {Nat.add(L, r) == Nat.add(Nat.add(Nat.mul(2n, rk),
+        Nat.add(cap3, Nat.add(cap3, cap3))), 4n) : Nat} =
+    CL.fill4_left(k, r, hk1)
+  +hright : {Nat.add(R, 1n) == Nat.add(Nat.add(Nat.mul(2n, rk),
+        Nat.add(cap3, Nat.add(cap3, cap3))), 4n) : Nat} =
+    CL.fill4_right(k, m, r, hm1, hq)
+  +hp : {Nat.add(Nat.sub(r, 1n), 1n) == r : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.sub(r, 1n), 1n),
+      Nat.add(1n, Nat.sub(r, 1n)), r,
+      NatProof.NatPrf.add_comm(Nat.sub(r, 1n), 1n),
+      CL.one_add_pred(r, hr))
+  +e : {Nat.add(Nat.add(L, Nat.sub(r, 1n)), 1n) == Nat.add(R, 1n) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.add(L, Nat.sub(r, 1n)), 1n),
+      Nat.add(L, Nat.add(Nat.sub(r, 1n), 1n)),
+      Nat.add(R, 1n),
+      NatProof.NatPrf.add_assoc(L, Nat.sub(r, 1n), 1n),
+      Equal.trans(Nat, Nat.add(L, Nat.add(Nat.sub(r, 1n), 1n)),
+        Nat.add(L, r), Nat.add(R, 1n),
+        Equal.cong(Nat, Nat, z => Nat.add(L, z),
+          Nat.add(Nat.sub(r, 1n), 1n), r, hp),
+        Equal.trans(Nat, Nat.add(L, r),
+          Nat.add(Nat.add(Nat.mul(2n, rk),
+            Nat.add(cap3, Nat.add(cap3, cap3))), 4n), Nat.add(R, 1n),
+          hleft, Equal.sym(Nat, Nat.add(R, 1n),
+            Nat.add(Nat.add(Nat.mul(2n, rk),
+              Nat.add(cap3, Nat.add(cap3, cap3))), 4n), hright))))
+  NatProof.Nat.is_le_eq_r(L, Nat.add(L, Nat.sub(r, 1n)), R,
+    CL.add_cancel_r(Nat.add(L, Nat.sub(r, 1n)), R, 1n, e),
+    CB.CB.is_le_add_self_r(L, Nat.sub(r, 1n)))
