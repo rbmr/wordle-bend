@@ -15517,3 +15517,23 @@ def CL.len_of_le(+i: Nat, +ct: Nat, +len: Nat,
   {Nat.is_le(Nat.add(i, 1n), len) == True{} : Bool}:
   NatProof.Nat.is_le_trans(Nat.add(i, 1n), Nat.add(ct, 1n), len,
     NatProof.Nat.is_le_add_r(i, ct, 1n, h), hlen)
+
+# The bound at `c = 1+cp` in the normal form the checker produces.
+def CL.nf0(+cp: Nat) ->
+  {Nat.sub(Nat.add(cp, Nat.add(1n, Nat.add(cp, 0n))), Nat.min(cp, 0n))
+   == Nat.add(1n, Nat.add(cp, Nat.add(cp, 0n))) : Nat}:
+  match cp:
+    case 0n:
+      {==}
+    case 1n+cq:
+      +W : Nat = Nat.add(1n+cq, 0n)
+      +e : {Nat.add(cq, Nat.add(1n, W)) == Nat.add(1n+cq, W) : Nat} =
+        Equal.trans(Nat, Nat.add(cq, Nat.add(1n, W)),
+          Nat.add(Nat.add(cq, 1n), W), Nat.add(1n+cq, W),
+          Equal.sym(Nat, Nat.add(Nat.add(cq, 1n), W),
+            Nat.add(cq, Nat.add(1n, W)),
+            NatProof.NatPrf.add_assoc(cq, 1n, W)),
+          Equal.cong(Nat, Nat, z => Nat.add(z, W),
+            Nat.add(cq, 1n), Nat.add(1n, cq), NatProof.NatPrf.add_comm(cq, 1n)))
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+        Nat.add(cq, Nat.add(1n, W)), Nat.add(1n+cq, W), e)
