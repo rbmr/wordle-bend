@@ -13729,3 +13729,86 @@ def CL.asum_part_r(+k: Nat, +p1: Nat, +p2: Nat, +fuel: Nat, +pow: Nat, +r: Nat,
           Nat.add(Nat.sub(p2, Nat.mul(Nat.sub(r, 1n), pow)),
             CL.asum(k, p2, Nat.sub(r, 1n), f, pw))),
         e4, hcomb)
+
+# Dropping one more from a truncated difference costs at most one.
+def CL.sub_pred_one(+b: Nat, +j: Nat) ->
+  {Nat.is_le(Nat.sub(b, j), Nat.add(1n, Nat.sub(b, Nat.add(1n, j))))
+   == True{} : Bool}:
+  match b:
+    case 0n:
+      NatProof.Nat.is_le_zero_l(Nat.add(1n, Nat.sub(0n, Nat.add(1n, j))))
+    case 1n+bp:
+      match j:
+        case 0n:
+          NatProof.Nat.is_le_eq_r(bp, bp, Nat.sub(bp, 0n),
+            Equal.sym(Nat, Nat.sub(bp, 0n), bp, CL.sub_zero_r(bp)),
+            NatProof.Nat.is_le_refl(bp))
+        case 1n+jq:
+          CL.sub_pred_one(bp, jq)
+
+# `sub(a+b, j) <= a + sub(b, j)`.
+def CL.sub_add_le(+a: Nat, +b: Nat, +j: Nat) ->
+  {Nat.is_le(Nat.sub(Nat.add(a, b), j), Nat.add(a, Nat.sub(b, j)))
+   == True{} : Bool}:
+  match a:
+    case 0n:
+      NatProof.Nat.is_le_eq_r(Nat.sub(b, j), Nat.sub(b, j), Nat.add(0n, Nat.sub(b, j)),
+        {==}, NatProof.Nat.is_le_refl(Nat.sub(b, j)))
+    case 1n+ap:
+      match j:
+        case 0n:
+          NatProof.Nat.is_le_add_l(b, Nat.sub(b, 0n), ap,
+            NatProof.Nat.is_le_eq_r(b, b, Nat.sub(b, 0n),
+              Equal.sym(Nat, Nat.sub(b, 0n), b, CL.sub_zero_r(b)),
+              NatProof.Nat.is_le_refl(b)))
+        case 1n+jq:
+          +ih : {Nat.is_le(Nat.sub(Nat.add(ap, b), jq), Nat.add(ap, Nat.sub(b, jq)))
+                 == True{} : Bool} =
+            CL.sub_add_le(ap, b, jq)
+          +h : {Nat.is_le(Nat.sub(b, jq), Nat.add(1n, Nat.sub(b, Nat.add(1n, jq))))
+                == True{} : Bool} =
+            CL.sub_pred_one(b, jq)
+          +h2 : {Nat.is_le(Nat.add(ap, Nat.sub(b, jq)),
+                     Nat.add(ap, Nat.add(1n, Nat.sub(b, Nat.add(1n, jq)))))
+                 == True{} : Bool} =
+            NatProof.Nat.is_le_add_l(Nat.sub(b, jq),
+              Nat.add(1n, Nat.sub(b, Nat.add(1n, jq))), ap, h)
+          +e : {Nat.add(ap, Nat.add(1n, Nat.sub(b, Nat.add(1n, jq))))
+                == Nat.add(1n+ap, Nat.sub(b, Nat.add(1n, jq))) : Nat} =
+            Equal.trans(Nat,
+              Nat.add(ap, Nat.add(1n, Nat.sub(b, Nat.add(1n, jq)))),
+              Nat.add(Nat.add(ap, 1n), Nat.sub(b, Nat.add(1n, jq))),
+              Nat.add(1n+ap, Nat.sub(b, Nat.add(1n, jq))),
+              Equal.sym(Nat, Nat.add(Nat.add(ap, 1n), Nat.sub(b, Nat.add(1n, jq))),
+                Nat.add(ap, 1n+Nat.sub(b, Nat.add(1n, jq))),
+                NatProof.NatPrf.add_assoc(ap, 1n, Nat.sub(b, Nat.add(1n, jq)))),
+              Equal.cong(Nat, Nat, z => Nat.add(z, Nat.sub(b, Nat.add(1n, jq))),
+                Nat.add(ap, 1n), 1n+ap, NatProof.NatPrf.add_comm(ap, 1n)))
+          NatProof.Nat.is_le_trans(Nat.sub(Nat.add(ap, b), jq),
+            Nat.add(ap, Nat.sub(b, jq)),
+            Nat.add(1n+ap, Nat.sub(b, Nat.add(1n, jq))), ih,
+            NatProof.Nat.is_le_eq_r(Nat.add(ap, Nat.sub(b, jq)),
+              Nat.add(ap, Nat.add(1n, Nat.sub(b, Nat.add(1n, jq)))),
+              Nat.add(1n+ap, Nat.sub(b, Nat.add(1n, jq))), e, h2))
+
+# `sub(X,1) + sub(Y,rp) >= sub(X+Y, 1+rp)`.
+def CL.sub_pair(+X: Nat, +Y: Nat, +rp: Nat) ->
+  {Nat.is_le(Nat.sub(Nat.add(X, Y), Nat.add(1n, rp)),
+             Nat.add(Nat.sub(X, 1n), Nat.sub(Y, rp))) == True{} : Bool}:
+  match X:
+    case 0n:
+      NatProof.Nat.is_le_trans(Nat.sub(Y, Nat.add(1n, rp)), Nat.sub(Y, rp),
+        Nat.add(Nat.sub(0n, 1n), Nat.sub(Y, rp)),
+        CL.sub_le_l(Y, rp, Nat.add(1n, rp), NatProof.Nat.is_le_add_self_l(1n, rp)),
+        NatProof.Nat.is_le_eq_r(Nat.sub(Y, rp), Nat.sub(Y, rp),
+          Nat.add(Nat.sub(0n, 1n), Nat.sub(Y, rp)),
+          Equal.sym(Nat, Nat.add(Nat.sub(0n, 1n), Nat.sub(Y, rp)), Nat.sub(Y, rp),
+            {==}), NatProof.Nat.is_le_refl(Nat.sub(Y, rp))))
+    case 1n+xp:
+      NatProof.Nat.is_le_eq_r(Nat.sub(Nat.add(xp, Y), rp),
+        Nat.add(xp, Nat.sub(Y, rp)),
+        Nat.add(Nat.sub(1n+xp, 1n), Nat.sub(Y, rp)),
+        Equal.cong(Nat, Nat, z => Nat.add(z, Nat.sub(Y, rp)),
+          xp, Nat.sub(1n+xp, 1n), Equal.sym(Nat, Nat.sub(1n+xp, 1n), xp,
+            CL.sub_zero_r(xp))),
+        CL.sub_add_le(xp, Y, rp))
