@@ -12790,3 +12790,50 @@ def CL.add_succ_pair(+c: Nat) ->
             NatProof.NatPrf.add_assoc(c, 1n, 1n))),
         Equal.sym(Nat, Nat.add(Nat.add(c, c), 2n),
           Nat.add(c, Nat.add(c, 2n)), NatProof.NatPrf.add_assoc(c, c, 2n)))))
+
+# `2m = (2*r*k + (cap3+cap3)) + 2` at the threshold point.
+def CL.bucket_2m(+k: Nat, +m: Nat, +r: Nat,
+    +hm1: {m == Nat.add(Nat.mul(r, k),
+              Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n))
+            : Nat}) ->
+  {Nat.mul(2n, m) == Nat.add(Nat.add(Nat.mul(2n, Nat.mul(r, k)),
+            Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)),
+              Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)))), 2n) : Nat}:
+  +cap3 : Nat = Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n))
+  +rk : Nat = Nat.mul(r, k)
+  Equal.trans(Nat, Nat.mul(2n, m), Nat.add(m, m),
+    Nat.add(Nat.add(Nat.mul(2n, rk), Nat.add(cap3, cap3)), 2n),
+    CL.mul2(m),
+    Equal.trans(Nat, Nat.add(m, m),
+      Nat.add(Nat.add(rk, Nat.add(cap3, 1n)), Nat.add(rk, Nat.add(cap3, 1n))),
+      Nat.add(Nat.add(Nat.mul(2n, rk), Nat.add(cap3, cap3)), 2n),
+      Equal.cong(Nat, Nat, z => Nat.add(z, z), m,
+        Nat.add(rk, Nat.add(cap3, 1n)), hm1),
+      Equal.trans(Nat,
+        Nat.add(Nat.add(rk, Nat.add(cap3, 1n)), Nat.add(rk, Nat.add(cap3, 1n))),
+        Nat.add(Nat.add(rk, rk), Nat.add(Nat.add(cap3, 1n), Nat.add(cap3, 1n))),
+        Nat.add(Nat.add(Nat.mul(2n, rk), Nat.add(cap3, cap3)), 2n),
+        CB.CB.add4(rk, Nat.add(cap3, 1n), rk, Nat.add(cap3, 1n)),
+        Equal.trans(Nat,
+          Nat.add(Nat.add(rk, rk),
+            Nat.add(Nat.add(cap3, 1n), Nat.add(cap3, 1n))),
+          Nat.add(Nat.mul(2n, rk),
+            Nat.add(Nat.add(cap3, 1n), Nat.add(cap3, 1n))),
+          Nat.add(Nat.add(Nat.mul(2n, rk), Nat.add(cap3, cap3)), 2n),
+          Equal.cong(Nat, Nat,
+            z => Nat.add(z, Nat.add(Nat.add(cap3, 1n), Nat.add(cap3, 1n))),
+            Nat.add(rk, rk), Nat.mul(2n, rk),
+            Equal.sym(Nat, Nat.mul(2n, rk), Nat.add(rk, rk), CL.mul2(rk))),
+          Equal.trans(Nat,
+            Nat.add(Nat.mul(2n, rk),
+              Nat.add(Nat.add(cap3, 1n), Nat.add(cap3, 1n))),
+            Nat.add(Nat.mul(2n, rk), Nat.add(Nat.add(cap3, cap3), 2n)),
+            Nat.add(Nat.add(Nat.mul(2n, rk), Nat.add(cap3, cap3)), 2n),
+            Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(2n, rk), z),
+              Nat.add(Nat.add(cap3, 1n), Nat.add(cap3, 1n)),
+              Nat.add(Nat.add(cap3, cap3), 2n), CL.add_succ_pair(cap3)),
+            Equal.sym(Nat,
+              Nat.add(Nat.add(Nat.mul(2n, rk), Nat.add(cap3, cap3)), 2n),
+              Nat.add(Nat.mul(2n, rk), Nat.add(Nat.add(cap3, cap3), 2n)),
+              NatProof.NatPrf.add_assoc(Nat.mul(2n, rk), Nat.add(cap3, cap3),
+                2n)))))))
