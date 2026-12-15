@@ -16169,3 +16169,34 @@ def CL.mx_lb(+k: Nat, +p: Nat,
       NatProof.Nat.is_le_eq_r(CL.sm(CL.vals(k, 1n+1n+pp), 1n+pp, Nat.sub(k, 1n), 0n),
         Nat.add(1n+pp, 0n), 1n+pp,
         NatProof.NatPrf.add_zero(1n+pp), hsm)
+
+# The table value is at most twice its index.
+def CL.vt_le_2c(+c: Nat) ->
+  {Nat.is_le(CL.vt(c), Nat.mul(2n, c)) == True{} : Bool}:
+  match c:
+    case 0n:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n+cp:
+      +h1 : {Nat.is_le(Nat.add(Nat.add(cp, cp), 1n), Nat.add(2n, Nat.add(cp, cp)))
+             == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(Nat.add(2n, Nat.add(cp, cp)),
+          Nat.add(1n, Nat.add(cp, cp)), Nat.add(Nat.add(cp, cp), 1n),
+          Equal.sym(Nat, Nat.add(Nat.add(cp, cp), 1n),
+            Nat.add(1n, Nat.add(cp, cp)), NatProof.NatPrf.add_comm(Nat.add(cp, cp), 1n)),
+          NatProof.Nat.is_le_eq_r(Nat.add(1n, Nat.add(cp, cp)),
+            Nat.add(1n, Nat.add(1n, Nat.add(cp, cp))),
+            Nat.add(2n, Nat.add(cp, cp)),
+            {==}, NatProof.Nat.is_le_add_l(Nat.add(cp, cp),
+              Nat.add(1n, Nat.add(cp, cp)), 1n,
+              NatProof.Nat.is_le_add_self_l(1n, Nat.add(cp, cp)))))
+      +h2 : {Nat.is_le(Nat.add(Nat.add(cp, cp), 1n), Nat.mul(2n, 1n+cp))
+             == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.add(Nat.add(cp, cp), 1n),
+          Nat.add(2n, Nat.add(cp, cp)), Nat.mul(2n, 1n+cp),
+          Equal.sym(Nat, Nat.mul(2n, 1n+cp), Nat.add(2n, Nat.add(cp, cp)),
+            CL.mul2_succ(cp)), h1)
+      NatProof.Nat.is_le_eq_l(Nat.mul(2n, 1n+cp),
+        Nat.add(Nat.add(cp, cp), 1n), Nat.add(Nat.mul(2n, cp), 1n),
+        Equal.cong(Nat, Nat, z => Nat.add(z, 1n), Nat.add(cp, cp), Nat.mul(2n, cp),
+          Equal.sym(Nat, Nat.mul(2n, cp), Nat.add(cp, cp), CL.mul2(cp))),
+        h2)
