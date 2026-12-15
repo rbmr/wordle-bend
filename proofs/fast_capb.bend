@@ -15852,3 +15852,39 @@ def CL.sm_le_vt(+t: Nat, +j: Nat, +c: Nat, +zs: +List<Nat>, +hc: {CL.CountsB(zs,
                           Nat.add(1n, Nat.mul(2n, cp)), CL.nf1(cp)))),
                     NatProof.Nat.is_le_refl(Nat.add(Nat.add(1n, Nat.mul(2n, cp)),
                       Nat.add(tp, 1n))))))
+
+# A counted prefix stays counted after appending one value at the right index.
+def CL.countsB_app1(+xs: +List<Nat>, +v: Nat, +c: Nat,
+    +hc: {CL.CountsB(xs, c) == True{} : Bool},
+    +hv: {v == CL.vt(Nat.add(c, List.length(&2, Nat, xs))) : Nat}) ->
+  {CL.CountsB(CL.app1(xs, v), c) == True{} : Bool}:
+  match xs:
+    case Nil{}:
+      +hve : {v == CL.vt(c) : Nat} =
+        Equal.trans(Nat, v, CL.vt(Nat.add(c, 0n)), CL.vt(c), hv,
+          Equal.cong(Nat, Nat, z => CL.vt(z), Nat.add(c, 0n), c,
+            NatProof.NatPrf.add_zero(c)))
+      +heq : {Nat.is_eq(v, CL.vt(c)) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_eq(v, CL.vt(c)), Nat.is_eq(CL.vt(c), CL.vt(c)),
+          True{}, Equal.cong(Nat, Bool, z => Nat.is_eq(z, CL.vt(c)), v,
+            CL.vt(c), hve), NatProof.NatPrf.is_eq_refl(CL.vt(c)))
+      Logic.Proof.and_intro(Nat.is_eq(v, CL.vt(c)), True{}, heq, {==})
+    case Con{h, t}:
+      +h1 : {Nat.is_eq(h, CL.vt(c)) == True{} : Bool} =
+        Logic.Proof.and_true_l(Nat.is_eq(h, CL.vt(c)),
+          CL.CountsB(t, Nat.add(c, 1n)), hc)
+      +h2 : {CL.CountsB(t, Nat.add(c, 1n)) == True{} : Bool} =
+        Logic.Proof.and_true_r(Nat.is_eq(h, CL.vt(c)),
+          CL.CountsB(t, Nat.add(c, 1n)), hc)
+      +hv2 : {v == CL.vt(Nat.add(Nat.add(c, 1n), List.length(&2, Nat, t))) : Nat} =
+        Equal.trans(Nat, v, CL.vt(Nat.add(c, Nat.add(1n, List.length(&2, Nat, t)))),
+          CL.vt(Nat.add(Nat.add(c, 1n), List.length(&2, Nat, t))), hv,
+          Equal.cong(Nat, Nat, z => CL.vt(z),
+            Nat.add(c, Nat.add(1n, List.length(&2, Nat, t))),
+            Nat.add(Nat.add(c, 1n), List.length(&2, Nat, t)),
+            Equal.sym(Nat, Nat.add(Nat.add(c, 1n), List.length(&2, Nat, t)),
+              Nat.add(c, Nat.add(1n, List.length(&2, Nat, t))),
+              NatProof.NatPrf.add_assoc(c, 1n, List.length(&2, Nat, t)))))
+      Logic.Proof.and_intro(Nat.is_eq(h, CL.vt(c)),
+        CL.CountsB(CL.app1(t, v), Nat.add(c, 1n)), h1,
+        CL.countsB_app1(t, v, Nat.add(c, 1n), h2, hv2))
