@@ -14188,3 +14188,30 @@ def CL.asum_diff_le(+k: Nat, +M: Nat, +fuel: Nat, +pow: Nat,
           CL.asum(k, M, 1n, f, Nat.mul(pow, k)),
           Nat.add(f, CL.asum(k, Nat.sub(M, 1n), 1n, f, Nat.mul(pow, k))),
           h1, ih))
+
+# `25 + (M-1) = M + 24`.
+def CL.add25_pred(+M: Nat,
+    +hM1: {Nat.is_le(1n, M) == True{} : Bool}) ->
+  {Nat.add(25n, Nat.sub(M, 1n)) == Nat.add(M, 24n) : Nat}:
+  Equal.trans(Nat, Nat.add(25n, Nat.sub(M, 1n)),
+    Nat.add(Nat.add(1n, 24n), Nat.sub(M, 1n)),
+    Nat.add(M, 24n),
+    Equal.cong(Nat, Nat, z => Nat.add(z, Nat.sub(M, 1n)), 25n, Nat.add(1n, 24n), {==}),
+    Equal.trans(Nat, Nat.add(Nat.add(1n, 24n), Nat.sub(M, 1n)),
+      Nat.add(1n, Nat.add(24n, Nat.sub(M, 1n))),
+      Nat.add(M, 24n),
+      NatProof.NatPrf.add_assoc(1n, 24n, Nat.sub(M, 1n)),
+      Equal.trans(Nat, Nat.add(1n, Nat.add(24n, Nat.sub(M, 1n))),
+        Nat.add(1n, Nat.add(Nat.sub(M, 1n), 24n)),
+        Nat.add(M, 24n),
+        Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+          Nat.add(24n, Nat.sub(M, 1n)), Nat.add(Nat.sub(M, 1n), 24n),
+          NatProof.NatPrf.add_comm(24n, Nat.sub(M, 1n))),
+        Equal.trans(Nat, Nat.add(1n, Nat.add(Nat.sub(M, 1n), 24n)),
+          Nat.add(Nat.add(1n, Nat.sub(M, 1n)), 24n),
+          Nat.add(M, 24n),
+          Equal.sym(Nat, Nat.add(Nat.add(1n, Nat.sub(M, 1n)), 24n),
+            Nat.add(1n, Nat.add(Nat.sub(M, 1n), 24n)),
+            NatProof.NatPrf.add_assoc(1n, Nat.sub(M, 1n), 24n)),
+          Equal.cong(Nat, Nat, z => Nat.add(z, 24n), Nat.add(1n, Nat.sub(M, 1n)),
+            M, CL.one_add_pred(M, hM1))))))
