@@ -12623,3 +12623,65 @@ def CL.add_cancel_r(+a: Nat, +b: Nat, +c: Nat,
   Equal.trans(Nat, a, Nat.sub(Nat.add(a, c), c), b, s1,
     Equal.trans(Nat, Nat.sub(Nat.add(a, c), c),
       Nat.sub(Nat.add(b, c), c), b, s2, s3))
+
+# `m = r*k + (r*(k-1)^2 + 1)` at the threshold point.
+def CL.bucket_m1(+k: Nat, +m: Nat, +r: Nat,
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool},
+    +hm4: {m == Nat.add(Nat.mul(r, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)
+            : Nat}) ->
+  {m == Nat.add(Nat.mul(r, k), Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)),
+              Nat.sub(k, 1n)), 1n)) : Nat}:
+  +X : Nat = Nat.sub(k, 1n)
+  +S : Nat = Nat.sub(Nat.mul(k, k), k)
+  +s3 : Nat = Nat.add(S, 1n)
+  +cap3 : Nat = Nat.mul(Nat.mul(r, X), X)
+  +rk : Nat = Nat.mul(r, k)
+  +hCap : {Nat.mul(r, Nat.mul(X, X)) == cap3 : Nat} =
+    Equal.sym(Nat, Nat.mul(Nat.mul(r, X), X), Nat.mul(r, Nat.mul(X, X)),
+      KU.KU.mul_assoc(r, X, X))
+  +eInner : {Nat.add(Nat.mul(r, k), Nat.mul(r, Nat.mul(X, X)))
+             == Nat.add(rk, cap3) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.mul(r, k), Nat.mul(r, Nat.mul(X, X))),
+      Nat.add(Nat.mul(r, k), cap3), Nat.add(rk, cap3),
+      Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(r, k), z),
+        Nat.mul(r, Nat.mul(X, X)), cap3, hCap),
+      Equal.cong(Nat, Nat, z => Nat.add(z, cap3),
+        Nat.mul(r, k), rk, {==}))
+  Equal.trans(Nat, m, Nat.add(Nat.mul(r, s3), 1n),
+    Nat.add(rk, Nat.add(cap3, 1n)), hm4,
+    Equal.trans(Nat, Nat.add(Nat.mul(r, s3), 1n),
+      Nat.add(Nat.mul(r, Nat.add(k, Nat.mul(X, X))), 1n),
+      Nat.add(rk, Nat.add(cap3, 1n)),
+      Equal.cong(Nat, Nat, z => Nat.add(z, 1n), Nat.mul(r, s3),
+        Nat.mul(r, Nat.add(k, Nat.mul(X, X))),
+        Equal.cong(Nat, Nat, z => Nat.mul(r, z), s3, Nat.add(k, Nat.mul(X, X)),
+          Equal.sym(Nat, Nat.add(k, Nat.mul(X, X)), s3, CL.thresh_id(k, hk1)))),
+      Equal.trans(Nat, Nat.add(Nat.mul(r, Nat.add(k, Nat.mul(X, X))), 1n),
+        Nat.add(Nat.add(rk, cap3), 1n),
+        Nat.add(rk, Nat.add(cap3, 1n)),
+        Equal.cong(Nat, Nat, z => Nat.add(z, 1n),
+          Nat.mul(r, Nat.add(k, Nat.mul(X, X))),
+          Nat.add(rk, cap3),
+          Equal.trans(Nat, Nat.mul(r, Nat.add(k, Nat.mul(X, X))),
+            Nat.add(Nat.mul(r, k), Nat.mul(r, Nat.mul(X, X))),
+            Nat.add(rk, cap3),
+            CB.CB.mul_add(r, k, Nat.mul(X, X)), eInner)),
+        NatProof.NatPrf.add_assoc(rk, cap3, 1n))))
+
+# `m - r*k = r*(k-1)^2 + 1` at the threshold point.
+def CL.bucket_q(+k: Nat, +m: Nat, +r: Nat,
+    +hm1: {m == Nat.add(Nat.mul(r, k),
+              Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n))
+            : Nat}) ->
+  {Nat.sub(m, Nat.mul(r, k))
+   == Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n) : Nat}:
+  Equal.trans(Nat, Nat.sub(m, Nat.mul(r, k)),
+    Nat.sub(Nat.add(Nat.mul(r, k),
+      Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n)),
+      Nat.mul(r, k)),
+    Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n),
+    Equal.cong(Nat, Nat, z => Nat.sub(z, Nat.mul(r, k)), m,
+      Nat.add(Nat.mul(r, k),
+        Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n)), hm1),
+    CL.sub_add_self(Nat.mul(r, k),
+      Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n)))
