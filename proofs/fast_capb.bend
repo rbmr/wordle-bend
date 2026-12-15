@@ -17015,3 +17015,43 @@ def CL.sub_3n_one(+n: Nat,
       Nat.add(n, Nat.mul(2n, n)), e3),
     CL.sub_add_one_r(n, Nat.mul(2n, n), h2n))
 
+# The node entry with a root class count is the minimum of the two guess
+# branches.
+def CL.base_eq_min(+k: Nat, +n: Nat, +r: Nat,
+    +hr: {Nat.is_le(1n, r) == True{} : Bool}) ->
+  {CL.base(CL.vals(k, n), n, r)
+   == Nat.min(Nat.add(n, CL.mx(CL.vals(k, n), Nat.sub(n, 1n), Nat.sub(r, 1n))),
+              Nat.add(n, CL.omx(CL.vals(k, n), n, r))) : Nat}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+np:
+      match r:
+        case 0n:
+          Empty.absurd(
+            {CL.base(CL.vals(k, 1n+np), 1n+np, 0n)
+             == Nat.min(Nat.add(1n+np,
+                  CL.mx(CL.vals(k, 1n+np), Nat.sub(1n+np, 1n), Nat.sub(0n, 1n))),
+                Nat.add(1n+np, CL.omx(CL.vals(k, 1n+np), 1n+np, 0n))) : Nat},
+            Logic.Proof.false_ne_true(hr))
+        case 1n+rp:
+          +em : {CL.mx(CL.vals(k, 1n+np), Nat.sub(1n+np, 1n), Nat.sub(1n+rp, 1n))
+                 == CL.mx(CL.vals(k, 1n+np), np, rp) : Nat} =
+            Equal.trans(Nat,
+              CL.mx(CL.vals(k, 1n+np), Nat.sub(1n+np, 1n), Nat.sub(1n+rp, 1n)),
+              CL.mx(CL.vals(k, 1n+np), np, Nat.sub(1n+rp, 1n)),
+              CL.mx(CL.vals(k, 1n+np), np, rp),
+              Equal.cong(Nat, Nat,
+                z => CL.mx(CL.vals(k, 1n+np), z, Nat.sub(1n+rp, 1n)),
+                Nat.sub(1n+np, 1n), np, CL.sub_zero_r(np)),
+              Equal.cong(Nat, Nat, z => CL.mx(CL.vals(k, 1n+np), np, z),
+                Nat.sub(1n+rp, 1n), rp, CL.sub_zero_r(rp)))
+          Equal.cong(Nat, Nat,
+            z => Nat.min(Nat.add(1n+np, z),
+              Nat.add(1n+np, CL.omx(CL.vals(k, 1n+np), 1n+np, 1n+rp))),
+            CL.mx(CL.vals(k, 1n+np), np, rp),
+            CL.mx(CL.vals(k, 1n+np), Nat.sub(1n+np, 1n), Nat.sub(1n+rp, 1n)),
+            Equal.sym(Nat,
+              CL.mx(CL.vals(k, 1n+np), Nat.sub(1n+np, 1n), Nat.sub(1n+rp, 1n)),
+              CL.mx(CL.vals(k, 1n+np), np, rp), em))
+
