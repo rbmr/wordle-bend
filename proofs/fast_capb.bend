@@ -16665,3 +16665,170 @@ def CL.omx_lb_M_r_s(+k: Nat, +M: Nat, +r: Nat,
   NatProof.Nat.is_le_eq_r(X, CL.omx_go(xs, M, Nat.sub(r, 1n), t, 1n),
     CL.omx(xs, M, r), Equal.sym(Nat, CL.omx(xs, M, r),
       CL.omx_go(xs, M, Nat.sub(r, 1n), t, 1n), e1), hscan1)
+
+# The minimum is symmetric.
+def CL.min_comm(+a: Nat, +b: Nat) ->
+  {Nat.min(a, b) == Nat.min(b, a) : Nat}:
+  match a b:
+    case 0n 0n:
+      {==}
+    case 0n 1n+bp:
+      {==}
+    case 1n+ap 0n:
+      {==}
+    case 1n+ap 1n+bp:
+      Equal.cong(Nat, Nat, z => 1n+z, Nat.min(ap, bp), Nat.min(bp, ap),
+        CL.min_comm(ap, bp))
+
+# The minimum equals its second argument when that is the smaller one.
+def CL.min_eq_r(+a: Nat, +b: Nat,
+    +h: {Nat.is_le(b, a) == True{} : Bool}) ->
+  {Nat.min(a, b) == b : Nat}:
+  Equal.trans(Nat, Nat.min(a, b), Nat.min(b, a), b,
+    CL.min_comm(a, b), CL.min_eq_l(b, a, h))
+
+# Both branches of the node entry are above `2M - 1 - min(r,M)`.
+def CL.min_lb_r_s(+k: Nat, +M: Nat, +r: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(2n, r) == True{} : Bool},
+    +hM2: {Nat.is_le(2n, M) == True{} : Bool},
+    +htab: {CL.tlbk(k, CL.vals(k, M), M, 0n) == True{} : Bool},
+    b: Bool, +eb: {b == Nat.is_le(r, M) : Bool}) ->
+  {Nat.is_le(Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), Nat.min(r, M)),
+     Nat.min(CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)),
+       CL.omx(CL.vals(k, M), M, r))) == True{} : Bool}:
+  match b:
+    case True{}:
+      +hrM : {Nat.is_le(r, M) == True{} : Bool} =
+        Equal.sym(Bool, True{}, Nat.is_le(r, M), eb)
+      +hmin : {Nat.min(r, M) == r : Nat} = CL.min_eq_l(r, M, hrM)
+      +hmx : {Nat.is_le(Nat.sub(Nat.sub(Nat.mul(2n, M), r), 1n),
+                  CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)))
+                == True{} : Bool} =
+        CL.mx_lb_r_s(k, M, r, hk, hr, hM2, htab)
+      +homx : {Nat.is_le(Nat.sub(Nat.mul(2n, M), r),
+                   CL.omx(CL.vals(k, M), M, r)) == True{} : Bool} =
+        CL.omx_lb_M_r_s(k, M, r, hk, hr,
+          NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk), hM2, htab)
+      +hswap : {Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), r)
+                == Nat.sub(Nat.sub(Nat.mul(2n, M), r), 1n) : Nat} =
+        Equal.trans(Nat, Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), r),
+          Nat.sub(Nat.mul(2n, M), Nat.add(1n, r)),
+          Nat.sub(Nat.sub(Nat.mul(2n, M), r), 1n),
+          CL.sub_flatten(1n, Nat.mul(2n, M), r),
+          Equal.trans(Nat, Nat.sub(Nat.mul(2n, M), Nat.add(1n, r)),
+            Nat.sub(Nat.mul(2n, M), Nat.add(r, 1n)),
+            Nat.sub(Nat.sub(Nat.mul(2n, M), r), 1n),
+            Equal.cong(Nat, Nat, z => Nat.sub(Nat.mul(2n, M), z),
+              Nat.add(1n, r), Nat.add(r, 1n), NatProof.NatPrf.add_comm(1n, r)),
+            Equal.sym(Nat, Nat.sub(Nat.sub(Nat.mul(2n, M), r), 1n),
+              Nat.sub(Nat.mul(2n, M), Nat.add(r, 1n)),
+              CL.sub_flatten(r, Nat.mul(2n, M), 1n))))
+      +ha : {Nat.is_le(Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), r),
+                  CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)))
+            == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(
+          CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)),
+          Nat.sub(Nat.sub(Nat.mul(2n, M), r), 1n),
+          Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), r),
+          Equal.sym(Nat, Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), r),
+            Nat.sub(Nat.sub(Nat.mul(2n, M), r), 1n), hswap), hmx)
+      +hb0 : {Nat.is_le(Nat.sub(Nat.sub(Nat.mul(2n, M), r), 1n),
+                   Nat.sub(Nat.mul(2n, M), r)) == True{} : Bool} =
+        CL.sub_le_self(Nat.sub(Nat.mul(2n, M), r), 1n)
+      +hb : {Nat.is_le(Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), r),
+                  CL.omx(CL.vals(k, M), M, r)) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), r),
+          Nat.sub(Nat.mul(2n, M), r), CL.omx(CL.vals(k, M), M, r),
+          NatProof.Nat.is_le_eq_l(Nat.sub(Nat.mul(2n, M), r),
+            Nat.sub(Nat.sub(Nat.mul(2n, M), r), 1n),
+            Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), r),
+            Equal.sym(Nat, Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), r),
+              Nat.sub(Nat.sub(Nat.mul(2n, M), r), 1n), hswap), hb0),
+          homx)
+      NatProof.Nat.is_le_eq_l(
+        Nat.min(CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)),
+          CL.omx(CL.vals(k, M), M, r)),
+        Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), r),
+        Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), Nat.min(r, M)),
+        Equal.cong(Nat, Nat, z => Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), z),
+          r, Nat.min(r, M), Equal.sym(Nat, Nat.min(r, M), r, hmin)),
+        CL.min_ge(CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)),
+          CL.omx(CL.vals(k, M), M, r),
+          Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), r), ha, hb))
+    case False{}:
+      +hM1 : {Nat.is_le(1n, M) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(1n, 2n, M, {==}, hM2)
+      +erM : {Nat.is_le(r, M) == False{} : Bool} =
+        Equal.sym(Bool, False{}, Nat.is_le(r, M), eb)
+      +hMle : {Nat.is_le(M, r) == True{} : Bool} =
+        NatProof.Nat.is_le_of_lt(M, r, CL.lt_of_le_false(r, M, erM))
+      +hmin : {Nat.min(r, M) == M : Nat} = CL.min_eq_r(r, M, hMle)
+      +hj : {Nat.is_le(1n, Nat.sub(r, 1n)) == True{} : Bool} = CL.one_le_pred(r, hr)
+      +hlt : {Nat.is_lt(Nat.sub(M, 1n), M) == True{} : Bool} = CL.pred_lt(M, hM1)
+      +hlt0 : {Nat.is_lt(Nat.add(Nat.sub(M, 1n), 0n), M) == True{} : Bool} =
+        Equal.trans(Bool, Nat.is_lt(Nat.add(Nat.sub(M, 1n), 0n), M),
+          Nat.is_lt(Nat.sub(M, 1n), M), True{},
+          Equal.cong(Nat, Bool, z => Nat.is_lt(z, M),
+            Nat.add(Nat.sub(M, 1n), 0n), Nat.sub(M, 1n),
+            NatProof.NatPrf.add_zero(Nat.sub(M, 1n))),
+          hlt)
+      +hsm : {Nat.is_le(Nat.add(Nat.sub(M, 1n), 0n),
+                  CL.sm(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n), 0n))
+                == True{} : Bool} =
+        CL.sm_ge_n(k, M, Nat.sub(M, 1n), Nat.sub(r, 1n), 0n, htab, hlt0, hj)
+      +hmx : {Nat.is_le(Nat.sub(M, 1n),
+                  CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)))
+                == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.sub(M, 1n), CL.sm(CL.vals(k, M),
+            Nat.sub(M, 1n), Nat.sub(r, 1n), 0n),
+          CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)),
+          Equal.sym(Nat, CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)),
+            CL.sm(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n), 0n),
+            CL.mx_sm(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n), CL.one_le_pred(M, hM2))),
+          NatProof.Nat.is_le_eq_l(
+            CL.sm(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n), 0n),
+            Nat.add(Nat.sub(M, 1n), 0n), Nat.sub(M, 1n),
+            NatProof.NatPrf.add_zero(Nat.sub(M, 1n)), hsm))
+      +homx : {Nat.is_le(Nat.sub(M, 1n), CL.omx(CL.vals(k, M), M, r))
+                == True{} : Bool} =
+        CL.omx_lb_M_r(k, M, r, hk, hr,
+          NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk), hM2, htab)
+      +hfin : {Nat.is_le(Nat.sub(M, 1n),
+                  Nat.min(CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)),
+                    CL.omx(CL.vals(k, M), M, r))) == True{} : Bool} =
+        CL.min_ge(CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)),
+          CL.omx(CL.vals(k, M), M, r), Nat.sub(M, 1n), hmx, homx)
+      +etarget : {Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), M) == Nat.sub(M, 1n) : Nat} =
+        Equal.trans(Nat, Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), M),
+          Nat.sub(Nat.mul(2n, M), Nat.add(1n, M)),
+          Nat.sub(M, 1n),
+          CL.sub_flatten(1n, Nat.mul(2n, M), M),
+          Equal.trans(Nat, Nat.sub(Nat.mul(2n, M), Nat.add(1n, M)),
+            Nat.sub(Nat.mul(2n, M), Nat.add(M, 1n)),
+            Nat.sub(M, 1n),
+            Equal.cong(Nat, Nat, z => Nat.sub(Nat.mul(2n, M), z),
+              Nat.add(1n, M), Nat.add(M, 1n), NatProof.NatPrf.add_comm(1n, M)),
+            Equal.trans(Nat, Nat.sub(Nat.mul(2n, M), Nat.add(M, 1n)),
+              Nat.sub(Nat.add(M, M), Nat.add(M, 1n)),
+              Nat.sub(M, 1n),
+              Equal.cong(Nat, Nat, z => Nat.sub(z, Nat.add(M, 1n)),
+                Nat.mul(2n, M), Nat.add(M, M), CL.mul2(M)),
+              CL.sub_cancel_l(M, M, 1n))))
+      NatProof.Nat.is_le_eq_l(
+        Nat.min(CL.mx(CL.vals(k, M), Nat.sub(M, 1n), Nat.sub(r, 1n)),
+          CL.omx(CL.vals(k, M), M, r)),
+        Nat.sub(M, 1n),
+        Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), Nat.min(r, M)),
+        Equal.sym(Nat,
+          Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), Nat.min(r, M)),
+          Nat.sub(M, 1n),
+          Equal.trans(Nat,
+            Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), Nat.min(r, M)),
+            Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), M),
+            Nat.sub(M, 1n),
+            Equal.cong(Nat, Nat,
+              z => Nat.sub(Nat.sub(Nat.mul(2n, M), 1n), z),
+              Nat.min(r, M), M, hmin),
+            etarget)),
+        hfin)
