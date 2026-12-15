@@ -12685,3 +12685,81 @@ def CL.bucket_q(+k: Nat, +m: Nat, +r: Nat,
         Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n)), hm1),
     CL.sub_add_self(Nat.mul(r, k),
       Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 1n)))
+
+# Three times a number is itself plus twice itself.
+def CL.mul3(+c: Nat) ->
+  {Nat.mul(c, 3n) == Nat.add(c, Nat.add(c, c)) : Nat}:
+  Equal.trans(Nat, Nat.mul(c, 3n), Nat.mul(3n, c),
+    Nat.add(c, Nat.add(c, c)),
+    CB.CB.mul_comm(c, 3n),
+    Equal.trans(Nat, Nat.mul(3n, c), Nat.add(c, Nat.mul(2n, c)),
+      Nat.add(c, Nat.add(c, c)),
+      {==}, Equal.cong(Nat, Nat, z => Nat.add(c, z), Nat.mul(2n, c),
+        Nat.add(c, c), CL.mul2(c))))
+
+# The left side of the fourth-level bound plus a root class.
+def CL.fill4_left(+k: Nat, +r: Nat,
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool}) ->
+  {Nat.add(Nat.add(Nat.add(Nat.add(Nat.mul(r, 1n),
+        Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), 2n)),
+      Nat.mul(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)), 3n)), 4n), r)
+   == Nat.add(Nat.add(Nat.mul(2n, Nat.mul(r, k)),
+        Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)),
+          Nat.add(Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n)),
+            Nat.mul(Nat.mul(r, Nat.sub(k, 1n)), Nat.sub(k, 1n))))), 4n)
+   : Nat}:
+  +X : Nat = Nat.sub(k, 1n)
+  +cap3 : Nat = Nat.mul(Nat.mul(r, X), X)
+  +cost3 : Nat = Nat.add(Nat.mul(r, 1n), Nat.mul(Nat.mul(r, X), 2n))
+  +C3 : Nat = Nat.mul(cap3, 3n)
+  +rk : Nat = Nat.mul(r, k)
+  +hcost : {Nat.add(cost3, r) == Nat.mul(2n, rk) : Nat} = CL.cost3_add_r(k, r, hk1)
+  +hE : {Nat.add(Nat.add(cost3, C3), r) == Nat.add(Nat.add(cost3, r), C3) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.add(cost3, C3), r),
+      Nat.add(cost3, Nat.add(C3, r)),
+      Nat.add(Nat.add(cost3, r), C3),
+      NatProof.NatPrf.add_assoc(cost3, C3, r),
+      Equal.trans(Nat, Nat.add(cost3, Nat.add(C3, r)),
+        Nat.add(cost3, Nat.add(r, C3)),
+        Nat.add(Nat.add(cost3, r), C3),
+        Equal.cong(Nat, Nat, z => Nat.add(cost3, z), Nat.add(C3, r),
+          Nat.add(r, C3), NatProof.NatPrf.add_comm(C3, r)),
+        Equal.sym(Nat, Nat.add(Nat.add(cost3, r), C3),
+          Nat.add(cost3, Nat.add(r, C3)),
+          NatProof.NatPrf.add_assoc(cost3, r, C3))))
+  Equal.trans(Nat, Nat.add(Nat.add(Nat.add(cost3, C3), 4n), r),
+    Nat.add(Nat.add(cost3, C3), Nat.add(4n, r)),
+    Nat.add(Nat.add(Nat.mul(2n, rk), Nat.add(cap3, Nat.add(cap3, cap3))), 4n),
+    NatProof.NatPrf.add_assoc(Nat.add(cost3, C3), 4n, r),
+    Equal.trans(Nat,
+      Nat.add(Nat.add(cost3, C3), Nat.add(4n, r)),
+      Nat.add(Nat.add(cost3, C3), Nat.add(r, 4n)),
+      Nat.add(Nat.add(Nat.mul(2n, rk), Nat.add(cap3, Nat.add(cap3, cap3))), 4n),
+      Equal.cong(Nat, Nat, z => Nat.add(Nat.add(cost3, C3), z),
+        Nat.add(4n, r), Nat.add(r, 4n), NatProof.NatPrf.add_comm(4n, r)),
+      Equal.trans(Nat,
+        Nat.add(Nat.add(cost3, C3), Nat.add(r, 4n)),
+        Nat.add(Nat.add(Nat.add(cost3, C3), r), 4n),
+        Nat.add(Nat.add(Nat.mul(2n, rk), Nat.add(cap3, Nat.add(cap3, cap3))), 4n),
+        Equal.sym(Nat, Nat.add(Nat.add(Nat.add(cost3, C3), r), 4n),
+          Nat.add(Nat.add(cost3, C3), Nat.add(r, 4n)),
+          NatProof.NatPrf.add_assoc(Nat.add(cost3, C3), r, 4n)),
+        Equal.trans(Nat,
+          Nat.add(Nat.add(Nat.add(cost3, C3), r), 4n),
+          Nat.add(Nat.add(Nat.add(cost3, r), C3), 4n),
+          Nat.add(Nat.add(Nat.mul(2n, rk), Nat.add(cap3, Nat.add(cap3, cap3))), 4n),
+          Equal.cong(Nat, Nat, z => Nat.add(z, 4n), Nat.add(Nat.add(cost3, C3), r),
+            Nat.add(Nat.add(cost3, r), C3), hE),
+          Equal.trans(Nat,
+            Nat.add(Nat.add(Nat.add(cost3, r), C3), 4n),
+            Nat.add(Nat.add(Nat.mul(2n, rk), C3), 4n),
+            Nat.add(Nat.add(Nat.mul(2n, rk), Nat.add(cap3, Nat.add(cap3, cap3))), 4n),
+            Equal.cong(Nat, Nat, z => Nat.add(z, 4n),
+              Nat.add(Nat.add(cost3, r), C3), Nat.add(Nat.mul(2n, rk), C3),
+              Equal.cong(Nat, Nat, z => Nat.add(z, C3), Nat.add(cost3, r),
+                Nat.mul(2n, rk), hcost)),
+            Equal.cong(Nat, Nat, z => Nat.add(z, 4n),
+              Nat.add(Nat.mul(2n, rk), C3),
+              Nat.add(Nat.mul(2n, rk), Nat.add(cap3, Nat.add(cap3, cap3))),
+              Equal.cong(Nat, Nat, z => Nat.add(Nat.mul(2n, rk), z),
+                C3, Nat.add(cap3, Nat.add(cap3, cap3)), CL.mul3(cap3))))))))
