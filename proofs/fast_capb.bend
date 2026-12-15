@@ -14148,3 +14148,43 @@ def CL.sub_pred_add(+M: Nat, +x: Nat) ->
             NatProof.Nat.is_le_refl(1n+mp))
         case 1n+xp:
           CL.sub_pred_add(mp, xp)
+
+# The one-class level sum grows by at most one level's worth when the count
+# grows by one.
+def CL.asum_diff_le(+k: Nat, +M: Nat, +fuel: Nat, +pow: Nat,
+    +hM1: {Nat.is_le(1n, M) == True{} : Bool}) ->
+  {Nat.is_le(CL.asum(k, M, 1n, fuel, pow),
+             Nat.add(fuel, CL.asum(k, Nat.sub(M, 1n), 1n, fuel, pow)))
+   == True{} : Bool}:
+  match fuel:
+    case 0n:
+      NatProof.Nat.is_le_refl(0n)
+    case 1n+f:
+      +h1 : {Nat.is_le(Nat.sub(M, Nat.add(pow, 0n)),
+                 Nat.add(1n, Nat.sub(Nat.sub(M, 1n), Nat.add(pow, 0n)))) == True{} : Bool} =
+        NatProof.Nat.is_le_eq_r(Nat.sub(M, Nat.add(pow, 0n)),
+          Nat.add(1n, Nat.sub(M, Nat.add(1n, Nat.add(pow, 0n)))),
+          Nat.add(1n, Nat.sub(Nat.sub(M, 1n), Nat.add(pow, 0n))),
+          Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+            Nat.sub(M, Nat.add(1n, Nat.add(pow, 0n))), Nat.sub(Nat.sub(M, 1n), Nat.add(pow, 0n)),
+            Equal.sym(Nat, Nat.sub(Nat.sub(M, 1n), Nat.add(pow, 0n)),
+              Nat.sub(M, Nat.add(1n, Nat.add(pow, 0n))), CL.sub_sub_add(M, 1n, Nat.add(pow, 0n), hM1))),
+          CL.sub_pred_add(M, Nat.add(pow, 0n)))
+      +ih : {Nat.is_le(CL.asum(k, M, 1n, f, Nat.mul(pow, k)),
+                 Nat.add(f, CL.asum(k, Nat.sub(M, 1n), 1n, f, Nat.mul(pow, k))))
+               == True{} : Bool} =
+        CL.asum_diff_le(k, M, f, Nat.mul(pow, k), hM1)
+      NatProof.Nat.is_le_eq_r(
+        Nat.add(Nat.sub(M, Nat.add(pow, 0n)), CL.asum(k, M, 1n, f, Nat.mul(pow, k))),
+        Nat.add(Nat.add(1n, Nat.sub(Nat.sub(M, 1n), Nat.add(pow, 0n))),
+          Nat.add(f, CL.asum(k, Nat.sub(M, 1n), 1n, f, Nat.mul(pow, k)))),
+        Nat.add(Nat.add(1n, f),
+          Nat.add(Nat.sub(Nat.sub(M, 1n), Nat.add(pow, 0n)),
+            CL.asum(k, Nat.sub(M, 1n), 1n, f, Nat.mul(pow, k)))),
+        CB.CB.add4(1n, Nat.sub(Nat.sub(M, 1n), Nat.add(pow, 0n)), f,
+          CL.asum(k, Nat.sub(M, 1n), 1n, f, Nat.mul(pow, k))),
+        CB.CB.is_le_add(Nat.sub(M, Nat.add(pow, 0n)),
+          Nat.add(1n, Nat.sub(Nat.sub(M, 1n), Nat.add(pow, 0n))),
+          CL.asum(k, M, 1n, f, Nat.mul(pow, k)),
+          Nat.add(f, CL.asum(k, Nat.sub(M, 1n), 1n, f, Nat.mul(pow, k))),
+          h1, ih))
