@@ -16441,3 +16441,49 @@ def CL.go_lb_M_r_s(+k: Nat, +M: Nat, +fuel: Nat, +p: Nat, +r: Nat,
           CL.mx(CL.vals(k, M), q, j))),
         CL.go_lb(CL.vals(k, M), M, j, f, Nat.add(p, 1n),
           Nat.sub(Nat.mul(2n, M), r)), hx, hih)
+
+# The outside branch at `r` classes is at least `2M - r`.
+def CL.omx_lb_M_r_s(+k: Nat, +M: Nat, +r: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(2n, r) == True{} : Bool},
+    +hk1: {Nat.is_le(1n, k) == True{} : Bool},
+    +hM2: {Nat.is_le(2n, M) == True{} : Bool},
+    +htab: {CL.tlbk(k, CL.vals(k, M), M, 0n) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(Nat.mul(2n, M), r), CL.omx(CL.vals(k, M), M, r))
+   == True{} : Bool}:
+  +xs : +List<Nat> = CL.vals(k, M)
+  +hr1 : {Nat.is_le(1n, r) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, r, {==}, hr)
+  +hM1 : {Nat.is_le(1n, M) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, M, {==}, hM2)
+  +t : Nat = Nat.sub(M, 1n)
+  +fuel2 : Nat = Nat.sub(M, 2n)
+  +X : Nat = Nat.sub(Nat.mul(2n, M), r)
+  +e1 : {CL.omx(xs, M, r) == CL.omx_go(xs, M, Nat.sub(r, 1n), t, 1n)
+         : Nat} =
+    CL.omx_succ(xs, M, r, hM1, hr1)
+  +eT : {Nat.add(1n, fuel2) == t : Nat} = CL.add_one_sub_two(M, hM2)
+  +eL : {Nat.add(1n, Nat.add(1n, fuel2)) == M : Nat} =
+    Equal.trans(Nat, Nat.add(1n, Nat.add(1n, fuel2)), Nat.add(1n, t), M,
+      Equal.cong(Nat, Nat, z => Nat.add(1n, z), Nat.add(1n, fuel2), t, eT),
+      CL.one_add_pred(M, hM1))
+  +hpf : {Nat.is_le(Nat.add(1n, Nat.add(1n, fuel2)), M) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(Nat.add(1n, Nat.add(1n, fuel2)),
+      Nat.add(1n, Nat.add(1n, fuel2)), M, eL,
+      NatProof.Nat.is_le_refl(Nat.add(1n, Nat.add(1n, fuel2))))
+  +hgo : {CL.go_lb(xs, M, Nat.sub(r, 1n), Nat.add(1n, fuel2), 1n, X)
+          == True{} : Bool} =
+    CL.go_lb_M_r_s(k, M, Nat.add(1n, fuel2), 1n, r, hk, hr,
+      NatProof.Nat.is_le_refl(1n), hpf, htab)
+  +hscan0 : {Nat.is_le(X, CL.omx_go(xs, M, Nat.sub(r, 1n),
+                Nat.add(1n, fuel2), 1n)) == True{} : Bool} =
+    CL.go_le(xs, M, Nat.sub(r, 1n), fuel2, 1n, X, hgo)
+  +hscan1 : {Nat.is_le(X, CL.omx_go(xs, M, Nat.sub(r, 1n), t, 1n))
+             == True{} : Bool} =
+    NatProof.Nat.is_le_eq_r(X, CL.omx_go(xs, M, Nat.sub(r, 1n),
+        Nat.add(1n, fuel2), 1n), CL.omx_go(xs, M, Nat.sub(r, 1n), t, 1n),
+      Equal.cong(Nat, Nat, z => CL.omx_go(xs, M, Nat.sub(r, 1n), z, 1n),
+        Nat.add(1n, fuel2), t, eT), hscan0)
+  NatProof.Nat.is_le_eq_r(X, CL.omx_go(xs, M, Nat.sub(r, 1n), t, 1n),
+    CL.omx(xs, M, r), Equal.sym(Nat, CL.omx(xs, M, r),
+      CL.omx_go(xs, M, Nat.sub(r, 1n), t, 1n), e1), hscan1)
