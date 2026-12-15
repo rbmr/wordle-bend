@@ -14277,3 +14277,74 @@ def CL.asum_diff_fuel(+k: Nat, +M: Nat,
         CL.asum(k, Nat.sub(M, 1n), 1n, Nat.sub(M, 1n), k),
         CL.asum(k, Nat.sub(M, 1n), 1n, Nat.add(M, 24n), k),
         Nat.sub(M, 1n), hpad2)))
+
+# The count bound drops by one with the class count: `M - r*x` is at most one
+# more than `(M-1) - (r-1)*x`.
+def CL.sub_pred_mul(+M: Nat, +r: Nat, +pow: Nat,
+    +hr: {Nat.is_le(1n, r) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(M, Nat.mul(r, pow)),
+             Nat.add(1n, Nat.sub(Nat.sub(M, 1n), Nat.mul(Nat.sub(r, 1n), pow))))
+   == True{} : Bool}:
+  match M:
+    case 0n:
+      NatProof.Nat.is_le_zero_l(Nat.add(1n,
+        Nat.sub(Nat.sub(0n, 1n), Nat.mul(Nat.sub(r, 1n), pow))))
+    case 1n+mp:
+      match r:
+        case 0n:
+          Empty.absurd(
+            {Nat.is_le(Nat.sub(1n+mp, Nat.mul(0n, pow)),
+               Nat.add(1n, Nat.sub(Nat.sub(1n+mp, 1n),
+                 Nat.mul(Nat.sub(0n, 1n), pow)))) == True{} : Bool},
+            Logic.Proof.false_ne_true(hr))
+        case 1n+rp:
+          +h1 : {Nat.is_le(Nat.sub(1n+mp, Nat.add(pow, Nat.mul(rp, pow))),
+                     Nat.sub(1n+mp, Nat.mul(rp, pow))) == True{} : Bool} =
+            CL.sub_le_l(1n+mp, Nat.mul(rp, pow), Nat.add(pow, Nat.mul(rp, pow)),
+              NatProof.Nat.is_le_add_self_l(pow, Nat.mul(rp, pow)))
+          +h2 : {Nat.is_le(Nat.sub(1n+mp, Nat.mul(rp, pow)),
+                     Nat.add(1n, Nat.sub(1n+mp, Nat.add(1n, Nat.mul(rp, pow)))))
+                == True{} : Bool} =
+            CL.sub_pred_add(1n+mp, Nat.mul(rp, pow))
+          +h34 : {Nat.sub(1n+mp, Nat.add(1n, Nat.mul(rp, pow)))
+                  == Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow)) : Nat} =
+            Equal.trans(Nat, Nat.sub(1n+mp, Nat.add(1n, Nat.mul(rp, pow))),
+              Nat.sub(mp, Nat.mul(rp, pow)),
+              Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow)),
+              {==},
+              Equal.cong(Nat, Nat, z => Nat.sub(mp, z), Nat.mul(rp, pow),
+                Nat.mul(Nat.sub(rp, 0n), pow),
+                Equal.cong(Nat, Nat, z => Nat.mul(z, pow), rp,
+                  Nat.sub(rp, 0n), Equal.sym(Nat, Nat.sub(rp, 0n), rp,
+                    CL.sub_zero_r(rp)))))
+          +h5 : {Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow))
+                  == Nat.sub(Nat.sub(mp, 0n), Nat.mul(Nat.sub(rp, 0n), pow))
+                  : Nat} =
+            Equal.cong(Nat, Nat, z => Nat.sub(z, Nat.mul(Nat.sub(rp, 0n), pow)),
+              mp, Nat.sub(mp, 0n), Equal.sym(Nat, Nat.sub(mp, 0n), mp,
+                CL.sub_zero_r(mp)))
+          NatProof.Nat.is_le_trans(
+            Nat.sub(1n+mp, Nat.add(pow, Nat.mul(rp, pow))),
+            Nat.add(1n, Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow))),
+            Nat.add(1n, Nat.sub(Nat.sub(mp, 0n), Nat.mul(Nat.sub(rp, 0n), pow))),
+            NatProof.Nat.is_le_trans(
+              Nat.sub(1n+mp, Nat.add(pow, Nat.mul(rp, pow))),
+              Nat.sub(1n+mp, Nat.mul(rp, pow)),
+              Nat.add(1n, Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow))),
+              h1,
+              NatProof.Nat.is_le_eq_r(Nat.sub(1n+mp, Nat.mul(rp, pow)),
+                Nat.add(1n, Nat.sub(1n+mp, Nat.add(1n, Nat.mul(rp, pow)))),
+                Nat.add(1n, Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow))),
+                Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+                  Nat.sub(1n+mp, Nat.add(1n, Nat.mul(rp, pow))),
+                  Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow)), h34),
+                h2)),
+            NatProof.Nat.is_le_eq_r(
+              Nat.add(1n, Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow))),
+              Nat.add(1n, Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow))),
+              Nat.add(1n, Nat.sub(Nat.sub(mp, 0n), Nat.mul(Nat.sub(rp, 0n), pow))),
+              Equal.cong(Nat, Nat, z => Nat.add(1n, z),
+                Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow)),
+                Nat.sub(Nat.sub(mp, 0n), Nat.mul(Nat.sub(rp, 0n), pow)), h5),
+              NatProof.Nat.is_le_refl(
+                Nat.add(1n, Nat.sub(mp, Nat.mul(Nat.sub(rp, 0n), pow))))))
