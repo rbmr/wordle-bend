@@ -18184,3 +18184,50 @@ def CL.fb_fmin_all(+k: Nat, +M: Nat, +roots: Nat,
             NatProof.Nat.is_le_eq_l(1n+1n+mp, Nat.add(k, 1n), Nat.add(1n, k),
               NatProof.NatPrf.add_comm(k, 1n),
               CL.le_succ_of_lt(k, 1n+1n+mp, CL.lt_of_le_false(1n+1n+mp, k, hMkf))))
+
+# ---------------------------------------------------------------------------
+# The bucket capacity bound: state of the proof
+# ---------------------------------------------------------------------------
+#
+# Proven towards CL.bucket_le_fmin: CL.sub_one_le_eq, CL.bnat_min_eq,
+# CL.tight_unfold, CL.small_n1, CL.small_n2, CL.bucket_small, CL.asum_j_lt,
+# CL.fb_fmin, CL.fillA_r, CL.fb_k, CL.fmin_kk_lb, CL.fb_below_k,
+# CL.fb_fmin_all. CL.bucket_small covers n <= k: the bucket value is below
+# CL.fmin(n,r,k) under the table fact and a case split on r <= n.
+# CL.fb_fmin_all proves B.forest_bound(M,roots,k) <= CL.fmin(M,k,k) for
+# every M >= 2 and every root count.
+#
+# Open: the same inequality for n > k. With
+#   bucket = n + min(F(n-1,r-1,k), F(n,r,k))   and
+#   fmin   = min(base(n,r), n + base(n,k))
+# where F = B.forest_bound, it remains to prove
+#   F(n-1,r-1,k) <= CL.mx(CL.vals(k,n), n-1, r-1)
+#   F(n,r,k)     <= CL.omx(CL.vals(k,n), n, r)
+# Both hold numerically with no counterexample found.
+#
+# Bridges that are FALSE (do not retry):
+#   CL.fmin(M,k,k) <= CL.mx(CL.vals(k,M+1), M, roots)
+#     fails at M=2, roots=2, k=2: 3 > 2 (same for CL.omx(vals(k,M),M,roots))
+#   CL.fmin(M,k,k) <= CL.omx(CL.vals(k,M), M, roots)
+#     fails at M=2, roots=2, k=2: 3 > 2
+#   M + CL.mx(vals(k,M), M-1, roots-1) <= CL.mx(vals(k,M+1), M, roots)
+#     fails at M=2, roots=2, k=2
+#   B.all_candidates_fill(M,roots,k) <= CL.mx(vals(k,M+1),M,roots)
+#     fails outside the fill region, e.g. M=9, roots=2, k=2: 25 > 24
+#   Nat.add(Nat.mul(2n,M), CL.asum(k,M,roots,M+24,k)) <= CL.mx(vals(k,M+1),M,roots)
+#     fails at M=2, roots=2, k=2: 4 > 2
+#
+# Surviving invariants (verified numerically, proofs open):
+#   B.forest_bound(M,roots,k) <= M + CL.mx(CL.vals(k,M), M-1, roots-1)
+#   B.forest_bound(M+c, j+c, k) <= CL.sm(CL.vals(k,M+c+1), M, j, c)  for c = 0..4
+#
+# The level-sum route is closed: CL.forest_bound_lvl_r gives F at most
+# 2M + asum(k,M,roots,M+24,k), while the strongest asum-carrying mx lower
+# bound is M + asum - roots, a gap of M + roots that no comparison of level
+# sums can close (the sums carry the same j on both sides). The remaining
+# route is a direct induction comparing the fill/kinks recursion of
+# B.forest_bound with the sm recursion. The c-shifted invariant above needs
+# monotonicity of the forest bound in the root count
+# (B.forest_bound(m,r+1,k) <= B.forest_bound(m,r,k), verified numerically,
+# unproven) to cover the second branch of sm.
+# ---------------------------------------------------------------------------
