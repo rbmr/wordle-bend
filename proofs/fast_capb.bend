@@ -18056,3 +18056,131 @@ def CL.fb_k(+k: Nat, +roots: Nat,
                 Equal.sym(Nat, B.forest_bound(1n+1n+kq, 1n+rp, 1n+1n+kq),
                   B.all_candidates_fill(1n+1n+kq, 1n+rp, 1n+1n+kq), eA),
                 hfill)
+
+# Below the class count the forest bound is at most twice the count less one.
+def CL.fb_below_k(+k: Nat, +M: Nat, +roots: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(2n, roots) == True{} : Bool},
+    +hM2: {Nat.is_le(2n, M) == True{} : Bool},
+    +hMk: {Nat.is_le(M, k) == True{} : Bool},
+    b: Bool, +eb: {b == Nat.is_le(M, roots) : Bool}) ->
+  {Nat.is_le(B.forest_bound(M, roots, k), Nat.sub(Nat.mul(2n, M), 1n)) == True{}
+   : Bool}:
+  match M:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(B.forest_bound(0n, roots, k), Nat.sub(Nat.mul(2n, 0n), 1n))
+         == True{} : Bool}, Logic.Proof.false_ne_true(hM2))
+    case 1n:
+      Empty.absurd(
+        {Nat.is_le(B.forest_bound(1n, roots, k), Nat.sub(Nat.mul(2n, 1n), 1n))
+         == True{} : Bool}, Logic.Proof.false_ne_true(hM2))
+    case 1n+1n+mp:
+      match roots:
+        case 0n:
+          Empty.absurd(
+            {Nat.is_le(B.forest_bound(1n+1n+mp, 0n, k),
+               Nat.sub(Nat.mul(2n, 1n+1n+mp), 1n)) == True{} : Bool},
+            Logic.Proof.false_ne_true(hr))
+        case 1n+rp:
+          match b:
+            case True{}:
+              +hle : {Nat.is_le(1n+1n+mp, 1n+rp) == True{} : Bool} =
+                Equal.sym(Bool, True{}, Nat.is_le(1n+1n+mp, 1n+rp), eb)
+              +eT : {B.forest_bound(1n+1n+mp, 1n+rp, k) == 1n+1n+mp : Nat} =
+                Equal.trans(Nat, B.forest_bound(1n+1n+mp, 1n+rp, k),
+                  B.forest_bound_b(1n+1n+mp, 1n+rp, k, Nat.is_le(1n+1n+mp, 1n+rp), Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n))),
+                  1n+1n+mp,
+                  {==},
+                  Equal.cong(Bool, Nat,
+                    z => B.forest_bound_b(1n+1n+mp, 1n+rp, k, z, Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n))),
+                    Nat.is_le(1n+1n+mp, 1n+rp), True{}, hle))
+              +h : {Nat.is_le(1n+1n+mp, Nat.sub(Nat.mul(2n, 1n+1n+mp), 1n)) == True{} : Bool} =
+                CL.le_2k_pred(1n+1n+mp, NatProof.Nat.is_le_trans(1n, 2n, 1n+1n+mp, {==}, hM2))
+              NatProof.Nat.is_le_eq_l(Nat.sub(Nat.mul(2n, 1n+1n+mp), 1n),
+                1n+1n+mp, B.forest_bound(1n+1n+mp, 1n+rp, k),
+                Equal.sym(Nat, B.forest_bound(1n+1n+mp, 1n+rp, k), 1n+1n+mp, eT), h)
+            case False{}:
+              +hr1 : {Nat.is_le(1n, 1n+rp) == True{} : Bool} =
+                NatProof.Nat.is_le_trans(1n, 2n, 1n+rp, {==}, hr)
+              +hkth : {Nat.is_le(k, Nat.add(Nat.mul(1n+rp,
+                         Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)) == True{}
+                       : Bool} =
+                CL.k_le_thresh(k, 1n+rp, hk, hr1)
+              +hth : {Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp,
+                         Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)) == True{}
+                       : Bool} =
+                NatProof.Nat.is_le_trans(1n+1n+mp, k,
+                  Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n),
+                  hMk, hkth)
+              +hle : {Nat.is_le(1n+1n+mp, 1n+rp) == False{} : Bool} =
+                Equal.sym(Bool, False{}, Nat.is_le(1n+1n+mp, 1n+rp), eb)
+              +eA0 : {B.forest_bound(1n+1n+mp, 1n+rp, k)
+                       == B.forest_bound_b(1n+1n+mp, 1n+rp, k, Nat.is_le(1n+1n+mp, 1n+rp), Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)))
+                       : Nat} = {==}
+              +eA1 : {B.forest_bound_b(1n+1n+mp, 1n+rp, k, Nat.is_le(1n+1n+mp, 1n+rp), Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)))
+                       == B.forest_bound_b(1n+1n+mp, 1n+rp, k, False{}, Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n))) : Nat} =
+                Equal.cong(Bool, Nat,
+                  z => B.forest_bound_b(1n+1n+mp, 1n+rp, k, z, Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n))),
+                  Nat.is_le(1n+1n+mp, 1n+rp), False{}, hle)
+              +eA2 : {B.forest_bound_b(1n+1n+mp, 1n+rp, k, False{}, Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)))
+                       == B.all_candidates_fill(1n+1n+mp, 1n+rp, k) : Nat} =
+                Equal.cong(Bool, Nat,
+                  z => B.forest_bound_b(1n+1n+mp, 1n+rp, k, False{}, z),
+                  Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)), True{}, hth)
+              +eA : {B.forest_bound(1n+1n+mp, 1n+rp, k)
+                      == B.all_candidates_fill(1n+1n+mp, 1n+rp, k) : Nat} =
+                Equal.trans(Nat, B.forest_bound(1n+1n+mp, 1n+rp, k),
+                  B.forest_bound_b(1n+1n+mp, 1n+rp, k, Nat.is_le(1n+1n+mp, 1n+rp), Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n))),
+                  B.all_candidates_fill(1n+1n+mp, 1n+rp, k),
+                  eA0, Equal.trans(Nat,
+                    B.forest_bound_b(1n+1n+mp, 1n+rp, k, Nat.is_le(1n+1n+mp, 1n+rp), Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n))),
+                    B.forest_bound_b(1n+1n+mp, 1n+rp, k, False{}, Nat.is_le(1n+1n+mp, Nat.add(Nat.mul(1n+rp, Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n))),
+                    B.all_candidates_fill(1n+1n+mp, 1n+rp, k), eA1, eA2))
+              NatProof.Nat.is_le_eq_l(Nat.sub(Nat.mul(2n, 1n+1n+mp), 1n),
+                B.all_candidates_fill(1n+1n+mp, 1n+rp, k),
+                B.forest_bound(1n+1n+mp, 1n+rp, k),
+                Equal.sym(Nat, B.forest_bound(1n+1n+mp, 1n+rp, k),
+                  B.all_candidates_fill(1n+1n+mp, 1n+rp, k), eA),
+                CL.fillA_r(k, 1n+1n+mp, 1n+rp, hk,
+                  NatProof.Nat.is_le_zero_l(mp), hMk, hr1, False{}, eb))
+
+# The forest bound at any root count is below the uniform model value.
+def CL.fb_fmin_all(+k: Nat, +M: Nat, +roots: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(2n, roots) == True{} : Bool},
+    +hM2: {Nat.is_le(2n, M) == True{} : Bool},
+    b: Bool, +eb: {b == Nat.is_le(M, k) : Bool}) ->
+  {Nat.is_le(B.forest_bound(M, roots, k), CL.fmin(M, k, k)) == True{} : Bool}:
+  match M:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(B.forest_bound(0n, roots, k), CL.fmin(0n, k, k)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hM2))
+    case 1n:
+      Empty.absurd(
+        {Nat.is_le(B.forest_bound(1n, roots, k), CL.fmin(1n, k, k)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hM2))
+    case 1n+1n+mp:
+      match b:
+        case True{}:
+          +hMk : {Nat.is_le(1n+1n+mp, k) == True{} : Bool} =
+            Equal.sym(Bool, True{}, Nat.is_le(1n+1n+mp, k), eb)
+          +hF : {Nat.is_le(B.forest_bound(1n+1n+mp, roots, k),
+                    Nat.sub(Nat.mul(2n, 1n+1n+mp), 1n)) == True{} : Bool} =
+            CL.fb_below_k(k, 1n+1n+mp, roots, hk, hr, hM2, hMk, Nat.is_le(1n+1n+mp, roots),
+              {==})
+          +hS : {CL.fmin(1n+1n+mp, k, k) == Nat.sub(Nat.mul(2n, 1n+1n+mp), 1n)
+                 : Nat} =
+            CL.fmin_small(k, 1n+1n+mp, hk, hMk)
+          NatProof.Nat.is_le_eq_r(B.forest_bound(1n+1n+mp, roots, k),
+            Nat.sub(Nat.mul(2n, 1n+1n+mp), 1n), CL.fmin(1n+1n+mp, k, k),
+            Equal.sym(Nat, CL.fmin(1n+1n+mp, k, k),
+              Nat.sub(Nat.mul(2n, 1n+1n+mp), 1n), hS), hF)
+        case False{}:
+          +hMkf : {Nat.is_le(1n+1n+mp, k) == False{} : Bool} =
+            Equal.sym(Bool, False{}, Nat.is_le(1n+1n+mp, k), eb)
+          CL.fb_fmin(k, 1n+1n+mp, roots, hk, hr,
+            NatProof.Nat.is_le_eq_l(1n+1n+mp, Nat.add(k, 1n), Nat.add(1n, k),
+              NatProof.NatPrf.add_comm(k, 1n),
+              CL.le_succ_of_lt(k, 1n+1n+mp, CL.lt_of_le_false(1n+1n+mp, k, hMkf))))
