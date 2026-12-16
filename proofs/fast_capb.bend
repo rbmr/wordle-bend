@@ -17551,3 +17551,68 @@ def CL.asum_j_lt(+k: Nat, +M: Nat, +j: Nat, +fuel: Nat, +pow: Nat,
         Nat.add(Nat.sub(M, pow), CL.asum(k, M, 1n, f, pw)),
         Nat.add(Nat.sub(M, Nat.add(pow, 0n)), CL.asum(k, M, 1n, f, pw)),
         e2, h1)
+
+# The forest bound at any root count is below the uniform model value, once the
+# count is past the class count.
+def CL.fb_fmin(+k: Nat, +M: Nat, +roots: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool},
+    +hr: {Nat.is_le(2n, roots) == True{} : Bool},
+    +hMk: {Nat.is_le(Nat.add(1n, k), M) == True{} : Bool}) ->
+  {Nat.is_le(B.forest_bound(M, roots, k), CL.fmin(M, k, k)) == True{} : Bool}:
+  +hk1 : {Nat.is_le(1n, k) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk)
+  +hr1 : {Nat.is_le(1n, roots) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, roots, {==}, hr)
+  +hfuel : {Nat.is_le(1n, Nat.add(M, 24n)) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 24n, Nat.add(M, 24n), {==},
+      NatProof.Nat.is_le_add_self_l(M, 24n))
+  +A : Nat = CL.asum(k, M, 1n, Nat.add(M, 24n), k)
+  +AR : Nat = CL.asum(k, M, roots, Nat.add(M, 24n), k)
+  +hF : {Nat.is_le(B.forest_bound(M, roots, k), Nat.add(Nat.mul(2n, M), AR))
+         == True{} : Bool} =
+    CL.forest_bound_lvl_r(M, k, roots, hk, hr1,
+      Nat.is_le(M, roots), {==},
+      Nat.is_le(M, Nat.add(Nat.mul(roots,
+        Nat.add(Nat.sub(Nat.mul(k, k), k), 1n)), 1n)), {==},
+      Nat.is_le(M, roots), {==},
+      Nat.is_le(Nat.sub(M, roots), Nat.mul(roots, Nat.sub(k, 1n))), {==},
+      Nat.is_le(Nat.sub(Nat.sub(M, roots), Nat.mul(roots, Nat.sub(k, 1n))),
+        Nat.mul(Nat.mul(roots, Nat.sub(k, 1n)), Nat.sub(k, 1n))), {==},
+      Nat.is_le(M, Nat.add(Nat.mul(roots, k),
+        Nat.mul(roots, Nat.mul(Nat.sub(k, 1n), Nat.sub(k, 1n))))), {==},
+      Nat.is_le(M, Nat.mul(roots, k)), {==})
+  +hAs : {Nat.is_le(Nat.add(1n, AR), A) == True{} : Bool} =
+    CL.asum_j_lt(k, M, roots, Nat.add(M, 24n), k, hk1, hr, hMk, hfuel)
+  +hM : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, M), A), 1n), CL.fmin(M, k, k))
+         == True{} : Bool} =
+    CL.ixlb_M(k, M, hk)
+  +e : {Nat.add(Nat.mul(2n, M), Nat.add(1n, AR))
+        == Nat.add(1n, Nat.add(Nat.mul(2n, M), AR)) : Nat} =
+    Equal.trans(Nat, Nat.add(Nat.mul(2n, M), Nat.add(1n, AR)),
+      Nat.add(Nat.add(Nat.mul(2n, M), 1n), AR),
+      Nat.add(1n, Nat.add(Nat.mul(2n, M), AR)),
+      Equal.sym(Nat, Nat.add(Nat.add(Nat.mul(2n, M), 1n), AR),
+        Nat.add(Nat.mul(2n, M), Nat.add(1n, AR)),
+        NatProof.NatPrf.add_assoc(Nat.mul(2n, M), 1n, AR)),
+      Equal.trans(Nat, Nat.add(Nat.add(Nat.mul(2n, M), 1n), AR),
+        Nat.add(Nat.add(1n, Nat.mul(2n, M)), AR),
+        Nat.add(1n, Nat.add(Nat.mul(2n, M), AR)),
+        Equal.cong(Nat, Nat, z => Nat.add(z, AR), Nat.add(Nat.mul(2n, M), 1n),
+          Nat.add(1n, Nat.mul(2n, M)), NatProof.NatPrf.add_comm(Nat.mul(2n, M), 1n)),
+        NatProof.NatPrf.add_assoc(1n, Nat.mul(2n, M), AR)))
+  +h1 : {Nat.is_le(Nat.add(Nat.mul(2n, M), Nat.add(1n, AR)),
+           Nat.add(Nat.mul(2n, M), A)) == True{} : Bool} =
+    NatProof.Nat.is_le_add_l(Nat.add(1n, AR), A, Nat.mul(2n, M), hAs)
+  +h2 : {Nat.is_le(Nat.add(1n, Nat.add(Nat.mul(2n, M), AR)),
+           Nat.add(Nat.mul(2n, M), A)) == True{} : Bool} =
+    NatProof.Nat.is_le_eq_l(Nat.add(Nat.mul(2n, M), A),
+      Nat.add(Nat.mul(2n, M), Nat.add(1n, AR)),
+      Nat.add(1n, Nat.add(Nat.mul(2n, M), AR)), e, h1)
+  +h3 : {Nat.is_le(Nat.add(Nat.mul(2n, M), AR),
+           Nat.sub(Nat.add(Nat.mul(2n, M), A), 1n)) == True{} : Bool} =
+    CL.le_sub_of_add_le(1n, Nat.add(Nat.mul(2n, M), AR), Nat.add(Nat.mul(2n, M), A), h2)
+  NatProof.Nat.is_le_trans(B.forest_bound(M, roots, k),
+    Nat.sub(Nat.add(Nat.mul(2n, M), A), 1n), CL.fmin(M, k, k),
+    NatProof.Nat.is_le_trans(B.forest_bound(M, roots, k),
+      Nat.add(Nat.mul(2n, M), AR), Nat.sub(Nat.add(Nat.mul(2n, M), A), 1n), hF, h3),
+    hM)
