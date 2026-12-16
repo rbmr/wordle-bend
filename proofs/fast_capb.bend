@@ -17433,3 +17433,121 @@ def CL.bucket_small(+k: Nat, +n: Nat, +r: Nat,
           CL.tight_le_fmin(k, n, r, hk, hr,
             NatProof.Nat.is_le_add_l(0n, np, 3n, NatProof.Nat.is_le_zero_l(np)),
             hnk, htab, brm, ebrm)))
+
+# `1 <= a + b` from `1 <= a`.
+def CL.one_le_add_l(+a: Nat, +b: Nat,
+    +ha: {Nat.is_le(1n, a) == True{} : Bool}) ->
+  {Nat.is_le(1n, Nat.add(a, b)) == True{} : Bool}:
+  match a:
+    case 0n:
+      Empty.absurd({Nat.is_le(1n, Nat.add(0n, b)) == True{} : Bool},
+        Logic.Proof.false_ne_true(ha))
+    case 1n+ap:
+      NatProof.Nat.is_le_zero_l(Nat.add(ap, b))
+
+# `1 + pow <= j * pow` for `1 <= pow` and `2 <= j`.
+def CL.pow_le_jpow(+pow: Nat, +j: Nat,
+    +hp: {Nat.is_le(1n, pow) == True{} : Bool},
+    +hj: {Nat.is_le(2n, j) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(1n, pow), Nat.mul(j, pow)) == True{} : Bool}:
+  match j:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(Nat.add(1n, pow), Nat.mul(0n, pow)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hj))
+    case 1n:
+      Empty.absurd(
+        {Nat.is_le(Nat.add(1n, pow), Nat.mul(1n, pow)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hj))
+    case 1n+1n+jq:
+      NatProof.Nat.is_le_eq_l(Nat.add(pow, Nat.mul(1n+jq, pow)),
+        Nat.add(pow, 1n), Nat.add(1n, pow), NatProof.NatPrf.add_comm(pow, 1n),
+        NatProof.Nat.is_le_add_l(1n, Nat.mul(1n+jq, pow), pow,
+          CL.one_le_add_l(pow, Nat.mul(jq, pow), hp)))
+
+# `1 + (M - J) <= M - P` for `1 + P <= J` and `1 + P <= M`.
+def CL.one_add_sub_head(+M: Nat, +P: Nat, +J: Nat,
+    +hMP: {Nat.is_le(Nat.add(1n, P), M) == True{} : Bool},
+    +hPJ: {Nat.is_le(Nat.add(1n, P), J) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(1n, Nat.sub(M, J)), Nat.sub(M, P)) == True{} : Bool}:
+  match M:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(Nat.add(1n, Nat.sub(0n, J)), Nat.sub(0n, P)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hMP))
+    case 1n+mp:
+      match P:
+        case 0n:
+          match J:
+            case 0n:
+              Empty.absurd(
+                {Nat.is_le(Nat.add(1n, Nat.sub(1n+mp, 0n)), Nat.sub(1n+mp, 0n))
+                 == True{} : Bool},
+                Logic.Proof.false_ne_true(hPJ))
+            case 1n+jp:
+              NatProof.Nat.is_le_add_l(Nat.sub(mp, jp), mp, 1n,
+                CL.sub_le_self(mp, jp))
+        case 1n+pp:
+          match J:
+            case 0n:
+              Empty.absurd(
+                {Nat.is_le(Nat.add(1n, Nat.sub(1n+mp, 0n)), Nat.sub(1n+mp, 1n+pp))
+                 == True{} : Bool},
+                Logic.Proof.false_ne_true(hPJ))
+            case 1n+jp:
+              CL.one_add_sub_head(mp, pp, jp, hMP, hPJ)
+
+# One more than the level sum with `j + 1` classes is at most the one-class sum.
+def CL.asum_j_lt(+k: Nat, +M: Nat, +j: Nat, +fuel: Nat, +pow: Nat,
+    +hp: {Nat.is_le(1n, pow) == True{} : Bool},
+    +hj: {Nat.is_le(2n, j) == True{} : Bool},
+    +hMp: {Nat.is_le(Nat.add(1n, pow), M) == True{} : Bool},
+    +hfuel: {Nat.is_le(1n, fuel) == True{} : Bool}) ->
+  {Nat.is_le(Nat.add(1n, CL.asum(k, M, j, fuel, pow)),
+             CL.asum(k, M, 1n, fuel, pow)) == True{} : Bool}:
+  match fuel:
+    case 0n:
+      Empty.absurd(
+        {Nat.is_le(Nat.add(1n, CL.asum(k, M, j, 0n, pow)),
+           CL.asum(k, M, 1n, 0n, pow)) == True{} : Bool},
+        Logic.Proof.false_ne_true(hfuel))
+    case 1n+f:
+      +pw : Nat = Nat.mul(pow, k)
+      +hj1 : {Nat.is_le(1n, j) == True{} : Bool} =
+        NatProof.Nat.is_le_trans(1n, 2n, j, {==}, hj)
+      +hPJ : {Nat.is_le(Nat.add(1n, pow), Nat.mul(j, pow)) == True{} : Bool} =
+        CL.pow_le_jpow(pow, j, hp, hj)
+      +hhead : {Nat.is_le(Nat.add(1n, Nat.sub(M, Nat.mul(j, pow))),
+                    Nat.sub(M, pow)) == True{} : Bool} =
+        CL.one_add_sub_head(M, pow, Nat.mul(j, pow), hMp, hPJ)
+      +e : {Nat.add(1n, Nat.sub(j, 1n)) == j : Nat} = CL.one_add_pred(j, hj1)
+      +hih : {Nat.is_le(CL.asum(k, M, j, f, pw), CL.asum(k, M, 1n, f, pw))
+              == True{} : Bool} =
+        NatProof.Nat.is_le_eq_l(CL.asum(k, M, 1n, f, pw),
+          CL.asum(k, M, Nat.add(1n, Nat.sub(j, 1n)), f, pw),
+          CL.asum(k, M, j, f, pw),
+          Equal.cong(Nat, Nat, z => CL.asum(k, M, z, f, pw),
+            Nat.add(1n, Nat.sub(j, 1n)), j, e),
+          CL.asum_j_le(k, M, Nat.sub(j, 1n), f, pw))
+      +h1 : {Nat.is_le(Nat.add(Nat.add(1n, Nat.sub(M, Nat.mul(j, pow))),
+                    CL.asum(k, M, j, f, pw)),
+                   Nat.add(Nat.sub(M, pow), CL.asum(k, M, 1n, f, pw))) == True{}
+             : Bool} =
+        CB.CB.is_le_add(Nat.add(1n, Nat.sub(M, Nat.mul(j, pow))), Nat.sub(M, pow),
+          CL.asum(k, M, j, f, pw), CL.asum(k, M, 1n, f, pw), hhead,
+          NatProof.Nat.is_le_trans(CL.asum(k, M, j, f, pw),
+            CL.asum(k, M, 1n, f, pw), CL.asum(k, M, 1n, f, pw), hih,
+            NatProof.Nat.is_le_refl(CL.asum(k, M, 1n, f, pw))))
+            +e1 : {Nat.sub(M, pow) == Nat.sub(M, Nat.add(pow, 0n)) : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.sub(M, z), pow, Nat.add(pow, 0n),
+          Equal.sym(Nat, Nat.add(pow, 0n), pow, NatProof.NatPrf.add_zero(pow)))
+      +e2 : {Nat.add(Nat.sub(M, pow), CL.asum(k, M, 1n, f, pw))
+             == Nat.add(Nat.sub(M, Nat.add(pow, 0n)), CL.asum(k, M, 1n, f, pw))
+             : Nat} =
+        Equal.cong(Nat, Nat, z => Nat.add(z, CL.asum(k, M, 1n, f, pw)),
+          Nat.sub(M, pow), Nat.sub(M, Nat.add(pow, 0n)), e1)
+      NatProof.Nat.is_le_eq_r(
+        Nat.add(1n, Nat.add(Nat.sub(M, Nat.mul(j, pow)), CL.asum(k, M, j, f, pw))),
+        Nat.add(Nat.sub(M, pow), CL.asum(k, M, 1n, f, pw)),
+        Nat.add(Nat.sub(M, Nat.add(pow, 0n)), CL.asum(k, M, 1n, f, pw)),
+        e2, h1)
