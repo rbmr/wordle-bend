@@ -17837,3 +17837,33 @@ def CL.fillA_r(+k: Nat, +n: Nat, +roots: Nat,
             Nat.add(Nat.add(0n, Nat.mul(roots, 1n)), Nat.mul(Nat.sub(n, roots), 2n)), eA),
           hX),
         hfin)
+
+# At the class count the model value is at least twice the count less one.
+def CL.fmin_kk_lb(+k: Nat,
+    +hk: {Nat.is_le(2n, k) == True{} : Bool}) ->
+  {Nat.is_le(Nat.sub(Nat.mul(2n, k), 1n), CL.fmin(k, k, k)) == True{} : Bool}:
+  +hk1 : {Nat.is_le(1n, k) == True{} : Bool} =
+    NatProof.Nat.is_le_trans(1n, 2n, k, {==}, hk)
+  +hA : {CL.asum(k, k, 1n, Nat.add(k, 24n), k) == 0n : Nat} =
+    CL.asum_zero(k, k, 1n, Nat.add(k, 24n), k,
+      NatProof.Nat.is_le_eq_r(k, Nat.add(k, 0n), Nat.mul(1n, k),
+        Equal.sym(Nat, Nat.mul(1n, k), Nat.add(k, 0n), {==}),
+        NatProof.Nat.is_le_eq_r(k, Nat.add(0n, k), Nat.add(k, 0n),
+          NatProof.NatPrf.add_comm(0n, k),
+          NatProof.Nat.is_le_add_self_l(0n, k))),
+      NatProof.Nat.is_le_refl(1n), hk1)
+  +hM : {Nat.is_le(Nat.sub(Nat.add(Nat.mul(2n, k), CL.asum(k, k, 1n, Nat.add(k, 24n), k)),
+                    1n), CL.fmin(k, k, k)) == True{} : Bool} =
+    CL.ixlb_M(k, k, hk)
+  NatProof.Nat.is_le_eq_l(CL.fmin(k, k, k),
+    Nat.sub(Nat.add(Nat.mul(2n, k), CL.asum(k, k, 1n, Nat.add(k, 24n), k)), 1n),
+    Nat.sub(Nat.mul(2n, k), 1n),
+    Equal.trans(Nat,
+      Nat.sub(Nat.add(Nat.mul(2n, k), CL.asum(k, k, 1n, Nat.add(k, 24n), k)), 1n),
+      Nat.sub(Nat.add(Nat.mul(2n, k), 0n), 1n),
+      Nat.sub(Nat.mul(2n, k), 1n),
+      Equal.cong(Nat, Nat, z => Nat.sub(Nat.add(Nat.mul(2n, k), z), 1n),
+        CL.asum(k, k, 1n, Nat.add(k, 24n), k), 0n, hA),
+      Equal.cong(Nat, Nat, z => Nat.sub(z, 1n),
+        Nat.add(Nat.mul(2n, k), 0n), Nat.mul(2n, k),
+        NatProof.NatPrf.add_zero(Nat.mul(2n, k)))), hM)
